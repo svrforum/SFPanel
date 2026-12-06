@@ -36,8 +36,8 @@ export function ScopeBar() {
           type="button"
           data-remote={remote ? 'true' : 'false'}
           className={cn(
-            'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            remote ? 'border-warning bg-warning/10' : 'border-border',
+            'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 font-semibold text-foreground transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            remote ? 'border-warning bg-warning/10' : 'border-transparent bg-card hover:bg-card/70',
           )}
         >
           <span className="truncate">{label}</span>
@@ -67,7 +67,7 @@ export function ScopeBar() {
   return (
     <div
       data-scope-bar
-      className="z-10 -mx-5 -mt-4 mb-4 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-5 py-1.5 text-[13px] text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-6 md:px-8"
+      className="z-10 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8"
     >
       {scope}
       {/* Always in place, empty until needed: a screen reader hears a notice

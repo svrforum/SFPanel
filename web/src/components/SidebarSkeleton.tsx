@@ -11,16 +11,16 @@
 export default function SidebarSkeleton({ widthPx = 240 }: { widthPx?: number }) {
   return (
     <div
-      className="hidden md:flex flex-col h-full shrink-0 bg-card border-r border-border"
+      className="hidden md:flex flex-col h-full shrink-0 bg-card"
       style={{ width: widthPx }}
       aria-hidden="true"
     >
       <div className="px-4 py-4">
-        <div className="h-8 w-full rounded-lg bg-secondary animate-pulse" />
+        <div className="h-8 w-full rounded-lg bg-accent skeleton-flow" />
       </div>
-      <div className="flex-1 px-3 space-y-1.5">
+      <div className="flex-1 px-3 space-y-0.5">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="h-8 rounded-xl bg-secondary animate-pulse" />
+          <div key={i} className="h-9 rounded-xl bg-accent skeleton-flow" />
         ))}
       </div>
     </div>

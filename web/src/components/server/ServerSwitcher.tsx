@@ -32,9 +32,9 @@ export function ServerSwitcher({ children, align = 'start' }: { children: ReactE
         <Drawer.Trigger asChild>{children}</Drawer.Trigger>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-50 bg-black/40" />
-          <Drawer.Content aria-describedby={undefined} className="fixed bottom-0 left-0 right-0 z-50 flex max-h-[80vh] flex-col rounded-t-2xl bg-card outline-none">
-            <div className="mx-auto mt-3 mb-2 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/20" />
-            <Drawer.Title className="shrink-0 px-4 text-[15px] font-semibold">{t('layout.server.pick')}</Drawer.Title>
+          <Drawer.Content aria-describedby={undefined} className="fixed bottom-0 left-0 right-0 z-50 flex max-h-[80vh] flex-col rounded-t-3xl bg-card outline-none">
+            <div className="mx-auto mt-2.5 mb-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30" />
+            <Drawer.Title className="shrink-0 px-5 pt-1 pb-2 text-heading font-bold">{t('layout.server.pick')}</Drawer.Title>
             {/* No autofocus: it would raise the phone's keyboard over the list. */}
             <div className="flex min-h-0 flex-1 flex-col px-2 pb-safe">
               <ServerList onPick={pick} />

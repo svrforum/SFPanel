@@ -67,12 +67,12 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
         onClick={close}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex flex-col items-center gap-1.5 rounded-xl py-3 px-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          active ? 'bg-primary/10 text-primary' : 'text-muted-foreground active:bg-secondary/80',
+          'flex flex-col items-center gap-1.5 rounded-xl py-3 px-1 transition-[scale,background-color,color] duration-150 ease-out motion-safe:active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          active ? 'bg-primary/10 text-primary' : 'text-muted-foreground active:bg-secondary',
         )}
       >
-        <entry.icon aria-hidden="true" className="h-5 w-5" />
-        <span className={cn('text-[12px] leading-tight text-center', active ? 'font-semibold' : 'font-medium')}>
+        <entry.icon aria-hidden="true" strokeWidth={active ? 2.3 : 2} className="h-5 w-5" />
+        <span className={cn('text-[12px] leading-tight text-center', active ? 'font-bold' : 'font-medium')}>
           {/* A bottom-bar tab by the bar's own name. */}
           {t(entry.mobileLabelKey ?? entry.labelKey)}
         </span>
@@ -102,11 +102,11 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 bg-black/40 z-50" />
-        <Drawer.Content aria-describedby={undefined} className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl outline-none">
-          <div className="mx-auto w-12 h-1.5 rounded-full bg-muted-foreground/20 mt-3 mb-2" />
+        <Drawer.Content aria-describedby={undefined} className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-3xl outline-none">
+          <div className="mx-auto mt-2.5 mb-2 h-1 w-10 rounded-full bg-muted-foreground/30" />
           <Drawer.Title className="sr-only">{t('layout.mobileNav.more')}</Drawer.Title>
 
-          <div className="overflow-y-auto px-4 pb-safe" style={{ maxHeight: '70vh' }}>
+          <div className="overflow-y-auto overscroll-contain px-4 pb-safe" style={{ maxHeight: '70vh' }}>
             {cluster && (
               <div className="pb-2 mb-2 border-b border-border">
                 <button
@@ -114,10 +114,10 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
                   onClick={() => setListOpen((o) => !o)}
                   aria-expanded={listOpen}
                   aria-controls={listOpen ? listId : undefined}
-                  className="flex items-center gap-2 w-full px-3 py-2.5 rounded-xl bg-secondary/50 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex items-center gap-2 w-full px-3 py-3 rounded-xl bg-muted text-left transition-colors active:bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <NodeStatusMark status={current?.status ?? ''} />
-                  <span className="truncate text-[13px] font-medium">{currentName}</span>
+                  <span className="truncate text-sm font-bold">{currentName}</span>
                   {/* Online is the usual case: said to a screen reader only. */}
                   {state && (
                     <span className={current?.status === 'online' ? 'sr-only' : 'shrink-0 text-[12px] text-muted-foreground'}>{state}</span>
@@ -154,10 +154,10 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-2 w-full rounded-xl py-3 px-4 text-destructive active:bg-secondary/80 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex items-center gap-2 w-full rounded-xl py-3 px-4 text-destructive active:bg-secondary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <LogOut aria-hidden="true" className="h-5 w-5" />
-                <span className="text-[13px] font-medium">{t('layout.logout')}</span>
+                <span className="text-sm font-medium">{t('layout.logout')}</span>
               </button>
             </div>
           </div>

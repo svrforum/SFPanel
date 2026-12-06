@@ -23,7 +23,7 @@ const offScale = {
 // number when a change lowers the count; a change that raises one is writing
 // a new value by hand.
 const ceiling: Record<keyof typeof offScale, number> = {
-  arbitraryTextSize: 1954,
+  arbitraryTextSize: 1944,
   paletteColour: 103,
   hexColour: 88,
   arbitraryRadius: 3,

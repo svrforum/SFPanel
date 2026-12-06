@@ -25,12 +25,25 @@ export function resolveTheme(pref: ThemePref): 'light' | 'dark' {
   return pref === 'system' ? (systemPrefersDark() ? 'dark' : 'light') : pref
 }
 
+// The page's own background in each theme (--background in index.css): the
+// browser's bar above the page is drawn in it, so the two read as one.
+export const THEME_COLOR = { light: '#f2f4f6', dark: '#101014' } as const
+
 function apply(pref: ThemePref) {
   const dark = resolveTheme(pref) === 'dark'
-  document.documentElement.classList.toggle('dark', dark)
-  // Keep the iOS/Android status-bar colour in step with the surface colour.
+  const root = document.documentElement
+  if (root.classList.contains('dark') !== dark) {
+    // Every colour on the page changes at once. Left to their transitions
+    // they each cross the greys between at their own pace and the switch
+    // smears: they are held still while the class changes, the new styles
+    // are computed with them held, and they are let go a frame later.
+    root.classList.add('theme-switching')
+    root.classList.toggle('dark', dark)
+    void getComputedStyle(root).backgroundColor
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
+  }
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', dark ? '#0d1117' : '#3182f6')
+  if (meta) meta.setAttribute('content', dark ? THEME_COLOR.dark : THEME_COLOR.light)
 }
 
 export function setThemePref(pref: ThemePref) {

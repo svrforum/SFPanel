@@ -9,6 +9,7 @@ import { selectedNodeName } from '@/lib/clusterNodes'
 import { bridgeServer, buildBridge, publishBridge } from '@/lib/panelBridge'
 import { carriesNode, CLUSTER_MODE_KEY, LOCAL_ID_KEY } from '@/lib/serverScope'
 import { keepTitlePrefix } from '@/lib/aiSessions'
+import { enterView } from '@/lib/motion'
 import { useTerminalCompact, useTerminalFocus } from '@/lib/terminalLayout'
 import { NODE_CHANGED } from '@/lib/nodeSelection'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -144,6 +145,21 @@ export default function Layout() {
     const main = mainRef.current
     if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true })
   }, [sectionKey])
+
+  // And it opens from its top and rises into place. The view is the
+  // scroller and outlives the page in it, so a section opened from a page
+  // scrolled half-way down began half-way down. Before the paint, so the
+  // page is never drawn once at rest and then again from where it starts.
+  // A first load and a tab inside a section are there at once; so is the
+  // terminal, which draws to the size of a view that must not be moving.
+  const viewRef = useRef<HTMLDivElement>(null)
+  const enteredSection = useRef(sectionKey)
+  useLayoutEffect(() => {
+    if (enteredSection.current === sectionKey) return
+    enteredSection.current = sectionKey
+    if (mainRef.current) mainRef.current.scrollTop = 0
+    if (!isTerminal) enterView(viewRef.current)
+  }, [sectionKey, isTerminal])
 
   useEffect(() => {
     const handler = () => setNodeKey((k) => k + 1)
@@ -306,9 +322,13 @@ export default function Layout() {
             boundary remounts the outlet tree identically, and also clears any
             caught error when the user switches nodes. The boundary itself keeps
             a page crash from blanking the whole shell (sidebar/nav stay up). */}
-        <ErrorBoundary key={nodeKey}>
-          <Outlet context={outletContext} />
-        </ErrorBoundary>
+        {/* The page's own box, which is what moves when a section opens: the
+            line above it stays. The terminal fills the view through it. */}
+        <div ref={viewRef} data-view className={isTerminal ? 'h-full' : undefined}>
+          <ErrorBoundary key={nodeKey}>
+            <Outlet context={outletContext} />
+          </ErrorBoundary>
+        </div>
       </main>
 
       <BottomNav onMorePress={() => openMore()} />

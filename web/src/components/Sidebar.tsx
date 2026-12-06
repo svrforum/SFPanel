@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpCircle, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
@@ -41,7 +41,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
   if (clusterEnabled !== true) {
     // The line is held while the name is on its way, so the menu does not move.
     return (
-      <p title={currentName || undefined} className={cn('h-5 truncate text-[13px] leading-5 font-semibold text-foreground', collapsed ? 'px-2 text-center' : 'px-4')}>
+      <p title={currentName || undefined} className={cn('h-5 truncate text-sm leading-5 font-bold text-foreground', collapsed ? 'px-2 text-center' : 'px-4')}>
         {collapsed ? initials(currentName) : currentName}
       </p>
     )
@@ -66,7 +66,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
           title={collapsed ? currentName : undefined}
           className={cn(
             'w-full rounded-xl text-left transition-colors hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            collapsed ? 'flex items-center justify-center gap-1 px-0 py-2 text-[13px] font-semibold' : 'block bg-secondary/50 px-3 py-2',
+            collapsed ? 'flex items-center justify-center gap-1 px-0 py-2 text-sm font-bold' : 'block bg-muted px-3 py-2',
           )}
         >
           {collapsed ? (
@@ -78,7 +78,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
             <>
               <span className="flex min-w-0 items-center gap-2">
                 <NodeStatusMark status={current?.status ?? ''} />
-                <span className="truncate text-[13px] font-semibold text-foreground">{currentName}</span>
+                <span className="truncate text-sm font-bold text-foreground">{currentName}</span>
                 <ChevronDown aria-hidden="true" className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </span>
               {/* Held while the list is on its way, so the menu does not move. */}
@@ -103,11 +103,40 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
  * server page's link names the server shown (useServerScope's href).
  */
 export default function Sidebar({ collapsed, onToggleCollapsed, version, update, versionTo, onLogout }: SidebarProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { pathname } = useLocation()
   const { clusterEnabled, href } = useServerScope()
   const cluster = clusterEnabled === true
   const owner = navOwner(pathname)
+
+  // One tint behind the open entry, which slides to the next one opened: the
+  // eye follows it from where it was to where it is. Placed from the entry
+  // itself, so a heading or a rule between entries needs no arithmetic, and
+  // again whenever the menu's own size changes (collapsing, a longer list).
+  const nav = useRef<HTMLElement>(null)
+  const pill = useRef<HTMLSpanElement>(null)
+  const openEntry = owner?.entry.to
+  useLayoutEffect(() => {
+    const menu = nav.current
+    const tint = pill.current
+    if (!menu || !tint) return
+    const place = () => {
+      const open = menu.querySelector<HTMLElement>('a[aria-current="page"]')
+      tint.style.opacity = open ? '1' : '0'
+      if (!open) return
+      tint.style.translate = `0 ${open.offsetTop}px`
+      tint.style.height = `${open.offsetHeight}px`
+    }
+    place()
+    // Where it first stands is not a move: it slides from the next one on.
+    const frame = requestAnimationFrame(() => { tint.dataset.ready = '' })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    observer?.observe(menu)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [openEntry, collapsed, cluster, i18n.language])
   const items = navFor(cluster)
   const byGroup = (group: NavEntry['group']) => items.filter((e) => e.group === group)
 
@@ -123,12 +152,15 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
         aria-label={collapsed ? label : undefined}
         title={collapsed ? label : undefined}
         className={cn(
-          'relative flex items-center rounded-xl text-[13px] font-medium transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          collapsed ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-2',
-          active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          // The tint is the pill's, drawn once behind the list. The open entry
+          // is told apart by weight as well as colour: a heavier label and stroke.
+          // 36px a row: a cluster's fifteen entries fit a 768px window with none scrolled out of sight.
+          'relative flex h-9 items-center rounded-xl text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+          active ? 'font-bold text-primary' : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
         )}
       >
-        <item.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+        <item.icon aria-hidden="true" strokeWidth={active ? 2.3 : 2} className="h-[18px] w-[18px] shrink-0" />
         {!collapsed && label}
       </Link>
     )
@@ -141,7 +173,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
 
   return (
     <aside className={cn(
-      'hidden h-full shrink-0 flex-col border-r border-border bg-card transition-[width] duration-300 ease-in-out md:flex',
+      'hidden h-full shrink-0 flex-col bg-card transition-[width] duration-300 ease-standard md:flex',
       collapsed ? 'w-[68px]' : 'w-60',
     )}>
       <div className={cn('flex shrink-0 items-center', collapsed ? 'justify-center px-3 pt-5 pb-3' : 'px-4 pt-4 pb-3')}>
@@ -154,7 +186,17 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
         <ServerHead collapsed={collapsed} />
       </div>
 
-      <nav aria-label={t('layout.mainMenu')} className={cn('min-h-0 flex-1 space-y-0.5 overflow-y-auto no-scrollbar pb-2', collapsed ? 'px-2' : 'px-3')}>
+      <nav ref={nav} aria-label={t('layout.mainMenu')} className={cn('relative min-h-0 flex-1 space-y-0.5 overflow-y-auto no-scrollbar pb-2', collapsed ? 'px-2' : 'px-3')}>
+        {/* The transparent border is the edge forced colours draw, where a tint is not painted. */}
+        <span
+          ref={pill}
+          aria-hidden="true"
+          data-nav-pill
+          className={cn(
+            'pointer-events-none absolute top-0 rounded-xl border border-transparent bg-primary/10 opacity-0 ease-standard data-[ready]:motion-safe:transition-[translate,height,opacity] data-[ready]:motion-safe:duration-[240ms]',
+            collapsed ? 'inset-x-2' : 'inset-x-3',
+          )}
+        />
         {byGroup('server').map(link)}
         {cluster ? (
           collapsed ? (
