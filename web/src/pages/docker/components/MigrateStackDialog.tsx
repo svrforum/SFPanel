@@ -165,7 +165,7 @@ export function MigrateStackDialog({
         if (!running) onOpenChange(o)
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="h-4 w-4" />

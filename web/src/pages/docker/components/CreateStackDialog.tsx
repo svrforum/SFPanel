@@ -110,7 +110,7 @@ export function CreateStackDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] md:w-full sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('docker.compose.createTitle')}</DialogTitle>
           <DialogDescription>{t('docker.stacks.createDescription')}</DialogDescription>

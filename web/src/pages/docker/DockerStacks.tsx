@@ -1205,7 +1205,7 @@ export default function DockerStacks() {
 
       {/* Service logs dialog */}
       <Dialog open={!!logService} onOpenChange={(open) => !open && setLogService(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] md:w-full sm:max-w-3xl h-[90vh] md:h-[80vh]">
+        <DialogContent className="h-[90vh] sm:max-w-3xl md:h-[80vh]">
           <DialogHeader>
             <DialogTitle className="truncate">{logService?.name} — {t('docker.stacks.logs')}</DialogTitle>
           </DialogHeader>
@@ -1215,7 +1215,7 @@ export default function DockerStacks() {
 
       {/* Service shell dialog */}
       <Dialog open={!!inspectService} onOpenChange={(open) => !open && setInspectService(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] md:w-full sm:max-w-4xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
+        <DialogContent className="overflow-x-hidden sm:max-w-4xl sm:max-h-[90vh]">
           <DialogHeader className="min-w-0">
             <DialogTitle className="truncate">{inspectService?.name} — {t('docker.containers.inspect')}</DialogTitle>
           </DialogHeader>
@@ -1224,7 +1224,7 @@ export default function DockerStacks() {
       </Dialog>
 
       <Dialog open={!!shellService} onOpenChange={(open) => !open && setShellService(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] md:w-full sm:max-w-3xl h-[90vh] md:h-[80vh]">
+        <DialogContent className="h-[90vh] sm:max-w-3xl md:h-[80vh]">
           <DialogHeader>
             <DialogTitle className="truncate">{shellService?.name} — {t('docker.containers.shell')}</DialogTitle>
           </DialogHeader>

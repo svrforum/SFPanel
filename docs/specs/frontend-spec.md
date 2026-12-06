@@ -1312,6 +1312,7 @@ interface InstalledApp {
 - **글꼴**: Pretendard Variable을 번들에 넣어 패널이 직접 내준다(`@fontsource-variable/pretendard`의 `dynamic-subset.css`를 `main.tsx`가 가져온다). unicode-range로 나눈 92조각 중 화면의 글자가 쓰는 것만 받으며, 서비스 워커 선캐시에는 넣지 않는다(해시가 붙은 자산이라 HTTP 캐시가 보관). CSP의 `style-src`·`font-src`는 다른 호스트를 허용하지 않는다. `e2e/tests/typeface.spec.ts`가 글꼴과 스타일시트 요청이 패널 밖으로 나가지 않는 것을 확인한다
 - **폰트 크기**: 글자 단계 유틸리티 `text-display`(26px)·`text-title`(22px)·`text-heading`(폰 17px, 768px 이상 16px)·`text-body`(폰 15px, 768px 이상 14px)·`text-caption`(13px)·`text-micro`(12px, 하한). 기존 화면은 아직 12px(보조)·13px(본문)·15px(서브타이틀)·22px(페이지 제목)를 직접 적고 있으며 화면 묶음별로 옮기는 중이다
 - **다이얼로그 패턴**: 확인 다이얼로그는 항상 취소/확인 버튼, 위험 작업은 `variant="destructive"`
+- **폰의 대화상자는 아래 시트**: `ui/dialog.tsx`의 `DialogContent`는 640px 미만에서 화면 아래 가장자리에 붙는 시트다(위 모서리 24px, 아래에서 올라오고 아래로 나간다). 키보드가 올라오면 그 위에 선다 — `bottom-keyboard`·`max-h-sheet`(`index.css`)가 셸이 visual viewport에서 읽어 두는 `--app-h`를 따른다. 바닥 버튼(`DialogFooter`)은 한 줄에 같은 폭·48px이고, 제 몫보다 긴 버튼은 다음 줄로 내려간다. 640px 이상에서는 가운데 창이고, 폭은 화면에서 양쪽 여백을 뺀 것과 화면이 준 `sm:max-w-*` 중 작은 쪽이다 — 화면이 좁은 창용 폭을 따로 적지 않는다. 끌어서 닫기는 없다(닫기 버튼·바깥 누르기·Esc)
 - **(v0.30.0~v0.36.0) 확인/입력 다이얼로그 통일**: 네이티브 `window.confirm`/`window.prompt`는 앱 루트(`App.tsx`)의 `ConfirmProvider`/`PromptProvider` + `useConfirm()`/`usePrompt()` 훅으로 대체. 데이터 손실 가능 작업(디스크 포맷, 파티션/RAID 삭제, 클러스터 disband)은 `TypeToConfirmDialog`로 정확한 이름 입력 게이트.
 - **(v0.33.0) 로딩/에러/빈 상태 3분기**: 목록 페이지는 Skeleton(첫 로드) / 인라인 빨강 에러 + Retry / empty state를 구분.
 - **(v0.35.0) 반응형 테이블**: 넓은 테이블은 `hidden md:*` 데스크톱 테이블 + `md:hidden` 모바일 카드 목록 폴백.

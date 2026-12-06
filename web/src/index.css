@@ -16,6 +16,17 @@
    left them invisible on a tablet, which is wide and has no hover. */
 @custom-variant can-hover (@media (hover: hover));
 
+/* A sheet across the bottom edge of a phone stands on the keyboard when one
+   is up. --app-h is the height of the window the keyboard leaves (Layout
+   keeps it from the visual viewport); where a keyboard shrinks the page
+   itself, the two heights are the same and the sheet is on the edge. */
+@utility bottom-keyboard {
+    bottom: calc(100dvh - var(--app-h, 100dvh));
+}
+@utility max-h-sheet {
+    max-height: calc(var(--app-h, 100dvh) - 1.5rem);
+}
+
 @theme inline {
     --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
     --radius-sm: calc(var(--radius) - 4px);

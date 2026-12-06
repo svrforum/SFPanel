@@ -390,7 +390,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !installing) onClose() }}>
-      <DialogContent className="sm:max-w-2xl rounded-2xl p-0 gap-0" aria-describedby={undefined}>
+      <DialogContent className="gap-0 p-0 max-sm:p-0 max-sm:pb-[env(safe-area-inset-bottom,0px)] sm:max-w-2xl sm:p-0" aria-describedby={undefined}>
         <DialogTitle className="sr-only">{detail?.app.name ?? t('appStore.title')}</DialogTitle>
 
         {loading ? (

@@ -345,7 +345,7 @@ function RerunDialog({ nodes, initial, nodeName, state, busy, onCancel, onRerun 
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onCancel()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('cluster.tasks.run.rerunChosenTitle')}</DialogTitle>
           <DialogDescription>{t('cluster.tasks.run.rerunChosenDescription')}</DialogDescription>

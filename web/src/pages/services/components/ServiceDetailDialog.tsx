@@ -62,7 +62,7 @@ export function ServiceDetailDialog({
 
   return (
     <Dialog open={!!serviceName} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[80vh]">
+      <DialogContent className="sm:max-w-3xl sm:max-h-[80vh]">
         <DialogHeader>
           <DialogTitle>{t('services.logsFor', { name: serviceName })}</DialogTitle>
         </DialogHeader>
