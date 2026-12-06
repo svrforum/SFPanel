@@ -89,16 +89,16 @@ export default function DiskLVM() {
 
       {/* LVM Sub-tabs */}
       <Tabs defaultValue="pv">
-        <TabsList className="bg-secondary/50 rounded-xl p-1">
-          <TabsTrigger value="pv" className="rounded-lg text-[13px]">
+        <TabsList>
+          <TabsTrigger value="pv">
             <HardDrive className="h-3.5 w-3.5 mr-1" />
             {t('disk.lvm.pv.title')} ({pvs.length})
           </TabsTrigger>
-          <TabsTrigger value="vg" className="rounded-lg text-[13px]">
+          <TabsTrigger value="vg">
             <Layers className="h-3.5 w-3.5 mr-1" />
             {t('disk.lvm.vg.title')} ({vgs.length})
           </TabsTrigger>
-          <TabsTrigger value="lv" className="rounded-lg text-[13px]">
+          <TabsTrigger value="lv">
             <Box className="h-3.5 w-3.5 mr-1" />
             {t('disk.lvm.lv.title')} ({lvs.length})
           </TabsTrigger>

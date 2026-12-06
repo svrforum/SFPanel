@@ -981,16 +981,16 @@ export default function DockerStacks() {
 
             {/* Tabs */}
             <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as 'services' | 'editor' | 'logs')}>
-              <TabsList className="bg-secondary/50 rounded-xl p-1">
-                <TabsTrigger value="services" className="rounded-lg text-[13px]">
+              <TabsList>
+                <TabsTrigger value="services">
                   <Play className="h-3.5 w-3.5 mr-1" />
                   {t('docker.stacks.services')}
                 </TabsTrigger>
-                <TabsTrigger value="editor" className="rounded-lg text-[13px]">
+                <TabsTrigger value="editor">
                   <FileCode className="h-3.5 w-3.5 mr-1" />
                   {t('docker.stacks.editor')}
                 </TabsTrigger>
-                <TabsTrigger value="logs" className="rounded-lg text-[13px]">
+                <TabsTrigger value="logs">
                   <ScrollText className="h-3.5 w-3.5 mr-1" />
                   {t('docker.stacks.logs')}
                 </TabsTrigger>

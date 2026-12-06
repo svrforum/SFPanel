@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Outlet, useOutletContext } from 'react-router-dom'
 import { SubNavTabs } from '@/components/SubNavTabs'
+import { PageHeader } from '@/components/PageHeader'
 import { navTabs } from '@/lib/navigation'
 
 /**
@@ -13,7 +14,7 @@ export default function System() {
   const { t } = useTranslation()
   return (
     <div className="space-y-4">
-      <h1 className="text-[22px] font-bold tracking-tight">{t('layout.nav.system')}</h1>
+      <PageHeader title={t('layout.nav.system')} />
       <SubNavTabs items={navTabs('/services')} label={t('layout.nav.system')} />
       <Outlet context={useOutletContext()} />
     </div>

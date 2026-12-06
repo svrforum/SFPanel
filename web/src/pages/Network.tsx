@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Outlet } from 'react-router-dom'
+import { PageHeader } from '@/components/PageHeader'
 import { SubNavTabs } from '@/components/SubNavTabs'
 import { navTabs } from '@/lib/navigation'
 
@@ -8,9 +9,7 @@ export default function Network() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[22px] font-bold tracking-tight">{t('network.title')}</h1>
-      </div>
+      <PageHeader title={t('network.title')} />
 
       <SubNavTabs items={navTabs('/network')} />
 

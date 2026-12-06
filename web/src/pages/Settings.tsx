@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/PageHeader'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabScope, type SettingsTab } from '@/lib/settingsTabs'
@@ -79,10 +80,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-tight">{t('settings.title')}</h1>
-        <p className="text-[13px] text-muted-foreground mt-1">{t('settings.subtitle')}</p>
-      </div>
+      <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
 
       {statusError && (
         <ListLoadState
@@ -95,9 +93,9 @@ export default function Settings() {
 
       <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
         {/* The list scrolls sideways on a phone; the tabs keep their width. */}
-        <TabsList ref={list} className="bg-secondary/50 rounded-xl p-1 h-auto">
+        <TabsList ref={list}>
           {SETTINGS_TABS.map((id) => (
-            <TabsTrigger key={id} value={id} className="shrink-0 rounded-lg text-[13px] px-4 py-2">{t(TAB_LABEL[id])}</TabsTrigger>
+            <TabsTrigger key={id} value={id}>{t(TAB_LABEL[id])}</TabsTrigger>
           ))}
         </TabsList>
 

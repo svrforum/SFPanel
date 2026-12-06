@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/PageHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { formatBytes, downloadBlob } from '@/lib/utils'
@@ -270,11 +271,7 @@ export default function Logs() {
 
   return (
     <div className="space-y-6">
-      {/* Page header */}
-      <div>
-        <h1 className="text-[22px] font-bold tracking-tight">{t('logs.title')}</h1>
-        <p className="text-[13px] text-muted-foreground mt-1">{t('logs.subtitle')}</p>
-      </div>
+      <PageHeader title={t('logs.title')} subtitle={t('logs.subtitle')} />
 
       {/* How it works */}
       <GuideAccordion

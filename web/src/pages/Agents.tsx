@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/PageHeader'
 import { Navigate } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { ListLoadState } from '@/components/ListLoadState'
@@ -57,16 +58,12 @@ function AgentsPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-bold tracking-tight">{t('agents.title')}</h1>
-          <p className="mt-1 break-words text-[13px] text-muted-foreground">{t('agents.subtitle')}</p>
-        </div>
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={refresh}>
+      <PageHeader title={t('agents.title')} subtitle={t('agents.subtitle')}>
+        <Button variant="outline" size="sm" onClick={refresh}>
           <RefreshCw aria-hidden="true" />
           {t('common.refresh')}
         </Button>
-      </header>
+      </PageHeader>
 
       <AgentSettingsCard
         settings={settings.view}

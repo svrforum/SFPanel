@@ -85,8 +85,8 @@ function NotFound() {
   const { t } = useTranslation()
   return (
     <div className="mx-auto max-w-md py-16 text-center space-y-3">
-      <h1 className="text-[22px] font-bold tracking-tight">{t('layout.notFound.title')}</h1>
-      <p className="text-[13px] text-muted-foreground">{t('layout.notFound.body')}</p>
+      <h1 className="text-display font-bold tracking-tight text-balance">{t('layout.notFound.title')}</h1>
+      <p className="text-body text-muted-foreground">{t('layout.notFound.body')}</p>
       <Link
         to="/dashboard"
         className="inline-flex min-h-11 items-center rounded-xl px-4 text-[13px] font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"

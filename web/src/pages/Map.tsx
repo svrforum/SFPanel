@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/PageHeader'
 import { Outlet, useMatch } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { ListLoadState } from '@/components/ListLoadState'
@@ -51,18 +52,14 @@ function Frame({ subtitle, onRefresh, loading, children }: {
   const wide = useMatch('/map/rack') !== null
   return (
     <div className={cn('mx-auto space-y-4', !wide && 'max-w-[1400px]')}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-bold tracking-tight">{t('map.title')}</h1>
-          {subtitle && <p className="mt-1 break-words text-[13px] text-muted-foreground">{subtitle}</p>}
-        </div>
+      <PageHeader title={t('map.title')} subtitle={subtitle}>
         {onRefresh && (
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={onRefresh} disabled={loading}>
+          <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading}>
             <RefreshCw className={cn(loading && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
             {t('common.refresh')}
           </Button>
         )}
-      </header>
+      </PageHeader>
       <SubNavTabs items={navTabs('/map')} label={t('map.title')} />
       {/* A tab is first drawn when the servers answer — a change of state, not a
           navigation — and its code is fetched then. Without a boundary of its own

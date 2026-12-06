@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useId } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpCircle, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
@@ -7,6 +7,7 @@ import Logo, { LogoMark } from '@/components/Logo'
 import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
 import { ServerSwitcher } from '@/components/server/ServerSwitcher'
 import { serverRole } from '@/components/server/serverRole'
+import { useActiveThumb } from '@/hooks/useActiveThumb'
 import { useServerScope } from '@/hooks/useServerScope'
 import { navFor, navOwner, type NavEntry } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
@@ -103,40 +104,16 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
  * server page's link names the server shown (useServerScope's href).
  */
 export default function Sidebar({ collapsed, onToggleCollapsed, version, update, versionTo, onLogout }: SidebarProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { pathname } = useLocation()
   const { clusterEnabled, href } = useServerScope()
   const cluster = clusterEnabled === true
   const owner = navOwner(pathname)
 
   // One tint behind the open entry, which slides to the next one opened: the
-  // eye follows it from where it was to where it is. Placed from the entry
-  // itself, so a heading or a rule between entries needs no arithmetic, and
-  // again whenever the menu's own size changes (collapsing, a longer list).
-  const nav = useRef<HTMLElement>(null)
-  const pill = useRef<HTMLSpanElement>(null)
-  const openEntry = owner?.entry.to
-  useLayoutEffect(() => {
-    const menu = nav.current
-    const tint = pill.current
-    if (!menu || !tint) return
-    const place = () => {
-      const open = menu.querySelector<HTMLElement>('a[aria-current="page"]')
-      tint.style.opacity = open ? '1' : '0'
-      if (!open) return
-      tint.style.translate = `0 ${open.offsetTop}px`
-      tint.style.height = `${open.offsetHeight}px`
-    }
-    place()
-    // Where it first stands is not a move: it slides from the next one on.
-    const frame = requestAnimationFrame(() => { tint.dataset.ready = '' })
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
-    observer?.observe(menu)
-    return () => {
-      cancelAnimationFrame(frame)
-      observer?.disconnect()
-    }
-  }, [openEntry, collapsed, cluster, i18n.language])
+  // eye follows it from where it was to where it is. Its width is the
+  // stylesheet's (the menu's own is in motion while it collapses).
+  const { list: nav, thumb: pill } = useActiveThumb<HTMLElement>('a[aria-current="page"]', 'y')
   const items = navFor(cluster)
   const byGroup = (group: NavEntry['group']) => items.filter((e) => e.group === group)
 

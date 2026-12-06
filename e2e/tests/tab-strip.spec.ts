@@ -1,0 +1,102 @@
+import { test, expect, type Locator, type Page } from '@playwright/test'
+
+// Every row of tabs is one strip with one raised thumb behind the open tab,
+// whether its tabs are addresses (Docker's) or a state of the page
+// (Settings'). The thumb is placed from the open tab's own box, so it has to
+// follow a tab the page did not render again for, and a strip wrapped onto
+// two rows. Mocked API, standalone node.
+
+async function mock(page: Page) {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('token', 'fixture-token')
+    localStorage.setItem('sfpanel_language', 'en')
+  })
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    let data: unknown = {}
+    if (path.endsWith('/auth/setup-status')) data = { setup_required: false }
+    else if (path.endsWith('/cluster/status')) data = { enabled: false }
+    else if (path.endsWith('/alerts/history')) data = { items: [], total: 0 }
+    else if (path.endsWith('/alerts/channels') || path.endsWith('/alerts/rules')) data = []
+    else if (path.endsWith('/audit/logs')) data = { logs: [], total: 0 }
+    else if (path.endsWith('/appstore/categories') || path.endsWith('/appstore/apps')) data = []
+    else if (/\/docker\/(compose|containers|images|volumes|networks)$/.test(path)) data = []
+    await route.fulfill({ json: { success: true, data } })
+  })
+}
+
+const box = (target: Locator) => target.evaluate(el => {
+  const r = el.getBoundingClientRect()
+  return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
+})
+// The thumb comes to rest on the open tab: polled, since it slides there.
+const thumbIsOn = async (thumb: Locator, open: Locator) => {
+  await expect.poll(async () => box(thumb)).toEqual(await box(open))
+  await expect(thumb).toHaveCSS('opacity', '1')
+}
+
+test.describe('on a desk', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
+
+  test('tabs that are addresses: the thumb is the open tab\'s box and goes with it', async ({ page }) => {
+    await mock(page)
+    await page.goto('/docker/containers')
+    const strip = page.getByRole('navigation', { name: 'Docker' })
+    const thumb = strip.locator('[data-tab-thumb]')
+    const open = strip.locator('a[aria-current="page"]')
+    await expect(open).toHaveText('Containers')
+    await expect(thumb).toHaveCount(1)
+    await thumbIsOn(thumb, open)
+    // The tab draws no fill of its own: the thumb under it is the fill.
+    expect(await open.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+
+    await strip.getByRole('link', { name: 'Networks' }).click()
+    await expect(open).toHaveText('Networks')
+    await thumbIsOn(thumb, open)
+    // The strip is as wide as its tabs, not the page: it ends at its last tab.
+    const [stripBox, lastBox] = [await box(strip), await box(strip.getByRole('link').last())]
+    expect(stripBox.x + stripBox.width).toBe(lastBox.x + lastBox.width + 4)
+  })
+
+  test('tabs that are a state of the page: the thumb follows the tab the library opened', async ({ page }) => {
+    await mock(page)
+    await page.goto('/settings')
+    const list = page.getByRole('tablist')
+    const thumb = list.locator('[data-tab-thumb]')
+    const open = list.locator('[role="tab"][data-state="active"]')
+    await expect(open).toHaveText('Account')
+    await thumbIsOn(thumb, open)
+
+    await list.getByRole('tab', { name: 'Language & Theme' }).click()
+    await expect(open).toHaveText('Language & Theme')
+    await thumbIsOn(thumb, open)
+    expect(await open.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+  })
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('Docker\'s six tabs are a grid of two rows, and the thumb reaches the second', async ({ page }) => {
+    await mock(page)
+    await page.goto('/docker/containers')
+    const strip = page.getByRole('navigation', { name: 'Docker' })
+    const tabs = strip.getByRole('link')
+    await expect(tabs).toHaveCount(6)
+    const rows = await tabs.evaluateAll(els => [...new Set(els.map(el => Math.round(el.getBoundingClientRect().y)))])
+    expect(rows).toHaveLength(2)
+    // Every tab is in sight, none scrolled past the strip's edge.
+    expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+
+    const thumb = strip.locator('[data-tab-thumb]')
+    const open = strip.locator('a[aria-current="page"]')
+    await thumbIsOn(thumb, open)
+    const first = await box(open)
+    await tabs.last().click()
+    await expect(open).toHaveText(await tabs.last().innerText())
+    await thumbIsOn(thumb, open)
+    expect((await box(open)).y).toBeGreaterThan(first.y)
+    // A tab is 40px under the finger.
+    expect((await box(open)).height).toBe(40)
+  })
+})

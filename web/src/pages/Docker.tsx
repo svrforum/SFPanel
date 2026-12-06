@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useOutletContext } from 'react-router-dom'
+import { Outlet, useOutletContext } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DockerPrune from '@/components/docker/DockerPrune'
 import { OutputDialog, useSSEOutput } from '@/components/OutputDialog'
+import { PageHeader } from '@/components/PageHeader'
+import { SubNavTabs } from '@/components/SubNavTabs'
 import { DockerStatusCard } from '@/pages/packages/components/DockerStatusCard'
-import { useServerScope } from '@/hooks/useServerScope'
 import { api } from '@/lib/api'
 import { navTabs } from '@/lib/navigation'
 import type { DockerStatus } from '@/types/api'
@@ -27,13 +28,12 @@ import type { DockerStatus } from '@/types/api'
 export default function Docker() {
   const { t } = useTranslation()
   const [pruneOpen, setPruneOpen] = useState(false)
-  const { href } = useServerScope()
   const output = useSSEOutput()
   const [docker, setDocker] = useState<DockerStatus | null>(null)
   const [reads, setReads] = useState(0)
   // The tabs, whose open one takes the focus when the output dialog closes
   // over a card that went with the install (and its button with it).
-  const tabs = useRef<HTMLElement>(null)
+  const tabs = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let current = true
@@ -49,17 +49,17 @@ export default function Docker() {
 
   return (
     <div className="space-y-4 docker-workspace">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[22px] font-bold tracking-tight">{t('docker.title')}</h1>
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setPruneOpen(true)}>
+      <PageHeader title={t('docker.title')}>
+        <Button variant="outline" size="sm" onClick={() => setPruneOpen(true)}>
           <Trash2 />
           {t('docker.improvements.globalPrune')}
         </Button>
-      </div>
+      </PageHeader>
 
-      <nav ref={tabs} aria-label={t('docker.title')} className="grid grid-cols-3 gap-1 rounded-xl bg-secondary/30 p-1 sm:flex sm:flex-wrap">
-        {navTabs('/docker').map(({ to, icon: Icon, label }) => <NavLink key={to} to={href(to)} className={({ isActive }) => `flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm ${isActive ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'}`}><Icon className="h-4 w-4 shrink-0" />{t(label)}</NavLink>)}
-      </nav>
+      {/* Six tabs: a phone shows them as a grid, three to a row, so none is scrolled out of sight. */}
+      <div ref={tabs}>
+        <SubNavTabs items={navTabs('/docker')} label={t('docker.title')} className="grid w-full grid-cols-3 sm:flex sm:w-fit" />
+      </div>
 
       {docker?.installed === false && <DockerStatusCard output={output} onStatus={onStatus} />}
 

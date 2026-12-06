@@ -3,6 +3,8 @@ import { type VariantProps } from "class-variance-authority"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+import { useActiveThumb } from "@/hooks/useActiveThumb"
+import { tabItem, tabThumb } from "./tab-strip"
 import { tabsListVariants } from "./tabs-variants"
 
 function Tabs({
@@ -29,11 +31,22 @@ function Tabs({
 function TabsList({
   className,
   variant = "default",
+  ref,
+  children,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
+  // One thumb behind the open tab, which slides to the next one opened. The
+  // open tab is the library's to say, so it is read from the list itself.
+  const { list: listRef, thumb } = useActiveThumb<HTMLDivElement>('[data-state="active"]')
+  const setList = (node: HTMLDivElement | null) => {
+    listRef.current = node
+    if (typeof ref === "function") ref(node)
+    else if (ref) ref.current = node
+  }
   return (
     <TabsPrimitive.List
+      ref={setList}
       data-slot="tabs-list"
       data-variant={variant}
       // max-w-full + overflow-x-auto so a tab list with many tabs scrolls
@@ -41,7 +54,10 @@ function TabsList({
       // (e.g. Settings' 6 tabs on mobile). Harmless when the tabs fit.
       className={cn(tabsListVariants({ variant }), "max-w-full overflow-x-auto no-scrollbar", className)}
       {...props}
-    />
+    >
+      {variant === "default" && <span ref={thumb} aria-hidden="true" data-tab-thumb className={tabThumb} />}
+      {children}
+    </TabsPrimitive.List>
   )
 }
 
@@ -53,10 +69,10 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "focus-visible:border-ring focus-visible:ring-ring focus-visible:outline-ring text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-visible:ring-2 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
-        "data-[state=active]:bg-card dark:data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 data-[state=active]:text-foreground",
-        "after:bg-foreground after:absolute after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
+        tabItem,
+        "relative flex-1 data-[state=active]:text-foreground disabled:pointer-events-none disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // The line variant has no strip and no thumb: a rule under the open tab.
+        "group-data-[variant=line]/tabs-list:rounded-none after:bg-foreground after:absolute after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-0 group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:right-0 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
         className
       )}
       {...props}

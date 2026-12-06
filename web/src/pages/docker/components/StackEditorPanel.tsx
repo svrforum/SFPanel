@@ -7,6 +7,9 @@ import { isRiskyRefusal, riskLines } from '@/lib/composeRisk'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ConfirmDialog'
 import ComposeEditor from '@/components/compose/ComposeEditor'
+import { tabItem, tabItemOpen, tabStrip, tabThumb } from '@/components/ui/tab-strip'
+import { useActiveThumb } from '@/hooks/useActiveThumb'
+import { cn } from '@/lib/utils'
 
 /**
  * Compose/.env editor tab panel for a stack. The buffers (yaml/env) and the
@@ -47,6 +50,8 @@ export function StackEditorPanel({
 }) {
   const { t } = useTranslation()
   const confirm = useConfirm()
+  // The compose file and .env, as the strip every row of tabs shares.
+  const { list: strip, thumb } = useActiveThumb<HTMLDivElement>('[aria-pressed="true"]')
   const [saving, setSaving] = useState(false)
   const [envSaving, setEnvSaving] = useState(false)
   const [validating, setValidating] = useState(false)
@@ -132,26 +137,13 @@ export function StackEditorPanel({
   return (
     <div className="space-y-3">
       {/* Compose / Env sub-tabs */}
-      <div className="flex items-center gap-1 bg-secondary/40 rounded-xl p-1 w-fit overflow-x-auto">
-        <button
-          type="button"
-          aria-pressed={tab === 'compose'}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-            tab === 'compose' ? 'bg-card text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground'
-          }`}
-          onClick={() => onTabChange('compose')}
-        >
+      <div ref={strip} className={cn(tabStrip, 'w-fit max-w-full overflow-x-auto no-scrollbar')}>
+        <span ref={thumb} aria-hidden="true" data-tab-thumb className={tabThumb} />
+        <button type="button" aria-pressed={tab === 'compose'} className={cn(tabItem, tab === 'compose' && tabItemOpen)} onClick={() => onTabChange('compose')}>
           <FileCode className="h-3.5 w-3.5" />
           {composeFileName}
         </button>
-        <button
-          type="button"
-          aria-pressed={tab === 'env'}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-            tab === 'env' ? 'bg-card text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground'
-          }`}
-          onClick={() => onTabChange('env')}
-        >
+        <button type="button" aria-pressed={tab === 'env'} className={cn(tabItem, tab === 'env' && tabItemOpen)} onClick={() => onTabChange('env')}>
           <FileText className="h-3.5 w-3.5" />
           .env
         </button>

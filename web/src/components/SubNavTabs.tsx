@@ -1,9 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, matchPath, useLocation } from 'react-router-dom'
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { tabItem, tabItemOpen, tabStrip, tabThumb } from '@/components/ui/tab-strip'
+import { useActiveThumb } from '@/hooks/useActiveThumb'
 import { useServerScope } from '@/hooks/useServerScope'
+import { cn } from '@/lib/utils'
 
 export interface SubNavItem {
   to: string
@@ -14,33 +17,32 @@ export interface SubNavItem {
   fold?: 'setup'
 }
 
-const tabClass = (active: boolean) =>
-  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition duration-200 whitespace-nowrap shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-    active
-      ? 'bg-card card-shadow text-foreground'
-      : 'text-muted-foreground hover:text-foreground'
-  }`
+const tabClass = (active: boolean) => cn(tabItem, active && tabItemOpen)
 
 /**
- * Pill-style sub-navigation tab strip shared by the section shells
- * (Network, Firewall, …). `children` renders after the tabs, for shells
- * that append trailing actions to the strip. With a `label` the strip is a
- * navigation landmark of that name. A tab whose address begins another
+ * The tab strip of a section whose tabs are addresses (Docker, Network,
+ * Firewall, …): the strip every row of tabs shares (ui/tab-strip), with one
+ * thumb that slides behind the open tab. It is as wide as its tabs and
+ * scrolls sideways when a phone is narrower; `className` lays it out
+ * otherwise (Docker's is a grid on a phone, so all six are in sight).
+ * `children` renders after the tabs, for shells that append trailing
+ * actions to the strip. With a `label` the strip is a navigation landmark
+ * of that name. A tab whose address begins another
  * tab's (the map's /map, before /map/rack) is lit at its own address only.
  * Items with a `fold` are pages used rarely enough to sit behind one menu
  * button; while one of them is open the button names it and is lit.
  */
-export function SubNavTabs({ items, label, children }: { items: SubNavItem[]; label?: string; children?: ReactNode }) {
+export function SubNavTabs({ items, label, className, children }: { items: SubNavItem[]; label?: string; className?: string; children?: ReactNode }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { href } = useServerScope()
-  const row = useRef<HTMLDivElement>(null)
+  const { list: row, thumb } = useActiveThumb<HTMLDivElement>('[aria-current="page"]')
 
   // The strip hides its scrollbar, so a tab opened from a link or a bookmark
   // could sit cut off past the edge on a phone. Same as the cluster tabs.
   useEffect(() => {
     row.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [pathname])
+  }, [pathname, row])
 
   const end = (to: string) => items.some((other) => other.to.startsWith(to + '/'))
   const folded = items.filter((item) => item.fold === 'setup')
@@ -49,7 +51,8 @@ export function SubNavTabs({ items, label, children }: { items: SubNavItem[]; la
 
   const Row = label ? 'nav' : 'div'
   return (
-    <Row ref={row} aria-label={label} className="flex items-center gap-1 bg-secondary/70 rounded-xl p-1 overflow-x-auto no-scrollbar">
+    <Row ref={row} aria-label={label} className={cn(tabStrip, 'w-fit max-w-full overflow-x-auto no-scrollbar', className)}>
+      <span ref={thumb} aria-hidden="true" data-tab-thumb className={tabThumb} />
       {items.map(({ to, icon: Icon, label: key, fold }) => {
         if (fold === 'setup') {
           if (to !== folded[0].to) return null

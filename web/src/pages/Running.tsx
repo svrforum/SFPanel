@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/PageHeader'
 import { Link, Navigate } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import ResourceStatus from '@/components/ResourceStatus'
@@ -142,22 +143,21 @@ function BoardHeader({ board, title, subtitle, onRefresh, view, onView }: {
 }) {
   const { t } = useTranslation()
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-[22px] font-bold tracking-tight">{title}</h1>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+    <PageHeader
+      title={title}
+      subtitle={(
+        <div className="flex flex-wrap items-center gap-x-2">
           <p className="break-words">{subtitle}</p>
           <ResourceStatus resource={board.header} />
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <ViewSwitch view={view} onView={onView} />
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={onRefresh} disabled={board.header.loading}>
-          <RefreshCw className={cn(board.header.loading && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
-          {t('running.refresh')}
-        </Button>
-      </div>
-    </header>
+      )}
+    >
+      <ViewSwitch view={view} onView={onView} />
+      <Button variant="outline" size="sm" onClick={onRefresh} disabled={board.header.loading}>
+        <RefreshCw className={cn(board.header.loading && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
+        {t('running.refresh')}
+      </Button>
+    </PageHeader>
   )
 }
 
@@ -181,7 +181,7 @@ function ClusterRunning() {
   if (state.phase === 'standalone') {
     return (
       <Frame>
-        <h1 className="text-[22px] font-bold tracking-tight">{t('running.title')}</h1>
+        <PageHeader title={t('running.title')} />
         <div className="rounded-2xl bg-card p-4 text-[13px] card-shadow">
           <p>{t('running.notCluster.body')}</p>
           <Link to="/running" className="mt-1 inline-flex min-h-11 items-center font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -194,7 +194,7 @@ function ClusterRunning() {
   if (state.phase !== 'ready') {
     return (
       <Frame>
-        <h1 className="text-[22px] font-bold tracking-tight">{t('running.title')}</h1>
+        <PageHeader title={t('running.title')} />
         <ListLoadState loading={state.phase === 'loading'} error={state.phase === 'error' ? state.error : null} errorTitle={t('running.overviewError')} onRetry={refresh} skeletonCount={3} />
       </Frame>
     )
