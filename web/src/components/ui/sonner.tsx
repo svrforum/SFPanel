@@ -31,6 +31,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      // Low and in the middle, on every width: what was just done is said
+      // where the eye already is, not in a corner of a wide screen.
+      position="bottom-center"
       // Clear the mobile BottomNav (h-14 = 56px) + the iOS home-indicator so
       // success/error toasts don't land on top of the nav bar.
       mobileOffset={{ bottom: "calc(56px + env(safe-area-inset-bottom, 0px) + 12px)" }}
@@ -43,10 +46,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          // A dark slip on a light screen and a light one on a dark screen: a
+          // card-coloured toast was one more white box among the cards.
+          "--normal-bg": "var(--toast)",
+          "--normal-text": "var(--toast-foreground)",
+          "--normal-border": "transparent",
+          "--border-radius": "1rem",
         } as React.CSSProperties
       }
       {...props}

@@ -1157,7 +1157,7 @@ export function TerminalSession({
           data-history-latest
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => latestRef.current()}
-          className="absolute bottom-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-foreground shadow-md focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute bottom-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowDown className="h-5 w-5" aria-hidden="true" />
         </button>

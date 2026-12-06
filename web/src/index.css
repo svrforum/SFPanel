@@ -25,6 +25,23 @@
     --radius-2xl: calc(var(--radius) + 8px);
     --radius-3xl: calc(var(--radius) + 12px);
     --radius-4xl: calc(var(--radius) + 16px);
+    /* The type scale. A phone reads at 15px and a desk at 14px: the two
+       sizes below follow the screen, the rest are the same on both. */
+    --text-display: 1.625rem;
+    --text-display--line-height: 2.1875rem;
+    --text-title: 1.375rem;
+    --text-title--line-height: 1.9375rem;
+    --text-heading: var(--fs-heading);
+    --text-heading--line-height: var(--lh-heading);
+    --text-body: var(--fs-body);
+    --text-body--line-height: var(--lh-body);
+    --text-caption: 0.8125rem;
+    --text-caption--line-height: 1.21875rem;
+    --text-micro: 0.75rem;
+    --text-micro--line-height: 1.125rem;
+    /* One curve for what moves, and one shadow for what floats. */
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --shadow-float: var(--float-shadow);
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --color-card: var(--card);
@@ -54,6 +71,8 @@
     --color-warning-foreground: var(--warning-foreground);
     --text-color-success: var(--success-text);
     --text-color-warning: var(--warning-text);
+    --color-toast: var(--toast);
+    --color-toast-foreground: var(--toast-foreground);
     --color-console: var(--console);
     --color-console-foreground: var(--console-foreground);
     --color-console-muted: var(--console-muted);
@@ -74,7 +93,14 @@
 
 :root {
     --radius: 0.75rem;
-    --background: #f7f8fa;
+    --fs-body: 0.9375rem;
+    --lh-body: 1.40625rem;
+    --fs-heading: 1.0625rem;
+    --lh-heading: 1.59375rem;
+    /* The page is a grey that a white card stands on without a shadow or
+       a border. Text colours are a step darker than they were on the
+       lighter page: a tinted pill on this grey read 4.37:1. */
+    --background: #f2f4f6;
     --foreground: #191f28;
     --card: #ffffff;
     --card-foreground: #191f28;
@@ -96,18 +122,25 @@
     --console-border: #c4c8da;
     --popover: #ffffff;
     --popover-foreground: #191f28;
-    --primary: #0a61de;
+    --primary: #0a5dd6;
     --primary-foreground: #ffffff;
-    --secondary: #f2f4f6;
+    /* The neutral fills are a tint, not a grey of their own: the same
+       token is seen on a white card and on the grey page, and an opaque
+       #f2f4f6 was the page's own colour. */
+    --secondary: rgba(0, 27, 55, 0.1);
     --secondary-foreground: #333d4b;
-    --muted: #f2f4f6;
-    --muted-foreground: #5f6976;
-    --accent: #f2f4f6;
+    --muted: rgba(2, 32, 71, 0.05);
+    --muted-foreground: #56606d;
+    --accent: rgba(2, 32, 71, 0.05);
     --accent-foreground: #333d4b;
-    --destructive: #cc1020;
+    --destructive: #c20d1c;
     --border: #e5e8eb;
-    --input: #e5e8eb;
-    --ring: #0a61de;
+    /* A field's edge is what says it is a field: 3:1 on the card and on the page. */
+    --input: #808a96;
+    --ring: #0a5dd6;
+    --toast: #333d4b;
+    --toast-foreground: #ffffff;
+    --float-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
     --chart-1: #3182f6;
     --chart-2: #00c471;
     --chart-3: #f59e0b;
@@ -123,43 +156,48 @@
        own 10% tint (index.css @theme maps text-success / text-warning to them). */
     --success-text: #007745;
     --warning-text: #925e06;
-    --info: #0a61de;
+    --info: #0a5dd6;
     --info-foreground: #ffffff;
     --terminal: #191f28;
     --terminal-foreground: #e6edf3;
     --sidebar: #ffffff;
     --sidebar-foreground: #333d4b;
-    --sidebar-primary: #0a61de;
+    --sidebar-primary: #0a5dd6;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f2f4f8;
+    --sidebar-accent: rgba(2, 32, 71, 0.05);
     --sidebar-accent-foreground: #191f28;
     --sidebar-border: #f2f4f6;
-    --sidebar-ring: #0a61de;
+    --sidebar-ring: #0a5dd6;
 }
 
 .dark {
-    --background: #0d1117;
-    --foreground: #e6edf3;
-    --card: #161b22;
-    --card-foreground: #e6edf3;
+    /* The same greys as the light theme, turned over: a card is a step
+       lighter than the page, and what floats a step lighter again. */
+    --background: #101014;
+    --foreground: #ececf0;
+    --card: #1c1c22;
+    --card-foreground: #ececf0;
     --console: #1a1b26;
     --console-foreground: #c0caf5;
     --console-muted: #8b96c4;
     --console-border: #292e42;
-    --popover: #161b22;
-    --popover-foreground: #e6edf3;
+    --popover: #24242b;
+    --popover-foreground: #ececf0;
     --primary: #4c9aff;
-    --primary-foreground: #0d1117;
-    --secondary: #21262d;
-    --secondary-foreground: #e6edf3;
-    --muted: #21262d;
-    --muted-foreground: #8b949e;
-    --accent: #21262d;
-    --accent-foreground: #e6edf3;
+    --primary-foreground: #0b1220;
+    --secondary: rgba(217, 217, 255, 0.11);
+    --secondary-foreground: #e4e4e9;
+    --muted: rgba(217, 217, 255, 0.07);
+    --muted-foreground: #9c9ca6;
+    --accent: rgba(217, 217, 255, 0.07);
+    --accent-foreground: #e4e4e9;
     --destructive: #f85149;
-    --border: #30363d;
-    --input: #30363d;
+    --border: #2c2c35;
+    --input: #6e6e7a;
     --ring: #4c9aff;
+    --toast: #ececf0;
+    --toast-foreground: #191f28;
+    --float-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 16px 40px rgba(0, 0, 0, 0.55);
     --chart-1: #4c9aff;
     --chart-2: #3fb950;
     --chart-3: #d29922;
@@ -172,16 +210,16 @@
     --success-text: #3fb950;
     --warning-text: #d29922;
     --info: #4c9aff;
-    --info-foreground: #0d1117;
+    --info-foreground: #0b1220;
     --terminal: #0d1117;
     --terminal-foreground: #e6edf3;
-    --sidebar: #0d1117;
-    --sidebar-foreground: #e6edf3;
+    --sidebar: #16161b;
+    --sidebar-foreground: #ececf0;
     --sidebar-primary: #4c9aff;
-    --sidebar-primary-foreground: #0d1117;
-    --sidebar-accent: #161b22;
-    --sidebar-accent-foreground: #e6edf3;
-    --sidebar-border: #21262d;
+    --sidebar-primary-foreground: #0b1220;
+    --sidebar-accent: rgba(217, 217, 255, 0.07);
+    --sidebar-accent-foreground: #ececf0;
+    --sidebar-border: #24242b;
     --sidebar-ring: #4c9aff;
 }
 
@@ -216,15 +254,48 @@
     }
 }
 
+@media (min-width: 48rem) {
+    :root {
+        --fs-body: 0.875rem;
+        --lh-body: 1.3125rem;
+        --fs-heading: 1rem;
+        --lh-heading: 1.5rem;
+    }
+}
+
+@keyframes skeleton-flow {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
+}
+
 @layer utilities {
+    /* A card on the page has no shadow: the page is darker than the card,
+       and that is the edge. The class stays where it is written until
+       each screen moves to the Card component. */
     .card-shadow {
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+        box-shadow: none;
     }
     .card-shadow-hover {
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
     }
     .card-shadow-lg {
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    /* A loading placeholder: a band of light crosses it, where it blinked
+       as a whole. It holds still under reduced motion. */
+    .skeleton-flow {
+        background-image: linear-gradient(90deg, transparent 25%, color-mix(in srgb, var(--foreground) 7%, transparent) 50%, transparent 75%);
+        background-size: 200% 100%;
+        animation: skeleton-flow 1.4s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .skeleton-flow {
+            animation: none;
+        }
     }
     .pb-safe {
         padding-bottom: env(safe-area-inset-bottom, 0px);

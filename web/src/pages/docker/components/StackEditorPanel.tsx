@@ -137,7 +137,7 @@ export function StackEditorPanel({
           type="button"
           aria-pressed={tab === 'compose'}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-            tab === 'compose' ? 'bg-background text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground'
+            tab === 'compose' ? 'bg-card text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground'
           }`}
           onClick={() => onTabChange('compose')}
         >
@@ -148,7 +148,7 @@ export function StackEditorPanel({
           type="button"
           aria-pressed={tab === 'env'}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-            tab === 'env' ? 'bg-background text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground'
+            tab === 'env' ? 'bg-card text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground'
           }`}
           onClick={() => onTabChange('env')}
         >

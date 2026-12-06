@@ -408,7 +408,7 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
               }}
               className={cn(
                 'min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors disabled:opacity-50',
-                doc.view === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                doc.view === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {v === 'form' ? t('cluster.tasks.editor.viewForm') : t('cluster.tasks.editor.viewYaml')}

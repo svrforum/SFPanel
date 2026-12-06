@@ -1297,12 +1297,15 @@ interface InstalledApp {
 ## 디자인 패턴 요약
 
 - **코드 분할**: 모든 페이지는 `React.lazy()` + `<Suspense>`로 동적 임포트. `PageLoader` 컴포넌트가 로딩 폴백.
-- **카드 스타일**: `bg-card rounded-2xl p-5/p-6 card-shadow` (shadcn/ui Card 미사용, 직접 Tailwind 클래스)
+- **면**: 회색 바탕(`--background` `#f2f4f6`) 위에 흰 카드(`--card`)를 놓고, 카드에는 테두리도 그림자도 없다 — 바탕과 카드의 밝기 차이가 경계다. 그림자(`shadow-float`)는 떠 있는 것(대화상자·메뉴·팝오버)에만 쓴다. 중립 채움(`--secondary`·`--muted`·`--accent`)은 불투명한 회색이 아니라 투명도 색이어서 흰 카드 위와 회색 바탕 위에서 모두 보인다(다른 내용 위에 겹치는 요소에는 쓰지 않는다)
+- **카드 스타일**: `bg-card rounded-2xl p-5/p-6 card-shadow` (대부분 직접 Tailwind 클래스). `card-shadow`는 더 이상 그림자를 그리지 않으며, 화면을 `Card` 컴포넌트로 옮길 때까지 클래스 이름만 남아 있다
+- **버튼**: `buttonVariants` — 채움(`default`)·옅은 채움(`weak`)·중립 채움(`secondary`, `outline`도 같은 모양)·글자만(`ghost`). 누르는 동안 0.96으로 줄어든다(동작 줄이기 설정에서는 줄지 않음). 전환은 바뀌는 속성만 지정한다
+- **토큰 밖 값 검사**: `web/src/designTokens.test.ts`가 임의 글자 크기(`text-[13px]`)·팔레트 색(`bg-red-500`)·hex·임의 모서리의 개수를 세어, 지금보다 늘면 실패한다. `transition-all`은 0이어야 한다
 - **배지 스타일**: 인라인 `span` + `px-2 py-0.5 rounded-full text-[11px] font-medium` + 상태별 색상
-- **색상 체계**: Primary blue(`#3182f6`), Green(`#00c471`), Red(`#f04452`), Yellow(`#f59e0b`), Purple(`#8b5cf6`) — 라이트 기준 브랜드 값이며, **(v0.53.0)** 실제 렌더는 시맨틱 토큰 경유(하드코딩 hex를 토큰으로 정리, `.dark` 팔레트 활성화)
+- **색상 체계**: 글자·채움에 쓰는 주색은 `--primary`(`#0a5dd6`, 흰 글자와 회색 바탕 위 옅은 채움에서 모두 4.5:1 이상), 그래프·아이콘의 파랑은 `#3182f6`. Green(`#00c471`), Red(`#f04452`), Yellow(`#f59e0b`), Purple(`#8b5cf6`) — 라이트 기준 브랜드 값이며, **(v0.53.0)** 실제 렌더는 시맨틱 토큰 경유(하드코딩 hex를 토큰으로 정리, `.dark` 팔레트 활성화)
 - **(v0.53.0) 다크모드**: `lib/theme.ts`가 `<html>`의 `.dark` 클래스를 단독 소유 — light/dark/system 선호(localStorage `sfpanel-theme`) + OS 변경 라이브 추종 + `index.html` pre-paint 인라인 스크립트
 - **(v0.53.0) 키보드 접근성**: 전 인터랙티브 표면 focus-visible 링, 아이콘 전용 컨트롤 aria-label(기존 i18n 키 재사용), 클릭 전용 행/셀 keyboard-operable(role/tabIndex/Enter·Space), hover-전용 행 액션은 포커스 시에도 표시
-- **폰트 크기**: 11px(보조), 13px(본문), 15px(서브타이틀), 22px(페이지 제목)
+- **폰트 크기**: 글자 단계 유틸리티 `text-display`(26px)·`text-title`(22px)·`text-heading`(폰 17px, 768px 이상 16px)·`text-body`(폰 15px, 768px 이상 14px)·`text-caption`(13px)·`text-micro`(12px, 하한). 기존 화면은 아직 12px(보조)·13px(본문)·15px(서브타이틀)·22px(페이지 제목)를 직접 적고 있으며 화면 묶음별로 옮기는 중이다
 - **다이얼로그 패턴**: 확인 다이얼로그는 항상 취소/확인 버튼, 위험 작업은 `variant="destructive"`
 - **(v0.30.0~v0.36.0) 확인/입력 다이얼로그 통일**: 네이티브 `window.confirm`/`window.prompt`는 앱 루트(`App.tsx`)의 `ConfirmProvider`/`PromptProvider` + `useConfirm()`/`usePrompt()` 훅으로 대체. 데이터 손실 가능 작업(디스크 포맷, 파티션/RAID 삭제, 클러스터 disband)은 `TypeToConfirmDialog`로 정확한 이름 입력 게이트.
 - **(v0.33.0) 로딩/에러/빈 상태 3분기**: 목록 페이지는 Skeleton(첫 로드) / 인라인 빨강 에러 + Retry / empty state를 구분.

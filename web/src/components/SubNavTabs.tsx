@@ -49,7 +49,7 @@ export function SubNavTabs({ items, label, children }: { items: SubNavItem[]; la
 
   const Row = label ? 'nav' : 'div'
   return (
-    <Row ref={row} aria-label={label} className="flex items-center gap-1 bg-secondary/30 rounded-xl p-1 overflow-x-auto no-scrollbar">
+    <Row ref={row} aria-label={label} className="flex items-center gap-1 bg-secondary/70 rounded-xl p-1 overflow-x-auto no-scrollbar">
       {items.map(({ to, icon: Icon, label: key, fold }) => {
         if (fold === 'setup') {
           if (to !== folded[0].to) return null

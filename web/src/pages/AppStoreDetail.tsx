@@ -577,7 +577,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                   <button
                     className={`flex-1 py-1.5 text-[12px] font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                       installMode === 'simple'
-                        ? 'bg-background text-foreground shadow-sm'
+                        ? 'bg-card text-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                     aria-pressed={installMode === 'simple'}
@@ -588,7 +588,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                   <button
                     className={`flex-1 py-1.5 text-[12px] font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                       installMode === 'advanced'
-                        ? 'bg-background text-foreground shadow-sm'
+                        ? 'bg-card text-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                     aria-pressed={installMode === 'advanced'}
@@ -610,7 +610,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                         {envDef.type === 'select' && envDef.options ? (
                           <select
                             id={`app-env-${envDef.key}`}
-                            className="w-full h-9 rounded-xl bg-background border border-border text-base md:text-[13px] px-3"
+                            className="w-full h-9 rounded-xl bg-card border border-border text-base md:text-[13px] px-3"
                             value={envValues[envDef.key] || ''}
                             onChange={(e) =>
                               setEnvValues((prev) => ({ ...prev, [envDef.key]: e.target.value }))
@@ -630,7 +630,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                 // A secret for the app being installed, never the
                                 // panel's own login: keep the browser from filling it.
                                 autoComplete="new-password"
-                                className="h-9 rounded-xl bg-background border-border text-base md:text-[13px] pr-9"
+                                className="h-9 rounded-xl bg-card border-border text-base md:text-[13px] pr-9"
                                 value={envValues[envDef.key] || ''}
                                 onChange={(e) =>
                                   setEnvValues((prev) => ({ ...prev, [envDef.key]: e.target.value }))
@@ -700,7 +700,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                             <Input
                               id={`app-env-${envDef.key}`}
                               type={envDef.type === 'port' ? 'number' : 'text'}
-                              className="h-9 rounded-xl bg-background border-border text-base md:text-[13px]"
+                              className="h-9 rounded-xl bg-card border-border text-base md:text-[13px]"
                               value={envValues[envDef.key] || ''}
                               onChange={(e) =>
                                 setEnvValues((prev) => ({ ...prev, [envDef.key]: e.target.value }))

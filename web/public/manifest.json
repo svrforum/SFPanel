@@ -4,7 +4,7 @@
   "description": "Server Management Panel",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#f7f8fa",
+  "background_color": "#f2f4f6",
   "theme_color": "#3182f6",
   "icons": [
     {
