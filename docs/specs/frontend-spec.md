@@ -1305,6 +1305,7 @@ interface InstalledApp {
 - **색상 체계**: 글자·채움에 쓰는 주색은 `--primary`(`#0a5dd6`, 흰 글자와 회색 바탕 위 옅은 채움에서 모두 4.5:1 이상), 그래프·아이콘의 파랑은 `#3182f6`. Green(`#00c471`), Red(`#f04452`), Yellow(`#f59e0b`), Purple(`#8b5cf6`) — 라이트 기준 브랜드 값이며, **(v0.53.0)** 실제 렌더는 시맨틱 토큰 경유(하드코딩 hex를 토큰으로 정리, `.dark` 팔레트 활성화)
 - **(v0.53.0) 다크모드**: `lib/theme.ts`가 `<html>`의 `.dark` 클래스를 단독 소유 — light/dark/system 선호(localStorage `sfpanel-theme`) + OS 변경 라이브 추종 + `index.html` pre-paint 인라인 스크립트
 - **(v0.53.0) 키보드 접근성**: 전 인터랙티브 표면 focus-visible 링, 아이콘 전용 컨트롤 aria-label(기존 i18n 키 재사용), 클릭 전용 행/셀 keyboard-operable(role/tabIndex/Enter·Space), hover-전용 행 액션은 포커스 시에도 표시
+- **글꼴**: Pretendard Variable을 번들에 넣어 패널이 직접 내준다(`@fontsource-variable/pretendard`의 `dynamic-subset.css`를 `main.tsx`가 가져온다). unicode-range로 나눈 92조각 중 화면의 글자가 쓰는 것만 받으며, 서비스 워커 선캐시에는 넣지 않는다(해시가 붙은 자산이라 HTTP 캐시가 보관). CSP의 `style-src`·`font-src`는 다른 호스트를 허용하지 않는다. `e2e/tests/typeface.spec.ts`가 글꼴과 스타일시트 요청이 패널 밖으로 나가지 않는 것을 확인한다
 - **폰트 크기**: 글자 단계 유틸리티 `text-display`(26px)·`text-title`(22px)·`text-heading`(폰 17px, 768px 이상 16px)·`text-body`(폰 15px, 768px 이상 14px)·`text-caption`(13px)·`text-micro`(12px, 하한). 기존 화면은 아직 12px(보조)·13px(본문)·15px(서브타이틀)·22px(페이지 제목)를 직접 적고 있으며 화면 묶음별로 옮기는 중이다
 - **다이얼로그 패턴**: 확인 다이얼로그는 항상 취소/확인 버튼, 위험 작업은 `variant="destructive"`
 - **(v0.30.0~v0.36.0) 확인/입력 다이얼로그 통일**: 네이티브 `window.confirm`/`window.prompt`는 앱 루트(`App.tsx`)의 `ConfirmProvider`/`PromptProvider` + `useConfirm()`/`usePrompt()` 훅으로 대체. 데이터 손실 가능 작업(디스크 포맷, 파티션/RAID 삭제, 클러스터 disband)은 `TypeToConfirmDialog`로 정확한 이름 입력 게이트.

@@ -114,6 +114,13 @@ func TestSecurityHeadersCSP(t *testing.T) {
 	}
 	// Every other directive stays put.
 	full := run(want)
+	// Styles and fonts are the panel's own: the typeface ships in the bundle,
+	// so neither directive names another host.
+	for _, d := range []string{"style-src 'self' 'unsafe-inline';", "font-src 'self' data:;"} {
+		if !strings.Contains(full, d) {
+			t.Errorf("directive %q missing from %q", d, full)
+		}
+	}
 	for _, d := range []string{"default-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'"} {
 		if !strings.Contains(full, d) {
 			t.Errorf("directive %q missing from %q", d, full)

@@ -25,7 +25,10 @@ export default defineConfig({
       manifest: false,
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ['**/*.{css,html,ico,png,svg,woff2}', 'assets/*.js'],
+        // No fonts: the typeface is 92 slices by unicode-range (3 MB in all)
+        // and a page uses a handful. Each is fetched when its glyphs are
+        // drawn and kept by the HTTP cache — hashed assets are immutable.
+        globPatterns: ['**/*.{css,html,ico,png,svg}', 'assets/*.js'],
         globIgnores: [
           // rolldown names the monaco chunks after their modules: editor.api2-*.js
           // since rolldown 1.1 (vite 8.1+), editor.api-*.js with monaco-editor 0.57

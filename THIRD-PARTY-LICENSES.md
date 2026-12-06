@@ -2,7 +2,7 @@
 
 SFPanel is distributed as a single binary that statically links Go modules and embeds a compiled React/TypeScript single-page app. This file aggregates the third-party components redistributed in that binary and their licenses. SFPanel itself is licensed under AGPL-3.0 (see `LICENSE`).
 
-All bundled dependencies use permissive, AGPL-compatible licenses (MIT / BSD / ISC / Apache-2.0 / MPL-2.0). **No GPL/LGPL/AGPL/SSPL dependency is bundled.** Full license texts are available in each dependency's source repository (and locally in the Go module cache and `web/node_modules`).
+All bundled dependencies use permissive, AGPL-compatible licenses (MIT / BSD / ISC / Apache-2.0 / MPL-2.0), and one typeface under OFL-1.1. **No GPL/LGPL/AGPL/SSPL dependency is bundled.** Full license texts are available in each dependency's source repository (and locally in the Go module cache and `web/node_modules`).
 
 > Regenerate with `make third-party-licenses`.
 
@@ -75,13 +75,14 @@ Summary: 21×Apache-2.0, 19×MIT, 16×BSD-3-Clause, 4×MPL-2.0
 | `modernc.org/memory` | v1.11.0 | BSD-3-Clause |
 | `modernc.org/sqlite` | v1.51.0 | BSD-3-Clause |
 
-## Frontend / npm packages (471)
+## Frontend / npm packages (472)
 
 Includes runtime and build-time packages from the `web` workspace (over-inclusive by design — attribution is never harmful).
 
 **Notable non-MIT attributions:**
 - `monaco-editor` (MIT) bundles the **codicon** icon font, licensed **CC-BY-4.0** — "codicon" by Microsoft, https://github.com/microsoft/vscode-codicons.
 - `caniuse-lite` — **CC-BY-4.0** (build-time browser-support data).
+- `@fontsource-variable/pretendard` bundles the **Pretendard** typeface, licensed **OFL-1.1** — Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard, https://github.com/orioncactus/pretendard.
 
 | Package | Version | License |
 |---|---|---|
@@ -181,6 +182,7 @@ Includes runtime and build-time packages from the `web` workspace (over-inclusiv
 | `@floating-ui/dom` | 1.7.6 | MIT |
 | `@floating-ui/react-dom` | 2.1.8 | MIT |
 | `@floating-ui/utils` | 0.2.11 | MIT |
+| `@fontsource-variable/pretendard` | 5.2.2 | OFL-1.1 |
 | `@isaacs/cliui` | 9.0.0 | BlueOak-1.0.0 |
 | `@jridgewell/gen-mapping` | 0.3.13 | MIT |
 | `@jridgewell/remapping` | 2.3.5 | MIT |

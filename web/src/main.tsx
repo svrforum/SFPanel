@@ -1,6 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './i18n'
+// The typeface ships in the bundle: a panel on a network with no route out
+// still draws in it. 92 slices by unicode-range, so a page fetches only the
+// few its text uses.
+import '@fontsource-variable/pretendard/dynamic-subset.css'
 import './index.css'
 import { initTheme } from './lib/theme'
 import { api } from './lib/api'

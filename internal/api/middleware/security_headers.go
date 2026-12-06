@@ -37,19 +37,19 @@ import (
 //     laptop, the operator themselves on first visit — would be locked out
 //     with no way through, on the very page that offers the CA download.
 func SecurityHeaders(scriptHashes ...string) echo.MiddlewareFunc {
-	// CSP: 'self' covers the bundled SPA + WS + API. cdn.jsdelivr.net is
-	// allowed for the Pretendard font CSS (also pinned via SRI in
-	// index.html). data: is allowed for img-src so xterm.js and chart
-	// canvases can render. connect-src includes wss: for WebSocket
-	// upgrades on either http/https origins behind a reverse proxy.
+	// CSP: 'self' covers the bundled SPA + WS + API, and since the typeface
+	// ships in the bundle, styles and fonts come from nowhere else. data: is
+	// allowed for img-src so xterm.js and chart canvases can render.
+	// connect-src includes wss: for WebSocket upgrades on either http/https
+	// origins behind a reverse proxy.
 	scriptSrc := "'self'"
 	if len(scriptHashes) > 0 {
 		scriptSrc += " " + strings.Join(scriptHashes, " ")
 	}
 	csp := "default-src 'self'; " +
 		"script-src " + scriptSrc + "; " +
-		"style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
-		"font-src 'self' data: https://cdn.jsdelivr.net; " +
+		"style-src 'self' 'unsafe-inline'; " +
+		"font-src 'self' data:; " +
 		"img-src 'self' data: blob: https:; " +
 		"connect-src 'self' ws: wss: https:; " +
 		"frame-ancestors 'none'; " +

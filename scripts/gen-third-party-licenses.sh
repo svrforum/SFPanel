@@ -47,7 +47,7 @@ for k,v in data.items():
 npm.sort(key=lambda x:x[0].lower())
 o=["# Third-Party Licenses\n\n",
 "SFPanel is distributed as a single binary that statically links Go modules and embeds a compiled React/TypeScript single-page app. This file aggregates the third-party components redistributed in that binary and their licenses. SFPanel itself is licensed under AGPL-3.0 (see `LICENSE`).\n\n",
-"All bundled dependencies use permissive, AGPL-compatible licenses (MIT / BSD / ISC / Apache-2.0 / MPL-2.0). **No GPL/LGPL/AGPL/SSPL dependency is bundled.** Full license texts are available in each dependency's source repository (and locally in the Go module cache and `web/node_modules`).\n\n",
+"All bundled dependencies use permissive, AGPL-compatible licenses (MIT / BSD / ISC / Apache-2.0 / MPL-2.0), and one typeface under OFL-1.1. **No GPL/LGPL/AGPL/SSPL dependency is bundled.** Full license texts are available in each dependency's source repository (and locally in the Go module cache and `web/node_modules`).\n\n",
 "> Regenerate with `make third-party-licenses`.\n\n---\n\n",
 f"## Go modules ({len(go)})\n\nSummary: "+", ".join(f"{v}×{k}" for k,v in sorted(gc.items(),key=lambda x:-x[1]))+"\n\n",
 "| Module | Version | License |\n|---|---|---|\n"]
@@ -56,7 +56,8 @@ o+=[f"\n## Frontend / npm packages ({len(npm)})\n\n",
 "Includes runtime and build-time packages from the `web` workspace (over-inclusive by design — attribution is never harmful).\n\n",
 "**Notable non-MIT attributions:**\n",
 "- `monaco-editor` (MIT) bundles the **codicon** icon font, licensed **CC-BY-4.0** — \"codicon\" by Microsoft, https://github.com/microsoft/vscode-codicons.\n",
-"- `caniuse-lite` — **CC-BY-4.0** (build-time browser-support data).\n\n",
+"- `caniuse-lite` — **CC-BY-4.0** (build-time browser-support data).\n",
+"- `@fontsource-variable/pretendard` bundles the **Pretendard** typeface, licensed **OFL-1.1** — Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard, https://github.com/orioncactus/pretendard.\n\n",
 "| Package | Version | License |\n|---|---|---|\n"]
 o+=[f"| `{m}` | {vv} | {lic} |\n" for m,vv,lic in npm]
 open('THIRD-PARTY-LICENSES.md','w').write("".join(o))
