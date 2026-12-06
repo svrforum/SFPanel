@@ -1,6 +1,20 @@
 import i18next from 'i18next'
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+// The steps index.css adds to the type scale, the shadows and the easings,
+// named for the merger. One it does not know it reads as a colour: `text-micro`
+// followed by `text-primary` lost its size, and `text-sm` followed by
+// `text-body` kept both.
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: ['display', 'title', 'heading', 'body', 'caption', 'micro'],
+      shadow: ['float'],
+      ease: ['standard'],
+    },
+  },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

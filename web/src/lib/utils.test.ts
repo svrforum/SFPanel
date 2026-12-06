@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cn,
   formatBytes,
   formatDate,
   formatUptime,
@@ -10,7 +11,7 @@ import {
   pathParent,
 } from './utils'
 
-// cn / copyText / downloadBlob are excluded: they need a DOM, and these tests
+// copyText / downloadBlob are excluded: they need a DOM, and these tests
 // run in the node environment on purpose (no jsdom dependency).
 
 describe('formatBytes', () => {
@@ -158,5 +159,25 @@ describe('path helpers', () => {
 
   it.each(joinCases)('pathJoin: %s', (_name, parts, want) => {
     expect(pathJoin(...parts)).toBe(want)
+  })
+})
+
+describe('cn', () => {
+  // The steps index.css adds to the type scale (its --text-* tokens).
+  const steps = ['display', 'title', 'heading', 'body', 'caption', 'micro']
+
+  it.each(steps)('keeps the size text-%s beside a colour, in either order', (step) => {
+    expect(cn(`text-${step}`, 'text-primary')).toBe(`text-${step} text-primary`)
+    expect(cn('text-primary', `text-${step}`)).toBe(`text-primary text-${step}`)
+  })
+
+  it('lets a later size replace an earlier one, whichever scale each is from', () => {
+    expect(cn('text-sm', 'text-body')).toBe('text-body')
+    expect(cn('text-caption', 'text-xs')).toBe('text-xs')
+  })
+
+  it('lets the floating shadow replace a shadow, and the standard easing an easing', () => {
+    expect(cn('shadow-lg', 'shadow-float')).toBe('shadow-float')
+    expect(cn('ease-in-out', 'ease-standard')).toBe('ease-standard')
   })
 })
