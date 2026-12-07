@@ -6,6 +6,38 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.99.0] – 2026-12-07
+
+The frame of the panel, redrawn: surfaces, the menu, tabs, page heads and a phone's dialogs in one language, and movement where something changes place.
+
+### Changed
+
+- **White cards on a grey page, with no shadow and no outline.** The page is a step darker (`#f2f4f6`) and the difference in lightness is the card's edge; a shadow is drawn only under what floats (dialogs, menus, popovers). Neutral fills are a tint instead of an opaque grey, so the same button reads on a card and on the page. The blue of text and fills is a shade darker (`#0a5dd6`, from `#0a61de`) to keep 4.5:1 on the darker page; the red and the secondary grey moved a step with it.
+- **The dark theme is the same greys as the light one**, where it had been a different palette.
+- **Buttons give under the finger**: a press scales to 0.96 and back. The outlined button is a neutral fill.
+- **The menu.** The sidebar has no line against the page. One tint sits behind the open entry and slides to the next one opened; the open entry is also heavier in its label and icon. On a phone the bar's mark slides to the open tab the same way, and a tab's icon dips when pressed.
+- **Opening another section fades the page in as it rises**, from its top. A first load, a tab inside a section and the terminal are there at once.
+- **Every row of tabs is one strip** with a raised thumb that slides to the open tab. They were drawn five ways. Docker's six tabs stay a two-row grid on a phone.
+- **Every page has the same head**: its name (26px, from 22px), a line under it, and the page's actions beside it.
+- **On a phone a dialog is a sheet across the bottom edge**, round at the top, rising from the edge, its buttons side by side and 48px tall. It stands on the keyboard when one is up. Wider than 640px it is the window in the middle it was. A sheet is closed by its button, a press outside or Back; it cannot be dragged shut.
+- **Toasts are a dark piece at the bottom centre.** Loading placeholders have a band of light crossing them instead of blinking.
+- **The panel serves its own typeface.** Pretendard's stylesheet came from a CDN, so a panel on a network with no route out drew in whatever the device had. It ships in the binary now (about 3 MB, fetched a slice at a time), and the Content-Security-Policy no longer allows styles or fonts from another host.
+- The browser's bar above the page takes the page's background in each theme, where it was blue.
+- With "reduce motion" asked of the system, none of the new movement runs.
+
+### Fixed
+
+- **A section opened from a page scrolled part-way down began part-way down.** It opens from its top.
+- **A page that crashed left its error screen over every page opened after it**, until the browser was reloaded. The next page is drawn.
+- Switching theme no longer smears through half-way colours: every colour changes together.
+- `npm audit` advisories in the web dependencies (dompurify, minimatch, glob, i18next, terser) are past: the lockfile moves each to a fixed version.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+- The Android app needs no update: it draws the panel's own pages.
+- Text sizes and the layout inside each screen are as they were. Those move screen by screen in the releases after this one.
+
 ## [0.98.2] – 2026-12-07
 
 A cluster member that boots before its network address stays in its cluster.
