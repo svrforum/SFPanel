@@ -30,7 +30,7 @@ export default function MetricsCard({ title, value, percent, icon, to, descripti
       <p className={`whitespace-pre-line break-words text-lg font-bold tabular-nums md:text-xl ${clamped == null ? '' : getValueColor(clamped)}`}>{value}</p>
       {description && <p className="mt-1 break-words text-caption text-muted-foreground">{description}</p>}
       {clamped != null && <div role="progressbar" aria-label={title} aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
-        <div className={`h-full rounded-full ${clamped > 80 ? 'bg-destructive' : clamped >= 60 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${clamped}%` }} />
+        <div className={`h-full rounded-full transition-[width,background-color] duration-500 ease-standard ${clamped > 80 ? 'bg-destructive' : clamped >= 60 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${clamped}%` }} />
       </div>}
       {subLabel && subValue && <p className="mt-2 break-words text-caption text-muted-foreground"><span>{subLabel}</span> {subValue}</p>}
     </Link>

@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/EmptyState'
 
 const loadVolumes = () => api.getVolumes()
 
@@ -127,7 +128,7 @@ export default function DockerVolumes() {
       </div>
 
       <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedVolumes.length} />
-      {sortedVolumes.length === 0 && volumes.length > 0 && <p className="py-8 text-center text-muted-foreground">{t('docker.improvements.noResults')}</p>}
+      {sortedVolumes.length === 0 && volumes.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
       <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchVolumes }} />
       {/* Load error / loading skeleton (first load only) */}
       {error ? (
@@ -153,9 +154,9 @@ export default function DockerVolumes() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && volumes.length === 0 ? 'hidden' : ''}`}>
         {volumes.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-body">
+          <EmptyState action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.volumes.createVolume')}</Button>}>
             {t('docker.volumes.empty')}
-          </div>
+          </EmptyState>
         )}
         {sortedVolumes.map((v) => (
           <div key={v.Name} className="bg-card rounded-2xl p-4">

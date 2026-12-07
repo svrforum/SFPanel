@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import AppStoreDetailModal from '@/pages/AppStoreDetail'
 import type { LayoutOutletContext } from '@/components/Layout'
 import type { AppStoreCategory, AppStoreApp } from '@/types/api'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 export default function AppStore() {
   const { t, i18n } = useTranslation()
@@ -293,9 +294,7 @@ export default function AppStore() {
 
       {/* App Grid */}
       {loading ? (
-        <div className="flex items-center justify-center h-32">
-          <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-        </div>
+        <LoadingBlock shape="cards" />
       ) : loadError ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <AlertCircle className="h-10 w-10 mb-3 text-destructive opacity-70" />

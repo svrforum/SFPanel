@@ -10,6 +10,7 @@ import type { TuningStatus, TuningCategory } from '@/types/api'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ChevronDown, ChevronRight, Check, Minus, RotateCcw, Zap, Shield, HardDrive, Cpu, MemoryStick, Network, Info, AlertTriangle, Timer } from 'lucide-react'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 const CATEGORY_META: Record<string, { icon: typeof Network; color: string }> = {
   network:    { icon: Network,    color: 'var(--primary)' },
@@ -166,9 +167,7 @@ export default function Tuning() {
     return (
       <div className="space-y-6">
         {head}
-        <div className="flex items-center justify-center py-12">
-          <div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-        </div>
+        <LoadingBlock shape="rows" />
       </div>
     )
   }

@@ -12,6 +12,7 @@ import { navTabs } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import type { MapContext } from './map/mapContext'
 import { settleMovedView, useClusterBoard, useNodeBoard } from './running/useRunningBoard'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 // The servers — which are online, and a Proxmox host's guests — are read again
 // on the running board's timer; scans, ports and racks only when the operator asks.
@@ -34,8 +35,7 @@ export default function MapPage() {
 }
 
 function Loading() {
-  const { t } = useTranslation()
-  return <p role="status" className="text-body text-muted-foreground">{t('common.loading')}</p>
+  return <LoadingBlock shape="rows" count={4} />
 }
 
 /**

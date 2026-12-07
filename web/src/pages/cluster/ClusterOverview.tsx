@@ -21,6 +21,7 @@ import { ClusterUpdateProgress } from './components/ClusterUpdateProgress'
 import { EditNodeAddressDialog } from './components/EditNodeAddressDialog'
 import { KindBadge } from './components/KindBadge'
 import { NodeStatus } from './components/NodeCard'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
@@ -138,9 +139,7 @@ export default function ClusterOverview() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-32">
-        <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
+      <LoadingBlock shape="cards" count={3} />
     )
   }
 
@@ -640,11 +639,11 @@ function MetricBar({ label, value }: { label: string; value: number }) {
     <div className="min-w-0 flex-1 lg:flex-initial lg:min-w-[100px]">
       <div className="flex justify-between text-caption mb-1">
         <span className="text-muted-foreground">{label}</span>
-        <span className="font-medium" style={{ color: asText(color) }}>{value.toFixed(1)}%</span>
+        <span className="font-medium tabular-nums" style={{ color: asText(color) }}>{value.toFixed(1)}%</span>
       </div>
       <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
         <div
-          className="h-full rounded-full transition-[width] duration-500"
+          className="h-full rounded-full transition-[width,background-color] duration-500 ease-standard"
           style={{ width: `${Math.min(100, value)}%`, backgroundColor: color }}
         />
       </div>

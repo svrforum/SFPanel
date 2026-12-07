@@ -8,6 +8,8 @@ import { usagePathFromQuery } from '@/lib/filesystems'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { DiskUsageEntry } from '@/types/api'
+import { EmptyState } from '@/components/EmptyState'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 export default function DiskUsage() {
   const { t } = useTranslation()
@@ -141,11 +143,9 @@ export default function DiskUsage() {
           {error}
         </div>
       ) : loading && !data ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </div>
+        <LoadingBlock shape="lines" count={6} />
       ) : children.length === 0 ? (
-        <p className="text-body text-muted-foreground py-8 text-center">{t('disk.usage.empty')}</p>
+        <EmptyState>{t('disk.usage.empty')}</EmptyState>
       ) : (
         <div className="space-y-1">
           {children.map((entry) => {
@@ -161,7 +161,7 @@ export default function DiskUsage() {
                   {pathBasename(entry.path)}
                 </span>
                 <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                  <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
+                  <div className="h-full bg-primary/70 rounded-full transition-[width,background-color] duration-500 ease-standard" style={{ width: `${pct}%` }} />
                 </div>
                 <span className="text-caption text-muted-foreground tabular-nums w-20 text-right shrink-0">
                   {formatBytes(entry.size)}

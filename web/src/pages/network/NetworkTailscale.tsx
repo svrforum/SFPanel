@@ -8,8 +8,6 @@ import {
   Power,
   PowerOff,
   LogOut,
-  Copy,
-  Check,
   ExternalLink,
   Monitor,
   ArrowUpDown,
@@ -44,6 +42,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { LoadingBlock } from '@/components/LoadingBlock'
+import { CopyIcon } from '@/components/CopyIcon'
+import { cn } from '@/lib/utils'
 
 interface UpdateInfo {
   available: boolean
@@ -439,10 +440,7 @@ export default function NetworkTailscale() {
   // Loading
   if (loading && !status) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-body text-muted-foreground">{t('common.loading')}</span>
-      </div>
+      <LoadingBlock shape="form" />
     )
   }
 
@@ -610,7 +608,7 @@ export default function NetworkTailscale() {
                       reader nothing to tell one from another. */}
                   <span className="truncate min-w-0">{status.self.tailscale_ip}</span>
                   <span className="sr-only">{t('common.copy')}</span>
-                  {copiedField === 'ip4' ? <Check className="h-3 w-3 text-success shrink-0" aria-hidden="true" /> : <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  <CopyIcon copied={copiedField === 'ip4'} className="h-3 w-3" />
                 </button>
               </div>
               {status.self.tailscale_ipv6 && (
@@ -623,7 +621,7 @@ export default function NetworkTailscale() {
                   >
                     {status.self.tailscale_ipv6}
                     <span className="sr-only">{t('common.copy')}</span>
-                    {copiedField === 'ip6' ? <Check className="h-3 w-3 text-success" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                    <CopyIcon copied={copiedField === 'ip6'} className="h-3 w-3" />
                   </button>
                 </div>
               )}
@@ -788,11 +786,7 @@ export default function NetworkTailscale() {
                       >
                         {peer.tailscale_ip}
                         <span className="sr-only">{t('common.copy')}</span>
-                        {copiedField === peer.tailscale_ip ? (
-                          <Check className="h-3 w-3 text-success" aria-hidden="true" />
-                        ) : (
-                          <Copy className="h-3 w-3 opacity-60 transition-opacity md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100" aria-hidden="true" />
-                        )}
+                        <CopyIcon copied={copiedField === peer.tailscale_ip} className={cn('h-3 w-3 transition-opacity', copiedField !== peer.tailscale_ip && 'opacity-60 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100')} />
                       </button>
                     </TableCell>
                     <TableCell className="text-body text-muted-foreground">{peer.os}</TableCell>

@@ -45,6 +45,7 @@ import ComposeLogs from '@/components/compose/ComposeLogs'
 import ContainerLogs from '@/components/docker/ContainerLogs'
 import ContainerShell from '@/components/docker/ContainerShell'
 import ContainerInspect from '@/components/docker/ContainerInspect'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 function statusIcon(status: string) {
   switch (status) {
@@ -1055,7 +1056,7 @@ export default function DockerStacks() {
                 {/* Mobile service cards */}
                 <div className="md:hidden space-y-2">
                   {servicesLoading && (
-                    <p className="text-center text-muted-foreground py-8 text-body">{t('common.loading')}</p>
+                    <LoadingBlock shape="rows" count={3} />
                   )}
                   {!servicesLoading && !servicesError && services.length === 0 && (
                     <p className="text-center text-muted-foreground py-8 text-body">
@@ -1098,7 +1099,7 @@ export default function DockerStacks() {
                 {editorLoading ? <p>{t('common.loading')}</p> : editorError ? <ListErrorBanner message={editorError} onRetry={() => setEditorAttempt(n => n + 1)} /> : <>
                 {/* Only once the editor tab is the active one — a TabsContent
                     that is not selected still mounts its children. */}
-                <Suspense fallback={<div className="py-16 text-center text-body text-muted-foreground">{t('common.loading')}</div>}>
+                <Suspense fallback={<LoadingBlock shape="lines" count={6} />}>
                 <StackEditorPanel
                   key={draftKey}
                   project={selectedName}

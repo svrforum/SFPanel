@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Check } from 'lucide-react'
 import { copyText } from '@/lib/utils'
 import { toast } from 'sonner'
+import { CopyIcon } from '@/components/CopyIcon'
 
 // Monospace box with a top-right copy button. Each instance tracks its own
 // copied state, so the check feedback shows on the button that was clicked
@@ -32,7 +32,7 @@ export function CopyBlock({ text }: { text: string }) {
         aria-label={t('common.copy')}
         className="absolute right-3 top-3 p-1.5 rounded-lg hover:bg-accent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
       >
-        {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4 text-muted-foreground" />}
+        <CopyIcon copied={copied} className="text-muted-foreground" />
       </button>
     </div>
   )

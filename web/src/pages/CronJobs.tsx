@@ -37,6 +37,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/EmptyState'
 
 const SCHEDULE_KEYS: Record<string, string> = {
   '* * * * *': 'cron.scheduleDesc.everyMinute',
@@ -306,9 +307,9 @@ export default function CronJobs() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && jobs.length === 0 ? 'hidden' : ''}`}>
         {filteredJobs.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-body">
+          <EmptyState action={jobs.length === 0 ? <Button size="sm" onClick={openCreateDialog}><Plus />{t('cron.newJob')}</Button> : undefined}>
             {t('cron.empty')}
-          </div>
+          </EmptyState>
         )}
         {filteredJobs.map((job) => (
           <div key={job.id} className="bg-card rounded-2xl p-4">

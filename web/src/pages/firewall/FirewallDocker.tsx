@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 interface DockerPublishedPort {
   container_name: string
@@ -241,9 +242,7 @@ export default function FirewallDocker() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12 text-muted-foreground">
-        {t('common.loading')}
-      </div>
+      <LoadingBlock shape="rows" />
     )
   }
 

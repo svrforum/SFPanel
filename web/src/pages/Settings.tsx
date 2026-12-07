@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabScope, type SettingsTab } from '@/lib/settingsTabs'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ListLoadState } from '@/components/ListLoadState'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 // Tab panels are code-split: each tab pulls in its own state + handlers
 // only when the user opens it, keeping the initial settings chunk small.
@@ -75,7 +76,7 @@ export default function Settings() {
   if (redirect !== null) return <Navigate replace to={{ pathname: '/settings', search: redirect }} />
 
   const fallback = (
-    <div className="p-8 text-muted-foreground text-body">{t('common.loading')}</div>
+    <LoadingBlock shape="form" />
   )
 
   return (

@@ -15,6 +15,7 @@ import type { FileEntry } from '@/types/api'
 import type { EntryAction } from '../entryActions'
 import { useInnerTrigger } from '../innerTrigger'
 import { isDirLike } from '../useFileView'
+import { EmptyState } from '@/components/EmptyState'
 
 /** Formats the panel can render a thumbnail for. Anything else gets an icon. */
 const THUMBNAILABLE = /\.(jpe?g|png|gif)$/i
@@ -121,7 +122,7 @@ export function FileGrid({
     )
   }
   if (entries.length === 0) {
-    return <div className="py-16 text-center text-body text-muted-foreground">{emptyMessage}</div>
+    return <EmptyState>{emptyMessage}</EmptyState>
   }
 
   return (

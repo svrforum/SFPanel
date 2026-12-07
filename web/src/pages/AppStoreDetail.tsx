@@ -11,7 +11,6 @@ import {
   Code2,
   Download,
   Check,
-  Copy,
   ChevronDown,
   ChevronUp,
   Trash2,
@@ -33,6 +32,8 @@ import ComposeEditor from '@/components/compose/ComposeEditor'
 import { RenderedReadme } from '@/pages/appstore/components/RenderedReadme'
 import { InstallProgressPanel, type InstallLogLine } from '@/pages/appstore/components/InstallProgressPanel'
 import type { AppStoreAppDetail } from '@/types/api'
+import { LoadingBlock } from '@/components/LoadingBlock'
+import { CopyIcon } from '@/components/CopyIcon'
 
 function generatePassword(): string {
   const bytes = new Uint8Array(16)
@@ -394,9 +395,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
         <DialogTitle className="sr-only">{detail?.app.name ?? t('appStore.title')}</DialogTitle>
 
         {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          </div>
+          <LoadingBlock shape="form" className="m-6 bg-transparent p-0" />
         ) : loadError ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-muted-foreground">
             <AlertCircle className="h-10 w-10 mb-3 text-destructive opacity-70" />
@@ -679,11 +678,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                   className="text-caption shrink-0"
                                   onClick={() => copyToClipboard(envValues[envDef.key] || '', `env-${envDef.key}`)}
                                 >
-                                  {copiedKey === `env-${envDef.key}` ? (
-                                    <Check className="h-3 w-3 mr-1 text-success" />
-                                  ) : (
-                                    <Copy className="h-3 w-3 mr-1" />
-                                  )}
+                                  <CopyIcon copied={copiedKey === `env-${envDef.key}`} className="h-3 w-3 mr-1" />
                                   {t('appStore.copy')}
                                 </Button>
                               </>

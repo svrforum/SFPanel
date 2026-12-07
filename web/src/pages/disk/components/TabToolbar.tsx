@@ -2,15 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { ReactNode } from 'react'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 /** Shared loading early-return block for the disk sub-tab pages. */
 export function TabLoading() {
-  const { t } = useTranslation()
-  return (
-    <div className="flex items-center justify-center py-12 text-muted-foreground">
-      {t('common.loading')}
-    </div>
-  )
+  return <LoadingBlock shape="rows" />
 }
 
 /** Count pill shown on the left side of a disk tab toolbar. */

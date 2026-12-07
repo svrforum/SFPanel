@@ -18,6 +18,7 @@ import {
 import { Fail2banAboutDialog } from './components/Fail2banAboutDialog'
 import { AddJailDialog } from './components/AddJailDialog'
 import { EditJailConfigDialog } from './components/EditJailConfigDialog'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -340,10 +341,7 @@ export default function FirewallFail2ban() {
     <div className="border-t border-border/50 bg-muted/20 px-5 py-4 space-y-4">
       {/* Jail Configuration */}
       {detailLoading ? (
-        <div className="flex items-center gap-2 py-4 text-muted-foreground text-body">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          {t('common.loading')}
-        </div>
+        <LoadingBlock shape="lines" />
       ) : jailDetail && (
         <>
           {/* Config Section */}
@@ -445,10 +443,7 @@ export default function FirewallFail2ban() {
 
   if (statusLoading) {
     return (
-      <div className="flex items-center justify-center py-12 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-        {t('common.loading')}
-      </div>
+      <LoadingBlock shape="rows" count={4} />
     )
   }
 

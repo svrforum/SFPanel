@@ -11,6 +11,7 @@ import { ListLoadState } from '@/components/ListLoadState'
 import { api } from '@/lib/api'
 import type { PortMapRow } from '@/types/api'
 import { filterPortRows, type ProtoFilter } from './portRows'
+import { EmptyState } from '@/components/EmptyState'
 
 // Risk shared by the desktop table and the mobile cards:
 // anywhere = firewall opens the port to Anywhere in front of a container,
@@ -305,7 +306,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
           {/* Mobile cards */}
           <div className="md:hidden space-y-2">
             {shown.length === 0 && (
-              <div className="text-center text-muted-foreground py-8 text-body">{empty}</div>
+              <EmptyState>{empty}</EmptyState>
             )}
             {shown.map((r) => (
               <div key={`${r.proto}/${r.port}`} className={`bg-card rounded-xl p-3 space-y-1 ${riskBorder(r)}`}>

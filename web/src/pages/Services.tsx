@@ -44,6 +44,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { EmptyState } from '@/components/EmptyState'
 
 type Action = 'start' | 'enable' | ServiceAction
 
@@ -384,9 +385,7 @@ export default function Services() {
       {/* Mobile card view */}
       <div className="md:hidden space-y-2">
         {filtered.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-body">
-            {emptyText}
-          </div>
+          <EmptyState>{emptyText}</EmptyState>
         )}
         {filtered.map((svc) => (
           <div key={svc.name} className="bg-card rounded-2xl p-4">

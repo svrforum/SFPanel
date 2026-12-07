@@ -32,6 +32,7 @@ import {
 import { useConfirm } from '@/components/ConfirmDialog'
 import { normalizePort, ruleFormErrors } from './ruleValidation'
 import { useLockoutGuard } from './useLockoutGuard'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 interface FirewallStatus {
   active: boolean
@@ -495,9 +496,7 @@ export default function FirewallRules() {
 
   if (statusLoading && rulesLoading) {
     return (
-      <div className="flex items-center justify-center py-12 text-muted-foreground">
-        {t('common.loading')}
-      </div>
+      <LoadingBlock shape="rows" />
     )
   }
 

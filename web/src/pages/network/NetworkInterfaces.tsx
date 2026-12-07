@@ -52,6 +52,7 @@ import { BondCreateDialog } from './components/BondCreateDialog'
 import { classifyInterfaces } from './classifyInterfaces'
 
 import type { NetworkInterfaceInfo, InterfaceConfig, NetworkRoute } from '@/types/api'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 interface DNSConfig {
   servers: string[]
@@ -429,10 +430,7 @@ export default function NetworkInterfaces() {
 
       {/* Loading state */}
       {loading && interfaces.length === 0 && (
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          <span className="ml-2 text-body text-muted-foreground">{t('common.loading')}</span>
-        </div>
+        <LoadingBlock shape="rows" count={4} />
       )}
 
       {/* Empty state */}

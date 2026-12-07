@@ -11,6 +11,7 @@ import type {
   ContainerInspectMount,
   ContainerInspectNetwork,
 } from '@/types/api'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 type SingleContainerStats = Omit<ContainerStatsResult, 'id'>
 
@@ -63,7 +64,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
   }, [containerId, t, attempt])
 
   if (loading) {
-    return <div className="flex items-center justify-center py-8 text-muted-foreground">{t('common.loading')}</div>
+    return <LoadingBlock shape="lines" count={6} />
   }
 
   if (error) {

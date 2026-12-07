@@ -14,8 +14,6 @@ import {
   Clock,
   ArrowUpDown,
   Key,
-  Copy,
-  Check,
   UserPlus,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -38,6 +36,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { LoadingBlock } from '@/components/LoadingBlock'
+import { CopyIcon } from '@/components/CopyIcon'
 
 export default function NetworkWireGuard() {
   const { t } = useTranslation()
@@ -289,10 +289,7 @@ export default function NetworkWireGuard() {
   // Loading
   if (loading && !status) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-body text-muted-foreground">{t('common.loading')}</span>
-      </div>
+      <LoadingBlock shape="rows" count={4} />
     )
   }
 
@@ -437,7 +434,7 @@ export default function NetworkWireGuard() {
                   >
                     {iface.public_key.substring(0, 20)}…
                     <span className="sr-only">{t('common.copy')}</span>
-                    {copiedKey === iface.name ? <Check className="h-3 w-3 text-success" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                    <CopyIcon copied={copiedKey === iface.name} className="h-3 w-3" />
                   </button>
                 </div>
               )}
@@ -475,7 +472,7 @@ export default function NetworkWireGuard() {
                           >
                             {peer.public_key.substring(0, 16)}…
                             <span className="sr-only">{t('common.copy')}</span>
-                            {copiedKey === `${iface.name}:${peer.public_key}` ? <Check className="h-3 w-3 text-success" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                            <CopyIcon copied={copiedKey === `${iface.name}:${peer.public_key}`} className="h-3 w-3" />
                           </button>
                           <Button
                             variant="ghost"

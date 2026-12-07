@@ -8,6 +8,7 @@ import { Diagram } from './Diagram'
 import { ScanControl } from './ScanControl'
 import { ServerNetwork } from './ServerNetwork'
 import { useNetworkView, type NetworkModel } from './useNetworkView'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 function Network({ entry, model, scope, query, level, onClear }: {
   entry: NetworkEntry
@@ -130,7 +131,7 @@ export function NetworkView({ sections, scope, query, round, level, onClearQuery
           {t('running.network.loadError', { node: f.name })} {f.error}
         </p>
       ))}
-      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('common.loading')}</p>}
+      {model.loading && <LoadingBlock shape="rows" count={4} />}
       {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.network.unsupported')}</p>}
       {!model.loading && !model.unsupported && model.entries.length === 0 && model.failed.length === 0 && (
         <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.network.none')}</p>

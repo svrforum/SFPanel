@@ -30,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/EmptyState'
 
 function shortId(id: string): string {
   return id.replace('sha256:', '').substring(0, 12)
@@ -175,7 +176,7 @@ export default function DockerImages() {
       </div>
 
       <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedImages.length} />
-      {sortedImages.length === 0 && images.length > 0 && <p className="py-8 text-center text-muted-foreground">{t('docker.improvements.noResults')}</p>}
+      {sortedImages.length === 0 && images.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
       <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchImages }} />
       {/* Load error / loading skeleton (first load only) */}
       {error ? (
@@ -201,9 +202,9 @@ export default function DockerImages() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && images.length === 0 ? 'hidden' : ''}`}>
         {images.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-body">
+          <EmptyState action={<Button size="sm" onClick={() => setPullDialogOpen(true)}><Download />{t('docker.images.pullImage')}</Button>}>
             {t('docker.images.empty')}
-          </div>
+          </EmptyState>
         )}
         {sortedImages.map((img) => (
           <div key={img.Id} className="bg-card rounded-2xl p-4">

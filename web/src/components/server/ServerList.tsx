@@ -8,6 +8,7 @@ import { useServerScope } from '@/hooks/useServerScope'
 import { isAgent, treeSections } from '@/lib/clusterNodes'
 import { cn } from '@/lib/utils'
 import type { ClusterNode } from '@/types/api'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 /**
  * The cluster's servers to pick one from: the managers, then the agents by
@@ -60,7 +61,7 @@ export function ServerList({ onPick, autoFocus }: { onPick: (id: string) => void
   let body: ReactNode
   if (nodes.length === 0) {
     // Nothing has come yet. A failed ask says so above, once.
-    body = nodesError ? null : <p role="status" className="px-2.5 py-2 text-body text-muted-foreground">{t('common.loading')}</p>
+    body = nodesError ? null : <LoadingBlock shape="lines" className="px-2.5" />
   } else if (sections.length === 0) {
     body = <p role="status" className="px-2.5 py-2 text-body text-muted-foreground">{t('layout.server.noMatch')}</p>
   } else {

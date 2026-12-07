@@ -30,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/EmptyState'
 
 const PREDEFINED_NETWORKS = ['bridge', 'host', 'none']
 const NETWORK_DRIVERS = ['bridge', 'overlay', 'host']
@@ -173,7 +174,7 @@ export default function DockerNetworks() {
       </div>
 
       <ResourceFilters sizeSort={false} query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedNetworks.length} />
-      {sortedNetworks.length === 0 && networks.length > 0 && <p className="py-8 text-center text-muted-foreground">{t('docker.improvements.noResults')}</p>}
+      {sortedNetworks.length === 0 && networks.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
       <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchNetworks }} />
       {/* Load error / loading skeleton (first load only) */}
       {error ? (
@@ -199,9 +200,9 @@ export default function DockerNetworks() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && networks.length === 0 ? 'hidden' : ''}`}>
         {networks.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-body">
+          <EmptyState action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.networks.createNetwork')}</Button>}>
             {t('docker.networks.empty')}
-          </div>
+          </EmptyState>
         )}
         {sortedNetworks.map((n) => (
           <div key={n.Id} className="bg-card rounded-2xl p-4">

@@ -13,6 +13,7 @@ import { Heading, type HeadingLevel } from '../Heading'
 import { ICON, ICON_TONE, kindOf } from '../network/kinds'
 import type { BoardSection } from '../useRunningBoard'
 import { NO_RACK_NODE, useRackView, type RackModel, type RackNode } from './useRackView'
+import { LoadingBlock } from '@/components/LoadingBlock'
 
 const fieldClass = 'h-9 rounded-lg border-0 bg-secondary px-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body'
 
@@ -482,7 +483,7 @@ export function RackView({ sections, round, level }: { sections: BoardSection[];
           {t('running.rack.loadError', { node: f.name })} {f.error}
         </p>
       ))}
-      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('common.loading')}</p>}
+      {model.loading && <LoadingBlock shape="rows" count={4} />}
       {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.rack.unsupported')}</p>}
       {!model.loading && !model.unsupported && (
         // Not to be changed while a node's answer is still on its way: a change

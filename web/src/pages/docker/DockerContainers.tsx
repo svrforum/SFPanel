@@ -40,6 +40,7 @@ import ContainerLogs from '@/components/docker/ContainerLogs'
 import ContainerShell from '@/components/docker/ContainerShell'
 import { ContainerSparkline } from '@/components/docker/ContainerSparkline'
 import { ContainerHistoryTab } from '@/components/docker/ContainerHistoryTab'
+import { EmptyState } from '@/components/EmptyState'
 
 function formatPorts(ports: Container['Ports']): string {
   if (!ports || ports.length === 0) return '-'
@@ -973,9 +974,7 @@ export default function DockerContainers() {
       {/* Mobile card view */}
       <div className="md:hidden space-y-2">
         {filteredContainers.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8">
-            {searchQuery ? t('docker.containers.noResults') : t('docker.containers.empty')}
-          </div>
+          <EmptyState>{searchQuery ? t('docker.containers.noResults') : t('docker.containers.empty')}</EmptyState>
         )}
         {/* Stack groups */}
         {groupedContainers.stacks.map(([stackName, stackContainers]) => {
