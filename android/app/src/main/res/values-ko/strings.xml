@@ -7,20 +7,20 @@
     <string name="server_name_hint">우리집 서버</string>
     <string name="server_address">서버 주소</string>
     <string name="server_address_hint">https://panel.example.com:3628</string>
-    <string name="address_help">포트를 포함한 SFPanel 주소를 입력하세요. http:// 또는 https://를 생략하면 HTTPS로 연결합니다.</string>
+    <string name="address_help">포트를 포함한 SFPanel 주소를 입력하세요. http:// 또는 https://를 생략하면 HTTPS로 연결해요.</string>
     <string name="connect">연결 확인하고 시작</string>
     <string name="connecting">서버 연결을 확인하고 있어요…</string>
     <string name="saved_servers">내 서버</string>
-    <string name="no_servers">저장된 서버가 없습니다</string>
+    <string name="no_servers">저장된 서버가 없어요</string>
     <string name="open_server">%1$s 서버 연결</string>
     <string name="remove_server">%1$s 서버 목록에서 삭제</string>
     <string name="remove">삭제</string>
-    <string name="remove_message">이 기기에 저장한 서버 주소, 로그인 정보와 인증서 신뢰를 삭제할까요? 서버의 데이터는 유지됩니다.</string>
+    <string name="remove_message">이 기기에 저장한 서버 주소, 로그인 정보와 인증서 신뢰를 삭제할까요? 서버의 데이터는 유지돼요.</string>
     <string name="cancel">취소</string>
     <string name="continue_action">계속</string>
     <string name="http_title">암호화 없이 연결할까요?</string>
-    <string name="http_message">%1$s 주소는 HTTP를 사용합니다. 로그인 정보와 서버 데이터가 암호화되지 않습니다. 신뢰할 수 있는 네트워크에서만 사용하거나 HTTPS를 설정하세요.</string>
-    <string name="invalid_address">HTTP 또는 HTTPS 서버 주소와 포트를 입력하세요. 경로, 비밀번호, 쿼리 문자열은 지원하지 않습니다.</string>
+    <string name="http_message">%1$s 주소는 HTTP를 사용해요. 로그인 정보와 서버 데이터가 암호화되지 않아요. 신뢰할 수 있는 네트워크에서만 사용하거나 HTTPS를 설정하세요.</string>
+    <string name="invalid_address">HTTP 또는 HTTPS 서버 주소와 포트를 입력하세요. 경로, 비밀번호, 쿼리 문자열은 지원하지 않아요.</string>
     <string name="connection_failed">연결하지 못했어요. 주소, 포트, 네트워크와 서버 상태를 확인한 뒤 다시 시도하세요.</string>
     <string name="certificate_failed">인증서를 확인할 수 없어요. 다시 연결해 사설 인증서를 확인하세요. 만료된 인증서는 서버에서 갱신해야 해요.</string>
     <string name="not_sfpanel">정상적인 SFPanel 응답이 아니에요. 서버 주소와 데이터베이스 상태를 확인하세요.</string>
@@ -32,17 +32,17 @@
     <string name="large_size" formatted="false">크게 · 120%</string>
     <string name="extra_size" formatted="false">더 크게 · 140%</string>
     <string name="privacy">이 기기의 개인정보</string>
-    <string name="privacy_help">서버 주소는 이 기기에 저장합니다. 로그인과 2단계 인증은 서버에서 처리하며, 앱에 별도 사용 분석 기능은 없습니다.</string>
+    <string name="privacy_help">서버 주소는 이 기기에 저장해요. 로그인과 2단계 인증은 서버에서 처리하며, 앱에 별도 사용 분석 기능은 없어요.</string>
     <string name="clear_data">기기의 로그인 정보 지우기</string>
     <string name="clear_data_message">관리 화면을 닫고 모든 서버의 저장된 로그인 정보, 쿠키, 사이트 저장소와 캐시를 이 기기에서 지울까요?</string>
     <string name="data_cleared">기기의 로그인 정보를 지웠어요.</string>
     <string name="leave_title">내 서버 목록으로 돌아갈까요?</string>
-    <string name="leave_message">현재 관리 화면을 닫습니다. 업로드 중인 파일이나 저장하지 않은 편집 내용을 먼저 확인하세요.</string>
+    <string name="leave_message">현재 관리 화면을 닫아요. 업로드 중인 파일이나 저장하지 않은 편집 내용을 먼저 확인하세요.</string>
     <string name="page_loading">관리 화면을 불러오고 있어요…</string>
     <string name="page_failed">화면을 불러오지 못했어요.</string>
     <string name="retry">다시 시도</string>
     <string name="external_title">브라우저에서 열까요?</string>
-    <string name="external_message">SFPanel 서버 밖으로 이동하는 링크입니다.\n%1$s</string>
+    <string name="external_message">SFPanel 서버 밖으로 이동하는 링크예요.\n%1$s</string>
     <string name="no_browser">링크를 열 수 있는 앱이 없어요.</string>
     <string name="file_picker">파일 선택</string>
     <string name="download_started">파일을 저장하고 있어요…</string>
@@ -51,7 +51,7 @@
     <string name="download_busy">진행 중인 파일 저장을 먼저 마쳐주세요.</string>
     <string name="panel_label">SFPanel 서버 관리 화면</string>
     <string name="close">닫기</string>
-    <string name="offline_help">네트워크에 연결한 뒤 다시 시도하세요. 저장된 서버 주소는 그대로 유지됩니다.</string>
+    <string name="offline_help">네트워크에 연결한 뒤 다시 시도하세요. 저장된 서버 주소는 그대로 유지돼요.</string>
     <string name="coding_tools">코딩 도구</string>
     <string name="terminal">터미널</string>
     <string name="dashboard">대시보드</string>
@@ -61,7 +61,7 @@
     <string name="search_output">출력 검색</string>
     <string name="show_keyboard">키보드 열기</string>
     <string name="prompt_hint">한글로 편하게 작성하세요. 여러 줄을 입력할 수 있어요.</string>
-    <string name="prompt_help">활성 세션에 텍스트를 넣습니다. Enter는 자동으로 보내지 않습니다. 붙여넣기 보호를 지원하지 않는 셸에서는 포함된 줄바꿈이 실행될 수 있어요.</string>
+    <string name="prompt_help">활성 세션에 텍스트를 넣어요. Enter는 자동으로 보내지 않아요. 붙여넣기 보호를 지원하지 않는 셸에서는 포함된 줄바꿈이 실행될 수 있어요.</string>
     <string name="insert_prompt">텍스트 넣기</string>
     <string name="prompt_inserted">텍스트를 넣었어요. 터미널에서 확인한 뒤 Enter를 누르세요.</string>
     <string name="no_session">연결된 터미널이나 AI 세션을 먼저 여세요.</string>
@@ -81,8 +81,8 @@
     <string name="modifier_on">다음 키에 적용</string>
     <string name="modifier_off">꺼짐</string>
     <string name="private_certificate">사설 서버 인증서</string>
-    <string name="certificate_changed">서버 인증서가 변경되었어요</string>
-    <string name="certificate_prompt">서버: %1$s\n\n발급 대상: %2$s\n발급자: %3$s\n만료일: %4$s\n\nSHA-256 지문:\n%5$s\n\n서버 관리자가 알려준 지문과 비교하세요. 주소 불일치를 포함해 이 서버 주소의 이 인증서만 신뢰합니다. 인증서가 바뀌면 다시 확인합니다.</string>
+    <string name="certificate_changed">서버 인증서가 변경됐어요</string>
+    <string name="certificate_prompt">서버: %1$s\n\n발급 대상: %2$s\n발급자: %3$s\n만료일: %4$s\n\nSHA-256 지문:\n%5$s\n\n서버 관리자가 알려준 지문과 비교하세요. 주소 불일치를 포함해 이 서버 주소의 이 인증서만 신뢰해요. 인증서가 바뀌면 다시 확인해요.</string>
     <string name="forget_certificate">저장한 인증서 신뢰 해제</string>
     <string name="trust_certificate">신뢰하고 연결</string>
     <string name="check_updates">앱 업데이트 확인</string>
@@ -92,7 +92,7 @@
     <string name="update_failed">업데이트를 확인하거나 검증하지 못했어요. 연결을 확인하고 다시 시도하세요. 개발용 앱은 정식 버전으로 덮어 설치할 수 없어요.</string>
     <string name="update_current">최신 Android 버전을 사용하고 있어요.</string>
     <string name="update_available">새 앱 버전이 있어요</string>
-    <string name="update_message">%1$s 버전이 있어요. 현재 네트워크로 APK를 내려받아 검증한 뒤 Android 설치 화면을 엽니다. 서버 연결 정보는 유지되며 설치 시 앱이 다시 시작됩니다.</string>
+    <string name="update_message">%1$s 버전이 있어요. 현재 네트워크로 APK를 내려받아 검증한 뒤 Android 설치 화면을 열어요. 서버 연결 정보는 유지되며 설치 시 앱이 다시 시작돼요.</string>
     <string name="later">나중에</string>
     <string name="update_download">다운로드 및 설치</string>
     <string name="update_downloading">업데이트를 다운로드하고 검증하고 있어요…</string>
@@ -121,6 +121,6 @@
     <string name="nav_work">작업 공간</string>
     <string name="nav_services">앱과 서비스</string>
     <string name="nav_system">서버와 시스템</string>
-    <string name="no_features">일치하는 기능이 없습니다</string>
+    <string name="no_features">일치하는 기능이 없어요</string>
     <string name="server_actions">%1$s 서버 메뉴</string>
 </resources>

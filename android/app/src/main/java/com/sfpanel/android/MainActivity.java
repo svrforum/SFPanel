@@ -52,11 +52,11 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     // The panel's own palette (web/src/index.css): the app wraps that UI, so a
     // selected tile here and a selected row there are the same blue.
-    private static final int BG      = 0xfff7f8fa;  // --background
+    private static final int BG      = 0xfff2f4f6;  // --background
     private static final int SURFACE = 0xffffffff;  // --card
     private static final int INK     = 0xff191f28;  // --foreground
-    private static final int MUTED   = 0xff8b95a1;  // --muted-foreground
-    private static final int ACCENT  = 0xff3182f6;  // --primary
+    private static final int MUTED   = 0xff56606d;  // --muted-foreground
+    private static final int ACCENT  = 0xff0a5dd6;  // --primary
     private static final int LINE    = 0xffe5e8eb;  // --border
     private static final int PICK_FILES = 10;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -160,7 +160,7 @@ public final class MainActivity extends Activity {
         b.setMinHeight(dp(52)); b.setMinimumHeight(dp(52)); b.setTextColor(primary ? Color.WHITE : INK);
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf((ACCENT & 0x00ffffff) | 0x22000000), surface(primary ? ACCENT : 0xffe9eff5, 14), null));
+                android.content.res.ColorStateList.valueOf((ACCENT & 0x00ffffff) | 0x22000000), surface(primary ? ACCENT : 0xffdadee3, 14), null));
         b.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(10); b.setLayoutParams(p);
         return b;
@@ -406,7 +406,7 @@ public final class MainActivity extends Activity {
                 if (isDestroyed() || request != generation) return;
                 connecting = false; connectButton.setEnabled(true);
                 if (error == R.string.certificate_failed && candidate != null) { confirmCertificate(server, candidate, request); return; }
-                if (error != 0) { status.setText(error); status.setTextColor(0xffa32638); return; }
+                if (error != 0) { status.setText(error); status.setTextColor(0xffc20d1c); return; }
                 webInput = PanelVersion.webInput(answer.version);
                 store.save(server); openPanel(server);
             });
@@ -533,7 +533,7 @@ public final class MainActivity extends Activity {
     // a thumb sees the hit even when the key sends something invisible.
     private StateListDrawable keyCap() {
         StateListDrawable cap = new StateListDrawable();
-        GradientDrawable pressed = surface(0xffeef3fd, 10);
+        GradientDrawable pressed = surface(0xffe7effb, 10);
         GradientDrawable rest = surface(SURFACE, 10);
         rest.setStroke(dp(1), LINE);
         cap.addState(new int[]{android.R.attr.state_pressed}, pressed);
@@ -835,7 +835,7 @@ public final class MainActivity extends Activity {
 
     private void showPageError(int message) {
         pageFailed = true; progress.setVisibility(View.GONE); status.setVisibility(View.VISIBLE); status.setText(message);
-        status.setTextColor(0xffa32638);
+        status.setTextColor(0xffc20d1c);
         if (message == R.string.connection_failed) status.append("\n" + getString(R.string.offline_help));
         retryButton.setVisibility(View.VISIBLE);
     }
