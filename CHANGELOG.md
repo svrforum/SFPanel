@@ -6,6 +6,24 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.100.0] – 2026-12-07
+
+Inside the screens: text a step larger, on one scale, and Korean in one voice.
+
+### Changed
+
+- **Text on every screen is a step larger and on one scale.** Body text was 13px and secondary text 12px, written by hand some 1,700 times. Body is now 14px on a desk and 15px on a phone, secondary text 13px, and a card's heading 16px (17px on a phone). The terminal, log viewers and charts keep their own sizes: they are fitted to a grid.
+- **Korean reads in one voice.** Sentences ended three ways — the formal `-습니다`, the polite informal `-어요`, and bare nouns. The formal ones (about 1,350 sentences) are now the polite informal: `저장했습니다` is `저장했어요`, `삭제하시겠습니까?` is `삭제할까요?`. English is unchanged.
+- A button has the one corner on every screen; 262 of them set a rounder one of their own.
+
+### Fixed
+
+- Nothing in this release changes behaviour. A layout that no longer fits its larger text is a defect: please report the screen and the window size.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.99.0] – 2026-12-07
 
 The frame of the panel, redrawn: surfaces, the menu, tabs, page heads and a phone's dialogs in one language, and movement where something changes place.
