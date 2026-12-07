@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/EmptyState'
+import { useListMotion } from '@/hooks/useListMotion'
 
 const PREDEFINED_NETWORKS = ['bridge', 'host', 'none']
 const NETWORK_DRIVERS = ['bridge', 'overlay', 'host']
@@ -151,6 +152,11 @@ export default function DockerNetworks() {
   // In-use networks first; single sorted list keeps mobile and desktop in sync.
   const sortedNetworks = networks.filter(item => [item.Name, item.Driver, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => a.Name.localeCompare(b.Name))
 
+  // Rows are seen to move when the list is sorted, filtered or changed.
+  const order = sortedNetworks.map((n) => n.Id).join('\n')
+  const cardsRef = useListMotion<HTMLDivElement>(order)
+  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,14 +204,14 @@ export default function DockerNetworks() {
       ) : null}
 
       {/* Mobile card view */}
-      <div className={`md:hidden space-y-2 ${(error || loading) && networks.length === 0 ? 'hidden' : ''}`}>
+      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && networks.length === 0 ? 'hidden' : ''}`}>
         {networks.length === 0 && !loading && !error && (
           <EmptyState action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.networks.createNetwork')}</Button>}>
             {t('docker.networks.empty')}
           </EmptyState>
         )}
         {sortedNetworks.map((n) => (
-          <div key={n.Id} className="bg-card rounded-2xl p-4">
+          <div key={n.Id} data-row={n.Id} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium break-all">{n.Name}</p>
@@ -258,7 +264,7 @@ export default function DockerNetworks() {
             <TableHead className="text-right">{t('common.actions')}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody ref={rowsRef}>
           {networks.length === 0 && !loading && !error && (
             <TableRow>
               <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
@@ -267,7 +273,7 @@ export default function DockerNetworks() {
             </TableRow>
           )}
           {sortedNetworks.map((n) => (
-            <TableRow key={n.Id}>
+            <TableRow key={n.Id} data-row={n.Id}>
               <TableCell className="font-medium">
                 <div className="flex items-center gap-1.5">
                   {n.in_use && <Check className="h-3.5 w-3.5 text-success shrink-0" />}

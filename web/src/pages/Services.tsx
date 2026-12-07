@@ -45,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/EmptyState'
+import { useListMotion } from '@/hooks/useListMotion'
 
 type Action = 'start' | 'enable' | ServiceAction
 
@@ -306,6 +307,11 @@ export default function Services() {
     { key: 'inactive', labelKey: 'services.filterInactive' },
   ]
 
+  // Rows are seen to move when the list is sorted, filtered or changed.
+  const order = filtered.map((svc) => svc.name).join('\n')
+  const cardsRef = useListMotion<HTMLDivElement>(order)
+  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -383,12 +389,12 @@ export default function Services() {
       )}
 
       {/* Mobile card view */}
-      <div className="md:hidden space-y-2">
+      <div ref={cardsRef} className="md:hidden space-y-2">
         {filtered.length === 0 && !loading && !error && (
           <EmptyState>{emptyText}</EmptyState>
         )}
         {filtered.map((svc) => (
-          <div key={svc.name} className="bg-card rounded-2xl p-4">
+          <div key={svc.name} data-row={svc.name} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium truncate" title={svc.name}>{svc.name}</p>
@@ -452,7 +458,7 @@ export default function Services() {
               <TableHead className="text-right w-14">{t('services.actions')}</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody ref={rowsRef}>
             {filtered.length === 0 && !loading && !error && (
               <TableRow>
                 <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
@@ -461,7 +467,7 @@ export default function Services() {
               </TableRow>
             )}
             {filtered.map((svc) => (
-              <TableRow key={svc.name}>
+              <TableRow key={svc.name} data-row={svc.name}>
                 <TableCell>
                   <span className="font-medium text-body truncate block" title={svc.name}>{svc.name}</span>
                 </TableCell>

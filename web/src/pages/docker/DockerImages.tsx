@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/EmptyState'
+import { useListMotion } from '@/hooks/useListMotion'
 
 function shortId(id: string): string {
   return id.replace('sha256:', '').substring(0, 12)
@@ -147,6 +148,11 @@ export default function DockerImages() {
   // In-use images first; single sorted list keeps mobile and desktop in sync.
   const sortedImages = images.filter(item => [...(item.RepoTags || []), item.Id, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => sort === 'size' ? (b.Size ?? 0) - (a.Size ?? 0) : (a.RepoTags || []).join(' ').localeCompare((b.RepoTags || []).join(' ')))
 
+  // Rows are seen to move when the list is sorted, filtered or changed.
+  const order = sortedImages.map((img) => img.Id).join('\n')
+  const cardsRef = useListMotion<HTMLDivElement>(order)
+  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -200,14 +206,14 @@ export default function DockerImages() {
       ) : null}
 
       {/* Mobile card view */}
-      <div className={`md:hidden space-y-2 ${(error || loading) && images.length === 0 ? 'hidden' : ''}`}>
+      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && images.length === 0 ? 'hidden' : ''}`}>
         {images.length === 0 && !loading && !error && (
           <EmptyState action={<Button size="sm" onClick={() => setPullDialogOpen(true)}><Download />{t('docker.images.pullImage')}</Button>}>
             {t('docker.images.empty')}
           </EmptyState>
         )}
         {sortedImages.map((img) => (
-          <div key={img.Id} className="bg-card rounded-2xl p-4">
+          <div key={img.Id} data-row={img.Id} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium font-mono break-all">{getRepoTag(img)}</p>
@@ -253,7 +259,7 @@ export default function DockerImages() {
             <TableHead className="text-right w-[56px]">{t('common.actions')}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody ref={rowsRef}>
           {images.length === 0 && !loading && !error && (
             <TableRow>
               <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
@@ -262,7 +268,7 @@ export default function DockerImages() {
             </TableRow>
           )}
           {sortedImages.map((img) => (
-            <TableRow key={img.Id}>
+            <TableRow key={img.Id} data-row={img.Id}>
               <TableCell className="font-medium font-mono text-sm overflow-hidden">
                 <div className="flex items-center gap-1.5 min-w-0">
                   {img.in_use && <Check className="h-3.5 w-3.5 text-success shrink-0" />}

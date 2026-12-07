@@ -1322,6 +1322,7 @@ interface InstalledApp {
 - **일하는 버튼**: `<Button loading={flag}>`. 원이 라벨 자리에 겹쳐 돌고 라벨은 그 자리에 보이지 않게 남아, 버튼의 폭과 이름이 그대로다(`visibility`가 아니라 색·투명도로 숨긴다 — `visibility: hidden`은 화면 낭독기에서 이름을 지운다). 버튼 안에 `{flag && <Loader2 />}`를 직접 그리지 않는다 — 버튼이 넓어져 옆의 것이 밀린다
 - **빈 목록**: `components/EmptyState.tsx` — 한 문장과, 그 화면에 만들기 동작이 있으면 그 버튼 하나
 - **복사**: 복사한 뒤 체크로 바뀌었다 돌아오는 아이콘은 `components/CopyIcon.tsx`(두 글리프가 겹쳐 있다가 자리를 바꾼다)
+- **목록의 움직임**: `hooks/useListMotion(order)` — 행들의 부모에 ref를, 각 행에 `data-row={키}`를 준다. 목록이 다시 그려질 때 자리가 바뀐 행은 있던 곳에서 미끄러져 오고, 새로 생긴 행은 나타난다(나간 행은 그냥 사라진다). `order`는 그려진 순서대로 이은 키라서, 순서가 그대로인 새로고침은 아무것도 재지 않는다. 첫 그리기·동작 줄이기·200행 초과에서는 움직이지 않는다. 적용: Docker 볼륨·네트워크·이미지, 서비스, 크론
 - **값 막대**: 사용률 막대는 폭과 색을 `transition-[width,background-color] duration-500 ease-standard`로 바꾼다. 곁의 숫자는 `tabular-nums`
 - **공유 유틸리티**: `formatBytes()`는 `web/src/lib/utils.ts`에서 공유 (각 페이지에서 중복 정의하지 않음)
 - **Docker 탭 네비게이션**: shadcn/ui Tabs 대신 React Router NavLink + `<Outlet />` 패턴으로 URL 기반 서브라우트

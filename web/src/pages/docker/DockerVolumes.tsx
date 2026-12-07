@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/EmptyState'
+import { useListMotion } from '@/hooks/useListMotion'
 
 const loadVolumes = () => api.getVolumes()
 
@@ -105,6 +106,11 @@ export default function DockerVolumes() {
   // In-use volumes first; single sorted list keeps mobile and desktop in sync.
   const sortedVolumes = volumes.filter(item => [item.Name, item.Driver, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => sort === 'size' ? (b.size_bytes ?? 0) - (a.size_bytes ?? 0) : a.Name.localeCompare(b.Name))
 
+  // Rows are seen to move when the list is sorted, filtered or changed.
+  const order = sortedVolumes.map((v) => v.Name).join('\n')
+  const cardsRef = useListMotion<HTMLDivElement>(order)
+  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,14 +158,14 @@ export default function DockerVolumes() {
       ) : null}
 
       {/* Mobile card view */}
-      <div className={`md:hidden space-y-2 ${(error || loading) && volumes.length === 0 ? 'hidden' : ''}`}>
+      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && volumes.length === 0 ? 'hidden' : ''}`}>
         {volumes.length === 0 && !loading && !error && (
           <EmptyState action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.volumes.createVolume')}</Button>}>
             {t('docker.volumes.empty')}
           </EmptyState>
         )}
         {sortedVolumes.map((v) => (
-          <div key={v.Name} className="bg-card rounded-2xl p-4">
+          <div key={v.Name} data-row={v.Name} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium font-mono break-all">{v.Name}</p>
@@ -206,7 +212,7 @@ export default function DockerVolumes() {
             <TableHead className="text-right w-[56px]">{t('common.actions')}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody ref={rowsRef}>
           {volumes.length === 0 && !loading && !error && (
             <TableRow>
               <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
@@ -215,7 +221,7 @@ export default function DockerVolumes() {
             </TableRow>
           )}
           {sortedVolumes.map((v) => (
-            <TableRow key={v.Name}>
+            <TableRow key={v.Name} data-row={v.Name}>
               <TableCell className="font-medium font-mono text-sm overflow-hidden">
                 <div className="flex items-center gap-1.5 min-w-0">
                   {v.in_use && <Check className="h-3.5 w-3.5 text-success shrink-0" />}

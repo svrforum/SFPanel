@@ -38,6 +38,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/EmptyState'
+import { useListMotion } from '@/hooks/useListMotion'
 
 const SCHEDULE_KEYS: Record<string, string> = {
   '* * * * *': 'cron.scheduleDesc.everyMinute',
@@ -226,6 +227,11 @@ export default function CronJobs() {
     </label>
   )
 
+  // Rows are seen to move when the list is sorted, filtered or changed.
+  const order = filteredJobs.map((job) => job.id).join('\n')
+  const cardsRef = useListMotion<HTMLDivElement>(order)
+  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -305,14 +311,14 @@ export default function CronJobs() {
       )}
 
       {/* Mobile card view */}
-      <div className={`md:hidden space-y-2 ${(error || loading) && jobs.length === 0 ? 'hidden' : ''}`}>
+      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && jobs.length === 0 ? 'hidden' : ''}`}>
         {filteredJobs.length === 0 && !loading && !error && (
           <EmptyState action={jobs.length === 0 ? <Button size="sm" onClick={openCreateDialog}><Plus />{t('cron.newJob')}</Button> : undefined}>
             {t('cron.empty')}
           </EmptyState>
         )}
         {filteredJobs.map((job) => (
-          <div key={job.id} className="bg-card rounded-2xl p-4">
+          <div key={job.id} data-row={job.id} className="bg-card rounded-2xl p-4">
             {job.type === 'job' ? (
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -388,7 +394,7 @@ export default function CronJobs() {
                 <TableHead className="text-right w-[120px]">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody ref={rowsRef}>
               {filteredJobs.length === 0 && !loading && !error && (
                 <TableRow>
                   <TableCell
@@ -400,7 +406,7 @@ export default function CronJobs() {
                 </TableRow>
               )}
               {filteredJobs.map((job) => (
-                <TableRow key={job.id}>
+                <TableRow key={job.id} data-row={job.id}>
                   <TableCell>
                     {job.type === 'job' ? (
                       enabledToggle(job)
