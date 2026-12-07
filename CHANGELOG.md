@@ -6,6 +6,19 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.98.2] – 2026-12-07
+
+A cluster member that boots before its network address stays in its cluster.
+
+### Fixed
+
+- **A manager that started before its network interface had an address ran outside its cluster until it was restarted by hand.** The cluster binds its Raft transport to the node's advertise address and is started once. systemd starts the panel once the network stack is up, which is not the same as an interface having its address: on a host whose link came up 23 seconds after the panel, the bind failed with `cannot assign requested address`, the log said `cluster start failed; node is running WITHOUT cluster membership`, every peer saw the node offline and its own panel drew a single server. A boot now waits for that address to be on an interface, up to three minutes, before it starts the cluster. A boot whose address is already there does not wait. Past the three minutes the start is tried as before and the panel still comes up, so a node whose address changed for good can still be reached and fixed. With managed HTTPS the panel's certificate is issued after this wait, so on such a boot it carries the LAN address again.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+- A node this happened to is back in its cluster after `sudo systemctl restart sfpanel`; its cluster data was never touched.
+
 ## [0.98.1] – 2026-11-28
 
 Links and copies in a phone's terminal, whole where a program broke them into rows.
