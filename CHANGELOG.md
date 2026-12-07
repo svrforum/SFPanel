@@ -6,6 +6,19 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.105.0] – 2026-12-07
+
+An App Store install can be left running.
+
+### Changed
+
+- **The App Store's install dialog closes while an install runs.** It used to hold the screen until the install ended. **Set aside**, Escape or the corner X now close it and the install goes on: the chip at the foot of the screen says it is running, follows you to other pages, and opens the install's log. An install watched to its end in the dialog leaves no chip behind.
+- An install is not started while another long command — a stack deploy, a package install — is still running.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.104.0] – 2026-12-07
 
 A stack's deploy can be set aside too.
