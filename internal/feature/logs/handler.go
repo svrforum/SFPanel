@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,6 +108,33 @@ var builtinLogSources = map[string]logSourceInfo{
 	"dpkg":     {Name: "Package Manager", Path: "/var/log/dpkg.log"},
 	"firewall": {Name: "Firewall", Path: "/var/log/kern.log", Filter: "UFW|DOCKER-USER", FromJournal: true, Journal: []string{"_TRANSPORT=kernel"}},
 	"fail2ban": {Name: "Fail2ban", Path: "/var/log/fail2ban.log"},
+}
+
+// builtinSourceOrder is the order the built-in sources are listed in. The
+// page opens the first one that exists, so the system log comes first: it is
+// there on every host, where the firewall's is empty on one with no firewall.
+var builtinSourceOrder = []string{"syslog", "auth", "kern", "sfpanel", "dpkg", "firewall", "pve-firewall", "fail2ban"}
+
+// orderedSourceIDs is the ids of sources in builtinSourceOrder, then any not
+// named there by id. A map's own order changes from one request to the next,
+// which is how the list used to be sent.
+func orderedSourceIDs(sources map[string]logSourceInfo) []string {
+	ids := make([]string, 0, len(sources))
+	listed := make(map[string]bool, len(builtinSourceOrder))
+	for _, id := range builtinSourceOrder {
+		listed[id] = true
+		if _, ok := sources[id]; ok {
+			ids = append(ids, id)
+		}
+	}
+	var rest []string
+	for id := range sources {
+		if !listed[id] {
+			rest = append(rest, id)
+		}
+	}
+	sort.Strings(rest)
+	return append(ids, rest...)
 }
 
 // pveFirewallSource is the guests' firewall log pvefw-logger writes on a
@@ -271,7 +299,9 @@ func countFileLines(ctx context.Context, path string, filter string) int {
 func (h *Handler) ListSources(c echo.Context) error {
 	sources := make([]LogSource, 0, len(h.builtinSources()))
 
-	for id, info := range h.builtinSources() {
+	builtin := h.builtinSources()
+	for _, id := range orderedSourceIDs(builtin) {
+		info := builtin[id]
 		src := LogSource{
 			ID:   id,
 			Name: info.Name,

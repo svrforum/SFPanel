@@ -152,3 +152,31 @@ func TestSourcesSayWhereTheyAreRead(t *testing.T) {
 		t.Error("pve-firewall source off Proxmox")
 	}
 }
+
+// The list was sent in a map's order, a different one each request, and the
+// page opens the first source that exists: one visit opened the system log,
+// the next the firewall's, empty on a host with no firewall.
+func TestSourcesAreListedInOneOrderSystemLogFirst(t *testing.T) {
+	platform.SetForTest(t, platform.Info{PVE: true, NetworkStack: platform.StackIfupdown2})
+	h, _ := journalHost(t, "", nil)
+	want := []string{"syslog", "auth", "kern", "sfpanel", "dpkg", "firewall", "pve-firewall", "fail2ban"}
+	for i := 0; i < 20; i++ {
+		rec := httptest.NewRecorder()
+		if err := h.ListSources(echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/logs/sources", nil), rec)); err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Data []LogSource `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]string, 0, len(got.Data))
+		for _, s := range got.Data {
+			ids = append(ids, s.ID)
+		}
+		if !reflect.DeepEqual(ids, want) {
+			t.Fatalf("request %d listed %q, want %q", i, ids, want)
+		}
+	}
+}
