@@ -38,7 +38,9 @@
       "operationFailed": "Operation failed — check the log below",
       "operationComplete": "Operation completed",
       "waitingForOutput": "Waiting for output…",
-      "pleaseWait": "Please wait…"
+      "minimize": "Set aside",
+      "show": "Show",
+      "busy": "Another task is still running. Try again when it finishes."
     },
     "git": {
       "authFailed": "GitHub refused the token, or the repository needs a token with access to it.",

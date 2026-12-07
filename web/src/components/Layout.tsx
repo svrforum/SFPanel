@@ -19,6 +19,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import Sidebar from '@/components/Sidebar'
 import SidebarSkeleton from '@/components/SidebarSkeleton'
 import BottomNav from '@/components/BottomNav'
+import { OutputTray } from '@/components/OutputTray'
 import MoreMenu from '@/components/MoreMenu'
 import { ScopeBar } from '@/components/server/ScopeBar'
 import type { ClusterStatus, DashboardOverview } from '@/types/api'
@@ -332,6 +333,7 @@ export default function Layout() {
         </div>
       </main>
 
+      <OutputTray />
       <BottomNav onMorePress={() => openMore()} />
       <MoreMenu open={more.open} fromTerminal={more.fromTerminal} onOpenChange={setMoreOpen} />
     </div>

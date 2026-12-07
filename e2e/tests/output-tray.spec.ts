@@ -1,0 +1,100 @@
+import { test, expect, type Page } from '@playwright/test'
+
+// A long command can be set aside. Its dialog used to hold the screen until
+// the command ended. It can now be put away: a chip at the foot of the screen
+// says what is running and opens the output again, on the page that started
+// it or on any other, and a second command is refused while one is running so
+// two logs never share a dialog. REST is a fixture; the install's stream is
+// held until the test lets it end.
+test.use({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
+
+const NOT_INSTALLED = { installed: false, version: '', running: false, compose_available: false }
+
+async function mock(page: Page) {
+  const installs: string[] = []
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.addInitScript(() => {
+    sessionStorage.setItem('token', 'fixture-token')
+    localStorage.setItem('sfpanel_language', 'en')
+    localStorage.setItem('i18nextLng', 'en')
+  })
+  await page.route('**/api/v1/**', async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.replace('/api/v1', '')
+    if (req.method() === 'POST' && path === '/packages/install-docker') {
+      installs.push(path)
+      await held
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: Installing the engine\n\ndata: [DONE]\n\n' })
+      return
+    }
+    if (path.startsWith('/docker/') || path.startsWith('/compose/')) {
+      await route.fulfill({ status: 503, json: { success: false, error: { code: 'DOCKER_UNAVAILABLE', message: 'fixture' } } })
+      return
+    }
+    let data: unknown = {}
+    if (path === '/auth/setup-status') data = { setup_required: false }
+    else if (path === '/packages/docker-status') data = NOT_INSTALLED
+    else if (path === '/cluster/status') data = { enabled: false }
+    await route.fulfill({ json: { success: true, data } })
+  })
+  await page.routeWebSocket(/\/ws\//, () => {})
+  return { installs, release }
+}
+
+const chip = (page: Page) => page.locator('[data-output-tray]')
+
+async function startAndSetAside(page: Page) {
+  await page.goto('/docker/stacks')
+  await page.getByRole('button', { name: 'Install Docker' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Operation in progress')
+  await dialog.getByRole('button', { name: 'Set aside' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(chip(page)).toContainText('Operation in progress')
+}
+
+test('a running command is set aside, followed to another page, and read when it ends', async ({ page }) => {
+  const { release } = await mock(page)
+  await startAndSetAside(page)
+
+  // Another page: the command still has its chip, and the output opens there.
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Logs' }).click()
+  await expect(page).toHaveURL(/\/logs/)
+  await expect(chip(page)).toBeVisible()
+  await chip(page).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Operation in progress')
+  await expect(chip(page)).toHaveCount(0)
+  // Escape sets it aside again: a command that is running is not closed.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(chip(page)).toBeVisible()
+
+  release()
+  await expect(chip(page)).toContainText('Operation completed')
+  await chip(page).click()
+  await expect(dialog).toContainText('Installing the engine')
+  await dialog.getByRole('button', { name: 'Close' }).first().click()
+  await expect(dialog).toHaveCount(0)
+  await expect(chip(page)).toHaveCount(0)
+})
+
+test('a second command is refused while one runs, and the first comes back into view', async ({ page }) => {
+  const { installs, release } = await mock(page)
+  await startAndSetAside(page)
+
+  // The Packages page has its own install button for the same engine.
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'System' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Packages' }).click()
+  await page.getByRole('button', { name: 'Install Docker' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Operation in progress')
+  await expect(page.getByText('Another task is still running')).toBeVisible()
+  expect(installs).toHaveLength(1)
+
+  release()
+  await expect(dialog).toContainText('Operation completed')
+  // The refused start wrote nothing into the first command's log.
+  await expect(dialog.locator('pre')).toHaveText('Installing the engine\n')
+})

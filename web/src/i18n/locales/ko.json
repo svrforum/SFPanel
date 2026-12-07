@@ -38,7 +38,9 @@
       "operationFailed": "작업 실패 — 아래 로그를 확인하세요",
       "operationComplete": "작업이 완료됐어요",
       "waitingForOutput": "출력 대기 중…",
-      "pleaseWait": "잠시 기다려주세요…"
+      "minimize": "접어 두기",
+      "show": "보기",
+      "busy": "다른 작업이 아직 진행 중이에요. 끝난 뒤 다시 시도하세요."
     },
     "git": {
       "authFailed": "GitHub가 토큰을 거부했거나, 접근 권한이 있는 토큰이 필요한 저장소예요.",

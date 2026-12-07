@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Minimize2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,9 +18,55 @@ export interface SSEOutputState {
   output: string
   done: boolean
   error?: boolean
+  /** Set aside: the command runs on and the shell shows a chip for it. */
+  minimized?: boolean
 }
 
 const CLOSED: SSEOutputState = { open: false, title: '', output: '', done: false }
+
+// One command's output at a time, held outside any page: the page that
+// started it can be left and the command still has somewhere to write, and the
+// shell can show it from anywhere (OutputTray).
+//
+// `owner` names the run the state belongs to. A page's functions write only
+// while their run is the owner, so a second command started while one is still
+// running cannot put its lines in the first one's log — it is refused instead.
+let current: SSEOutputState = CLOSED
+let owner = 0
+let runs = 0
+let hosts = 0
+const listeners = new Set<() => void>()
+
+function setCurrent(next: SSEOutputState) {
+  current = next
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+const running = () => current.open && !current.done
+
+/** The command's output as the shell sees it, and how many pages are showing its dialog. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOutputTask() {
+  const state = useSyncExternalStore(subscribe, () => current)
+  const hosted = useSyncExternalStore(subscribe, () => hosts)
+  return { state, hosted }
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function setOutputMinimized(minimized: boolean) {
+  if (current.open) setCurrent({ ...current, minimized })
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function closeOutputTask() {
+  if (current.open && current.done) setCurrent(CLOSED)
+}
+
 
 // A line an installer fails with: the panel's own "ERROR: …", and what the
 // tools it runs print (apt's "E: ", git's "fatal:").
@@ -77,22 +123,35 @@ export interface SSEOutput {
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useSSEOutput(): SSEOutput {
-  const [state, setState] = useState<SSEOutputState>(CLOSED)
+  const { t } = useTranslation()
+  const state = useSyncExternalStore(subscribe, () => current)
+  // The run this page started, or 0 when its start was refused.
+  const mine = useRef(0)
 
   const openOutput = useCallback((title: string) => {
-    setState({ open: true, title, output: '', done: false })
+    if (running()) {
+      // One at a time: bring the one that is running back into view.
+      mine.current = 0
+      setCurrent({ ...current, minimized: false })
+      return
+    }
+    owner = ++runs
+    mine.current = owner
+    setCurrent({ open: true, title, output: '', done: false })
   }, [])
 
   const appendOutput = useCallback((text: string) => {
-    setState((prev) => ({ ...prev, output: prev.output + text }))
+    if (mine.current !== owner || !current.open) return
+    setCurrent({ ...current, output: current.output + text })
   }, [])
 
   const finishOutput = useCallback(() => {
-    setState((prev) => ({ ...prev, done: true, error: outputHasError(prev.output) }))
+    if (mine.current !== owner || !current.open) return
+    setCurrent({ ...current, done: true, error: outputHasError(current.output) })
   }, [])
 
   const closeOutput = useCallback(() => {
-    setState(CLOSED)
+    closeOutputTask()
   }, [])
 
   // POST an SSE text-stream endpoint via api.postTextStream (which applies the
@@ -105,6 +164,9 @@ export function useSSEOutput(): SSEOutput {
   // announce success over a dialog that had just turned red.
   const runStream = useCallback(
     async (path: string, opts: { body?: unknown; finishOnDone?: boolean } = {}) => {
+      // Refused at openOutput: nothing is sent, and the caller's own error
+      // handling says why.
+      if (mine.current !== owner) throw new Error(t('common.output.busy'))
       let buffer = ''
       // Assigned in the chunk callback, which narrowing cannot see.
       let failure = null as string | null
@@ -131,15 +193,17 @@ export function useSSEOutput(): SSEOutput {
       )
       if (failure !== null) throw new StreamReportedError(failure.trim().replace(/^ERROR:\s*/, ''))
     },
-    [appendOutput, finishOutput]
+    [appendOutput, finishOutput, t]
   )
 
   return { state, openOutput, appendOutput, finishOutput, closeOutput, runStream }
 }
 
-export function OutputDialog({ state, onClose, returnFocus }: {
+export function OutputDialog({ state, onClose, returnFocus, shell = false }: {
   state: SSEOutputState
   onClose: () => void
+  /** The shell's own copy (OutputTray), shown when no page shows one: it does not count as a page's. */
+  shell?: boolean
   /** Where the focus goes on closing when what opened the dialog is gone: an install card that went with the install. */
   returnFocus?: () => HTMLElement | null | undefined
 }) {
@@ -156,18 +220,32 @@ export function OutputDialog({ state, onClose, returnFocus }: {
     if (outputRef.current) {
       outputRef.current.scrollTop = outputRef.current.scrollHeight
     }
-  }, [state.output])
+  }, [state.output, state.minimized])
+
+  // The shell shows the dialog itself only when no page is showing it.
+  useEffect(() => {
+    if (shell) return
+    hosts += 1
+    setCurrent(current)
+    return () => {
+      hosts -= 1
+      setCurrent(current)
+    }
+  }, [shell])
 
   return (
     <Dialog
-      open={state.open}
+      open={state.open && !state.minimized}
       onOpenChange={(open) => {
-        if (!open && state.done) onClose()
+        if (open) return
+        // Dismissing a command that is still running sets it aside; it is
+        // closed only once it has ended.
+        if (state.done) onClose()
+        else setOutputMinimized(true)
       }}
     >
-      {/* No corner X while the command runs: it did nothing then, as the
-          dialog stays until the stream ends (closing it would leave the
-          command's output to land in the next dialog opened). */}
+      {/* No corner X while the command runs: the dialog cannot be closed
+          then, only set aside with the button below. */}
       <DialogContent
         className="sm:max-w-2xl"
         showCloseButton={state.done}
@@ -209,9 +287,14 @@ export function OutputDialog({ state, onClose, returnFocus }: {
           </pre>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={!state.done}>
-            {state.done ? t('common.close') : t('common.output.pleaseWait')}
-          </Button>
+          {state.done ? (
+            <Button variant="outline" onClick={onClose}>{t('common.close')}</Button>
+          ) : (
+            <Button variant="outline" onClick={() => setOutputMinimized(true)}>
+              <Minimize2 aria-hidden="true" />
+              {t('common.output.minimize')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
