@@ -158,10 +158,13 @@ func parseLsblkJSON(data []byte) ([]BlockDevice, error) {
 	}
 
 	result := make([]BlockDevice, 0, len(raw.BlockDevices))
-	// Filter out loop, ram, and fd (floppy) devices as they are
-	// virtual/irrelevant for disk management.
+	// Filter out loop, ram, zram and fd (floppy) devices as they are
+	// virtual/irrelevant for disk management. zram is compressed memory that
+	// lsblk types as a disk: it was listed as an SSD of unknown model with a
+	// S.M.A.R.T. button, and offered as a disk to partition. The swap page
+	// shows it from swapon, where it belongs.
 	skipTypes := map[string]bool{"loop": true, "ram": true}
-	skipPrefixes := []string{"loop", "ram", "fd"}
+	skipPrefixes := []string{"loop", "ram", "zram", "fd"}
 	for _, d := range raw.BlockDevices {
 		// Skip virtual devices
 		if skipTypes[d.Type] {

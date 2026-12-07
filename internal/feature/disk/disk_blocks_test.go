@@ -220,3 +220,18 @@ func TestParseSmartctlJSON_Empty(t *testing.T) {
 		t.Errorf("expected empty Attributes, got %v", info.Attributes)
 	}
 }
+
+// zram is memory, not a disk: lsblk types it "disk", and it was listed with
+// the real ones.
+func TestParseLsblkJSONLeavesZramOut(t *testing.T) {
+	devices, err := parseLsblkJSON([]byte(`{"blockdevices":[
+		{"name":"sda","size":512110190592,"type":"disk"},
+		{"name":"zram0","size":7948206080,"type":"disk","fstype":"swap","mountpoint":"[SWAP]"}
+	]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(devices) != 1 || devices[0].Name != "sda" {
+		t.Fatalf("listed %+v, want sda alone", devices)
+	}
+}

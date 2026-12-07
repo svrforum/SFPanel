@@ -44,10 +44,11 @@ import { EmptyState } from '@/components/EmptyState'
 
 function formatPorts(ports: Container['Ports']): string {
   if (!ports || ports.length === 0) return '-'
-  return ports
-    .filter((p) => p.PublicPort)
-    .map((p) => `${p.PublicPort}:${p.PrivatePort}/${p.Type}`)
-    .join(', ') || ports.map((p) => `${p.PrivatePort}/${p.Type}`).join(', ')
+  // Docker lists a port once per address it is bound on, so one published on
+  // IPv4 and IPv6 came out twice.
+  const once = (list: string[]) => [...new Set(list)].join(', ')
+  return once(ports.filter((p) => p.PublicPort).map((p) => `${p.PublicPort}:${p.PrivatePort}/${p.Type}`))
+    || once(ports.map((p) => `${p.PrivatePort}/${p.Type}`))
 }
 
 function formatContainerName(names: string[]): string {
