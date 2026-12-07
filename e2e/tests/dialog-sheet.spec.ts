@@ -25,7 +25,7 @@ async function mock(page: Page) {
 async function openCreate(page: Page) {
   await mock(page)
   await page.goto('/docker/networks')
-  await page.getByRole('button', { name: 'Create Network' }).click()
+  await page.getByRole('button', { name: 'Create Network' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Create Network' })
   await expect(dialog).toBeVisible()
   // At rest: it has stopped rising or growing.
