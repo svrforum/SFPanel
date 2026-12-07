@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -457,10 +458,22 @@ func (h *Handler) PullImage(c echo.Context) error {
 	return nil
 }
 
+// imageRefParam is the image the path names. The router hands a path value
+// over still percent-encoded, and an image id is "sha256:…": the page sends
+// the colon as %3A, which Docker read as part of a repository name and
+// refused, so no image could be deleted from the page.
+func imageRefParam(c echo.Context) string {
+	id := c.Param("id")
+	if u, err := url.PathUnescape(id); err == nil {
+		return u
+	}
+	return id
+}
+
 // RemoveImage removes an image by ID.
 func (h *Handler) RemoveImage(c echo.Context) error {
 	ctx := c.Request().Context()
-	id := c.Param("id")
+	id := imageRefParam(c)
 	if err := h.Docker.RemoveImage(ctx, id); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrDockerError, response.SanitizeOutput(err.Error()))
 	}
