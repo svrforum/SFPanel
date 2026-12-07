@@ -49,7 +49,7 @@ function processGitHubAlerts(markdown: string): string {
         CAUTION: 'border-red-400 bg-red-50 dark:bg-red-950/30',
       }
       const color = colors[type] || 'border-gray-400 bg-gray-50'
-      return `<div class="rounded-lg border-l-4 ${color} p-3 my-3 text-[12px]"><strong>${icon} ${type}</strong><br/>${content}</div>\n`
+      return `<div class="rounded-lg border-l-4 ${color} p-3 my-3 text-caption"><strong>${icon} ${type}</strong><br/>${content}</div>\n`
     }
   )
 }

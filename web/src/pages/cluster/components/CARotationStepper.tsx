@@ -36,7 +36,7 @@ export function CARotationStepper({ rotation, onAbort, aborting }: {
               {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden />}
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-mono',
+                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-mono',
                   here && back && 'bg-warning/20 text-warning font-semibold',
                   here && !back && finished && 'bg-success/10 text-success font-semibold',
                   here && !back && !finished && 'bg-primary/10 text-primary font-semibold',
@@ -55,14 +55,14 @@ export function CARotationStepper({ rotation, onAbort, aborting }: {
         })}
         {/* A phase a newer leader knows and this page does not: shown as sent. */}
         {current < 0 && (
-          <li aria-current="step" className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-mono bg-primary/10 text-primary font-semibold ml-1">
+          <li aria-current="step" className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-mono bg-primary/10 text-primary font-semibold ml-1">
             {rotation.phase}
           </li>
         )}
       </ol>
 
       {rotation.reason && (
-        <p className="text-[13px] text-warning break-words">
+        <p className="text-body text-warning break-words">
           <span className="font-medium">{t('cluster.security.reason')}:</span> {rotation.reason}
         </p>
       )}
@@ -70,7 +70,7 @@ export function CARotationStepper({ rotation, onAbort, aborting }: {
       {stoppable && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {rotation.deadline ? (
-            <p className="text-[13px] flex items-center gap-2">
+            <p className="text-body flex items-center gap-2">
               <Clock className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden />
               <span>{t('cluster.security.deadline', { time })}</span>
               <span data-testid="countdown" className="font-mono tabular-nums text-muted-foreground">

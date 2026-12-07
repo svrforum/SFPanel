@@ -16,7 +16,7 @@ export function FieldNote({ id, missing, hint, message }: {
   const { t } = useTranslation()
   if (!missing && !hint) return null
   return (
-    <p id={id} className={`text-[12px] ${missing ? 'text-destructive' : 'text-muted-foreground'}`}>
+    <p id={id} className={`text-caption ${missing ? 'text-destructive' : 'text-muted-foreground'}`}>
       {missing ? message ?? t('disk.required') : hint}
     </p>
   )

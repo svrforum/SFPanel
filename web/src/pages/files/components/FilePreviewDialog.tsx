@@ -109,14 +109,14 @@ export function FilePreviewDialog({ target, onOpenChange, onDownload }: {
           ) : (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
               <FileQuestion className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {tooLarge
                   ? t('files.previewTooLarge', { defaultValue: 'Too large to preview — download it to open it.' })
                   : failed
                     ? t('files.previewFailed')
                     : t('files.previewBinary', { defaultValue: 'This file is not text and cannot be shown here.' })}
               </p>
-              {failed && <p className="break-words text-[12px] text-destructive">{failed}</p>}
+              {failed && <p className="break-words text-caption text-destructive">{failed}</p>}
             </div>
           )}
         </div>

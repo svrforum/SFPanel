@@ -98,7 +98,7 @@ export function StackEditorPanel({
           description: (
             <span>
               {t('docker.stacks.risky.body')}
-              <span className="mt-2 block space-y-1 font-mono text-[12px] text-muted-foreground">
+              <span className="mt-2 block space-y-1 font-mono text-caption text-muted-foreground">
                 {riskLines(err).map((line, index) => (
                   <span key={`${index}-${line}`} className="block">{line}</span>
                 ))}
@@ -155,7 +155,7 @@ export function StackEditorPanel({
             <ComposeEditor value={yaml} onChange={onYamlChange} />
           </div>
           {validationResult && (
-            <div className={`flex items-center gap-2 px-3 py-2 rounded-xl text-[13px] ${
+            <div className={`flex items-center gap-2 px-3 py-2 rounded-xl text-body ${
               validationResult.valid
                 ? 'bg-success/10 text-success'
                 : 'bg-destructive/10 text-destructive'

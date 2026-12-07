@@ -66,8 +66,8 @@ function ListErrorBanner({ message, onRetry }: { message: string; onRetry: () =>
       <div className="flex items-start gap-2">
         <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">{t('docker.stacks.loadError', 'Failed to load stacks')}</p>
-          <p className="text-[12px] opacity-80 mt-0.5 break-words">{message}</p>
+          <p className="text-body font-medium">{t('docker.stacks.loadError', 'Failed to load stacks')}</p>
+          <p className="text-caption opacity-80 mt-0.5 break-words">{message}</p>
         </div>
       </div>
       <Button variant="outline" size="sm" className="rounded-xl w-full" onClick={onRetry}>
@@ -479,7 +479,7 @@ export default function DockerStacks() {
         description: (
           <span>
             {t('docker.stacks.risky.body')}
-            <span className="mt-2 block space-y-1 font-mono text-[12px] text-muted-foreground">
+            <span className="mt-2 block space-y-1 font-mono text-caption text-muted-foreground">
               {riskLines(err).map((line, index) => (
                 <span key={`${index}-${line}`} className="block">{line}</span>
               ))}
@@ -579,7 +579,7 @@ export default function DockerStacks() {
       description: (
         <span>
           {t('docker.stacks.confirmRollback')}
-          {detailLines && <span className="mt-2 block whitespace-pre-wrap font-mono text-[12px]">{detailLines}</span>}
+          {detailLines && <span className="mt-2 block whitespace-pre-wrap font-mono text-caption">{detailLines}</span>}
         </span>
       ),
       confirmLabel: t('docker.stacks.rollback'),
@@ -623,7 +623,7 @@ export default function DockerStacks() {
       {/* Stack list (left panel) — hidden on mobile when a stack is selected. */}
       <div className={`md:w-[220px] shrink-0 space-y-2 ${selectedName ? 'hidden md:block' : ''}`}>
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold">{t('docker.stacks.title')}</span>
+          <span className="text-heading font-semibold">{t('docker.stacks.title')}</span>
           <div className="flex gap-1">
             <Button variant="ghost" size="icon" aria-label={t('common.refresh')} onClick={() => fetchProjects()} disabled={loading}>
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -646,7 +646,7 @@ export default function DockerStacks() {
         {/* Desktop stack list */}
         <div className="hidden md:block space-y-1">
           {projects.length === 0 && !loading && !listError && (
-            <p className="text-[13px] text-muted-foreground py-4 text-center">{t('docker.stacks.noStacks')}</p>
+            <p className="text-body text-muted-foreground py-4 text-center">{t('docker.stacks.noStacks')}</p>
           )}
           {projects.filter(p => matchesStackFilter(p, stackSearch, stackFilter)).map(p => (
             <div
@@ -663,8 +663,8 @@ export default function DockerStacks() {
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`${basePath}/${p.name}`) } }}
             >
               {statusIcon(p.real_status)}
-              <span className="text-[13px] font-medium truncate min-w-0 flex-1">{p.name}</span>
-              <span className="text-[12px] text-muted-foreground shrink-0">
+              <span className="text-body font-medium truncate min-w-0 flex-1">{p.name}</span>
+              <span className="text-caption text-muted-foreground shrink-0">
                 {p.running_count}/{p.service_count}
               </span>
             </div>
@@ -674,7 +674,7 @@ export default function DockerStacks() {
         {/* Mobile stack cards */}
         <div className="md:hidden space-y-2">
           {projects.length === 0 && !loading && !listError && (
-            <p className="text-[13px] text-muted-foreground py-4 text-center">{t('docker.stacks.noStacks')}</p>
+            <p className="text-body text-muted-foreground py-4 text-center">{t('docker.stacks.noStacks')}</p>
           )}
           {projects.filter(p => matchesStackFilter(p, stackSearch, stackFilter)).map(p => (
             <div
@@ -691,8 +691,8 @@ export default function DockerStacks() {
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`${basePath}/${p.name}`) } }}
               >
                 {statusIcon(p.real_status)}
-                <span className="text-[13px] font-medium truncate min-w-0 flex-1">{p.name}</span>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium shrink-0 ${
+                <span className="text-body font-medium truncate min-w-0 flex-1">{p.name}</span>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium shrink-0 ${
                   p.real_status === 'running' ? 'bg-success/10 text-success' :
                   p.real_status === 'partial' ? 'bg-warning/10 text-warning' :
                   'bg-secondary text-muted-foreground'
@@ -704,7 +704,7 @@ export default function DockerStacks() {
                 {p.real_status !== 'running' && (
                   <Button
                     size="sm" variant="ghost"
-                    className="rounded-xl h-7 px-2 text-[12px] text-success"
+                    className="rounded-xl h-7 px-2 text-caption text-success"
                     disabled={actionLoading === p.name}
                     onClick={() => handleUp(p.name)}
                   >
@@ -716,7 +716,7 @@ export default function DockerStacks() {
                   <>
                     <Button
                       size="sm" variant="ghost"
-                      className="rounded-xl h-7 px-2 text-[12px] text-destructive"
+                      className="rounded-xl h-7 px-2 text-caption text-destructive"
                       disabled={actionLoading === p.name}
                       onClick={() => handleDown(p.name)}
                     >
@@ -725,7 +725,7 @@ export default function DockerStacks() {
                     </Button>
                     <Button
                       size="sm" variant="ghost"
-                      className="rounded-xl h-7 px-2 text-[12px]"
+                      className="rounded-xl h-7 px-2 text-caption"
                       disabled={actionLoading === p.name}
                       onClick={() => handleUp(p.name)}
                     >
@@ -775,10 +775,10 @@ export default function DockerStacks() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <h2 className="text-[18px] font-bold truncate min-w-0 max-w-full">{selectedName}</h2>
+                <h2 className="text-heading font-bold truncate min-w-0 max-w-full">{selectedName}</h2>
                 {currentNodeName && (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium bg-primary/10 text-primary shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0"
                     title={t('docker.stacks.onNode', { node: currentNodeName })}
                   >
                     <Monitor className="h-3 w-3" />
@@ -787,14 +787,14 @@ export default function DockerStacks() {
                 )}
                 {selectedProject && (
                   <>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium shrink-0 ${
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium shrink-0 ${
                       selectedProject.real_status === 'running' ? 'bg-success/10 text-success' :
                       selectedProject.real_status === 'partial' ? 'bg-warning/10 text-warning' :
                       'bg-secondary text-muted-foreground'
                     }`}>
                       {t(`docker.stacks.${selectedProject.real_status}`)}
                     </span>
-                    <span className="text-[12px] text-muted-foreground font-mono hidden sm:inline truncate min-w-0" title={selectedProject.path}>
+                    <span className="text-caption text-muted-foreground font-mono hidden sm:inline truncate min-w-0" title={selectedProject.path}>
                       {selectedProject.path}
                     </span>
                   </>
@@ -896,7 +896,7 @@ export default function DockerStacks() {
                       {t('docker.stacks.rollback')}
                     </Button>
                     {rollbackInfo.details && rollbackInfo.details.length > 0 && (
-                      <span className="text-[12px] text-muted-foreground font-mono hidden md:inline">
+                      <span className="text-caption text-muted-foreground font-mono hidden md:inline">
                         {rollbackInfo.details.map(e => {
                           const prev = e.prev_image_id.substring(7, 19)
                           const curr = e.curr_image_id ? e.curr_image_id.substring(7, 19) : '?'
@@ -924,7 +924,7 @@ export default function DockerStacks() {
                   : 'bg-success/5 ring-1 ring-success/20'
               }`}>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[13px] font-semibold">
+                  <span className="text-body font-semibold">
                     {t('docker.stacks.imageUpdates')}
                   </span>
                   {updateCheck.has_updates && (
@@ -944,24 +944,24 @@ export default function DockerStacks() {
                 </div>
                 <div className="space-y-1">
                   {updateCheck.images.map(img => (
-                    <div key={img.image} className="flex items-center gap-2 text-[13px] min-w-0">
+                    <div key={img.image} className="flex items-center gap-2 text-body min-w-0">
                       {img.error ? (
                         <>
                           <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
-                          <span className="font-mono text-[12px] truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
-                          <span className="text-[12px] text-destructive shrink-0">{t('docker.stacks.registryError')}</span>
+                          <span className="font-mono text-caption truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
+                          <span className="text-caption text-destructive shrink-0">{t('docker.stacks.registryError')}</span>
                         </>
                       ) : img.has_update ? (
                         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="inline-block w-2 h-2 rounded-full bg-primary shrink-0" />
-                            <span className="font-mono text-[12px] truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-primary/10 text-primary shrink-0">
+                            <span className="font-mono text-caption truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0">
                               {t('docker.stacks.updateAvailable')}
                             </span>
                           </div>
                           {img.current_digest && img.remote_digest && (
-                            <span className="pl-4 font-mono text-[12px] text-muted-foreground truncate">
+                            <span className="pl-4 font-mono text-caption text-muted-foreground truncate">
                               {img.current_digest} → {img.remote_digest}
                             </span>
                           )}
@@ -969,8 +969,8 @@ export default function DockerStacks() {
                       ) : (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
-                          <span className="font-mono text-[12px] truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
-                          <span className="text-[12px] text-muted-foreground shrink-0">{t('docker.stacks.upToDate')}</span>
+                          <span className="font-mono text-caption truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
+                          <span className="text-caption text-muted-foreground shrink-0">{t('docker.stacks.upToDate')}</span>
                         </>
                       )}
                     </div>
@@ -1003,11 +1003,11 @@ export default function DockerStacks() {
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
-                        <TableHead className="text-[12px]">{t('common.name')}</TableHead>
-                        <TableHead className="text-[12px]">{t('docker.containers.image')}</TableHead>
-                        <TableHead className="text-[12px]">{t('common.status')}</TableHead>
-                        <TableHead className="text-[12px]">{t('docker.containers.ports')}</TableHead>
-                        <TableHead className="text-right text-[12px]">{t('common.actions')}</TableHead>
+                        <TableHead className="text-caption">{t('common.name')}</TableHead>
+                        <TableHead className="text-caption">{t('docker.containers.image')}</TableHead>
+                        <TableHead className="text-caption">{t('common.status')}</TableHead>
+                        <TableHead className="text-caption">{t('docker.containers.ports')}</TableHead>
+                        <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1025,7 +1025,7 @@ export default function DockerStacks() {
                       )}
                       {services.map(svc => (
                         <TableRow key={svc.name}>
-                          <TableCell className="font-medium text-[13px]">
+                          <TableCell className="font-medium text-body">
                             {svc.container_id ? (
                               <button onClick={() => setInspectService(svc)} title={t('docker.containers.inspect')}
                                 className="text-left hover:text-primary hover:underline max-w-full truncate rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0">{svc.name}</button>
@@ -1055,10 +1055,10 @@ export default function DockerStacks() {
                 {/* Mobile service cards */}
                 <div className="md:hidden space-y-2">
                   {servicesLoading && (
-                    <p className="text-center text-muted-foreground py-8 text-[13px]">{t('common.loading')}</p>
+                    <p className="text-center text-muted-foreground py-8 text-body">{t('common.loading')}</p>
                   )}
                   {!servicesLoading && !servicesError && services.length === 0 && (
-                    <p className="text-center text-muted-foreground py-8 text-[13px]">
+                    <p className="text-center text-muted-foreground py-8 text-body">
                       {t('docker.stacks.noServices')}
                     </p>
                   )}
@@ -1067,15 +1067,15 @@ export default function DockerStacks() {
                       <div className="flex items-center gap-2 mb-2 min-w-0">
                         {svc.container_id ? (
                           <button onClick={() => setInspectService(svc)} title={t('docker.containers.inspect')}
-                            className="text-[13px] font-medium truncate min-w-0 flex-1 text-left hover:text-primary rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0">{svc.name}</button>
+                            className="text-body font-medium truncate min-w-0 flex-1 text-left hover:text-primary rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0">{svc.name}</button>
                         ) : (
-                          <span className="text-[13px] font-medium truncate min-w-0 flex-1">{svc.name}</span>
+                          <span className="text-body font-medium truncate min-w-0 flex-1">{svc.name}</span>
                         )}
                         {<ContainerStateBadge state={svc.state} status={svc.status} />}
                       </div>
-                      <div className="text-[12px] text-muted-foreground font-mono truncate mb-1" title={svc.image}>{svc.image}</div>
+                      <div className="text-caption text-muted-foreground font-mono truncate mb-1" title={svc.image}>{svc.image}</div>
                       {svc.ports && (
-                        <div className="text-[12px] text-muted-foreground font-mono truncate mb-2">{svc.ports}</div>
+                        <div className="text-caption text-muted-foreground font-mono truncate mb-2">{svc.ports}</div>
                       )}
                       <ServiceActions
                         svc={svc}
@@ -1098,7 +1098,7 @@ export default function DockerStacks() {
                 {editorLoading ? <p>{t('common.loading')}</p> : editorError ? <ListErrorBanner message={editorError} onRetry={() => setEditorAttempt(n => n + 1)} /> : <>
                 {/* Only once the editor tab is the active one — a TabsContent
                     that is not selected still mounts its children. */}
-                <Suspense fallback={<div className="py-16 text-center text-[13px] text-muted-foreground">{t('common.loading')}</div>}>
+                <Suspense fallback={<div className="py-16 text-center text-body text-muted-foreground">{t('common.loading')}</div>}>
                 <StackEditorPanel
                   key={draftKey}
                   project={selectedName}
@@ -1170,8 +1170,8 @@ export default function DockerStacks() {
                 className="h-4 w-4 rounded border-border accent-destructive"
               />
               <div>
-                <p className="text-[13px] font-medium group-hover:text-foreground transition-colors">{t('docker.compose.deleteImages')}</p>
-                <p className="text-[12px] text-muted-foreground">{t('docker.compose.deleteImagesDesc')}</p>
+                <p className="text-body font-medium group-hover:text-foreground transition-colors">{t('docker.compose.deleteImages')}</p>
+                <p className="text-caption text-muted-foreground">{t('docker.compose.deleteImagesDesc')}</p>
               </div>
             </label>
             <label className="flex items-center gap-3 cursor-pointer group">
@@ -1182,15 +1182,15 @@ export default function DockerStacks() {
                 className="h-4 w-4 rounded border-border accent-destructive"
               />
               <div>
-                <p className="text-[13px] font-medium group-hover:text-foreground transition-colors">{t('docker.compose.deleteVolumes')}</p>
-                <p className="text-[12px] text-muted-foreground">{t('docker.compose.deleteVolumesDesc')}</p>
+                <p className="text-body font-medium group-hover:text-foreground transition-colors">{t('docker.compose.deleteVolumes')}</p>
+                <p className="text-caption text-muted-foreground">{t('docker.compose.deleteVolumesDesc')}</p>
               </div>
             </label>
             {/* The checkbox above only ever governed named volumes, but it was
                 the dialog's only mention of data — so unchecking it read as
                 "keep my data" while the stack folder, bind mounts and all,
                 went regardless. Say what actually happens. */}
-            <p className="rounded-xl bg-secondary/60 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground">
+            <p className="rounded-xl bg-secondary/60 px-3 py-2 text-caption leading-relaxed text-muted-foreground">
               {t('docker.stacks.deleteDataNote', { path: deleteTarget?.path ?? deleteTarget?.name ?? '' })}
             </p>
           </div>

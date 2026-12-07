@@ -286,7 +286,7 @@ export default function Layout() {
       <a
         href="#main-content"
         onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-xl focus:bg-card focus:px-4 focus:py-2.5 focus:text-[13px] focus:font-medium focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-xl focus:bg-card focus:px-4 focus:py-2.5 focus:text-body focus:font-medium focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
       >
         {t('layout.skipToContent')}
       </a>

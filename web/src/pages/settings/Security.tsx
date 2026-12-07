@@ -231,11 +231,11 @@ export default function Security() {
     <div className="space-y-6 mt-6">
       {/* Change Password */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold">{t('settings.changePassword')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.changePasswordDescription')}</p>
+        <h2 className="text-heading font-semibold">{t('settings.changePassword')}</h2>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.changePasswordDescription')}</p>
         <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
           <div className="space-y-2">
-            <Label htmlFor="current-password" className="text-[13px]">{t('settings.currentPassword')}</Label>
+            <Label htmlFor="current-password" className="text-body">{t('settings.currentPassword')}</Label>
             <Input
               id="current-password"
               type="password"
@@ -248,7 +248,7 @@ export default function Security() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="new-password" className="text-[13px]">{t('settings.newPassword')}</Label>
+            <Label htmlFor="new-password" className="text-body">{t('settings.newPassword')}</Label>
             <Input
               id="new-password"
               type="password"
@@ -263,11 +263,11 @@ export default function Security() {
             />
             {/* Under the field, where it stays while typing; it was a
                 placeholder that said 8 when the check is 12. */}
-            <p id="new-password-hint" className="text-[12px] text-muted-foreground">{t('settings.newPasswordHint')}</p>
-            {passwordError?.field === 'new-password' && <p id="new-password-error" className="text-[12px] text-destructive">{passwordError.message}</p>}
+            <p id="new-password-hint" className="text-caption text-muted-foreground">{t('settings.newPasswordHint')}</p>
+            {passwordError?.field === 'new-password' && <p id="new-password-error" className="text-caption text-destructive">{passwordError.message}</p>}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="confirm-password" className="text-[13px]">{t('settings.confirmNewPassword')}</Label>
+            <Label htmlFor="confirm-password" className="text-body">{t('settings.confirmNewPassword')}</Label>
             <Input
               id="confirm-password"
               type="password"
@@ -280,7 +280,7 @@ export default function Security() {
               required
               className="rounded-xl"
             />
-            {passwordError?.field === 'confirm-password' && <p id="confirm-password-error" className="text-[12px] text-destructive">{passwordError.message}</p>}
+            {passwordError?.field === 'confirm-password' && <p id="confirm-password-error" className="text-caption text-destructive">{passwordError.message}</p>}
           </div>
           <Button type="submit" disabled={passwordLoading} className="rounded-xl">
             {passwordLoading ? t('settings.changing') : t('settings.changePassword')}
@@ -291,14 +291,14 @@ export default function Security() {
       {/* 2FA Management */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
         <div className="flex items-center gap-3">
-          <h2 className="text-[15px] font-semibold">{t('settings.twoFA')}</h2>
+          <h2 className="text-heading font-semibold">{t('settings.twoFA')}</h2>
           {twoFAEnabled === true ? (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-success/10 text-success">{t('settings.twoFAEnabled')}</span>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success">{t('settings.twoFAEnabled')}</span>
           ) : twoFAEnabled === false ? (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">{t('settings.twoFANotConfigured')}</span>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">{t('settings.twoFANotConfigured')}</span>
           ) : null}
         </div>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.twoFADescription')}</p>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.twoFADescription')}</p>
         {twoFAEnabled === null ? (
           <ListLoadState
             loading={!twoFAStatusError}
@@ -326,20 +326,20 @@ export default function Security() {
         ) : (
           <div className="space-y-4 max-w-md">
             <div className="bg-secondary/30 p-4 rounded-xl space-y-3">
-              <p className="text-[13px] font-medium">{t('settings.scanQR')}</p>
+              <p className="text-body font-medium">{t('settings.scanQR')}</p>
               <div className="bg-white p-4 rounded-xl inline-block">
                 <QRCodeSVG value={twoFAUrl} size={200} />
               </div>
               <div className="space-y-1">
-                <Label className="text-[12px] text-muted-foreground">{t('settings.secretKey')}</Label>
-                <code className="block bg-background px-3 py-2 rounded-lg text-[13px] font-mono break-all select-all">
+                <Label className="text-caption text-muted-foreground">{t('settings.secretKey')}</Label>
+                <code className="block bg-background px-3 py-2 rounded-lg text-body font-mono break-all select-all">
                   {twoFASecret}
                 </code>
               </div>
             </div>
             <form onSubmit={handleVerify2FA} className="space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="totp-code" className="text-[13px]">{t('settings.verificationCode')}</Label>
+                <Label htmlFor="totp-code" className="text-body">{t('settings.verificationCode')}</Label>
                 <Input
                   id="totp-code"
                   type="text"
@@ -355,7 +355,7 @@ export default function Security() {
                   autoFocus
                   className="rounded-xl text-center text-lg tracking-[0.3em]"
                 />
-                {codeError && <p id="totp-code-error" className="text-[12px] text-destructive">{codeError}</p>}
+                {codeError && <p id="totp-code-error" className="text-caption text-destructive">{codeError}</p>}
               </div>
               <div className="flex gap-2">
                 <Button type="submit" disabled={twoFALoading} className="rounded-xl">
@@ -386,7 +386,7 @@ export default function Security() {
               <DialogDescription>{t('settings.confirmDisable2FA')}</DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
-              <Label htmlFor="disable-2fa-password" className="text-[13px]">{t('settings.currentPassword')}</Label>
+              <Label htmlFor="disable-2fa-password" className="text-body">{t('settings.currentPassword')}</Label>
               <Input
                 id="disable-2fa-password"
                 type="password"
@@ -399,7 +399,7 @@ export default function Security() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="disable-2fa-code" className="text-[13px]">{t('settings.verificationCode')}</Label>
+              <Label htmlFor="disable-2fa-code" className="text-body">{t('settings.verificationCode')}</Label>
               <Input
                 id="disable-2fa-code"
                 type="text"
@@ -414,7 +414,7 @@ export default function Security() {
                 required
                 className="rounded-xl"
               />
-              {disableCodeError && <p id="disable-2fa-code-error" className="text-[12px] text-destructive">{disableCodeError}</p>}
+              {disableCodeError && <p id="disable-2fa-code-error" className="text-caption text-destructive">{disableCodeError}</p>}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => closeDisable(false)} disabled={disableLoading}>
@@ -431,29 +431,29 @@ export default function Security() {
       {/* Recovery Codes */}
       {twoFAEnabled && (
         <div className="bg-card rounded-2xl p-6 card-shadow">
-          <h2 className="text-[15px] font-semibold">{t('settings.recoveryCodes.title')}</h2>
-          <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.recoveryCodes.description')}</p>
+          <h2 className="text-heading font-semibold">{t('settings.recoveryCodes.title')}</h2>
+          <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.recoveryCodes.description')}</p>
 
           {recoveryGenerated ? (
             recoveryRemaining > 0 ? (
-              <p className="text-[13px] mb-4">{t('settings.recoveryCodes.remaining', { count: recoveryRemaining })}</p>
+              <p className="text-body mb-4">{t('settings.recoveryCodes.remaining', { count: recoveryRemaining })}</p>
             ) : (
-              <div className="bg-destructive/8 text-destructive text-[13px] p-3 rounded-xl mb-4 font-medium">
+              <div className="bg-destructive/8 text-destructive text-body p-3 rounded-xl mb-4 font-medium">
                 {t('settings.recoveryCodes.allUsed')}
               </div>
             )
           ) : (
-            <p className="text-[13px] text-muted-foreground mb-4">{t('settings.recoveryCodes.notGenerated')}</p>
+            <p className="text-body text-muted-foreground mb-4">{t('settings.recoveryCodes.notGenerated')}</p>
           )}
 
           {recoveryCodes.length > 0 && (
             <div className="space-y-3 max-w-md mb-4">
-              <div className="bg-warning/10 text-warning text-[13px] p-3 rounded-xl font-medium">
+              <div className="bg-warning/10 text-warning text-body p-3 rounded-xl font-medium">
                 {t('settings.recoveryCodes.oneTimeWarning')}
               </div>
               <div className="grid grid-cols-2 gap-2 bg-secondary/30 p-4 rounded-xl">
                 {recoveryCodes.map((code) => (
-                  <code key={code} className="block bg-background px-3 py-2 rounded-lg text-[13px] font-mono select-all text-center">
+                  <code key={code} className="block bg-background px-3 py-2 rounded-lg text-body font-mono select-all text-center">
                     {code}
                   </code>
                 ))}

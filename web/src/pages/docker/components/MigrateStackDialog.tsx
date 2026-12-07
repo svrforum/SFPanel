@@ -282,7 +282,7 @@ export function MigrateStackDialog({
                 {riskLines.length > 0 && (
                   <div className="space-y-2 text-warning">
                     <div className="font-semibold">{t('docker.stacks.risky.title')}</div>
-                    <div className="space-y-1 font-mono text-[12px] text-muted-foreground">
+                    <div className="space-y-1 font-mono text-caption text-muted-foreground">
                       {riskLines.map((line, index) => (
                         <div key={`${index}-${line}`}>{line}</div>
                       ))}

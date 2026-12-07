@@ -21,11 +21,11 @@ export default function MovedSettings() {
   const { href } = useServerScope()
   return (
     <section aria-labelledby="moved-settings-title" className="bg-card rounded-2xl p-6 card-shadow mt-6">
-      <h2 id="moved-settings-title" className="text-[15px] font-semibold">{t('settings.moved.title')}</h2>
+      <h2 id="moved-settings-title" className="text-heading font-semibold">{t('settings.moved.title')}</h2>
       <ul className="mt-3 space-y-2">
         {MOVED.map(({ to, key }) => (
           <li key={to}>
-            <Link to={href(to)} className="text-[13px] text-primary hover:underline">{t(key)}</Link>
+            <Link to={href(to)} className="text-body text-primary hover:underline">{t(key)}</Link>
           </li>
         ))}
       </ul>

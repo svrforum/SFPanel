@@ -67,14 +67,14 @@ function VersionHeader({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {version && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
           {t('network.tailscale.version')}: {version}
         </span>
       )}
       <Button
         variant="ghost"
         size="sm"
-        className="h-6 text-[12px] px-2"
+        className="h-6 text-caption px-2"
         onClick={onCheckUpdate}
         disabled={checkingUpdate}
       >
@@ -86,7 +86,7 @@ function VersionHeader({
         {t('network.tailscale.checkUpdate')}
       </Button>
       {updateInfo && (
-        <span className={`text-[12px] ${updateInfo.available ? 'text-warning font-medium' : 'text-success'}`}>
+        <span className={`text-caption ${updateInfo.available ? 'text-warning font-medium' : 'text-success'}`}>
           {updateInfo.available
             ? t('network.tailscale.updateAvailable', { version: updateInfo.version })
             : t('network.tailscale.upToDate')}
@@ -149,8 +149,8 @@ function ToggleSettingRow({
           <Icon className={`h-4 w-4 ${checked ? a.icon : 'text-muted-foreground'}`} />
         </div>
         <div>
-          <div className="text-[13px] font-medium">{title}</div>
-          <p className="text-[12px] text-muted-foreground">{description}</p>
+          <div className="text-body font-medium">{title}</div>
+          <p className="text-caption text-muted-foreground">{description}</p>
         </div>
       </div>
       <div className="ml-3 shrink-0">
@@ -441,7 +441,7 @@ export default function NetworkTailscale() {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-[13px] text-muted-foreground">{t('common.loading')}</span>
+        <span className="ml-2 text-body text-muted-foreground">{t('common.loading')}</span>
       </div>
     )
   }
@@ -452,8 +452,8 @@ export default function NetworkTailscale() {
       <>
         <div className="bg-card rounded-2xl p-8 card-shadow text-center max-w-lg mx-auto">
           <Globe className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-[15px] font-semibold mb-2">{t('network.tailscale.notInstalled')}</h3>
-          <p className="text-[13px] text-muted-foreground mb-6">{t('network.tailscale.notInstalledDesc')}</p>
+          <h3 className="text-heading font-semibold mb-2">{t('network.tailscale.notInstalled')}</h3>
+          <p className="text-body text-muted-foreground mb-6">{t('network.tailscale.notInstalledDesc')}</p>
           {/* `loading` matters here as much as `installing`: after a successful
               install the refresh runs when the output dialog is dismissed, and
               until it lands this branch still renders "not installed". Leaving
@@ -501,8 +501,8 @@ export default function NetworkTailscale() {
         <div className="bg-card rounded-2xl p-6 card-shadow max-w-lg mx-auto">
           <div className="text-center mb-6">
             <Globe className="h-10 w-10 text-primary mx-auto mb-3" />
-            <h3 className="text-[15px] font-semibold mb-1">{t('network.tailscale.notConnected')}</h3>
-            <p className="text-[13px] text-muted-foreground">
+            <h3 className="text-heading font-semibold mb-1">{t('network.tailscale.notConnected')}</h3>
+            <p className="text-body text-muted-foreground">
               {status?.backend_state === 'NeedsLogin'
                 ? t('network.tailscale.needsLogin')
                 : t('network.tailscale.notConnectedDesc')}
@@ -511,16 +511,16 @@ export default function NetworkTailscale() {
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="ts-auth-key" className="text-[13px]">{t('network.tailscale.authKey')}</Label>
+              <Label htmlFor="ts-auth-key" className="text-body">{t('network.tailscale.authKey')}</Label>
               <Input
                 id="ts-auth-key"
                 value={authKey}
                 onChange={(e) => setAuthKey(e.target.value)}
                 placeholder={t('network.tailscale.authKeyPlaceholder')}
-                className="font-mono text-base md:text-[13px]"
+                className="font-mono text-base md:text-body"
                 type="password"
               />
-              <p className="text-[12px] text-muted-foreground">{t('network.tailscale.authKeyHint')}</p>
+              <p className="text-caption text-muted-foreground">{t('network.tailscale.authKeyHint')}</p>
             </div>
 
             <Button className="w-full" onClick={handleConnect} disabled={connecting}>
@@ -530,12 +530,12 @@ export default function NetworkTailscale() {
 
             {authURL && (
               <div className="bg-primary/10 rounded-xl p-3">
-                <p className="text-[13px] text-primary font-medium mb-2">{t('network.tailscale.authRequired')}</p>
+                <p className="text-body text-primary font-medium mb-2">{t('network.tailscale.authRequired')}</p>
                 <a
                   href={authURL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[13px] text-primary hover:underline font-mono break-all rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                  className="inline-flex items-center gap-1 text-body text-primary hover:underline font-mono break-all rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                 >
                   {authURL}
                   <ExternalLink className="h-3 w-3 shrink-0" />
@@ -591,10 +591,10 @@ export default function NetworkTailscale() {
         {/* Self Info Card */}
         {status?.self && (
           <div className="bg-card rounded-2xl p-5 card-shadow">
-            <h3 className="text-[12px] text-muted-foreground uppercase tracking-wider mb-3">
+            <h3 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
               {t('network.tailscale.thisDevice')}
             </h3>
-            <div className="space-y-2 text-[13px]">
+            <div className="space-y-2 text-body">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="text-muted-foreground shrink-0">{t('network.tailscale.hostname')}</span>
                 <span className="font-semibold truncate min-w-0 text-right" title={status.self.hostname}>{status.self.hostname}</span>
@@ -617,7 +617,7 @@ export default function NetworkTailscale() {
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <span className="text-muted-foreground shrink-0">IPv6</span>
                   <button
-                    className="font-mono text-[12px] flex items-center gap-1 hover:text-primary truncate min-w-0 max-w-[200px] rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="font-mono text-caption flex items-center gap-1 hover:text-primary truncate min-w-0 max-w-[200px] rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                     onClick={() => copyToClipboard(status.self!.tailscale_ipv6, 'ip6')}
                     title={status.self.tailscale_ipv6}
                   >
@@ -640,7 +640,7 @@ export default function NetworkTailscale() {
               {status.magic_dns_suffix && (
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <span className="text-muted-foreground shrink-0">MagicDNS</span>
-                  <span className="font-mono text-[12px] truncate min-w-0 text-right" title={status.magic_dns_suffix}>{status.magic_dns_suffix}</span>
+                  <span className="font-mono text-caption truncate min-w-0 text-right" title={status.magic_dns_suffix}>{status.magic_dns_suffix}</span>
                 </div>
               )}
             </div>
@@ -649,7 +649,7 @@ export default function NetworkTailscale() {
 
         {/* Network Settings Card */}
         <div className="bg-card rounded-2xl p-5 card-shadow">
-          <h3 className="text-[12px] text-muted-foreground uppercase tracking-wider mb-3">
+          <h3 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
             {t('network.tailscale.networkSettings')}
           </h3>
           <div className="space-y-3">
@@ -677,7 +677,7 @@ export default function NetworkTailscale() {
 
             {/* Admin Console Hint */}
             {(status?.accept_routes || status?.advertise_exit_node) && (
-              <p className="text-[12px] text-muted-foreground px-1 flex items-center gap-1">
+              <p className="text-caption text-muted-foreground px-1 flex items-center gap-1">
                 <ExternalLink className="h-3 w-3 shrink-0" />
                 {status?.advertise_exit_node
                   ? t('network.tailscale.advertiseExitNodeHint')
@@ -696,8 +696,8 @@ export default function NetworkTailscale() {
                       <Globe className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <div>
-                      <div className="text-[13px] font-medium">{t('network.tailscale.selectExitNode')}</div>
-                      <p className="text-[12px] text-muted-foreground">{t('network.tailscale.selectExitNodeDesc')}</p>
+                      <div className="text-body font-medium">{t('network.tailscale.selectExitNode')}</div>
+                      <p className="text-caption text-muted-foreground">{t('network.tailscale.selectExitNodeDesc')}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -708,7 +708,7 @@ export default function NetworkTailscale() {
                       disabled={settingExitNode !== null}
                     >
                       <SelectTrigger
-                        className="flex-1 min-w-0 h-9 rounded-xl text-[13px]"
+                        className="flex-1 min-w-0 h-9 rounded-xl text-body"
                         aria-label={t('network.tailscale.selectExitNode')}
                       >
                         <SelectValue />
@@ -735,10 +735,10 @@ export default function NetworkTailscale() {
 
       {/* Peers Table */}
       <div>
-        <h3 className="text-[15px] font-semibold mb-3 flex items-center gap-2">
+        <h3 className="text-heading font-semibold mb-3 flex items-center gap-2">
           <Monitor className="h-4 w-4" />
           {t('network.tailscale.peers')}
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {peers.length}
           </span>
         </h3>
@@ -746,7 +746,7 @@ export default function NetworkTailscale() {
         {peers.length === 0 ? (
           <div className="bg-card rounded-2xl p-8 card-shadow text-center">
             <Monitor className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-[13px] text-muted-foreground">{t('network.tailscale.noPeers')}</p>
+            <p className="text-body text-muted-foreground">{t('network.tailscale.noPeers')}</p>
           </div>
         ) : (
           <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
@@ -765,22 +765,22 @@ export default function NetworkTailscale() {
               <TableBody>
                 {peers.map((peer) => (
                   <TableRow key={peer.tailscale_ip}>
-                    <TableCell className="font-medium text-[13px]">
+                    <TableCell className="font-medium text-body">
                       <div className="flex items-center gap-1.5">
                         {peer.hostname}
                         {peer.exit_node && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-medium bg-primary/10 text-primary">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary">
                             Exit
                           </span>
                         )}
                         {peer.exit_node_option && !peer.exit_node && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                             {t('network.tailscale.exitNodeAvailable')}
                           </span>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-[13px]">
+                    <TableCell className="font-mono text-body">
                       <button
                         className="group hover:text-primary flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => copyToClipboard(peer.tailscale_ip, peer.tailscale_ip)}
@@ -795,9 +795,9 @@ export default function NetworkTailscale() {
                         )}
                       </button>
                     </TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">{peer.os}</TableCell>
+                    <TableCell className="text-body text-muted-foreground">{peer.os}</TableCell>
                     <TableCell>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium ${
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
                         peer.online
                           ? 'bg-success/10 text-success'
                           : 'bg-secondary text-muted-foreground'
@@ -805,7 +805,7 @@ export default function NetworkTailscale() {
                         {peer.online ? t('network.tailscale.online') : t('network.tailscale.offline')}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right text-[12px]">
+                    <TableCell className="text-right text-caption">
                       {(peer.tx_bytes > 0 || peer.rx_bytes > 0) ? (
                         <span className="text-muted-foreground whitespace-nowrap">
                           {t('network.tx')} <span className="text-foreground">{formatBytes(peer.tx_bytes)}</span>

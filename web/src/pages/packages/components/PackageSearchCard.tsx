@@ -112,11 +112,11 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
   return (
     <div className="bg-card rounded-2xl card-shadow">
       <div className="px-6 pt-5 pb-4">
-        <h3 className="text-[15px] font-semibold flex items-center gap-2">
+        <h3 className="text-heading font-semibold flex items-center gap-2">
           <Package className="h-4 w-4" aria-hidden="true" />
           {t('packages.searchAndInstall')}
         </h3>
-        <p className="text-[13px] text-muted-foreground mt-1">
+        <p className="text-body text-muted-foreground mt-1">
           {t('packages.searchDescription')}
         </p>
       </div>
@@ -126,7 +126,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <Input
-              className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+              className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
               placeholder={t('packages.searchPlaceholder')}
               aria-label={t('packages.searchLabel')}
               value={searchQuery}
@@ -161,13 +161,13 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-[13px] font-medium font-mono">{pkg.name}</p>
+                        <p className="text-body font-medium font-mono">{pkg.name}</p>
                         {pkg.installed && (
                           <StatusPill tone="success">{t('packages.installed')}</StatusPill>
                         )}
                       </div>
                       {pkg.description && (
-                        <p className="text-[12px] text-muted-foreground mt-0.5 break-words">{pkg.description}</p>
+                        <p className="text-caption text-muted-foreground mt-0.5 break-words">{pkg.description}</p>
                       )}
                     </div>
                     <div className="shrink-0 flex items-center gap-1">
@@ -231,7 +231,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                 <TableBody>
                   {searchResults.map((pkg) => (
                     <TableRow key={pkg.name}>
-                      <TableCell className="font-medium font-mono text-[13px]">
+                      <TableCell className="font-medium font-mono text-body">
                         <div className="flex items-center gap-2">
                           {pkg.name}
                           {pkg.installed && (
@@ -239,7 +239,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-[13px] max-w-md truncate" title={pkg.description}>
+                      <TableCell className="text-muted-foreground text-body max-w-md truncate" title={pkg.description}>
                         {pkg.description}
                       </TableCell>
                       <TableCell className="text-right">
@@ -309,7 +309,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
 
         {/* Empty search state */}
         {searchResults.length === 0 && !searching && hasSearched && (
-          <div className="text-center text-[13px] text-muted-foreground py-6">
+          <div className="text-center text-body text-muted-foreground py-6">
             {t('packages.noSearchResults')}
           </div>
         )}

@@ -25,9 +25,9 @@ function Network({ entry, model, scope, query, level, onClear }: {
     <section data-testid="net-network" data-cidr={entry.cidr} className="space-y-3 rounded-2xl bg-card p-4 card-shadow">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <Heading level={level} className="break-all font-mono text-[17px] font-bold tabular-nums">{entry.cidr}</Heading>
+          <Heading level={level} className="break-all font-mono text-heading font-bold tabular-nums">{entry.cidr}</Heading>
           {segment ? (
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="mt-0.5 text-body text-muted-foreground">
               {t('running.network.segment.found', { count: segment.count })}
               {' · '}
               {t('running.network.segment.scanned', { node: segment.scannedBy.name })}{' '}
@@ -41,7 +41,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
               {segment.absent > 0 && ` · ${t('running.network.segment.absent', { count: segment.absent })}`}
             </p>
           ) : (
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="mt-0.5 text-body text-muted-foreground">
               {t('running.network.segment.notScanned', { nodes: entry.scanners.map((s) => s.nodeName).join(', ') })}
             </p>
           )}
@@ -56,7 +56,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
       </header>
       {/* Said whatever is searched for: two devices on one address breaks what talks to either. */}
       {entry.segment?.conflicts.map((d) => (
-        <p key={d.key} role="alert" data-testid="net-conflict" className="flex items-start gap-2 rounded-xl border border-destructive bg-[color-mix(in_srgb,var(--destructive)_6%,var(--card))] px-3 py-2 text-[13px]">
+        <p key={d.key} role="alert" data-testid="net-conflict" className="flex items-start gap-2 rounded-xl border border-destructive bg-[color-mix(in_srgb,var(--destructive)_6%,var(--card))] px-3 py-2 text-body">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
           <span className="break-words">
             <span className="font-semibold">{t('running.network.conflict.title', { address: d.ip })}</span>{' '}
@@ -65,7 +65,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
         </p>
       ))}
       {entry.segment?.suspects.map((x) => (
-        <p key={x.ip} role="status" data-testid="net-suspect" className="flex items-start gap-2 rounded-xl border border-warning bg-[color-mix(in_srgb,var(--warning)_8%,var(--card))] px-3 py-2 text-[13px]">
+        <p key={x.ip} role="status" data-testid="net-suspect" className="flex items-start gap-2 rounded-xl border border-warning bg-[color-mix(in_srgb,var(--warning)_8%,var(--card))] px-3 py-2 text-body">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
           <span className="break-words">
             <span className="font-semibold">{t('running.network.suspect.title', { address: x.ip })}</span>{' '}
@@ -74,7 +74,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
         </p>
       ))}
       {segment && (searching && shownCount(segment) === 0 ? (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t('running.search.noMatch', { query })}{' '}
           <button type="button" onClick={onClear} className="min-h-11 rounded-md px-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t('running.search.clear')}
@@ -93,7 +93,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
           }}
         />
       ))}
-      {!segment && <p className="text-[13px] text-muted-foreground">{t('running.network.segment.explain')}</p>}
+      {!segment && <p className="text-body text-muted-foreground">{t('running.network.segment.explain')}</p>}
     </section>
   )
 }
@@ -118,7 +118,7 @@ export function NetworkView({ sections, scope, query, round, level, onClearQuery
   return (
     <div className="space-y-4" data-testid="net-view">
       {ended && (
-        <p role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2 text-[13px] card-shadow">
+        <p role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2 text-body card-shadow">
           <span className="break-words">{t(`running.network.scan.ended.${ended.state}`, { node: endedNode, network: ended.network })}</span>
           <button type="button" onClick={model.dismissEnded} aria-label={t('common.close')} className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <X className="size-4" aria-hidden="true" />
@@ -126,21 +126,21 @@ export function NetworkView({ sections, scope, query, round, level, onClearQuery
         </p>
       )}
       {model.failed.map((f) => (
-        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-[13px] text-destructive card-shadow">
+        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-body text-destructive card-shadow">
           {t('running.network.loadError', { node: f.name })} {f.error}
         </p>
       ))}
-      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('common.loading')}</p>}
-      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('running.network.unsupported')}</p>}
+      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('common.loading')}</p>}
+      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.network.unsupported')}</p>}
       {!model.loading && !model.unsupported && model.entries.length === 0 && model.failed.length === 0 && (
-        <p className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('running.network.none')}</p>
+        <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.network.none')}</p>
       )}
       {model.entries.map((entry) => (
         <Network key={entry.key} entry={entry} model={model} scope={scope} query={query} level={level} onClear={onClearQuery} />
       ))}
       <section className="space-y-2">
-        <Heading level={level} className="px-1 pt-2 text-[15px] font-semibold">{t('running.network.server.title')}</Heading>
-        <p className="px-1 text-[13px] text-muted-foreground">{t('running.network.server.explain')}</p>
+        <Heading level={level} className="px-1 pt-2 text-heading font-semibold">{t('running.network.server.title')}</Heading>
+        <p className="px-1 text-body text-muted-foreground">{t('running.network.server.explain')}</p>
         {model.servers.map((server) => <ServerNetwork key={server.id} server={server} open={model.servers.length <= 2} />)}
       </section>
     </div>

@@ -16,7 +16,7 @@ export function TabLoading() {
 /** Count pill shown on the left side of a disk tab toolbar. */
 export function CountPill({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+    <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
       {children}
     </span>
   )

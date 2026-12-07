@@ -106,7 +106,7 @@ function RuleFormFields({
     <div className="space-y-4">
       {/* Action */}
       <div className="space-y-1.5">
-        <label htmlFor="rule-action" className="text-[13px] font-medium">{t('firewall.rules.action')}</label>
+        <label htmlFor="rule-action" className="text-body font-medium">{t('firewall.rules.action')}</label>
         <Select value={form.action} onValueChange={(v) => setForm({ ...form, action: v })}>
           <SelectTrigger id="rule-action" className="w-full rounded-xl">
             <SelectValue />
@@ -122,7 +122,7 @@ function RuleFormFields({
 
       {/* Port */}
       <div className="space-y-1.5">
-        <label htmlFor="rule-port" className="text-[13px] font-medium">{t('firewall.rules.port')}</label>
+        <label htmlFor="rule-port" className="text-body font-medium">{t('firewall.rules.port')}</label>
         <Input
           id="rule-port"
           value={form.port}
@@ -130,16 +130,16 @@ function RuleFormFields({
           placeholder="80, 443, 8000:8080"
           aria-invalid={!!errors.port || undefined}
           aria-describedby={errors.port ? 'rule-port-error' : undefined}
-          className={`h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] ${errors.port ? 'ring-1 ring-destructive' : ''}`}
+          className={`h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body ${errors.port ? 'ring-1 ring-destructive' : ''}`}
         />
         {errors.port && (
-          <p id="rule-port-error" className="text-[12px] text-destructive">{t(errors.port)}</p>
+          <p id="rule-port-error" className="text-caption text-destructive">{t(errors.port)}</p>
         )}
       </div>
 
       {/* Protocol */}
       <div className="space-y-1.5">
-        <label htmlFor="rule-protocol" className="text-[13px] font-medium">{t('firewall.rules.protocol')}</label>
+        <label htmlFor="rule-protocol" className="text-body font-medium">{t('firewall.rules.protocol')}</label>
         <Select value={form.protocol} onValueChange={(v) => setForm({ ...form, protocol: v })}>
           <SelectTrigger
             id="rule-protocol"
@@ -156,13 +156,13 @@ function RuleFormFields({
           </SelectContent>
         </Select>
         {errors.protocol && (
-          <p id="rule-protocol-error" className="text-[12px] text-destructive">{t(errors.protocol)}</p>
+          <p id="rule-protocol-error" className="text-caption text-destructive">{t(errors.protocol)}</p>
         )}
       </div>
 
       {/* Source IP */}
       <div className="space-y-1.5">
-        <label htmlFor="rule-from" className="text-[13px] font-medium">{t('firewall.rules.fromIP')}</label>
+        <label htmlFor="rule-from" className="text-body font-medium">{t('firewall.rules.fromIP')}</label>
         <Input
           id="rule-from"
           value={form.from}
@@ -170,24 +170,24 @@ function RuleFormFields({
           placeholder={t('firewall.rules.any')}
           aria-invalid={!!errors.from || undefined}
           aria-describedby="rule-from-hint"
-          className={`h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] ${errors.from ? 'ring-1 ring-destructive' : ''}`}
+          className={`h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body ${errors.from ? 'ring-1 ring-destructive' : ''}`}
         />
         {errors.from ? (
-          <p id="rule-from-hint" className="text-[12px] text-destructive">{t(errors.from)}</p>
+          <p id="rule-from-hint" className="text-caption text-destructive">{t(errors.from)}</p>
         ) : (
-          <p id="rule-from-hint" className="text-[12px] text-muted-foreground">{t('firewall.rules.fromIPHint')}</p>
+          <p id="rule-from-hint" className="text-caption text-muted-foreground">{t('firewall.rules.fromIPHint')}</p>
         )}
       </div>
 
       {/* Comment */}
       <div className="space-y-1.5">
-        <label htmlFor="rule-comment" className="text-[13px] font-medium">{t('firewall.rules.comment')}</label>
+        <label htmlFor="rule-comment" className="text-body font-medium">{t('firewall.rules.comment')}</label>
         <Input
           id="rule-comment"
           value={form.comment}
           onChange={(e) => setForm({ ...form, comment: e.target.value })}
           placeholder=""
-          className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+          className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
         />
       </div>
     </div>
@@ -443,7 +443,7 @@ export default function FirewallRules() {
   }
 
   const getActionStyle = (action: string) => {
-    const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium'
+    const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium'
     const normalized = action.toUpperCase()
     if (normalized.startsWith('ALLOW')) return `${base} bg-success/10 text-success`
     if (normalized.startsWith('DENY') || normalized.startsWith('REJECT')) return `${base} bg-destructive/10 text-destructive`
@@ -488,7 +488,7 @@ export default function FirewallRules() {
   )
 
   const v6Badge = (
-    <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 font-sans text-[12px] text-muted-foreground">
+    <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 font-sans text-caption text-muted-foreground">
       {t('firewall.rules.ipv6')}
     </span>
   )
@@ -509,7 +509,7 @@ export default function FirewallRules() {
   if (status && manager === 'pve-firewall') {
     const url = proxmoxUiUrl()
     const badge = (on: boolean) =>
-      `inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium ${on ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'}`
+      `inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${on ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'}`
     return (
       <div className="space-y-4 mt-4">
         <div className="bg-card rounded-2xl p-5 card-shadow space-y-4">
@@ -518,13 +518,13 @@ export default function FirewallRules() {
               <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-[15px] font-semibold">{t('firewall.pve.title')}</h3>
-              <p className="text-[12px] text-muted-foreground mt-0.5">{t('firewall.managedByPve')}</p>
+              <h3 className="text-heading font-semibold">{t('firewall.pve.title')}</h3>
+              <p className="text-caption text-muted-foreground mt-0.5">{t('firewall.managedByPve')}</p>
             </div>
           </div>
           {status.pve && (
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-caption text-muted-foreground">
                 <span className="flex items-center gap-2">
                   {t('firewall.pve.datacenter')}
                   <span className={badge(status.pve.enabled)}>
@@ -539,7 +539,7 @@ export default function FirewallRules() {
                 </span>
               </div>
               {status.pve.raw && (
-                <p className="font-mono text-[12px] text-muted-foreground break-words">{status.pve.raw}</p>
+                <p className="font-mono text-caption text-muted-foreground break-words">{status.pve.raw}</p>
               )}
             </div>
           )}
@@ -568,12 +568,12 @@ export default function FirewallRules() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-semibold">{t('firewall.status.title')}</h3>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+                <h3 className="text-heading font-semibold">{t('firewall.status.title')}</h3>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                   {t('firewall.status.notInstalled')}
                 </span>
               </div>
-              <p className="text-[12px] text-muted-foreground mt-1">{t('firewall.status.notInstalledHint')}</p>
+              <p className="text-caption text-muted-foreground mt-1">{t('firewall.status.notInstalledHint')}</p>
             </div>
           </div>
         </div>
@@ -592,9 +592,9 @@ export default function FirewallRules() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-semibold">{t('firewall.status.title')}</h3>
+                <h3 className="text-heading font-semibold">{t('firewall.status.title')}</h3>
                 {status && (
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium ${
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
                     status.active
                       ? 'bg-success/10 text-success'
                       : 'bg-destructive/10 text-destructive'
@@ -605,10 +605,10 @@ export default function FirewallRules() {
               </div>
               {status && (
                 <div className="flex items-center gap-4 mt-1">
-                  <span className="text-[12px] text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     {t('firewall.status.defaultIncoming')}: <span className="font-medium text-foreground">{status.default_incoming}</span>
                   </span>
-                  <span className="text-[12px] text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     {t('firewall.status.defaultOutgoing')}: <span className="font-medium text-foreground">{status.default_outgoing}</span>
                   </span>
                 </div>
@@ -634,7 +634,7 @@ export default function FirewallRules() {
 
       {/* Rules Section */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('firewall.rules.count', { count: rulesTotal })}
         </span>
         <Button size="sm" onClick={() => { setAddTried(false); setAddOpen(true) }} className="rounded-xl">
@@ -648,8 +648,8 @@ export default function FirewallRules() {
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">{t('firewall.rules.loadError')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{rulesError}</p>
+            <p className="text-body font-medium">{t('firewall.rules.loadError')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{rulesError}</p>
           </div>
           <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchRules}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -673,19 +673,19 @@ export default function FirewallRules() {
           <Table className="hidden md:table">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-16 text-[12px]">{t('firewall.rules.number')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.rules.to')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.rules.action')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.rules.from')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.rules.comment')}</TableHead>
-                <TableHead className="text-right w-24 text-[12px]">{t('common.actions')}</TableHead>
+                <TableHead className="w-16 text-caption">{t('firewall.rules.number')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.rules.to')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.rules.action')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.rules.from')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.rules.comment')}</TableHead>
+                <TableHead className="text-right w-24 text-caption">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rules.map((rule) => (
                 <TableRow key={`${rule.number}-${rule.to}-${rule.action}-${rule.from}`} className="group">
                   <TableCell className="font-mono text-xs">{rule.number}</TableCell>
-                  <TableCell className="text-[13px] font-mono">
+                  <TableCell className="text-body font-mono">
                     {rule.to}
                     {rule.v6 && v6Badge}
                   </TableCell>
@@ -694,8 +694,8 @@ export default function FirewallRules() {
                       {getActionLabel(rule.action)}
                     </span>
                   </TableCell>
-                  <TableCell className="text-[13px] font-mono">{rule.from}</TableCell>
-                  <TableCell className="text-[13px] text-muted-foreground">{rule.comment || '-'}</TableCell>
+                  <TableCell className="text-body font-mono">{rule.from}</TableCell>
+                  <TableCell className="text-body text-muted-foreground">{rule.comment || '-'}</TableCell>
                   <TableCell className="text-right">
                     {ruleActions(rule, 'opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity')}
                   </TableCell>
@@ -708,13 +708,13 @@ export default function FirewallRules() {
               <li key={`${rule.number}-${rule.to}-${rule.action}-${rule.from}`} className="flex items-start gap-2 p-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[13px] font-medium break-all">
+                    <span className="font-mono text-body font-medium break-all">
                       {rule.to}
                       {rule.v6 && v6Badge}
                     </span>
                     <span className={getActionStyle(rule.action)}>{getActionLabel(rule.action)}</span>
                   </div>
-                  <p className="text-[12px] text-muted-foreground break-words">
+                  <p className="text-caption text-muted-foreground break-words">
                     #{rule.number} · {t('firewall.rules.from')} <span className="font-mono">{rule.from}</span>
                     {rule.comment && <> · {rule.comment}</>}
                   </p>

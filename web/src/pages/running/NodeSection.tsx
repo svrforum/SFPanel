@@ -75,7 +75,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
 
   let content: ReactNode
   if (!load) {
-    content = <p className="px-4 py-3 text-[13px] text-muted-foreground">{t('running.node.notAsked')}</p>
+    content = <p className="px-4 py-3 text-body text-muted-foreground">{t('running.node.notAsked')}</p>
   } else if (load.phase === 'loading') {
     content = (
       <div role="status" aria-label={t('common.loading')} className="space-y-2 px-4 py-3">
@@ -90,7 +90,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
       </div>
     )
   } else if (load.phase === 'noDocker') {
-    content = <p className="px-4 py-3 text-[13px] text-muted-foreground">{t('running.node.noDocker')}</p>
+    content = <p className="px-4 py-3 text-body text-muted-foreground">{t('running.node.noDocker')}</p>
   } else if (node.contents) {
     const shown = filterContents(node.contents, query)
     const empty = node.contents.stacks.length === 0 && node.contents.standalone.length === 0
@@ -122,7 +122,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
         )}
         {empty && !section.guests && (
           <div className="px-4 py-6 text-center">
-            <p className="text-[13px] font-medium">{t('running.empty.title')}</p>
+            <p className="text-body font-medium">{t('running.empty.title')}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {t('running.empty.hint')}{' '}
               <NodeLink target={{ to: '/appstore', onNode: scope === 'cluster' }} nodeId={node.id} className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('running.empty.appStore')}</NodeLink>
@@ -181,7 +181,7 @@ export function NodeSection({ section, folded, onToggle, query, onReveal }: {
   return (
     <section id={nodeSectionId(node.id)} aria-labelledby={headingId} className="scroll-mt-4 rounded-2xl bg-card card-shadow">
       <header className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2', !folded && 'border-b border-border')}>
-        <Heading level={2} id={headingId} className="min-w-0 text-[15px] font-semibold">
+        <Heading level={2} id={headingId} className="min-w-0 text-heading font-semibold">
           <button
             type="button"
             data-node-toggle

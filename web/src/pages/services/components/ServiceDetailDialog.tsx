@@ -71,7 +71,7 @@ export function ServiceDetailDialog({
           <button
             onClick={() => setDialogView('logs')}
             aria-pressed={dialogView === 'logs'}
-            className={`px-3 py-1 text-[12px] rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${dialogView === 'logs' ? 'bg-card font-semibold shadow-sm' : 'text-muted-foreground'}`}
+            className={`px-3 py-1 text-caption rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${dialogView === 'logs' ? 'bg-card font-semibold shadow-sm' : 'text-muted-foreground'}`}
           >
             {t('services.logsTab')}
           </button>
@@ -79,7 +79,7 @@ export function ServiceDetailDialog({
             onClick={() => setDialogView('unit')}
             disabled={!unitFile}
             aria-pressed={dialogView === 'unit'}
-            className={`px-3 py-1 text-[12px] rounded-lg transition-colors disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${dialogView === 'unit' ? 'bg-card font-semibold shadow-sm' : 'text-muted-foreground'}`}
+            className={`px-3 py-1 text-caption rounded-lg transition-colors disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${dialogView === 'unit' ? 'bg-card font-semibold shadow-sm' : 'text-muted-foreground'}`}
           >
             {t('services.unitTab')}
           </button>
@@ -89,23 +89,23 @@ export function ServiceDetailDialog({
           <div className="space-y-2">
             {serviceDeps.required_by && serviceDeps.required_by.length > 0 && (
               <div className="p-3 bg-warning/10 rounded-xl">
-                <p className="text-[12px] font-medium text-foreground flex items-center gap-1.5">
+                <p className="text-caption font-medium text-foreground flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
                   {t('services.dependents')}
                 </p>
-                <p className="text-[13px] mt-1">{serviceDeps.required_by.join(', ')}</p>
+                <p className="text-body mt-1">{serviceDeps.required_by.join(', ')}</p>
               </div>
             )}
             {serviceDeps.requires && serviceDeps.requires.length > 0 && (
               <div className="p-3 bg-primary/10 rounded-xl">
-                <p className="text-[12px] font-medium text-primary">{t('services.requires')}</p>
-                <p className="text-[13px] mt-1">{serviceDeps.requires.join(', ')}</p>
+                <p className="text-caption font-medium text-primary">{t('services.requires')}</p>
+                <p className="text-body mt-1">{serviceDeps.requires.join(', ')}</p>
               </div>
             )}
             {serviceDeps.wanted_by && serviceDeps.wanted_by.length > 0 && (
               <div className="p-3 bg-muted rounded-xl">
-                <p className="text-[12px] font-medium text-muted-foreground">{t('services.wantedBy')}</p>
-                <p className="text-[13px] mt-1">{serviceDeps.wanted_by.join(', ')}</p>
+                <p className="text-caption font-medium text-muted-foreground">{t('services.wantedBy')}</p>
+                <p className="text-body mt-1">{serviceDeps.wanted_by.join(', ')}</p>
               </div>
             )}
           </div>
@@ -117,7 +117,7 @@ export function ServiceDetailDialog({
               <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
             </div>
           ) : (
-            <pre className="text-[12px] leading-5 text-gray-300 font-mono whitespace-pre-wrap break-all">
+            <pre className="text-caption leading-5 text-gray-300 font-mono whitespace-pre-wrap break-all">
               {dialogView === 'unit' ? unitFile || t('services.noUnit') : logs || t('services.noLogs')}
             </pre>
           )}

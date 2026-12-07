@@ -52,11 +52,11 @@ export function InstallRunHead({ run, onHead }: InstallRunHeadProps) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-[18px] font-bold break-words min-w-0">{builtinText(t, run.task_id, 'name', run.task_name)}</h2>
+        <h2 className="text-heading font-bold break-words min-w-0">{builtinText(t, run.task_id, 'name', run.task_name)}</h2>
         <span data-testid="task-run-status">
           <StatusPill tone={runStatusTone(run.status)}>{runStatusText(run.status, t)}</StatusPill>
         </span>
-        <span data-testid="install-run-size" className="text-[13px] text-muted-foreground">
+        <span data-testid="install-run-size" className="text-body text-muted-foreground">
           {t('cluster.tasks.install.run.size', { count: run.nodes.length, batch: run.batch })}
         </span>
         {canStop && (
@@ -66,7 +66,7 @@ export function InstallRunHead({ run, onHead }: InstallRunHeadProps) {
           </Button>
         )}
       </div>
-      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-muted-foreground">
         <div className="flex gap-1.5">
           <dt>{t('cluster.tasks.run.startedBy')}</dt>
           <dd className="text-foreground break-all">{run.started_by}</dd>
@@ -88,8 +88,8 @@ export function InstallRunHead({ run, onHead }: InstallRunHeadProps) {
           </div>
         )}
       </dl>
-      {reason && <p data-testid="install-run-reason" className="text-[12px] text-muted-foreground break-words">{reason}</p>}
-      {error && <p role="alert" data-testid="task-run-action-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive break-words">{error}</p>}
+      {reason && <p data-testid="install-run-reason" className="text-caption text-muted-foreground break-words">{reason}</p>}
+      {error && <p role="alert" data-testid="task-run-action-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive break-words">{error}</p>}
     </div>
   )
 }

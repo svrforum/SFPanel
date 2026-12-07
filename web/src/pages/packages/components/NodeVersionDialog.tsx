@@ -138,16 +138,16 @@ export function NodeVersionDialog({
           {loading ? (
             <div className="flex items-center justify-center py-6 gap-2 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="text-[13px]">{t('packages.checking')}</span>
+              <span className="text-body">{t('packages.checking')}</span>
             </div>
           ) : (
             <>
               {/* Installed versions */}
               <div className="space-y-2">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('packages.nodeInstalledVersions')}</p>
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('packages.nodeInstalledVersions')}</p>
                 {nodeVersions.length === 0 && !nvmInstalled ? (
                   <div className="space-y-2">
-                    <p className="text-[13px] text-muted-foreground">{t('packages.nodeNvmNotInstalled')}</p>
+                    <p className="text-body text-muted-foreground">{t('packages.nodeNvmNotInstalled')}</p>
                     <Button
                       size="sm"
                       className="rounded-xl"
@@ -172,19 +172,19 @@ export function NodeVersionDialog({
                     {nodeStatus?.installed && (
                       <div className="flex items-center justify-between rounded-xl border px-3 py-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-[13px] font-mono font-medium">{nodeStatus.version}</span>
+                          <span className="text-body font-mono font-medium">{nodeStatus.version}</span>
                           <StatusPill tone="success">{t('packages.nodeActive')}</StatusPill>
                         </div>
                       </div>
                     )}
-                    <p className="text-[12px] text-muted-foreground">{t('packages.nodeNoOtherVersions')}</p>
+                    <p className="text-caption text-muted-foreground">{t('packages.nodeNoOtherVersions')}</p>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
                     {nodeVersions.map((v) => (
                       <div key={v.version} className="flex items-center justify-between rounded-xl border px-3 py-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-[13px] font-mono font-medium">{v.version}</span>
+                          <span className="text-body font-mono font-medium">{v.version}</span>
                           {v.active && (
                             <StatusPill tone="success">{t('packages.nodeActive')}</StatusPill>
                           )}
@@ -198,7 +198,7 @@ export function NodeVersionDialog({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 text-[12px] rounded-lg"
+                                className="h-7 text-caption rounded-lg"
                                 onClick={() => handleSwitch(v.version)}
                                 disabled={switching !== null}
                               >
@@ -234,17 +234,17 @@ export function NodeVersionDialog({
               {/* Available LTS versions to install */}
               {remoteLTS.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('packages.nodeAvailableLTS')}</p>
+                  <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('packages.nodeAvailableLTS')}</p>
                   <div className="space-y-1.5">
                     {remoteLTS
                       .filter((v) => !nodeVersions.some((nv) => nv.version === v))
                       .map((v) => (
                         <div key={v} className="flex items-center justify-between rounded-xl border border-dashed px-3 py-2">
-                          <span className="text-[13px] font-mono text-muted-foreground">{v}</span>
+                          <span className="text-body font-mono text-muted-foreground">{v}</span>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 text-[12px] rounded-lg"
+                            className="h-7 text-caption rounded-lg"
                             onClick={() => handleInstallVersion(v)}
                             disabled={installingVersion !== null}
                           >

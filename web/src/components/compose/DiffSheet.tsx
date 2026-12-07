@@ -76,8 +76,8 @@ export function DiffSheet({ open, onOpenChange, projectName, proposedYaml, onApp
         className="w-full sm:max-w-[640px] flex flex-col p-0"
       >
         <SheetHeader>
-          <SheetTitle className="text-[14px]">{t('compose.diff.title', 'Preview changes')}</SheetTitle>
-          <SheetDescription className="text-[12px]">
+          <SheetTitle className="text-body">{t('compose.diff.title', 'Preview changes')}</SheetTitle>
+          <SheetDescription className="text-caption">
             {t('compose.diff.description', 'Compares the docker-compose.yml on disk with your proposed changes.')}
           </SheetDescription>
         </SheetHeader>
@@ -92,14 +92,14 @@ export function DiffSheet({ open, onOpenChange, projectName, proposedYaml, onApp
           )}
 
           {error && !loading && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-[13px] text-destructive">
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-body text-destructive">
               <div className="font-medium mb-1">{t('compose.diff.loadFailed', 'Failed to load the preview')}</div>
-              <div className="text-[12px] opacity-80">{error}</div>
+              <div className="text-caption opacity-80">{error}</div>
             </div>
           )}
 
           {data && isEmpty && !loading && (
-            <div className="text-center py-12 text-muted-foreground text-[13px]">
+            <div className="text-center py-12 text-muted-foreground text-body">
               🟢 {t('compose.diff.noChanges', 'No changes')}
             </div>
           )}

@@ -63,7 +63,7 @@ export function AttentionList({ items, scope, level }: { items: AttentionItem[];
         <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
         {t('running.attention.title', { count: items.length })}
       </Heading>
-      <ul className="mt-2 space-y-2 text-[13px]">
+      <ul className="mt-2 space-y-2 text-body">
         {items.map((item) => {
           const name = subjectName(item)
           const to = link(item)

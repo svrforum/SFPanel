@@ -81,20 +81,20 @@ function Schedule({ entry, nodeId, nodeName, onSchedule }: {
   return (
     <div className="space-y-1" data-testid="net-schedule">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <label htmlFor={`${id}-interval`} className="flex items-center gap-1.5 text-[13px]">
+        <label htmlFor={`${id}-interval`} className="flex items-center gap-1.5 text-body">
           <span className="text-muted-foreground">{t('running.network.schedule.label', { node: nodeName })}</span>
           <select
             id={`${id}-interval`}
             value={interval}
             disabled={busy}
             onChange={(e) => void set(Number(e.target.value), daily)}
-            className="h-9 rounded-xl border-0 bg-secondary px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-[13px]"
+            className="h-9 rounded-xl border-0 bg-secondary px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body"
           >
             {INTERVALS.map((m) => <option key={m} value={m}>{t(`running.network.schedule.every.${m}`)}</option>)}
           </select>
         </label>
         {interval > 0 && (
-          <label htmlFor={`${id}-daily`} className="flex min-h-9 cursor-pointer items-center gap-1.5 text-[13px]">
+          <label htmlFor={`${id}-daily`} className="flex min-h-9 cursor-pointer items-center gap-1.5 text-body">
             <input id={`${id}-daily`} type="checkbox" checked={daily} disabled={busy} onChange={(e) => void set(interval, e.target.checked)} className="size-4 accent-[var(--primary)]" />
             {t('running.network.schedule.portsDaily')}
           </label>
@@ -144,7 +144,7 @@ export function ScanControl({ entry, onStart, onCancel, onInstall, onSchedule }:
     const run = entry.running
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p role="status" className="flex items-center gap-1.5 text-[13px]">
+        <p role="status" className="flex items-center gap-1.5 text-body">
           <Radar className="size-4 animate-pulse text-primary motion-reduce:animate-none" aria-hidden="true" />
           <span>{t(run.scheduled ? 'running.network.scan.runningScheduled' : run.ports ? 'running.network.scan.runningPorts' : 'running.network.scan.runningHosts', { node: run.nodeName })}</span>
           <Elapsed />
@@ -176,7 +176,7 @@ export function ScanControl({ entry, onStart, onCancel, onInstall, onSchedule }:
       setBusy(false)
     }
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-muted-foreground">
         {noTool ? (
           <>
             <p>{t('running.network.scan.noTool', { node: noTool.nodeName })}</p>
@@ -205,18 +205,18 @@ export function ScanControl({ entry, onStart, onCancel, onInstall, onSchedule }:
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {able.length > 1 && (
-          <label className="flex items-center gap-1.5 text-[13px]">
+          <label className="flex items-center gap-1.5 text-body">
             <span className="text-muted-foreground">{t('running.network.scan.from')}</span>
             <select
               value={chosen.nodeId}
               onChange={(e) => setPicked(e.target.value)}
-              className="h-9 rounded-xl border-0 bg-secondary px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-[13px]"
+              className="h-9 rounded-xl border-0 bg-secondary px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body"
             >
               {able.map((s) => <option key={s.nodeId} value={s.nodeId}>{s.nodeName}</option>)}
             </select>
           </label>
         )}
-        <label htmlFor={`${id}-ports`} className="flex min-h-9 cursor-pointer items-center gap-1.5 text-[13px]">
+        <label htmlFor={`${id}-ports`} className="flex min-h-9 cursor-pointer items-center gap-1.5 text-body">
           <input
             id={`${id}-ports`}
             type="checkbox"

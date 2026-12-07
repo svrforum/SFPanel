@@ -23,8 +23,8 @@ export function PromoteNodeDialog({ open, onOpenChange, node, onStarted }: {
     <Dialog open={open && !!node} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="text-[15px]">{t('cluster.promote.title', { name: node?.name ?? '' })}</DialogTitle>
-          <DialogDescription className="text-[13px]">{t('cluster.promote.body')}</DialogDescription>
+          <DialogTitle className="text-heading">{t('cluster.promote.title', { name: node?.name ?? '' })}</DialogTitle>
+          <DialogDescription className="text-body">{t('cluster.promote.body')}</DialogDescription>
         </DialogHeader>
         {/* Inside the content, so each opening starts without the last refusal. */}
         {node && <PromoteBody node={node} onStarted={onStarted} onClose={() => onOpenChange(false)} />}

@@ -229,7 +229,7 @@ export function HealthcheckComposerDialog({
             <Label htmlFor="hc-preset">{t('compose.healthcheck.preset', 'Preset')}</Label>
             <select
               id="hc-preset"
-              className="w-full h-9 border rounded-md px-2 text-base md:text-[13px] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+              className="w-full h-9 border rounded-md px-2 text-base md:text-body bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
               defaultValue="Custom"
               onChange={(e) => {
                 const p = PRESETS.find((x) => x.label === e.target.value)
@@ -240,7 +240,7 @@ export function HealthcheckComposerDialog({
                 <option key={p.label}>{p.label}</option>
               ))}
             </select>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               <Trans
                 i18nKey="compose.healthcheck.presetHint"
                 defaults="Selecting a preset fills in the command. Edit placeholders like <code>PORT</code> yourself."
@@ -260,7 +260,7 @@ export function HealthcheckComposerDialog({
                   checked={spec.test_type === type}
                   onChange={() => setSpec((s) => ({ ...s, test_type: type }))}
                 />
-                <span className="text-[13px]">
+                <span className="text-body">
                   <strong>{type}</strong>
                   {type === 'CMD-SHELL' && ` — ${t('compose.healthcheck.typeShell', 'run one line in a shell')}`}
                   {type === 'CMD' && ` — ${t('compose.healthcheck.typeCmd', 'argument array (separated by |)')}`}
@@ -325,14 +325,14 @@ export function HealthcheckComposerDialog({
           {spec.test_type !== 'NONE' && (
             <div className="space-y-1.5 pt-1 border-t">
               <div className="flex items-center justify-between">
-                <Label className="text-[12px]">{t('compose.healthcheck.testHint', 'Validate against the running container')}</Label>
+                <Label className="text-caption">{t('compose.healthcheck.testHint', 'Validate against the running container')}</Label>
                 <Button type="button" size="sm" variant="outline" onClick={onTestNow} disabled={!canTest}>
                   {testing ? t('compose.healthcheck.testing', 'Running…') : t('compose.healthcheck.testNow', 'Test now')}
                 </Button>
               </div>
               {testResult && (
                 <div
-                  className={`text-[12px] font-mono rounded-md p-2 ${
+                  className={`text-caption font-mono rounded-md p-2 ${
                     testResult.exit_code === 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
                   }`}
                 >
@@ -347,14 +347,14 @@ export function HealthcheckComposerDialog({
           )}
 
           {hasExisting && (
-            <label className="flex items-start gap-2 text-[12px] text-muted-foreground">
+            <label className="flex items-start gap-2 text-caption text-muted-foreground">
               <input type="checkbox" className="mt-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
               {t('compose.healthcheck.overwriteExisting', 'This service already has a healthcheck — overwrite')}
             </label>
           )}
 
           {blockReason && (
-            <p id="hc-block-reason" className="text-[12px] text-muted-foreground">{blockReason}</p>
+            <p id="hc-block-reason" className="text-caption text-muted-foreground">{blockReason}</p>
           )}
 
           <DialogFooter className="flex !justify-between">

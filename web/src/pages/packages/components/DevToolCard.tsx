@@ -53,23 +53,23 @@ export function DevToolCard({
           className="h-8 w-8 rounded-lg flex items-center justify-center"
           style={{ backgroundColor: `${accentColor}1a` }}
         >
-          <span className="text-[14px] font-bold" style={{ color: accentColor }}>{initial}</span>
+          <span className="text-body font-bold" style={{ color: accentColor }}>{initial}</span>
         </div>
         <div>
-          <p className="text-[13px] font-semibold">{title}</p>
-          <p className="text-[12px] text-muted-foreground">{subtitle}</p>
+          <p className="text-body font-semibold">{title}</p>
+          <p className="text-caption text-muted-foreground">{subtitle}</p>
         </div>
       </div>
       {checking ? (
         <div className="flex items-center gap-2 text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          <span className="text-[12px]">{t('packages.checking')}</span>
+          <span className="text-caption">{t('packages.checking')}</span>
         </div>
       ) : statusError != null ? (
         <div className="space-y-2">
           <div className="flex items-start gap-1.5 text-muted-foreground">
             <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden="true" />
-            <span className="text-[12px] break-words">
+            <span className="text-caption break-words">
               {statusError ? `${t('packages.toolStatusUnknown')}: ${statusError}` : t('packages.toolStatusUnknown')}
             </span>
           </div>
@@ -83,7 +83,7 @@ export function DevToolCard({
         installedExtra ?? (
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-            <span className="text-[12px] font-medium font-mono">{version || t('packages.installed')}</span>
+            <span className="text-caption font-medium font-mono">{version || t('packages.installed')}</span>
           </div>
         )
       ) : (
@@ -108,7 +108,7 @@ export function DevToolCard({
         </Button>
       )}
       {footnote && !installed && statusError == null && (
-        <p className="text-[12px] text-muted-foreground">{footnote}</p>
+        <p className="text-caption text-muted-foreground">{footnote}</p>
       )}
     </div>
   )

@@ -89,7 +89,7 @@ function NotFound() {
       <p className="text-body text-muted-foreground">{t('layout.notFound.body')}</p>
       <Link
         to="/dashboard"
-        className="inline-flex min-h-11 items-center rounded-xl px-4 text-[13px] font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        className="inline-flex min-h-11 items-center rounded-xl px-4 text-body font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         {t('layout.notFound.action')}
       </Link>

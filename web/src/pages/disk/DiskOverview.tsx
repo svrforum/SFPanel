@@ -23,14 +23,14 @@ import type { BlockDevice, IOStat } from '@/types/api'
 function BootBadge() {
   const { t } = useTranslation()
   return (
-    <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium bg-warning/10 text-warning shrink-0" title={t('disk.partitions.bootHint')}>
+    <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium bg-warning/10 text-warning shrink-0" title={t('disk.partitions.bootHint')}>
       {t('disk.bootBadge')}
     </span>
   )
 }
 
 function diskTypeBadge(type_: string, rotational: boolean) {
-  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium'
+  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium'
   if (!rotational || type_ === 'ssd') {
     return <span className={`${base} bg-primary/10 text-primary`}>SSD</span>
   }
@@ -125,8 +125,8 @@ export default function DiskOverview() {
         <div className="flex items-center gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-5 py-3.5" role="alert">
           <AlertTriangle className="h-5 w-5 text-warning shrink-0" aria-hidden="true" />
           <div className="flex-1">
-            <p className="text-[13px] font-medium">{t('disk.overview.smartmontoolsNotInstalled')}</p>
-            <p className="text-[12px] text-muted-foreground mt-0.5">{t('disk.overview.smartmontoolsHint')}</p>
+            <p className="text-body font-medium">{t('disk.overview.smartmontoolsNotInstalled')}</p>
+            <p className="text-caption text-muted-foreground mt-0.5">{t('disk.overview.smartmontoolsHint')}</p>
           </div>
           <Button
             size="sm"
@@ -168,10 +168,10 @@ export default function DiskOverview() {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
-                          <h3 className="font-semibold text-[15px] truncate min-w-0">{disk.name}</h3>
+                          <h3 className="font-semibold text-heading truncate min-w-0">{disk.name}</h3>
                           {diskTypeBadge(disk.type, disk.rotational)}
                         </div>
-                        <div className="text-[13px] text-muted-foreground mt-0.5 truncate" title={disk.model || undefined}>
+                        <div className="text-body text-muted-foreground mt-0.5 truncate" title={disk.model || undefined}>
                           {disk.model || t('disk.overview.unknownModel')}
                         </div>
                       </div>
@@ -180,7 +180,7 @@ export default function DiskOverview() {
                       <div className="text-right">
                         <div className="text-lg font-bold">{formatBytes(disk.size)}</div>
                         {disk.transport && (
-                          <div className="text-[12px] text-muted-foreground">{disk.transport.toUpperCase()}</div>
+                          <div className="text-caption text-muted-foreground">{disk.transport.toUpperCase()}</div>
                         )}
                       </div>
                       <Button
@@ -197,7 +197,7 @@ export default function DiskOverview() {
 
                   {/* Disk Meta */}
                   {disk.serial && (
-                    <div className="mt-3 flex items-center gap-4 text-[12px] text-muted-foreground">
+                    <div className="mt-3 flex items-center gap-4 text-caption text-muted-foreground">
                       <span>{t('disk.overview.serial')}: <span className="font-mono">{disk.serial}</span></span>
                     </div>
                   )}
@@ -206,21 +206,21 @@ export default function DiskOverview() {
                 {/* Partition Tree */}
                 {disk.children && disk.children.length > 0 && (
                   <div className="px-5 py-3">
-                    <h4 className="text-[12px] font-medium text-muted-foreground mb-2">
+                    <h4 className="text-caption font-medium text-muted-foreground mb-2">
                       {t('disk.overview.partitions')} ({disk.children.length})
                     </h4>
                     <div className="space-y-1">
                       {disk.children.map((child) => (
                         <div
                           key={child.name}
-                          className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/30 rounded-lg px-3 py-2 text-[13px] min-w-0"
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/30 rounded-lg px-3 py-2 text-body min-w-0"
                         >
                           <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" aria-hidden="true" />
                           <span className="font-mono font-medium w-28 shrink-0 truncate">{child.name}</span>
                           <span className="text-muted-foreground w-20 shrink-0">{formatBytes(child.size)}</span>
                           {child.boot && <BootBadge />}
                           {child.fstype && (
-                            <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium border border-border shrink-0">
+                            <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border shrink-0">
                               {child.fstype}
                             </span>
                           )}
@@ -238,25 +238,25 @@ export default function DiskOverview() {
                 {/* I/O Stats */}
                 {iostat && (
                   <div className="px-5 py-3 border-t border-border/50 bg-muted/20">
-                    <h4 className="text-[12px] font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <h4 className="text-caption font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
                       <Activity className="h-3 w-3" aria-hidden="true" />
                       {t('disk.overview.ioStats')}
                     </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-[13px]">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-body">
                       <div>
-                        <div className="text-muted-foreground text-[12px]">{t('disk.overview.readOps')}</div>
+                        <div className="text-muted-foreground text-caption">{t('disk.overview.readOps')}</div>
                         <div className="font-medium">{iostat.read_ops.toLocaleString()}</div>
                       </div>
                       <div>
-                        <div className="text-muted-foreground text-[12px]">{t('disk.overview.writeOps')}</div>
+                        <div className="text-muted-foreground text-caption">{t('disk.overview.writeOps')}</div>
                         <div className="font-medium">{iostat.write_ops.toLocaleString()}</div>
                       </div>
                       <div>
-                        <div className="text-muted-foreground text-[12px]">{t('disk.overview.readBytes')}</div>
+                        <div className="text-muted-foreground text-caption">{t('disk.overview.readBytes')}</div>
                         <div className="font-medium">{formatBytes(iostat.read_bytes)}</div>
                       </div>
                       <div>
-                        <div className="text-muted-foreground text-[12px]">{t('disk.overview.writeBytes')}</div>
+                        <div className="text-muted-foreground text-caption">{t('disk.overview.writeBytes')}</div>
                         <div className="font-medium">{formatBytes(iostat.write_bytes)}</div>
                       </div>
                     </div>
@@ -279,17 +279,17 @@ export default function DiskOverview() {
             {guestsOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
             <Boxes className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold">{t('disk.overview.guestVolumes', { count: guestVolumes.length })}</div>
-              <div className="text-[12px] text-muted-foreground">{t('disk.overview.guestVolumesHint')}</div>
+              <div className="text-body font-semibold">{t('disk.overview.guestVolumes', { count: guestVolumes.length })}</div>
+              <div className="text-caption text-muted-foreground">{t('disk.overview.guestVolumesHint')}</div>
             </div>
           </button>
           {guestsOpen && (
             <div className="px-5 pb-4 space-y-1">
               {guestVolumes.map((vol) => (
-                <div key={vol.name} className="flex items-center gap-3 bg-muted/30 rounded-lg px-3 py-2 text-[13px] min-w-0">
+                <div key={vol.name} className="flex items-center gap-3 bg-muted/30 rounded-lg px-3 py-2 text-body min-w-0">
                   <span className="font-mono font-medium w-24 shrink-0 truncate">{vol.name}</span>
                   <span className="text-muted-foreground w-20 shrink-0">{formatBytes(vol.size)}</span>
-                  <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium bg-primary/10 text-primary truncate min-w-0" title={vol.owner}>
+                  <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium bg-primary/10 text-primary truncate min-w-0" title={vol.owner}>
                     {vol.owner}
                   </span>
                   {(vol.mountpoint || vol.fstype) && (
@@ -319,18 +319,18 @@ export default function DiskOverview() {
           </DialogHeader>
           <div className="space-y-3">
             {installingSmartmontools && (
-              <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <div className="flex items-center gap-2 text-body text-muted-foreground">
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 {t('disk.overview.installing')}
               </div>
             )}
             {installOutput && (
-              <pre className="bg-zinc-950 text-zinc-200 rounded-xl p-4 text-[12px] font-mono max-h-[300px] overflow-y-auto whitespace-pre-wrap leading-relaxed">
+              <pre className="bg-zinc-950 text-zinc-200 rounded-xl p-4 text-caption font-mono max-h-[300px] overflow-y-auto whitespace-pre-wrap leading-relaxed">
                 {installOutput}
               </pre>
             )}
             {installSuccess !== null && (
-              <div className={`flex items-center gap-2 text-[13px] font-medium ${
+              <div className={`flex items-center gap-2 text-body font-medium ${
                 installSuccess ? 'text-success' : 'text-destructive'
               }`}>
                 {installSuccess

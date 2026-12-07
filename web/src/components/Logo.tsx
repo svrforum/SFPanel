@@ -49,7 +49,7 @@ export default function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('flex items-center gap-2 min-w-0', className)}>
       <LogoMark className="h-7 w-7 shrink-0" />
-      <span className="text-[17px] font-bold tracking-tight text-foreground truncate">
+      <span className="text-heading font-bold tracking-tight text-foreground truncate">
         SF<span className="font-medium text-muted-foreground">Panel</span>
       </span>
     </span>

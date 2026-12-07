@@ -154,8 +154,8 @@ export default function Tuning() {
   // The page's name stays while the status loads or fails to.
   const head = (
     <div>
-      <h2 className="text-[17px] font-semibold">{t('tuning.title')}</h2>
-      <p className="text-[13px] text-muted-foreground mt-1">{t('tuning.subtitle')}</p>
+      <h2 className="text-heading font-semibold">{t('tuning.title')}</h2>
+      <p className="text-body text-muted-foreground mt-1">{t('tuning.subtitle')}</p>
     </div>
   )
   const swapLink = (
@@ -194,20 +194,20 @@ export default function Tuning() {
       <div className="bg-card rounded-2xl p-5 card-shadow">
         <div className="flex items-center gap-2 mb-4">
           <Cpu className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-[15px] font-semibold">{t('settings.tuning.systemSpecs')}</h3>
+          <h3 className="text-heading font-semibold">{t('settings.tuning.systemSpecs')}</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider">CPU</p>
-            <p className="text-[13px] font-medium">{status.system_info.cpu_cores} {t('settings.tuning.cores')}</p>
+            <p className="text-caption text-muted-foreground uppercase tracking-wider">CPU</p>
+            <p className="text-body font-medium">{status.system_info.cpu_cores} {t('settings.tuning.cores')}</p>
           </div>
           <div className="space-y-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider">RAM</p>
-            <p className="text-[13px] font-medium">{formatBytes(status.system_info.total_ram)}</p>
+            <p className="text-caption text-muted-foreground uppercase tracking-wider">RAM</p>
+            <p className="text-body font-medium">{formatBytes(status.system_info.total_ram)}</p>
           </div>
           <div className="space-y-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.tuning.kernel')}</p>
-            <p className="text-[13px] font-medium">{status.system_info.kernel}</p>
+            <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.tuning.kernel')}</p>
+            <p className="text-body font-medium">{status.system_info.kernel}</p>
           </div>
         </div>
       </div>
@@ -217,9 +217,9 @@ export default function Tuning() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-primary" />
-            <h3 className="text-[15px] font-semibold">{t('settings.tuning.optimizationStatus')}</h3>
+            <h3 className="text-heading font-semibold">{t('settings.tuning.optimizationStatus')}</h3>
           </div>
-          <span className="text-[13px] font-semibold text-primary">
+          <span className="text-body font-semibold text-primary">
             {status.applied} / {status.total_params}
           </span>
         </div>
@@ -259,8 +259,8 @@ export default function Tuning() {
               <div className="flex items-center gap-3">
                 <Timer className="h-5 w-5 text-warning animate-pulse" />
                 <div>
-                  <p className="text-[13px] font-semibold">{t('settings.tuning.rollbackCountdown', { seconds: countdown })}</p>
-                  <p className="text-[12px] text-muted-foreground">{t('settings.tuning.rollbackHint')}</p>
+                  <p className="text-body font-semibold">{t('settings.tuning.rollbackCountdown', { seconds: countdown })}</p>
+                  <p className="text-caption text-muted-foreground">{t('settings.tuning.rollbackHint')}</p>
                 </div>
               </div>
               {/* The plain primary button: white on the bright success fill
@@ -291,8 +291,8 @@ export default function Tuning() {
             <AlertTriangle className="h-4 w-4 text-warning" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-[15px] font-semibold">{t(`settings.tuning.advisory.${advisory.id}.title`)}</h3>
-            <p className="text-[12px] text-muted-foreground mt-0.5">
+            <h3 className="text-heading font-semibold">{t(`settings.tuning.advisory.${advisory.id}.title`)}</h3>
+            <p className="text-caption text-muted-foreground mt-0.5">
               {t(`settings.tuning.advisory.${advisory.id}.body`, { device: advisory.detail })}
               {advisory.id === 'swap_on_zvol' && <>{' '}{swapLink}</>}
             </p>
@@ -308,18 +308,18 @@ export default function Tuning() {
               <Info className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-[15px] font-semibold">{t('settings.tuning.managedTitle')}</h3>
-              <p className="text-[12px] text-muted-foreground mt-0.5">{t('settings.tuning.managedDesc')}</p>
+              <h3 className="text-heading font-semibold">{t('settings.tuning.managedTitle')}</h3>
+              <p className="text-caption text-muted-foreground mt-0.5">{t('settings.tuning.managedDesc')}</p>
             </div>
           </div>
           <div className="divide-y divide-border border-t border-border">
             {status.managed.map(param => (
               <div key={param.key} className="px-5 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <div className="min-w-0 flex-1 basis-48">
-                  <code className="text-[12px] font-mono text-foreground/80 break-all">{param.key}</code>
-                  <p className="text-[12px] text-muted-foreground mt-0.5">{param.description}</p>
+                  <code className="text-caption font-mono text-foreground/80 break-all">{param.key}</code>
+                  <p className="text-caption text-muted-foreground mt-0.5">{param.description}</p>
                 </div>
-                <span className="text-[12px] text-muted-foreground break-all">{param.current || '-'}</span>
+                <span className="text-caption text-muted-foreground break-all">{param.current || '-'}</span>
               </div>
             ))}
           </div>
@@ -334,18 +334,18 @@ export default function Tuning() {
               <Info className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-[15px] font-semibold">{t('settings.tuning.operatorTitle')}</h3>
-              <p className="text-[12px] text-muted-foreground mt-0.5">{t('settings.tuning.operatorDesc')}</p>
+              <h3 className="text-heading font-semibold">{t('settings.tuning.operatorTitle')}</h3>
+              <p className="text-caption text-muted-foreground mt-0.5">{t('settings.tuning.operatorDesc')}</p>
             </div>
           </div>
           <div className="divide-y divide-border border-t border-border">
             {status.operator.map(param => (
               <div key={param.key} className="px-5 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <div className="min-w-0 flex-1 basis-48">
-                  <code className="text-[12px] font-mono text-foreground/80 break-all">{param.key}</code>
-                  <p className="text-[12px] text-muted-foreground mt-0.5">{t('settings.tuning.operatorSetIn', { file: param.file, value: param.value })}</p>
+                  <code className="text-caption font-mono text-foreground/80 break-all">{param.key}</code>
+                  <p className="text-caption text-muted-foreground mt-0.5">{t('settings.tuning.operatorSetIn', { file: param.file, value: param.value })}</p>
                 </div>
-                <span className="text-[12px] text-muted-foreground break-all">{param.current || '-'}</span>
+                <span className="text-caption text-muted-foreground break-all">{param.current || '-'}</span>
               </div>
             ))}
           </div>
@@ -375,7 +375,7 @@ export default function Tuning() {
                   <Icon className="h-4 w-4" style={{ color: meta.color }} />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-[15px] font-semibold">
+                  <h3 className="text-heading font-semibold">
                     <button
                       type="button"
                       aria-expanded={isExpanded}
@@ -386,7 +386,7 @@ export default function Tuning() {
                       {t(`settings.tuning.cat.${cat.name}`)}
                     </button>
                   </h3>
-                  <p className="text-[12px] text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {t(`settings.tuning.catDesc.${cat.name}`)}
                   </p>
                 </div>
@@ -394,19 +394,19 @@ export default function Tuning() {
 
               <div className="flex shrink-0 items-center gap-3">
                 {allApplied ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-success/10 text-success">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success">
                     <Check className="h-3 w-3 mr-1" />
                     {t('settings.tuning.optimized')}
                   </span>
                 ) : (
                   <>
-                    <span className="text-[12px] text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       {cat.applied}/{cat.total}
                     </span>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="relative z-10 rounded-lg h-7 text-[12px]"
+                      className="relative z-10 rounded-lg h-7 text-caption"
                       disabled={applying !== null}
                       onClick={() => handleApply([cat.name])}
                     >
@@ -428,11 +428,11 @@ export default function Tuning() {
                 <div className="px-5 py-3 bg-secondary/20 space-y-2">
                   <div className="flex items-start gap-2">
                     <Info className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
-                    <p className="text-[12px] text-foreground/80">{t(`settings.tuning.${cat.benefit}`)}</p>
+                    <p className="text-caption text-foreground/80">{t(`settings.tuning.${cat.benefit}`)}</p>
                   </div>
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="h-3.5 w-3.5 text-warning mt-0.5 shrink-0" />
-                    <p className="text-[12px] text-foreground/80">{t(`settings.tuning.${cat.caution}`)}</p>
+                    <p className="text-caption text-foreground/80">{t(`settings.tuning.${cat.caution}`)}</p>
                   </div>
                 </div>
                 <div className="divide-y divide-border">
@@ -442,18 +442,18 @@ export default function Tuning() {
                     <div key={param.key} className="px-5 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                       <div className="min-w-0 flex-1 basis-48">
                         <div className="flex items-center gap-2">
-                          <code className="text-[12px] font-mono text-foreground/80 break-all">{param.key}</code>
+                          <code className="text-caption font-mono text-foreground/80 break-all">{param.key}</code>
                           {param.applied ? (
                             <Check className="h-3.5 w-3.5 text-success shrink-0" />
                           ) : (
                             <Minus className="h-3.5 w-3.5 text-warning shrink-0" />
                           )}
                         </div>
-                        <p className="text-[12px] text-muted-foreground mt-0.5">{param.description}</p>
-                        {param.key === 'vm.swappiness' && <p className="text-[12px] mt-0.5">{swapLink}</p>}
+                        <p className="text-caption text-muted-foreground mt-0.5">{param.description}</p>
+                        {param.key === 'vm.swappiness' && <p className="text-caption mt-0.5">{swapLink}</p>}
                       </div>
                       <div className="min-w-0 text-right ms-auto">
-                        <div className="flex flex-wrap items-center justify-end gap-x-2 text-[12px]">
+                        <div className="flex flex-wrap items-center justify-end gap-x-2 text-caption">
                           <span className="text-muted-foreground break-all">{param.current || '-'}</span>
                           <span className="text-muted-foreground/50">→</span>
                           <span className={`break-all ${param.applied ? 'text-success font-medium' : 'text-primary font-medium'}`}>

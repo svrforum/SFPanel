@@ -16,7 +16,7 @@ export function DiffServiceRow(props: RowProps) {
   const { t } = useTranslation()
   const none = t('compose.diff.none', '(none)')
   return (
-    <div className="grid grid-cols-[120px_1fr] gap-2 py-1 text-[12px]">
+    <div className="grid grid-cols-[120px_1fr] gap-2 py-1 text-caption">
       <span className="font-medium truncate" title={props.change.service}>{props.change.service}</span>
       <div className="font-mono leading-relaxed">
         {props.kind === 'image' && (

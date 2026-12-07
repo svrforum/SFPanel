@@ -24,7 +24,7 @@ export function TransactionBanner({ tx }: { tx: AptTransactions }) {
       role="status"
       className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3"
     >
-      <p className="text-[13px] flex items-center gap-2">
+      <p className="text-body flex items-center gap-2">
         <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" aria-hidden="true" />
         {text}
       </p>

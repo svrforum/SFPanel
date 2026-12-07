@@ -32,7 +32,7 @@ function Chip({ pressed, onClick, disabled, children }: { pressed: boolean; onCl
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'min-h-9 rounded-full border px-3 text-[12px] font-medium transition-colors break-all disabled:opacity-50',
+        'min-h-9 rounded-full border px-3 text-caption font-medium transition-colors break-all disabled:opacity-50',
         pressed ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-secondary/40 hover:bg-secondary',
       )}
     >
@@ -68,17 +68,17 @@ export function TaskTargetPicker({ nodes, nodesError, targets, onChange, disable
   return (
     <section aria-labelledby={`${id}-targets`} className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={`${id}-targets`} className="text-[14px] font-semibold">{t('cluster.tasks.setup.targets')}</h3>
-        <span data-testid="task-target-count" className="text-[13px] font-medium text-primary">
+        <h3 id={`${id}-targets`} className="text-body font-semibold">{t('cluster.tasks.setup.targets')}</h3>
+        <span data-testid="task-target-count" className="text-body font-medium text-primary">
           {t('cluster.tasks.setup.targetCount', { count })}
         </span>
       </div>
 
       <div className="space-y-1.5">
-        <p id={`${id}-groups`} className="text-[12px] text-muted-foreground">{t('cluster.tasks.setup.groups')}</p>
+        <p id={`${id}-groups`} className="text-caption text-muted-foreground">{t('cluster.tasks.setup.groups')}</p>
         <div role="group" aria-labelledby={`${id}-groups`} className="flex flex-wrap gap-1.5">
           {groups.length === 0 && nodes !== null && (
-            <span className="text-[12px] text-muted-foreground">{t('cluster.tasks.setup.noGroups')}</span>
+            <span className="text-caption text-muted-foreground">{t('cluster.tasks.setup.noGroups')}</span>
           )}
           {groups.map((g) => (
             <Chip key={g} pressed={targets.groups.includes(g)} disabled={disabled} onClick={() => onChange({ ...targets, groups: toggle(targets.groups, g) })}>
@@ -89,7 +89,7 @@ export function TaskTargetPicker({ nodes, nodesError, targets, onChange, disable
       </div>
 
       <div className="space-y-1.5">
-        <p id={`${id}-kinds`} className="text-[12px] text-muted-foreground">{t('cluster.tasks.setup.kinds')}</p>
+        <p id={`${id}-kinds`} className="text-caption text-muted-foreground">{t('cluster.tasks.setup.kinds')}</p>
         <div role="group" aria-labelledby={`${id}-kinds`} className="flex flex-wrap gap-1.5">
           <Chip pressed={targets.kinds.includes('manager')} disabled={disabled} onClick={() => onChange({ ...targets, kinds: toggle(targets.kinds, 'manager') })}>
             {t('cluster.tasks.setup.managers')}
@@ -101,8 +101,8 @@ export function TaskTargetPicker({ nodes, nodesError, targets, onChange, disable
       </div>
 
       <div className="space-y-1.5">
-        <p id={`${id}-nodes`} className="text-[12px] text-muted-foreground">{t('cluster.tasks.setup.nodes')}</p>
-        {nodesError && <p role="alert" className="text-[12px] text-destructive">{t('cluster.tasks.setup.nodesError')}: {nodesError}</p>}
+        <p id={`${id}-nodes`} className="text-caption text-muted-foreground">{t('cluster.tasks.setup.nodes')}</p>
+        {nodesError && <p role="alert" className="text-caption text-destructive">{t('cluster.tasks.setup.nodesError')}: {nodesError}</p>}
         <ul aria-labelledby={`${id}-nodes`} className="max-h-56 overflow-y-auto rounded-xl border border-border divide-y divide-border">
           {(nodes ?? []).map((n) => {
             const box = `${id}-node-${n.id}`
@@ -115,8 +115,8 @@ export function TaskTargetPicker({ nodes, nodesError, targets, onChange, disable
                   disabled={disabled}
                   onCheckedChange={() => onChange({ ...targets, nodes: toggle(targets.nodes, n.id) })}
                 />
-                <label htmlFor={box} className="min-w-0 flex-1 text-[13px] break-words cursor-pointer">{n.name}</label>
-                <span className="shrink-0 text-[12px] text-muted-foreground">
+                <label htmlFor={box} className="min-w-0 flex-1 text-body break-words cursor-pointer">{n.name}</label>
+                <span className="shrink-0 text-caption text-muted-foreground">
                   {isAgent(n) ? t('cluster.kind.agent') : t('cluster.kind.manager')}
                   {group && ` · ${group}`}
                 </span>
@@ -128,8 +128,8 @@ export function TaskTargetPicker({ nodes, nodesError, targets, onChange, disable
             return (
               <li key={nodeId} className="flex items-center gap-2.5 px-3 py-2">
                 <Checkbox id={box} checked disabled={disabled} onCheckedChange={() => onChange({ ...targets, nodes: toggle(targets.nodes, nodeId) })} />
-                <label htmlFor={box} className="min-w-0 flex-1 text-[13px] font-mono break-all cursor-pointer">{nodeId}</label>
-                <span className="shrink-0 text-[12px] text-muted-foreground">{t('cluster.tasks.plan.leftReason.unknown')}</span>
+                <label htmlFor={box} className="min-w-0 flex-1 text-body font-mono break-all cursor-pointer">{nodeId}</label>
+                <span className="shrink-0 text-caption text-muted-foreground">{t('cluster.tasks.plan.leftReason.unknown')}</span>
               </li>
             )
           })}

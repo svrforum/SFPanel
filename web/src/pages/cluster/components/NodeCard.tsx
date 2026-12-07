@@ -62,21 +62,21 @@ export function NodeCard({ node, kind, isLocal, version, reference, lastSeen, la
     <div data-testid="node-card" className="bg-card rounded-2xl card-shadow p-4 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <span data-node-name className="text-[13px] font-medium break-all">{node.name}</span>
-          {isLocal && <span className="ml-1.5 text-[12px] text-muted-foreground">({t('layout.cluster.localNode')})</span>}
+          <span data-node-name className="text-body font-medium break-all">{node.name}</span>
+          {isLocal && <span className="ml-1.5 text-caption text-muted-foreground">({t('layout.cluster.localNode')})</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <NodeStatus status={node.status} />
           {menu}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+      <div className="flex flex-wrap items-center gap-1.5 text-body">
         <KindBadge kind={kind} />
         {nodeGroup(node) && <NodeGroup node={node} />}
         <NodeVersion version={version} reference={reference} />
       </div>
       {labels}
-      <div className="text-[12px] text-muted-foreground space-y-0.5">
+      <div className="text-caption text-muted-foreground space-y-0.5">
         <div className="break-all">{node.api_address}</div>
         <div>{t('cluster.nodes.lastSeen')}: {lastSeen}</div>
       </div>

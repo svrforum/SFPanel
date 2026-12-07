@@ -148,10 +148,10 @@ export function AddPeerDialog({
               {/* Generated client public key */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[13px]">{t('network.wireguard.peers.clientPublicKey')}</Label>
+                  <Label className="text-body">{t('network.wireguard.peers.clientPublicKey')}</Label>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-[12px] text-primary hover:text-primary/80 font-medium disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="inline-flex items-center gap-1 text-caption text-primary hover:text-primary/80 font-medium disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                     onClick={generateKeypair}
                     disabled={genLoading}
                   >
@@ -159,7 +159,7 @@ export function AddPeerDialog({
                     {t('network.wireguard.peers.regenerate')}
                   </button>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2 text-[12px] font-mono min-h-[38px] min-w-0">
+                <div className="flex items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2 text-caption font-mono min-h-[38px] min-w-0">
                   {genLoading || !keypair ? (
                     <span className="flex items-center gap-2 text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -172,72 +172,72 @@ export function AddPeerDialog({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="peer-address" className="text-[13px]">{t('network.wireguard.peers.clientAddress')}</Label>
+                <Label htmlFor="peer-address" className="text-body">{t('network.wireguard.peers.clientAddress')}</Label>
                 <Input
                   id="peer-address"
                   value={peerAddress}
                   onChange={(e) => setPeerAddress(e.target.value)}
                   placeholder="10.0.0.2/32"
-                  className="font-mono text-base md:text-[13px]"
+                  className="font-mono text-base md:text-body"
                   aria-invalid={addressMissing || undefined}
                   aria-describedby="peer-address-note"
                 />
-                <p id="peer-address-note" className={`text-[12px] ${addressMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+                <p id="peer-address-note" className={`text-caption ${addressMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                   {addressMissing ? t('network.required') : t('network.wireguard.peers.clientAddressHint')}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="peer-endpoint" className="text-[13px]">{t('network.wireguard.peers.serverEndpoint')}</Label>
+                <Label htmlFor="peer-endpoint" className="text-body">{t('network.wireguard.peers.serverEndpoint')}</Label>
                 <Input
                   id="peer-endpoint"
                   value={peerEndpoint}
                   onChange={(e) => setPeerEndpoint(e.target.value)}
                   placeholder="vpn.example.com:51820"
-                  className="font-mono text-base md:text-[13px]"
+                  className="font-mono text-base md:text-body"
                   aria-invalid={endpointMissing || undefined}
                   aria-describedby="peer-endpoint-note"
                 />
-                <p id="peer-endpoint-note" className={`text-[12px] ${endpointMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+                <p id="peer-endpoint-note" className={`text-caption ${endpointMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                   {endpointMissing ? t('network.required') : t('network.wireguard.peers.serverEndpointHint')}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="peer-routes" className="text-[13px]">{t('network.wireguard.peers.clientRoutes')}</Label>
+                <Label htmlFor="peer-routes" className="text-body">{t('network.wireguard.peers.clientRoutes')}</Label>
                 <Input
                   id="peer-routes"
                   value={peerRoutes}
                   onChange={(e) => setPeerRoutes(e.target.value)}
                   placeholder="10.8.0.0/24"
-                  className="font-mono text-base md:text-[13px]"
+                  className="font-mono text-base md:text-body"
                   aria-invalid={routesMissing || undefined}
                   aria-describedby="peer-routes-note"
                 />
-                <p id="peer-routes-note" className={`text-[12px] ${routesMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+                <p id="peer-routes-note" className={`text-caption ${routesMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                   {routesMissing ? t('network.required') : t('network.wireguard.peers.clientRoutesHint')}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label htmlFor="peer-dns" className="text-[13px]">{t('network.wireguard.peers.dns')}</Label>
+                  <Label htmlFor="peer-dns" className="text-body">{t('network.wireguard.peers.dns')}</Label>
                   <Input
                     id="peer-dns"
                     value={peerDns}
                     onChange={(e) => setPeerDns(e.target.value)}
                     placeholder="1.1.1.1"
-                    className="font-mono text-base md:text-[13px]"
+                    className="font-mono text-base md:text-body"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="peer-keepalive" className="text-[13px]">{t('network.wireguard.peers.keepalive')}</Label>
+                  <Label htmlFor="peer-keepalive" className="text-body">{t('network.wireguard.peers.keepalive')}</Label>
                   <Input
                     id="peer-keepalive"
                     type="number"
                     value={peerKeepalive}
                     onChange={(e) => setPeerKeepalive(e.target.value)}
-                    className="font-mono text-base md:text-[13px]"
+                    className="font-mono text-base md:text-body"
                   />
                 </div>
               </div>
@@ -259,17 +259,17 @@ export function AddPeerDialog({
         ) : (
           <>
             <div className="space-y-4">
-              <div className="flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+              <div className="flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-caption text-destructive">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{t('network.wireguard.peers.privateKeyWarning')}</span>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[13px]">{t('network.wireguard.peers.clientConfig')}</Label>
+                  <Label className="text-body">{t('network.wireguard.peers.clientConfig')}</Label>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-[12px] text-primary hover:text-primary/80 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="inline-flex items-center gap-1 text-caption text-primary hover:text-primary/80 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                     onClick={copyConfig}
                   >
                     {copiedKey === 'peer-config' ? (
@@ -279,7 +279,7 @@ export function AddPeerDialog({
                     )}
                   </button>
                 </div>
-                <pre className="rounded-xl bg-secondary/50 px-3 py-2 text-[12px] font-mono whitespace-pre-wrap break-all">
+                <pre className="rounded-xl bg-secondary/50 px-3 py-2 text-caption font-mono whitespace-pre-wrap break-all">
                   {clientConfig}
                 </pre>
               </div>
@@ -288,7 +288,7 @@ export function AddPeerDialog({
                 <div className="bg-white p-3 rounded-xl">
                   <QRCodeSVG value={clientConfig} size={200} />
                 </div>
-                <p className="text-[12px] text-muted-foreground">{t('network.wireguard.peers.scanQr')}</p>
+                <p className="text-caption text-muted-foreground">{t('network.wireguard.peers.scanQr')}</p>
               </div>
             </div>
 

@@ -80,7 +80,7 @@ function AgentsPage() {
         <ListLoadState loading={!overviewError} error={overviewError} errorTitle={t('running.overviewError')} onRetry={refresh} skeletonCount={3} />
       ) : (
         <>
-          {overviewError && <p role="alert" className="break-words text-[12px] text-destructive">{t('agents.overviewError', { error: overviewError })}</p>}
+          {overviewError && <p role="alert" className="break-words text-caption text-destructive">{t('agents.overviewError', { error: overviewError })}</p>}
           <AgentServerTable nodes={nodes} leaderId={leaderId} loads={loads} settings={settings.view} dirty={dirty} retry={retry} />
         </>
       )}

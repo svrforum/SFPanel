@@ -140,7 +140,7 @@ function ContainerRow({
             the image and status beside it. The full text is in the title. */}
         <div className="truncate" title={formatContainerName(c.Names)}>{formatContainerName(c.Names)}</div>
         {showService && serviceName && (
-          <div className="truncate text-[12px] text-muted-foreground font-normal" title={serviceName}>{serviceName}</div>
+          <div className="truncate text-caption text-muted-foreground font-normal" title={serviceName}>{serviceName}</div>
         )}
       </TableCell>
       <TableCell className="text-muted-foreground text-xs font-mono truncate" title={c.Image}>
@@ -276,10 +276,10 @@ function MobileContainerCard({
       <div className="flex items-start justify-between gap-2">
         {batchMode && <label className="flex min-h-11 min-w-11 items-center justify-center"><Checkbox aria-label={formatContainerName(c.Names)} checked={selected} onCheckedChange={() => onToggleSelect?.(c.Id)} /></label>}
         <div role="button" tabIndex={0} className="min-w-0 flex-1 cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0" onClick={() => onDetail(c)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDetail(c) } }}>
-          <p className="text-[13px] font-semibold truncate">
+          <p className="text-body font-semibold truncate">
             {formatContainerName(c.Names)}
           </p>
-          <p className="text-[12px] text-muted-foreground truncate mt-0.5">{c.Image}</p>
+          <p className="text-caption text-muted-foreground truncate mt-0.5">{c.Image}</p>
         </div>
         {<ContainerStateBadge state={c.State} status={c.Status} />}
       </div>
@@ -296,7 +296,7 @@ function MobileContainerCard({
         </div>
       )}
       {c.Ports && c.Ports.length > 0 && formatPorts(c.Ports) !== '-' && (
-        <p className="text-[12px] text-muted-foreground font-mono mt-2 truncate">
+        <p className="text-caption text-muted-foreground font-mono mt-2 truncate">
           {formatPorts(c.Ports)}
         </p>
       )}
@@ -379,9 +379,9 @@ function StackGroupHeader({
           <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
         )}
         <Layers className="h-4 w-4 text-primary shrink-0" />
-        <span className="min-w-0 text-[13px] font-semibold break-all">{stackName}</span>
+        <span className="min-w-0 text-body font-semibold break-all">{stackName}</span>
         {/* The stacks screen's colours: green only when everything runs. */}
-        <span className={`inline-flex shrink-0 items-center px-2 py-0.5 rounded-full text-[12px] font-medium ${
+        <span className={`inline-flex shrink-0 items-center px-2 py-0.5 rounded-full text-caption font-medium ${
           total > 0 && running === total ? 'bg-success/10 text-success'
             : running > 0 ? 'bg-warning/10 text-warning'
             : 'bg-secondary text-muted-foreground'
@@ -678,7 +678,7 @@ export default function DockerContainers() {
             {action === 'stop' ? t('docker.containers.batchStopConfirm')
               : action === 'restart' ? t('docker.containers.batchRestartConfirm')
               : t('docker.containers.batchDeleteConfirm')}
-            <span className="mt-2 block max-h-40 space-y-0.5 overflow-y-auto font-mono text-[12px]">
+            <span className="mt-2 block max-h-40 space-y-0.5 overflow-y-auto font-mono text-caption">
               {ids.map((id) => <span key={id} className="block break-all">{nameOf(id)}</span>)}
             </span>
           </span>
@@ -863,7 +863,7 @@ export default function DockerContainers() {
           placeholder={t('docker.containers.searchPlaceholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+          className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
         />
       </div>
 
@@ -876,7 +876,7 @@ export default function DockerContainers() {
             onClick={() => setFilterState(f.key)}
             className={`rounded-2xl p-2 md:p-4 text-left transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${filterState === f.key ? 'bg-primary/10 ring-2 ring-primary' : 'bg-card card-shadow hover:card-shadow-hover'}`}
           >
-            <span className={`block text-[12px] md:text-[13px] ${f.tone || 'text-muted-foreground'}`}>{f.label}</span>
+            <span className={`block text-caption md:text-body ${f.tone || 'text-muted-foreground'}`}>{f.label}</span>
             <span className={`block text-base md:text-2xl font-bold mt-0.5 md:mt-1 ${f.tone}`}>{f.count}</span>
           </button>
         ))}
@@ -887,7 +887,7 @@ export default function DockerContainers() {
         {batchMode && <Button variant="outline" className="md:hidden" onClick={toggleSelectAll}>{t('docker.improvements.selectVisible')}</Button>}
         {batchMode && selectedIds.size > 0 && (
           <div className="flex items-center gap-1 flex-wrap">
-            <span className="text-[13px] text-muted-foreground mr-1">
+            <span className="text-body text-muted-foreground mr-1">
               {t('docker.containers.selected', { count: selectedIds.size })}
             </span>
             <Button variant="outline" size="sm" className="rounded-xl" onClick={() => handleBatchAction('start')} disabled={actionLoading === 'batch'}>
@@ -909,7 +909,7 @@ export default function DockerContainers() {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <p className="text-[13px] text-muted-foreground mr-2 hidden sm:block">
+          <p className="text-body text-muted-foreground mr-2 hidden sm:block">
             {t('docker.containers.count', { count: filteredContainers.length })}
           </p>
           <Button
@@ -954,8 +954,8 @@ export default function DockerContainers() {
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">{t('docker.containers.loadError')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+            <p className="text-body font-medium">{t('docker.containers.loadError')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
           <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchContainers}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -1014,7 +1014,7 @@ export default function DockerContainers() {
         {/* Standalone section header (only if stacks exist) */}
         {groupedContainers.stacks.length > 0 && groupedContainers.standalone.length > 0 && (
           <div className="px-1 py-2">
-            <span className="text-[13px] font-semibold text-muted-foreground">{t('docker.containers.standalone')}</span>
+            <span className="text-body font-semibold text-muted-foreground">{t('docker.containers.standalone')}</span>
           </div>
         )}
         {/* Standalone containers */}
@@ -1042,16 +1042,16 @@ export default function DockerContainers() {
                 />
               </TableHead>
             )}
-            <TableHead className="text-[12px] w-[18%]">{t('docker.containers.name')}</TableHead>
-            <TableHead className="text-[12px] w-[14%]">{t('docker.containers.image')}</TableHead>
-            <TableHead className="text-[12px] w-[9%]">{t('docker.containers.status')}</TableHead>
-            <TableHead className="text-[12px] w-[9%]">{t('docker.containers.resources')}</TableHead>
-            <TableHead className="text-[12px] w-[10%]">{t('docker.containers.ports')}</TableHead>
-            <TableHead className="text-[12px] w-[9%]">{t('common.created')}</TableHead>
+            <TableHead className="text-caption w-[18%]">{t('docker.containers.name')}</TableHead>
+            <TableHead className="text-caption w-[14%]">{t('docker.containers.image')}</TableHead>
+            <TableHead className="text-caption w-[9%]">{t('docker.containers.status')}</TableHead>
+            <TableHead className="text-caption w-[9%]">{t('docker.containers.resources')}</TableHead>
+            <TableHead className="text-caption w-[10%]">{t('docker.containers.ports')}</TableHead>
+            <TableHead className="text-caption w-[9%]">{t('common.created')}</TableHead>
             {/* The six row buttons at 32px, or 44px on a touch screen
                 (index.css); a share of the width left them too narrow a
                 column, and they ran over the date beside it. */}
-            <TableHead className="text-right text-[12px] w-[232px] pointer-coarse:w-[300px]">{t('common.actions')}</TableHead>
+            <TableHead className="text-right text-caption w-[232px] pointer-coarse:w-[300px]">{t('common.actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -1105,7 +1105,7 @@ export default function DockerContainers() {
             <TableRow className="bg-secondary/30 border-border/50">
               <TableCell colSpan={batchMode ? 8 : 7}>
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-semibold text-muted-foreground">{t('docker.containers.standalone')}</span>
+                  <span className="text-body font-semibold text-muted-foreground">{t('docker.containers.standalone')}</span>
                 </div>
               </TableCell>
             </TableRow>

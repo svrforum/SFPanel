@@ -326,9 +326,9 @@ export default function ClusterOverview() {
     return (
       <div role="alert" className="bg-card rounded-2xl p-8 card-shadow max-w-lg mx-auto text-center space-y-3">
         <Server className="h-12 w-12 text-muted-foreground mx-auto" />
-        <h2 className="text-[15px] font-semibold">{t('cluster.notRunning.title')}</h2>
-        <p className="text-[13px] text-muted-foreground">{t('cluster.notRunning.description')}</p>
-        <code className="inline-block rounded-lg bg-secondary/60 px-3 py-1.5 text-[12px]">sudo systemctl restart sfpanel</code>
+        <h2 className="text-heading font-semibold">{t('cluster.notRunning.title')}</h2>
+        <p className="text-body text-muted-foreground">{t('cluster.notRunning.description')}</p>
+        <code className="inline-block rounded-lg bg-secondary/60 px-3 py-1.5 text-caption">sudo systemctl restart sfpanel</code>
         {exitWarningsDialog}
       </div>
     )
@@ -373,7 +373,7 @@ export default function ClusterOverview() {
           local FSM without leader confirmation. Likely partition or
           mid-election; numbers below may not reflect the real cluster state. */}
       {status.stale && (
-        <div className="bg-warning/10 border border-warning/30 rounded-xl px-4 py-2 text-[12px] text-warning">
+        <div className="bg-warning/10 border border-warning/30 rounded-xl px-4 py-2 text-caption text-warning">
           {t('cluster.overview.staleData')}
         </div>
       )}
@@ -381,14 +381,14 @@ export default function ClusterOverview() {
       {!status.stale && offlineAgents.length > 0 && (
         <Link
           to="/cluster/nodes?kind=agent&status=offline"
-          className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-xl px-4 py-2 text-[12px] text-warning hover:bg-warning/15"
+          className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-xl px-4 py-2 text-caption text-warning hover:bg-warning/15"
         >
           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>{t('cluster.overview.offlineAgents', { count: offlineAgents.length, names: offlineNames })}</span>
         </Link>
       )}
       {toUpdate > 0 && reference && (
-        <div className="flex items-start gap-2 bg-primary/10 border border-primary/20 rounded-xl px-4 py-2 text-[12px] text-primary">
+        <div className="flex items-start gap-2 bg-primary/10 border border-primary/20 rounded-xl px-4 py-2 text-caption text-primary">
           <CircleArrowUp className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>{t('cluster.overview.toUpdate', { count: toUpdate, version: reference })}</span>
         </div>
@@ -402,7 +402,7 @@ export default function ClusterOverview() {
             </div>
             <div>
               <div className="flex items-center gap-1">
-                <h2 className="text-[15px] font-semibold">{overview?.name || status.name}</h2>
+                <h2 className="text-heading font-semibold">{overview?.name || status.name}</h2>
                 {(status.is_leader || !!status.leader_id) && (
                   <Button
                     variant="ghost"
@@ -416,7 +416,7 @@ export default function ClusterOverview() {
                   </Button>
                 )}
               </div>
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {t('cluster.overview.nodeCount', { count: nodes.length })}
               </p>
             </div>
@@ -425,7 +425,7 @@ export default function ClusterOverview() {
             {(status.is_leader || !!status.leader_id) && (
               <div className="flex flex-wrap items-center gap-1">
                 {agents.length > 0 && (
-                  <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground mr-1" title={t('cluster.overview.waveSizeHint')}>
+                  <label className="flex items-center gap-1.5 text-caption text-muted-foreground mr-1" title={t('cluster.overview.waveSizeHint')}>
                     {t('cluster.overview.waveSize')}
                     <Input
                       type="number"
@@ -435,7 +435,7 @@ export default function ClusterOverview() {
                       onChange={(e) => setWaveSize(e.target.value)}
                       disabled={updating}
                       aria-describedby={waveHintId}
-                      className="h-8 w-16 rounded-xl text-base md:text-[13px]"
+                      className="h-8 w-16 rounded-xl text-base md:text-body"
                     />
                     <span id={waveHintId} className="sr-only">{t('cluster.overview.waveSizeHint')}</span>
                   </label>
@@ -484,9 +484,9 @@ export default function ClusterOverview() {
           <div key={card.key} data-testid={`stat-${card.key}`} className="bg-card rounded-2xl p-5 card-shadow">
             <div className="flex items-center gap-2 mb-2">
               <card.icon className="h-4 w-4" style={{ color: card.color }} />
-              <span className="text-[12px] text-muted-foreground">{card.label}</span>
+              <span className="text-caption text-muted-foreground">{card.label}</span>
             </div>
-            <p className="text-[22px] font-bold tracking-tight" style={{ color: asText(card.color) }}>{card.value}</p>
+            <p className="text-title font-bold tracking-tight" style={{ color: asText(card.color) }}>{card.value}</p>
           </div>
         ))}
       </div>
@@ -494,7 +494,7 @@ export default function ClusterOverview() {
       {/* Node list with metrics */}
       <div className="bg-card rounded-2xl card-shadow overflow-hidden">
         <div className="px-5 py-4 border-b border-border">
-          <h3 className="text-[15px] font-semibold">{t('cluster.overview.nodeStatus')}</h3>
+          <h3 className="text-heading font-semibold">{t('cluster.overview.nodeStatus')}</h3>
         </div>
         <div className="divide-y divide-border">
           {nodes.map((node) => {
@@ -507,19 +507,19 @@ export default function ClusterOverview() {
                 <div className="flex items-center gap-3 flex-1 min-w-0 lg:flex-initial lg:min-w-[200px]">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-[13px] font-medium break-all">{node.name}</span>
+                      <span className="text-body font-medium break-all">{node.name}</span>
                       <NodeStatus status={node.status} />
                       <KindBadge kind={nodeRoleKind(node, leaderId)} />
                       {node.id === status.local_id && (
-                        <span className="text-[12px] text-muted-foreground">({t('layout.cluster.localNode')})</span>
+                        <span className="text-caption text-muted-foreground">({t('layout.cluster.localNode')})</span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-[12px] text-muted-foreground break-all">{node.api_address}</span>
+                      <span className="text-caption text-muted-foreground break-all">{node.api_address}</span>
                       {node.labels && Object.keys(node.labels).length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {Object.entries(node.labels).map(([k, v]) => (
-                            <span key={k} className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium bg-secondary text-muted-foreground">
+                            <span key={k} className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium bg-secondary text-muted-foreground">
                               {k}={v}
                             </span>
                           ))}
@@ -534,13 +534,13 @@ export default function ClusterOverview() {
                     <MetricBar label="CPU" value={nodeMetrics.cpu_percent} />
                     <MetricBar label={t('cluster.overview.memory')} value={nodeMetrics.memory_percent} />
                     <MetricBar label={t('cluster.overview.disk')} value={nodeMetrics.disk_percent} />
-                    <div className="text-[13px] text-muted-foreground">
+                    <div className="text-body text-muted-foreground">
                       <Container className="h-3.5 w-3.5 inline mr-1" />
                       {nodeMetrics.container_count}
                     </div>
                   </div>
                 ) : (
-                  <div className="order-last w-full lg:order-none lg:w-auto lg:flex-1 text-[13px] text-muted-foreground italic">
+                  <div className="order-last w-full lg:order-none lg:w-auto lg:flex-1 text-body text-muted-foreground italic">
                     {node.status === 'offline' ? t('cluster.overview.noMetrics') : t('cluster.overview.metricsLoading')}
                   </div>
                 )}
@@ -584,7 +584,7 @@ export default function ClusterOverview() {
         <div className="bg-card rounded-2xl card-shadow overflow-hidden">
           <div className="px-5 py-4 border-b border-border flex items-center gap-2">
             <Bell className="h-4 w-4 text-muted-foreground" />
-            <h3 className="text-[15px] font-semibold">{t('cluster.overview.recentEvents')}</h3>
+            <h3 className="text-heading font-semibold">{t('cluster.overview.recentEvents')}</h3>
           </div>
           <div className="divide-y divide-border">
             {events.slice(0, 10).map((event) => (
@@ -592,11 +592,11 @@ export default function ClusterOverview() {
                 <div className="flex items-center gap-3">
                   <EventDot type={event.type} />
                   <div>
-                    <span className="text-[13px] font-medium">{event.node_name || event.node_id.slice(0, 8)}</span>
-                    <span className="text-[13px] text-muted-foreground ml-2">{t(`cluster.events.${event.type}`, { defaultValue: event.type })}</span>
+                    <span className="text-body font-medium">{event.node_name || event.node_id.slice(0, 8)}</span>
+                    <span className="text-body text-muted-foreground ml-2">{t(`cluster.events.${event.type}`, { defaultValue: event.type })}</span>
                   </div>
                 </div>
-                <span className="text-[12px] text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {new Date(event.timestamp).toLocaleString()}
                 </span>
               </div>
@@ -638,7 +638,7 @@ function MetricBar({ label, value }: { label: string; value: number }) {
   const color = value > 80 ? 'var(--destructive)' : value > 50 ? 'var(--warning)' : 'var(--primary)'
   return (
     <div className="min-w-0 flex-1 lg:flex-initial lg:min-w-[100px]">
-      <div className="flex justify-between text-[12px] mb-1">
+      <div className="flex justify-between text-caption mb-1">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium" style={{ color: asText(color) }}>{value.toFixed(1)}%</span>
       </div>

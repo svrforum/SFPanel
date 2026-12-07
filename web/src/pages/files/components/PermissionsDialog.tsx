@@ -117,7 +117,7 @@ export function PermissionsDialog({ entry, onOpenChange, onApplied }: {
         {isLink ? (
           // The server refuses this, and saying why here is better than letting
           // the operator fill the form and get an error on Apply.
-          <p className="rounded-xl bg-warning/10 p-3 text-[13px] text-warning">
+          <p className="rounded-xl bg-warning/10 p-3 text-body text-warning">
             {t('files.permissionsSymlink', {
               target: entry?.linkTarget,
               defaultValue: 'This is a link to {{target}}. Change permissions on that file instead.',
@@ -126,9 +126,9 @@ export function PermissionsDialog({ entry, onOpenChange, onApplied }: {
         ) : (
           <div className="space-y-4">
             <div className="overflow-hidden rounded-xl border">
-              <table className="w-full text-[13px]">
+              <table className="w-full text-body">
                 <thead>
-                  <tr className="bg-secondary/40 text-[12px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="bg-secondary/40 text-caption uppercase tracking-wider text-muted-foreground">
                     <th className="px-3 py-2 text-left font-medium">{t('files.who', { defaultValue: 'Who' })}</th>
                     {WHAT.map((w) => (
                       <th key={w} className="px-3 py-2 text-center font-medium">
@@ -159,32 +159,32 @@ export function PermissionsDialog({ entry, onOpenChange, onApplied }: {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[13px] text-muted-foreground">{t('files.octal', { defaultValue: 'Octal' })}</span>
+              <span className="text-body text-muted-foreground">{t('files.octal', { defaultValue: 'Octal' })}</span>
               <Input
                 value={octal}
                 onChange={(e) => setOctal(e.target.value.replace(/[^0-7]/g, '').slice(0, 4))}
-                className="h-8 w-24 font-mono text-base md:text-[13px]"
+                className="h-8 w-24 font-mono text-base md:text-body"
                 aria-label={t('files.octal', { defaultValue: 'Octal' })}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="perm-owner" className="mb-1 block text-[12px] uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="perm-owner" className="mb-1 block text-caption uppercase tracking-wider text-muted-foreground">
                   {t('files.owner', { defaultValue: 'Owner' })}
                 </label>
-                <Input id="perm-owner" value={owner} onChange={(e) => setOwner(e.target.value)} className="h-8 font-mono text-base md:text-[13px]" />
+                <Input id="perm-owner" value={owner} onChange={(e) => setOwner(e.target.value)} className="h-8 font-mono text-base md:text-body" />
               </div>
               <div>
-                <label htmlFor="perm-group" className="mb-1 block text-[12px] uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="perm-group" className="mb-1 block text-caption uppercase tracking-wider text-muted-foreground">
                   {t('files.group', { defaultValue: 'Group' })}
                 </label>
-                <Input id="perm-group" value={group} onChange={(e) => setGroup(e.target.value)} className="h-8 font-mono text-base md:text-[13px]" />
+                <Input id="perm-group" value={group} onChange={(e) => setGroup(e.target.value)} className="h-8 font-mono text-base md:text-body" />
               </div>
             </div>
 
             {entry?.isDir && (
-              <label className="flex items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-body">
                 <Checkbox checked={recursive} onCheckedChange={(v) => setRecursive(v === true)} />
                 {t('files.applyRecursively', { defaultValue: 'Apply to everything inside' })}
               </label>

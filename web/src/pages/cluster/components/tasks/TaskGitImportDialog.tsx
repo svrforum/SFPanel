@@ -112,7 +112,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
   }
 
   const errorBox = error && (
-    <div role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive break-words">{error}</div>
+    <div role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive break-words">{error}</div>
   )
 
   let body
@@ -123,15 +123,15 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
     body = (
       <div className="space-y-4">
         <section data-testid="import-result" className="space-y-1.5">
-          <h3 className="text-[13px] font-semibold">{t('cluster.tasks.import.imported', { count: imported.length })}</h3>
+          <h3 className="text-body font-semibold">{t('cluster.tasks.import.imported', { count: imported.length })}</h3>
           {imported.length > 0 && (
             <ul className="rounded-xl border border-border divide-y divide-border">
               {imported.map((task) => (
-                <li key={task.id} className="px-3 py-2 text-[13px] space-y-0.5">
+                <li key={task.id} className="px-3 py-2 text-body space-y-0.5">
                   <Link to={`/cluster/tasks/${encodeURIComponent(task.id)}`} onClick={onClose} className="font-medium underline underline-offset-2 hover:text-primary break-words">
                     {task.name}
                   </Link>
-                  {task.source.path && <p className="font-mono text-[12px] text-muted-foreground break-all">{task.source.path}</p>}
+                  {task.source.path && <p className="font-mono text-caption text-muted-foreground break-all">{task.source.path}</p>}
                 </li>
               ))}
             </ul>
@@ -139,19 +139,19 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
         </section>
         {failed.length > 0 && (
           <section data-testid="import-failed" className="space-y-1.5">
-            <h3 className="text-[13px] font-semibold text-destructive">{t('cluster.tasks.import.failed', { count: failed.length })}</h3>
+            <h3 className="text-body font-semibold text-destructive">{t('cluster.tasks.import.failed', { count: failed.length })}</h3>
             <ul className="rounded-xl border border-destructive/30 divide-y divide-border">
               {failed.map((w, i) => {
                 const where = failedLine(w)
                 return (
-                  <li key={`${i}-${where.path}`} className="px-3 py-2 text-[13px] space-y-0.5">
+                  <li key={`${i}-${where.path}`} className="px-3 py-2 text-body space-y-0.5">
                     <p className="break-words">{warningText(w, t)}</p>
-                    <p className="text-[12px] text-muted-foreground break-all">
+                    <p className="text-caption text-muted-foreground break-all">
                       <span className="font-mono">{where.path}</span>
                       {where.line !== null && <span> · {t('cluster.tasks.import.line', { line: where.line })}</span>}
                     </p>
                     {/* A document's problem is said only in the server's sentence. */}
-                    {w.code === 'TASK_INVALID' && <p className="font-mono text-[12px] text-muted-foreground break-words">{w.message}</p>}
+                    {w.code === 'TASK_INVALID' && <p className="font-mono text-caption text-muted-foreground break-words">{w.message}</p>}
                   </li>
                 )
               })}
@@ -165,7 +165,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
     const files = preview.files
     body = (
       <div className="space-y-4">
-        <p className="text-[13px] text-muted-foreground break-all">
+        <p className="text-body text-muted-foreground break-all">
           {t('cluster.tasks.import.readAt', {
             repo: repoLabel(preview.repo),
             branch: preview.branch,
@@ -174,7 +174,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
           })}
         </p>
         {files.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.import.noFiles')}</p>
+          <p className="text-body text-muted-foreground">{t('cluster.tasks.import.noFiles')}</p>
         ) : (
           <ul className="rounded-xl border border-border divide-y divide-border">
             {files.map((f) => {
@@ -191,9 +191,9 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
                     onCheckedChange={(on) => setPicked(on === true ? [...picked, f.path] : picked.filter((p) => p !== f.path))}
                   />
                   <label htmlFor={box} className="min-w-0 flex-1 space-y-0.5 cursor-pointer">
-                    <span className="block text-[13px] font-medium break-all">{f.name}</span>
-                    <span className="block font-mono text-[12px] text-muted-foreground break-all">{f.path}</span>
-                    {f.task_name && <span className="block text-[12px] text-muted-foreground break-words">{t('cluster.tasks.import.asTask', { name: f.task_name })}</span>}
+                    <span className="block text-body font-medium break-all">{f.name}</span>
+                    <span className="block font-mono text-caption text-muted-foreground break-all">{f.path}</span>
+                    {f.task_name && <span className="block text-caption text-muted-foreground break-words">{t('cluster.tasks.import.asTask', { name: f.task_name })}</span>}
                   </label>
                   <StatusPill tone={STATE_TONE[f.state] ?? 'muted'} className="shrink-0">{stateText(f.state)}</StatusPill>
                 </li>
@@ -203,14 +203,14 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
         )}
         {removed.length > 0 && (
           <section data-testid="import-removed" aria-labelledby={`${id}-removed`} className="space-y-1.5">
-            <h3 id={`${id}-removed`} className="text-[13px] font-semibold">{t('cluster.tasks.import.removed')}</h3>
-            <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.import.removedHint')}</p>
+            <h3 id={`${id}-removed`} className="text-body font-semibold">{t('cluster.tasks.import.removed')}</h3>
+            <p className="text-caption text-muted-foreground">{t('cluster.tasks.import.removedHint')}</p>
             <ul className="rounded-xl border border-border divide-y divide-border">
               {removed.map((r) => (
                 <li key={r.task_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-medium break-words">{r.task_name}</p>
-                    <p className="font-mono text-[12px] text-muted-foreground break-all">{r.path}</p>
+                    <p className="text-body font-medium break-words">{r.task_name}</p>
+                    <p className="font-mono text-caption text-muted-foreground break-all">{r.path}</p>
                   </div>
                   <Button variant="outline" size="sm" className="text-destructive" disabled={deleting || busy} onClick={() => onDeleteRemoved(r.task_id, r.task_name)}>
                     <Trash2 className="h-4 w-4" />
@@ -235,7 +235,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
   } else {
     body = (
       <form id={`${id}-form`} onSubmit={onPreview} className="space-y-3">
-        {from && <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.import.pullHint')}</p>}
+        {from && <p className="text-body text-muted-foreground">{t('cluster.tasks.import.pullHint')}</p>}
         <div className="space-y-1">
           <Label htmlFor={`${id}-url`}>{t('cluster.tasks.import.url')}</Label>
           <Input
@@ -248,7 +248,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
             aria-describedby={urlError ? `${id}-url-note` : undefined}
             disabled={busy}
           />
-          {urlError && <p id={`${id}-url-note`} className="text-[12px] text-destructive">{t('cluster.tasks.import.urlInvalid')}</p>}
+          {urlError && <p id={`${id}-url-note`} className="text-caption text-destructive">{t('cluster.tasks.import.urlInvalid')}</p>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1">
@@ -268,7 +268,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
             />
           </div>
         </div>
-        <p id={`${id}-path-note`} className="text-[12px] text-muted-foreground">{t('cluster.tasks.import.folderHint')}</p>
+        <p id={`${id}-path-note`} className="text-caption text-muted-foreground">{t('cluster.tasks.import.folderHint')}</p>
         <div className="space-y-1">
           <Label htmlFor={`${id}-token`}>{t('cluster.tasks.import.token')}</Label>
           <div className="relative">
@@ -292,7 +292,7 @@ export function TaskGitImportDialog({ from, onClose, onChanged }: TaskGitImportD
               {tokenVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          <p id={`${id}-token-note`} className="text-[12px] text-muted-foreground">{t('cluster.tasks.import.tokenHint')}</p>
+          <p id={`${id}-token-note`} className="text-caption text-muted-foreground">{t('cluster.tasks.import.tokenHint')}</p>
         </div>
         {errorBox}
       </form>

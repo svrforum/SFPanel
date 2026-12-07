@@ -101,12 +101,12 @@ export function PVSection({ pvs, onChanged }: {
           <Table>
             <TableHeader>
               <TableRow className="border-border/50">
-                <TableHead className="text-[12px]">{t('common.name')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.pv.vgName')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.size')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.free')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.attr')}</TableHead>
-                <TableHead className="text-right text-[12px]">{t('common.actions')}</TableHead>
+                <TableHead className="text-caption">{t('common.name')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.pv.vgName')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.size')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.free')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.attr')}</TableHead>
+                <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -129,7 +129,7 @@ export function PVSection({ pvs, onChanged }: {
                         title reaches no touch, keyboard or screen reader. */}
                     <div className="flex items-center justify-end gap-2">
                       {pv.vg_name && (
-                        <span className="text-[12px] text-muted-foreground whitespace-normal text-right">{t('disk.lvm.pv.inVg')}</span>
+                        <span className="text-caption text-muted-foreground whitespace-normal text-right">{t('disk.lvm.pv.inVg')}</span>
                       )}
                       <Button
                         variant="ghost"

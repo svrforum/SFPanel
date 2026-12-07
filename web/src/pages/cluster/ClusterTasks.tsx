@@ -136,7 +136,7 @@ export default function ClusterTasks() {
     return (
       <div className="bg-card rounded-2xl p-8 card-shadow text-center">
         <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-        <p className="text-[13px] text-muted-foreground">{t('cluster.notEnabled.title')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
       </div>
     )
   }
@@ -184,7 +184,7 @@ export default function ClusterTasks() {
     pane = (
       <section data-testid="task-pane-none" className="hidden md:block rounded-2xl bg-card p-5 card-shadow space-y-2">
         <h2 className="text-lg font-semibold">{t('cluster.tasks.empty.title')}</h2>
-        <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.empty.description')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.tasks.empty.description')}</p>
       </section>
     )
   }
@@ -210,7 +210,7 @@ export default function ClusterTasks() {
         <div
           role="status"
           data-testid="task-runs-active"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-primary/10 px-4 py-2.5 text-[13px]"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-primary/10 px-4 py-2.5 text-body"
         >
           <span className="inline-flex items-center gap-2 font-medium text-primary">
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -335,10 +335,10 @@ export default function NetworkInterfaces() {
   const renderGroup = (title: string, icon: ReactNode, list: NetworkInterfaceInfo[]) =>
     list.length > 0 && (
       <div>
-        <h2 className="text-[15px] font-semibold mb-3 flex items-center gap-2">
+        <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
           {icon}
           {title}
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {list.length}
           </span>
         </h2>
@@ -365,11 +365,11 @@ export default function NetworkInterfaces() {
           aria-controls={id}
         >
           {icon}
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+          <h2 className="text-heading font-semibold">{title}</h2>
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {list.length}
           </span>
-          <span className="text-[12px] text-muted-foreground ml-1">
+          <span className="text-caption text-muted-foreground ml-1">
             {collapsed ? '▸' : '▾'}
           </span>
         </button>
@@ -394,7 +394,7 @@ export default function NetworkInterfaces() {
       {/* The network is someone else's to change here: Proxmox's, or a
           manager the panel does not write. */}
       {!writable && caps && (
-        <div role="note" className="flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 text-[13px]">
+        <div role="note" className="flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 text-body">
           <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
           <div className="min-w-0 space-y-2">
             <p>
@@ -431,7 +431,7 @@ export default function NetworkInterfaces() {
       {loading && interfaces.length === 0 && (
         <div className="flex items-center justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          <span className="ml-2 text-[13px] text-muted-foreground">{t('common.loading')}</span>
+          <span className="ml-2 text-body text-muted-foreground">{t('common.loading')}</span>
         </div>
       )}
 
@@ -439,7 +439,7 @@ export default function NetworkInterfaces() {
       {!loading && !loadError && interfaces.length === 0 && (
         <div className="bg-card rounded-2xl p-8 card-shadow text-center">
           <NetworkIcon className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <p className="text-[13px] text-muted-foreground">{t('network.noInterfaces')}</p>
+          <p className="text-body text-muted-foreground">{t('network.noInterfaces')}</p>
         </div>
       )}
 
@@ -454,7 +454,7 @@ export default function NetworkInterfaces() {
           {/* Loopback */}
           {classified.loopback.length > 0 && (
             <div>
-              <h2 className="text-[15px] font-semibold mb-3 flex items-center gap-2">
+              <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
                 <Router className="h-4 w-4" />
                 {t('network.loopback')}
               </h2>
@@ -479,7 +479,7 @@ export default function NetworkInterfaces() {
 
       {/* DNS Section */}
       <div>
-        <h2 className="text-[15px] font-semibold mb-3 flex items-center gap-2">
+        <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
           <Globe className="h-4 w-4" />
           {t('network.dnsServers')}
         </h2>
@@ -492,14 +492,14 @@ export default function NetworkInterfaces() {
                     {dnsConfig.servers.map((server, idx) => (
                       <span
                         key={idx}
-                        className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-mono bg-secondary"
+                        className="inline-flex items-center px-3 py-1 rounded-full text-body font-mono bg-secondary"
                       >
                         {server}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[13px] text-muted-foreground">{t('network.noDns')}</p>
+                  <p className="text-body text-muted-foreground">{t('network.noDns')}</p>
                 )}
               </div>
               {writable && (
@@ -520,15 +520,15 @@ export default function NetworkInterfaces() {
           ) : (
             <div className="space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="dns-servers" className="text-[13px]">{t('network.dnsServersLabel')}</Label>
+                <Label htmlFor="dns-servers" className="text-body">{t('network.dnsServersLabel')}</Label>
                 <Input
                   id="dns-servers"
                   value={dnsInput}
                   onChange={(e) => setDnsInput(e.target.value)}
                   placeholder="8.8.8.8, 8.8.4.4, 1.1.1.1"
-                  className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+                  className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
                 />
-                <p className="text-[12px] text-muted-foreground">{t('network.dnsHint')}</p>
+                <p className="text-caption text-muted-foreground">{t('network.dnsHint')}</p>
               </div>
               <div className="flex items-center gap-2 justify-end">
                 <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setDnsEditing(false)}>
@@ -546,10 +546,10 @@ export default function NetworkInterfaces() {
 
       {/* Routing Table Section */}
       <div>
-        <h2 className="text-[15px] font-semibold mb-3 flex items-center gap-2">
+        <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
           <Router className="h-4 w-4" />
           {t('network.routes')}
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {routes.length}
           </span>
         </h2>
@@ -574,7 +574,7 @@ export default function NetworkInterfaces() {
               )}
               {routes.map((route, idx) => (
                 <TableRow key={idx}>
-                  <TableCell className="font-mono text-[13px]">
+                  <TableCell className="font-mono text-body">
                     {route.destination === 'default' ? (
                       <span className="flex items-center gap-1.5">
                         <Shield className="h-3.5 w-3.5 text-primary" />
@@ -584,15 +584,15 @@ export default function NetworkInterfaces() {
                       route.destination
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-[13px] text-muted-foreground">
+                  <TableCell className="font-mono text-body text-muted-foreground">
                     {route.gateway || '-'}
                   </TableCell>
-                  <TableCell className="text-[13px]">{route.interface}</TableCell>
-                  <TableCell className="text-right text-[13px] text-muted-foreground">
+                  <TableCell className="text-body">{route.interface}</TableCell>
+                  <TableCell className="text-right text-body text-muted-foreground">
                     {route.metric > 0 ? route.metric : '-'}
                   </TableCell>
                   <TableCell>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                       {protocolLabel(route.protocol)}
                     </span>
                   </TableCell>
@@ -606,11 +606,11 @@ export default function NetworkInterfaces() {
       {/* Bonding Section */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-[15px] font-semibold flex items-center gap-2">
+          <h2 className="text-heading font-semibold flex items-center gap-2">
             <Link2 className="h-4 w-4" />
             {t('network.bonding')}
             {bondInterfaces.length > 0 && (
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
                 {bondInterfaces.length}
               </span>
             )}
@@ -626,7 +626,7 @@ export default function NetworkInterfaces() {
         {bondInterfaces.length === 0 ? (
           <div className="bg-card rounded-2xl p-8 card-shadow text-center">
             <Unlink className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-[13px] text-muted-foreground">{t('network.noBonds')}</p>
+            <p className="text-body text-muted-foreground">{t('network.noBonds')}</p>
           </div>
         ) : (
           <div className="bg-card rounded-2xl card-shadow overflow-hidden">
@@ -644,12 +644,12 @@ export default function NetworkInterfaces() {
                 {bondInterfaces.map((bond) => (
                   <TableRow key={bond.name}>
                     <TableCell className="font-medium">{bond.name}</TableCell>
-                    <TableCell className="text-[13px]">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+                    <TableCell className="text-body">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                         {bond.bond_info?.mode || '-'}
                       </span>
                     </TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">
+                    <TableCell className="text-body text-muted-foreground">
                       {bond.bond_info?.slaves.join(', ') || '-'}
                     </TableCell>
                     <TableCell>
@@ -723,12 +723,12 @@ export default function NetworkInterfaces() {
           <div className="space-y-4">
             {/* DHCP / Static toggle */}
             <div className="space-y-2">
-              <Label className="text-[13px] font-medium">{t('network.addressMode')}</Label>
+              <Label className="text-body font-medium">{t('network.addressMode')}</Label>
               <div className="flex gap-2" role="radiogroup" aria-label={t('network.addressMode')}>
                 <button
                   role="radio"
                   aria-checked={configMode === 'dhcp'}
-                  className={`flex-1 py-2 rounded-xl text-[13px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`flex-1 py-2 rounded-xl text-body font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     configMode === 'dhcp'
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-secondary text-muted-foreground hover:text-foreground'
@@ -740,7 +740,7 @@ export default function NetworkInterfaces() {
                 <button
                   role="radio"
                   aria-checked={configMode === 'static'}
-                  className={`flex-1 py-2 rounded-xl text-[13px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`flex-1 py-2 rounded-xl text-body font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     configMode === 'static'
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-secondary text-muted-foreground hover:text-foreground'
@@ -756,49 +756,49 @@ export default function NetworkInterfaces() {
             {configMode === 'static' && (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="cfg-addresses" className="text-[13px]">{t('network.ipAddresses')}</Label>
+                  <Label htmlFor="cfg-addresses" className="text-body">{t('network.ipAddresses')}</Label>
                   <textarea
                     id="cfg-addresses"
                     value={configAddresses}
                     onChange={(e) => setConfigAddresses(e.target.value)}
                     placeholder="192.168.1.100/24&#10;10.0.0.1/8"
-                    className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-[13px] font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[72px] resize-none"
+                    className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[72px] resize-none"
                     rows={3}
                   />
-                  <p className="text-[12px] text-muted-foreground">{t('network.ipAddressesHint')}</p>
+                  <p className="text-caption text-muted-foreground">{t('network.ipAddressesHint')}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="cfg-gw4" className="text-[13px]">{t('network.gateway4')}</Label>
+                    <Label htmlFor="cfg-gw4" className="text-body">{t('network.gateway4')}</Label>
                     <Input
                       id="cfg-gw4"
                       value={configGateway4}
                       onChange={(e) => setConfigGateway4(e.target.value)}
                       placeholder="192.168.1.1"
-                      className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+                      className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="cfg-gw6" className="text-[13px]">{t('network.gateway6')}</Label>
+                    <Label htmlFor="cfg-gw6" className="text-body">{t('network.gateway6')}</Label>
                     <Input
                       id="cfg-gw6"
                       value={configGateway6}
                       onChange={(e) => setConfigGateway6(e.target.value)}
                       placeholder="fe80::1"
-                      className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+                      className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="cfg-dns" className="text-[13px]">{t('network.dnsServersLabel')}</Label>
+                  <Label htmlFor="cfg-dns" className="text-body">{t('network.dnsServersLabel')}</Label>
                   <Input
                     id="cfg-dns"
                     value={configDns}
                     onChange={(e) => setConfigDns(e.target.value)}
                     placeholder="8.8.8.8, 1.1.1.1"
-                    className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+                    className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
                   />
                 </div>
               </>
@@ -806,16 +806,16 @@ export default function NetworkInterfaces() {
 
             {/* MTU */}
             <div className="space-y-2">
-              <Label htmlFor="cfg-mtu" className="text-[13px]">MTU</Label>
+              <Label htmlFor="cfg-mtu" className="text-body">MTU</Label>
               <Input
                 id="cfg-mtu"
                 value={configMtu}
                 onChange={(e) => setConfigMtu(e.target.value)}
                 placeholder="1500"
                 type="number"
-                className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+                className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
               />
-              <p className="text-[12px] text-muted-foreground">{t('network.mtuHint')}</p>
+              <p className="text-caption text-muted-foreground">{t('network.mtuHint')}</p>
             </div>
           </div>
 
@@ -864,7 +864,7 @@ export default function NetworkInterfaces() {
             </DialogDescription>
           </DialogHeader>
           <div className="bg-warning/10 rounded-xl p-3">
-            <p className="text-[13px] text-warning font-medium flex items-center gap-2">
+            <p className="text-body text-warning font-medium flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {t('network.applyConfigCaution')}
             </p>

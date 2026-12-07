@@ -35,7 +35,7 @@ export default function MapPage() {
 
 function Loading() {
   const { t } = useTranslation()
-  return <p role="status" className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
+  return <p role="status" className="text-body text-muted-foreground">{t('common.loading')}</p>
 }
 
 /**

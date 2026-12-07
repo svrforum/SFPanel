@@ -77,7 +77,7 @@ export function NodeSettingField({ settingKey, id, label, unit, hint, min, max, 
         <ListLoadState loading={false} error={loadError} errorTitle={t('settings.settingsLoadFailed')} onRetry={() => { setLoadError(null); load() }} />
       )}
       <form onSubmit={handleSubmit} noValidate className="space-y-2">
-        <Label htmlFor={id} className="text-[13px]">{label}</Label>
+        <Label htmlFor={id} className="text-body">{label}</Label>
         <div className="flex items-center gap-2">
           <Input
             ref={inputRef}
@@ -92,13 +92,13 @@ export function NodeSettingField({ settingKey, id, label, unit, hint, min, max, 
             aria-describedby={refused ? `${id}-hint ${id}-error` : `${id}-hint`}
             className="w-24 rounded-xl"
           />
-          <span className="text-[13px] text-muted-foreground">{unit}</span>
+          <span className="text-body text-muted-foreground">{unit}</span>
           <Button type="submit" size="sm" disabled={!loaded || saving} className="rounded-xl">
             {saving ? t('common.saving') : t('common.save')}
           </Button>
         </div>
-        <p id={`${id}-hint`} className="text-[12px] text-muted-foreground">{hint}</p>
-        {refused && <p id={`${id}-error`} className="text-[12px] text-destructive">{invalid}</p>}
+        <p id={`${id}-hint`} className="text-caption text-muted-foreground">{hint}</p>
+        {refused && <p id={`${id}-error`} className="text-caption text-destructive">{invalid}</p>}
       </form>
     </div>
   )

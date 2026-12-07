@@ -53,7 +53,7 @@ export function InstallRowActions({ run, state, rowName }: InstallRowActionsProp
   return (
     <div className="space-y-2">
       {(left !== null || (gone && anyCleanup)) && (
-        <p data-testid="install-credentials" className="flex items-start gap-2 text-[13px] text-muted-foreground">
+        <p data-testid="install-credentials" className="flex items-start gap-2 text-body text-muted-foreground">
           <Clock className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="break-words">
             {left !== null && left > 0
@@ -137,15 +137,15 @@ function RowEntry({ runId, rowKey, name, record, reason, can, gone, cleanup, kep
   return (
     <li data-testid={`install-row-${rowKey}`} className="rounded-xl border border-border p-3 space-y-2 min-w-0">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 break-all text-[13px] font-semibold">{name}</span>
+        <span className="min-w-0 break-all text-body font-semibold">{name}</span>
         <StatusPill tone={nodeStatusTone(status)}>{nodeStatusText(status, t)}</StatusPill>
         {status === 'succeeded' && nodeId && (
-          <span className="text-[12px] text-muted-foreground">{t('cluster.tasks.install.run.online')}</span>
+          <span className="text-caption text-muted-foreground">{t('cluster.tasks.install.run.online')}</span>
         )}
       </div>
       {/* On a server that succeeded, a reason is a warning: its group label is missing. */}
       {reason && (
-        <p className={status === 'succeeded' ? 'text-[13px] text-warning break-words' : 'text-[13px] text-muted-foreground break-words'}>
+        <p className={status === 'succeeded' ? 'text-body text-warning break-words' : 'text-body text-muted-foreground break-words'}>
           {reason}
         </p>
       )}
@@ -170,19 +170,19 @@ function RowEntry({ runId, rowKey, name, record, reason, can, gone, cleanup, kep
           )}
         </div>
       )}
-      {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive break-words">{error}</p>}
+      {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive break-words">{error}</p>}
       {cleanup && (
         <div className="space-y-1.5">
-          <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.install.run.cleanup')}</p>
+          <p className="text-caption text-muted-foreground">{t('cluster.tasks.install.run.cleanup')}</p>
           <CopyBlock text={cleanup} />
         </div>
       )}
       {kept && (
         <div data-testid="install-kept" className="space-y-1.5">
-          <p className="text-[12px] text-muted-foreground break-words">{kept.text}</p>
+          <p className="text-caption text-muted-foreground break-words">{kept.text}</p>
           {kept.start && (
             <>
-              <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.install.run.panelStart')}</p>
+              <p className="text-caption text-muted-foreground">{t('cluster.tasks.install.run.panelStart')}</p>
               <CopyBlock text={PANEL_START_COMMAND} />
             </>
           )}

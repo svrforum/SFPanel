@@ -73,7 +73,7 @@ export function RoleChangeProgress({ nodeId, name, target, nodes, startedAt, onD
     >
       {icon}
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-[13px] font-medium break-words">{text}</p>
+        <p className="text-body font-medium break-words">{text}</p>
         {action}
       </div>
       {/* A change still under way has nothing to close: it ends by itself. */}
@@ -94,9 +94,9 @@ export function RoleChangeFailureNote({ failure, refusedTitle, noAnswer }: {
 }) {
   return (
     <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-destructive space-y-1">
-      {failure.kind === 'refused' && <p className="text-[13px] font-medium">{refusedTitle}</p>}
+      {failure.kind === 'refused' && <p className="text-body font-medium">{refusedTitle}</p>}
       {/* Without an answer the change may be under way: what to check, not the transport error. */}
-      <p className="text-[13px] break-words">{failure.kind === 'noAnswer' ? noAnswer : failure.message}</p>
+      <p className="text-body break-words">{failure.kind === 'noAnswer' ? noAnswer : failure.message}</p>
     </div>
   )
 }

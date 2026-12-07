@@ -15,7 +15,7 @@ const AUDIT_LIMIT = 20
 // Deliberately a native <select>, not ui/select (Radix): the compact h-8
 // filter bar wants plain inline dropdowns without popover chrome.
 // text-base under md: under 16px, iOS zooms the page into a focused field.
-const selectCls = 'h-8 rounded-lg border border-border bg-card px-2 text-base md:text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0'
+const selectCls = 'h-8 rounded-lg border border-border bg-card px-2 text-base md:text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0'
 
 export default function Audit() {
   const { t, i18n } = useTranslation()
@@ -71,8 +71,8 @@ export default function Audit() {
       <div className="bg-card rounded-2xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-[15px] font-semibold">{t('settings.auditLog')}</h2>
-            <p className="text-[13px] text-muted-foreground mt-1">{t('settings.auditLogDescription')}</p>
+            <h2 className="text-heading font-semibold">{t('settings.auditLog')}</h2>
+            <p className="text-body text-muted-foreground mt-1">{t('settings.auditLogDescription')}</p>
           </div>
           {(auditLogs.length > 0 || filtered) && (
             <Button
@@ -113,7 +113,7 @@ export default function Audit() {
               onChange={(e) => setUserInput(e.target.value)}
               placeholder={t('settings.auditUser')}
               aria-label={t('settings.auditUser')}
-              className="h-8 rounded-lg text-base md:text-[12px]"
+              className="h-8 rounded-lg text-base md:text-caption"
             />
           </form>
           {/* Named: the first option reads as a label, but only while it is
@@ -141,11 +141,11 @@ export default function Audit() {
         ) : auditLogs.length === 0 ? (
           filtered ? (
             <div className="flex flex-wrap items-center gap-3 py-4">
-              <p className="text-[13px] text-muted-foreground">{t('settings.auditNoMatch')}</p>
+              <p className="text-body text-muted-foreground">{t('settings.auditNoMatch')}</p>
               <Button variant="outline" size="sm" className="rounded-xl" onClick={clearFilters}>{t('settings.auditClearFilters')}</Button>
             </div>
           ) : (
-            <p className="text-[13px] text-muted-foreground py-4">{t('settings.auditLogEmpty')}</p>
+            <p className="text-body text-muted-foreground py-4">{t('settings.auditLogEmpty')}</p>
           )
         ) : (
           <>
@@ -154,24 +154,24 @@ export default function Audit() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-[12px]">{t('settings.auditTime')}</TableHead>
-                    <TableHead className="text-[12px]">{t('settings.auditUser')}</TableHead>
-                    <TableHead className="text-[12px]">{t('settings.auditMethod')}</TableHead>
-                    <TableHead className="text-[12px]">{t('settings.auditPath')}</TableHead>
-                    <TableHead className="text-[12px]">{t('settings.auditStatus')}</TableHead>
-                    <TableHead className="text-[12px]">{t('settings.auditIP')}</TableHead>
-                    <TableHead className="text-[12px]">{t('settings.alerts.history.colNode')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.auditTime')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.auditUser')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.auditMethod')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.auditPath')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.auditStatus')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.auditIP')}</TableHead>
+                    <TableHead className="text-caption">{t('settings.alerts.history.colNode')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {auditLogs.map(log => (
                     <TableRow key={log.id}>
-                      <TableCell className="text-[12px] text-muted-foreground whitespace-nowrap">
+                      <TableCell className="text-caption text-muted-foreground whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString(i18n.language)}
                       </TableCell>
-                      <TableCell className="text-[12px]">{log.username || '-'}</TableCell>
+                      <TableCell className="text-caption">{log.username || '-'}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-medium ${
+                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-caption font-medium ${
                           log.method === 'DELETE' ? 'bg-destructive/10 text-destructive' :
                           log.method === 'POST' ? 'bg-primary/10 text-primary' :
                           'bg-warning/10 text-warning'
@@ -181,14 +181,14 @@ export default function Audit() {
                       </TableCell>
                       {/* Wrapped, as on the phone card: the path is what was done,
                           and cut at 300px with no title it could not be read. */}
-                      <TableCell className="text-[12px] font-mono max-w-[300px] whitespace-normal break-all">{log.path.replace('/api/v1', '')}</TableCell>
+                      <TableCell className="text-caption font-mono max-w-[300px] whitespace-normal break-all">{log.path.replace('/api/v1', '')}</TableCell>
                       <TableCell>
-                        <span className={`text-[12px] ${log.status < 400 ? 'text-success' : 'text-destructive'}`}>
+                        <span className={`text-caption ${log.status < 400 ? 'text-success' : 'text-destructive'}`}>
                           {log.status}
                         </span>
                       </TableCell>
-                      <TableCell className="text-[12px] text-muted-foreground">{log.ip}</TableCell>
-                      <TableCell className="text-[12px] text-muted-foreground">{log.node_id || '-'}</TableCell>
+                      <TableCell className="text-caption text-muted-foreground">{log.ip}</TableCell>
+                      <TableCell className="text-caption text-muted-foreground">{log.node_id || '-'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -198,17 +198,17 @@ export default function Audit() {
             <div className="md:hidden space-y-2">
               {auditLogs.map(log => (
                 <div key={log.id} className="bg-card rounded-xl p-3 card-shadow space-y-1">
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.auditTime')}</span>
                     <span className="text-muted-foreground">{new Date(log.created_at).toLocaleString(i18n.language)}</span>
                   </div>
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.auditUser')}</span>
                     <span>{log.username || '-'}</span>
                   </div>
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.auditMethod')}</span>
-                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-medium ${
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-caption font-medium ${
                       log.method === 'DELETE' ? 'bg-destructive/10 text-destructive' :
                       log.method === 'POST' ? 'bg-primary/10 text-primary' :
                       'bg-warning/10 text-warning'
@@ -216,19 +216,19 @@ export default function Audit() {
                       {log.method}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2 text-[12px]">
+                  <div className="flex justify-between gap-2 text-caption">
                     <span className="text-muted-foreground shrink-0">{t('settings.auditPath')}</span>
                     <span className="font-mono text-right break-all">{log.path.replace('/api/v1', '')}</span>
                   </div>
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.auditStatus')}</span>
                     <span className={log.status < 400 ? 'text-success' : 'text-destructive'}>{log.status}</span>
                   </div>
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.auditIP')}</span>
                     <span className="text-muted-foreground">{log.ip}</span>
                   </div>
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.alerts.history.colNode')}</span>
                     <span className="text-muted-foreground">{log.node_id || '-'}</span>
                   </div>

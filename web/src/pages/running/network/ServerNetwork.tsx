@@ -20,7 +20,7 @@ function PortRows({ ports, label }: { ports: ServerPort[]; label: string }) {
             key={`${p.port}/${p.proto}`}
             data-testid="net-port"
             data-port={`${p.port}/${p.proto}`}
-            className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-1.5 text-[13px] sm:grid-cols-[5.5rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,9rem)]"
+            className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-1.5 text-body sm:grid-cols-[5.5rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,9rem)]"
           >
             <span className="font-mono tabular-nums">
               <span className="font-semibold">{p.port}</span>
@@ -58,9 +58,9 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 rounded-2xl px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
         <Server className="size-4 shrink-0 text-primary" aria-hidden="true" />
-        <span className="min-w-0 break-words text-[15px] font-semibold">{server.name}</span>
-        {address && <span className="font-mono text-[13px] text-muted-foreground">{address}</span>}
-        <span className="ml-auto text-[13px] text-muted-foreground">
+        <span className="min-w-0 break-words text-heading font-semibold">{server.name}</span>
+        {address && <span className="font-mono text-body text-muted-foreground">{address}</span>}
+        <span className="ml-auto text-body text-muted-foreground">
           {!server.online
             ? t('running.network.server.offline')
             : ports
@@ -71,7 +71,7 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
       {server.online && (
         <div className="grid gap-x-8 gap-y-4 px-4 pb-4 pt-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
           {failed && (
-            <p role="alert" className="flex flex-wrap items-center gap-x-2 text-[13px] text-destructive lg:col-span-2">
+            <p role="alert" className="flex flex-wrap items-center gap-x-2 text-body text-destructive lg:col-span-2">
               <span className="break-words">{t('running.network.server.loadError')} {failed}</span>
               <button type="button" onClick={server.retry} className="min-h-11 rounded-md px-2 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {t('common.retry')}
@@ -82,28 +82,28 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
             <p className="pb-1 text-xs font-semibold text-muted-foreground">{t('running.network.server.interfaces')}</p>
             {nics ? (
               <>
-                {nics.shown.length === 0 && <p className="text-[13px] text-muted-foreground">{t('running.network.server.noInterfaces')}</p>}
+                {nics.shown.length === 0 && <p className="text-body text-muted-foreground">{t('running.network.server.noInterfaces')}</p>}
                 <ul className="space-y-1.5">
                   {nics.shown.map((i) => (
-                    <li key={i.name} data-testid="net-interface" className="text-[13px]">
+                    <li key={i.name} data-testid="net-interface" className="text-body">
                       <span className="font-semibold">{i.name}</span>
                       {i.isDefault && <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground">{t('running.network.server.defaultRoute')}</span>}
                       {!i.up && <span className="ml-1.5 text-xs text-muted-foreground">{t('running.network.server.down')}</span>}
-                      {i.addresses.map((a) => <span key={a} className="block break-all font-mono text-[13px]">{a}</span>)}
+                      {i.addresses.map((a) => <span key={a} className="block break-all font-mono text-body">{a}</span>)}
                       {i.mac && <span className="block font-mono text-xs text-muted-foreground">{i.mac}</span>}
                     </li>
                   ))}
                 </ul>
                 {nics.inner > 0 && <p className="pt-2 text-xs text-muted-foreground">{t('running.network.server.inner', { count: nics.inner })}</p>}
               </>
-            ) : !failed && <p role="status" className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+            ) : !failed && <p role="status" className="text-body text-muted-foreground">{t('common.loading')}</p>}
           </div>
           <div>
             <p className="pb-1 text-xs font-semibold text-muted-foreground">{t('running.network.server.ports')}</p>
             {ports ? (
               <>
                 {ports.open.length === 0
-                  ? <p className="text-[13px] text-muted-foreground">{t('running.network.server.noOpen')}</p>
+                  ? <p className="text-body text-muted-foreground">{t('running.network.server.noOpen')}</p>
                   : <PortRows ports={ports.open} label={t('running.network.server.ports')} />}
                 {ports.local.length > 0 && (
                   <details className="group/local pt-1">
@@ -115,7 +115,7 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
                   </details>
                 )}
               </>
-            ) : !failed && <p role="status" className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+            ) : !failed && <p role="status" className="text-body text-muted-foreground">{t('common.loading')}</p>}
           </div>
         </div>
       )}

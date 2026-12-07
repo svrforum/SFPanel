@@ -234,14 +234,14 @@ export default function DiskSwap() {
         <div className="bg-card rounded-2xl card-shadow p-4">
           <div className="flex items-center gap-2 mb-1">
             <MemoryStick className="h-4 w-4 text-primary" />
-            <span className="text-[13px] text-muted-foreground">{t('disk.swap.total')}</span>
+            <span className="text-body text-muted-foreground">{t('disk.swap.total')}</span>
           </div>
           <div className="text-2xl font-bold">{formatBytes(summary.total)}</div>
         </div>
         <div className="bg-card rounded-2xl card-shadow p-4">
           <div className="flex items-center gap-2 mb-1">
             <MemoryStick className="h-4 w-4 text-warning" />
-            <span className="text-[13px] text-muted-foreground">{t('disk.swap.used')}</span>
+            <span className="text-body text-muted-foreground">{t('disk.swap.used')}</span>
           </div>
           <div className="text-2xl font-bold">{formatBytes(summary.used)}</div>
           {summary.total > 0 && (
@@ -259,7 +259,7 @@ export default function DiskSwap() {
         <div className="bg-card rounded-2xl card-shadow p-4">
           <div className="flex items-center gap-2 mb-1">
             <MemoryStick className="h-4 w-4 text-success" />
-            <span className="text-[13px] text-muted-foreground">{t('disk.swap.free')}</span>
+            <span className="text-body text-muted-foreground">{t('disk.swap.free')}</span>
           </div>
           <div className="text-2xl font-bold text-success">{formatBytes(summary.free)}</div>
         </div>
@@ -269,9 +269,9 @@ export default function DiskSwap() {
       <div className="bg-card rounded-2xl card-shadow p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 id="swappiness-title" className="text-[14px] font-semibold">{t('disk.swap.swappiness')}</h3>
-            <p className="text-[12px] text-muted-foreground mt-0.5">{t('disk.swap.swappinessDescription')}</p>
-            <p className="text-[12px] text-muted-foreground mt-0.5">
+            <h3 id="swappiness-title" className="text-body font-semibold">{t('disk.swap.swappiness')}</h3>
+            <p className="text-caption text-muted-foreground mt-0.5">{t('disk.swap.swappinessDescription')}</p>
+            <p className="text-caption text-muted-foreground mt-0.5">
               {t('disk.swap.alsoInTuning')}{' '}
               <Link to={href('/tuning')} className="text-primary hover:underline">{t('disk.swap.openTuning')}</Link>
             </p>
@@ -303,7 +303,7 @@ export default function DiskSwap() {
           />
           <span className="text-xs text-muted-foreground w-7">100</span>
         </div>
-        <div className="flex items-center justify-between mt-1 text-[12px] text-muted-foreground">
+        <div className="flex items-center justify-between mt-1 text-caption text-muted-foreground">
           <span>{t('disk.swap.preferRAM')}</span>
           <span>{t('disk.swap.preferSwap')}</span>
         </div>
@@ -314,12 +314,12 @@ export default function DiskSwap() {
         <Table>
           <TableHeader>
             <TableRow className="border-border/50">
-              <TableHead className="text-[12px]">{t('common.name')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.swap.type')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.swap.size')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.swap.usedCol')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.swap.priority')}</TableHead>
-              <TableHead className="text-right text-[12px]">{t('common.actions')}</TableHead>
+              <TableHead className="text-caption">{t('common.name')}</TableHead>
+              <TableHead className="text-caption">{t('disk.swap.type')}</TableHead>
+              <TableHead className="text-caption">{t('disk.swap.size')}</TableHead>
+              <TableHead className="text-caption">{t('disk.swap.usedCol')}</TableHead>
+              <TableHead className="text-caption">{t('disk.swap.priority')}</TableHead>
+              <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -336,7 +336,7 @@ export default function DiskSwap() {
                   {entry.name}
                 </TableCell>
                 <TableCell>
-                  <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium border border-border">
+                  <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border">
                     {entry.type}
                   </span>
                 </TableCell>
@@ -389,7 +389,7 @@ export default function DiskSwap() {
                   type="button"
                   aria-pressed={createMode === 'file'}
                   onClick={() => setCreateMode('file')}
-                  className={`flex-1 rounded-xl px-4 py-2.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`flex-1 rounded-xl px-4 py-2.5 text-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     createMode === 'file'
                       ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
                       : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
@@ -401,7 +401,7 @@ export default function DiskSwap() {
                   type="button"
                   aria-pressed={createMode === 'partition'}
                   onClick={() => setCreateMode('partition')}
-                  className={`flex-1 rounded-xl px-4 py-2.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`flex-1 rounded-xl px-4 py-2.5 text-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     createMode === 'partition'
                       ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
                       : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
@@ -511,7 +511,7 @@ export default function DiskSwap() {
           {removeUnsafe && (
             <div role="alert" className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
               <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="text-[12px] text-destructive">{t('disk.swap.swapoffWarning')}</p>
+              <p className="text-caption text-destructive">{t('disk.swap.swapoffWarning')}</p>
             </div>
           )}
           <DialogFooter>

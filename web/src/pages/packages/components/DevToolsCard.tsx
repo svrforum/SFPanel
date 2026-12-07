@@ -108,10 +108,10 @@ export function DevToolsCard({ output }: { output: SSEOutput }) {
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-            <span className="text-[12px] font-medium font-mono">{nodeStatus?.version}</span>
+            <span className="text-caption font-medium font-mono">{nodeStatus?.version}</span>
           </div>
           {npmVersion && (
-            <p className="text-[12px] text-muted-foreground">npm {npmVersion}</p>
+            <p className="text-caption text-muted-foreground">npm {npmVersion}</p>
           )}
         </div>
         <Button
@@ -131,11 +131,11 @@ export function DevToolsCard({ output }: { output: SSEOutput }) {
   return (
     <div className="bg-card rounded-2xl card-shadow">
       <div className="px-6 pt-5 pb-4">
-        <h3 className="text-[15px] font-semibold flex items-center gap-2">
+        <h3 className="text-heading font-semibold flex items-center gap-2">
           <Package className="h-4 w-4" aria-hidden="true" />
           {t('packages.devTools')}
         </h3>
-        <p className="text-[13px] text-muted-foreground mt-1">
+        <p className="text-body text-muted-foreground mt-1">
           {t('packages.devToolsDescription')}{' '}
           <Link to={href('/terminal')} className="text-primary hover:underline">{t('packages.devToolsAiLink')}</Link>
         </p>

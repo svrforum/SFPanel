@@ -56,7 +56,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
     'aria-describedby': formError?.field === field ? `${fieldId(field)}-error` : undefined,
   })
   const fieldError = (field: RuleField) => formError?.field === field && (
-    <p id={`${fieldId(field)}-error`} className="text-[12px] text-destructive">{formError.message}</p>
+    <p id={`${fieldId(field)}-error`} className="text-caption text-destructive">{formError.message}</p>
   )
   // Whether the list was read: a failed read showed "No rules configured".
   const [loaded, setLoaded] = useState(false)
@@ -221,13 +221,13 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
     <div className="bg-card rounded-2xl p-6 card-shadow">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-[15px] font-semibold">{t('settings.alerts.rules.title')}</h2>
-          <p className="text-[13px] text-muted-foreground mt-1">{t('settings.alerts.rules.description')}</p>
+          <h2 className="text-heading font-semibold">{t('settings.alerts.rules.title')}</h2>
+          <p className="text-body text-muted-foreground mt-1">{t('settings.alerts.rules.description')}</p>
         </div>
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl text-[13px]"
+          className="rounded-xl text-body"
           onClick={() => setShowAddRule(!showAddRule)}
         >
           {showAddRule ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
@@ -240,7 +240,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
         <div className="bg-secondary/30 rounded-xl p-4 mb-4 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('name')} className="text-[13px]">{t('settings.alerts.rules.formNameLabel')}</Label>
+              <Label htmlFor={fieldId('name')} className="text-body">{t('settings.alerts.rules.formNameLabel')}</Label>
               <Input
                 id={fieldId('name')}
                 value={ruleForm.name}
@@ -252,7 +252,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
               {fieldError('name')}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('type')} className="text-[13px]">{t('settings.alerts.rules.formTypeLabel')}</Label>
+              <Label htmlFor={fieldId('type')} className="text-body">{t('settings.alerts.rules.formTypeLabel')}</Label>
               <Select value={ruleForm.type} onValueChange={v => setRuleForm(f => ({ ...f, type: v }))}>
                 <SelectTrigger id={fieldId('type')} className="rounded-xl w-full">
                   <SelectValue />
@@ -267,14 +267,14 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
           </div>
           {/* Scan rules: nothing to set, and a word on what makes them fire. */}
           {LAN_RULE_TYPES.has(ruleForm.type) && (
-            <p className="text-[13px] text-muted-foreground" data-testid="rule-lan-hint">
+            <p className="text-body text-muted-foreground" data-testid="rule-lan-hint">
               {t(ruleForm.type === 'lan_device_down' ? 'settings.alerts.rules.lanDownHint' : 'settings.alerts.rules.lanHint')}
             </p>
           )}
           {/* Host metric rules: percentage threshold. Hidden for container_* and scan types. */}
           {!CONTAINER_RULE_TYPES.has(ruleForm.type) && !LAN_RULE_TYPES.has(ruleForm.type) && (
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('threshold')} className="text-[13px]">{t('settings.alerts.rules.formThresholdLabel')}</Label>
+              <Label htmlFor={fieldId('threshold')} className="text-body">{t('settings.alerts.rules.formThresholdLabel')}</Label>
               <Input
                 id={fieldId('threshold')}
                 type="number"
@@ -289,7 +289,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
           {/* Container rules: container name pattern (wildcard, e.g. * or nginx-*) */}
           {CONTAINER_RULE_TYPES.has(ruleForm.type) && (
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('pattern')} className="text-[13px]">{t('settings.alerts.rules.formContainerPatternLabel')}</Label>
+              <Label htmlFor={fieldId('pattern')} className="text-body">{t('settings.alerts.rules.formContainerPatternLabel')}</Label>
               <Input
                 id={fieldId('pattern')}
                 value={containerPattern}
@@ -307,16 +307,16 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                   checked={includeIntentionalStops}
                   onCheckedChange={(v) => setIncludeIntentionalStops(v === true)}
                 />
-                <span className="text-[13px]">{t('settings.alerts.rules.formIncludeIntentionalStopsLabel')}</span>
+                <span className="text-body">{t('settings.alerts.rules.formIncludeIntentionalStopsLabel')}</span>
               </label>
-              <p className="text-[12px] text-muted-foreground">{t('settings.alerts.rules.formIncludeIntentionalStopsHint')}</p>
+              <p className="text-caption text-muted-foreground">{t('settings.alerts.rules.formIncludeIntentionalStopsHint')}</p>
             </div>
           )}
           {/* Restart loop only: count threshold + observation window */}
           {ruleForm.type === 'container_restart_loop' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('count')} className="text-[13px]">{t('settings.alerts.rules.formRestartCountLabel')}</Label>
+                <Label htmlFor={fieldId('count')} className="text-body">{t('settings.alerts.rules.formRestartCountLabel')}</Label>
                 <Input
                   id={fieldId('count')}
                   type="number"
@@ -327,7 +327,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('window')} className="text-[13px]">{t('settings.alerts.rules.formWindowLabel')}</Label>
+                <Label htmlFor={fieldId('window')} className="text-body">{t('settings.alerts.rules.formWindowLabel')}</Label>
                 <Input
                   id={fieldId('window')}
                   type="number"
@@ -341,7 +341,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('severity')} className="text-[13px]">{t('settings.alerts.rules.formSeverityLabel')}</Label>
+              <Label htmlFor={fieldId('severity')} className="text-body">{t('settings.alerts.rules.formSeverityLabel')}</Label>
               <Select
                 value={FIXED_SEVERITY.get(ruleForm.type) ?? ruleForm.severity}
                 disabled={FIXED_SEVERITY.has(ruleForm.type)}
@@ -357,11 +357,11 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                 </SelectContent>
               </Select>
               {FIXED_SEVERITY.has(ruleForm.type) && (
-                <p className="text-[12px] text-muted-foreground">{t('settings.alerts.rules.formSeverityFixedOom')}</p>
+                <p className="text-caption text-muted-foreground">{t('settings.alerts.rules.formSeverityFixedOom')}</p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('cooldown')} className="text-[13px]">{t('settings.alerts.rules.formCooldownLabel')}</Label>
+              <Label htmlFor={fieldId('cooldown')} className="text-body">{t('settings.alerts.rules.formCooldownLabel')}</Label>
               <Input
                 id={fieldId('cooldown')}
                 type="number"
@@ -373,11 +373,11 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label id={`${fieldId('channels')}-label`} className="text-[13px]">{t('settings.alerts.rules.formChannelsLabel')}</Label>
+            <Label id={`${fieldId('channels')}-label`} className="text-body">{t('settings.alerts.rules.formChannelsLabel')}</Label>
             {channelsFailed ? (
-              <p className="text-[12px] text-destructive">{t('settings.alerts.channels.loadFailed')}</p>
+              <p className="text-caption text-destructive">{t('settings.alerts.channels.loadFailed')}</p>
             ) : channels.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">{t('settings.alerts.rules.formChannelsEmpty')}</p>
+              <p className="text-caption text-muted-foreground">{t('settings.alerts.rules.formChannelsEmpty')}</p>
             ) : (
               <div
                 id={fieldId('channels')}
@@ -392,7 +392,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                       checked={ruleForm.channels.includes(ch.id)}
                       onCheckedChange={() => toggleRuleChannel(ch.id)}
                     />
-                    <span className="text-[12px]">{ch.name}</span>
+                    <span className="text-caption">{ch.name}</span>
                   </label>
                 ))}
               </div>
@@ -400,7 +400,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
             {fieldError('channels')}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('scope')} className="text-[13px]">{t('settings.alerts.rules.formNodeScopeLabel')}</Label>
+            <Label htmlFor={fieldId('scope')} className="text-body">{t('settings.alerts.rules.formNodeScopeLabel')}</Label>
             <Select value={ruleForm.node_scope} onValueChange={v => setRuleForm(f => ({ ...f, node_scope: v }))}>
               <SelectTrigger id={fieldId('scope')} className="rounded-xl w-full max-w-[200px]">
                 <SelectValue />
@@ -419,7 +419,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                 className="flex flex-wrap gap-1.5 pt-1"
               >
                 {selectableNodes.length === 0 ? (
-                  <span className="text-[12px] text-muted-foreground">{t('settings.alerts.rules.noNodes')}</span>
+                  <span className="text-caption text-muted-foreground">{t('settings.alerts.rules.noNodes')}</span>
                 ) : (
                   selectableNodes.map((n) => {
                     const selected = ruleForm.nodes.includes(n.id)
@@ -432,7 +432,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                           ...f,
                           nodes: selected ? f.nodes.filter((x) => x !== n.id) : [...f.nodes, n.id],
                         }))}
-                        className={`px-2 py-1 rounded-lg text-[12px] border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${selected ? 'bg-primary/10 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:bg-accent'}`}
+                        className={`px-2 py-1 rounded-lg text-caption border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${selected ? 'bg-primary/10 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:bg-accent'}`}
                       >
                         {n.name}
                       </button>
@@ -454,7 +454,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
         <ListLoadState loading={!loaded} error={loadError} errorTitle={t('settings.alerts.rules.loadFailed')} onRetry={() => { setLoadError(null); loadRules() }} skeletonCount={2} />
       )}
       {!loaded ? null : rules.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground py-4">{t('settings.alerts.rules.empty')}</p>
+        <p className="text-body text-muted-foreground py-4">{t('settings.alerts.rules.empty')}</p>
       ) : (
         <ul className="space-y-2">
           {rules.map(rule => {
@@ -469,30 +469,30 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
             return (
             <li key={rule.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-secondary/30 rounded-xl px-4 py-3">
               <div className="flex min-w-0 items-center gap-3 flex-wrap">
-                <span className="text-[13px] font-medium break-all">{rule.name}</span>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-medium bg-secondary text-muted-foreground">
+                <span className="text-body font-medium break-all">{rule.name}</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-medium bg-secondary text-muted-foreground">
                   {ruleTypeEntry ? t(ruleTypeEntry.i18nKey) : rule.type}
                 </span>
-                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-medium ${getSeverityStyle(rule.severity)}`}>
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-caption font-medium ${getSeverityStyle(rule.severity)}`}>
                   {severityEntry ? t(severityEntry.i18nKey, { defaultValue: severityEntry.fallback }) : rule.severity}
                 </span>
                 {notEvaluated ? (
                   <>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-medium bg-warning/10 text-warning">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium bg-warning/10 text-warning">
                       {t('settings.alerts.rules.notEvaluatedBadge')}
                     </span>
-                    <p className="basis-full text-[12px] text-warning">
+                    <p className="basis-full text-caption text-warning">
                       {t('settings.alerts.rules.notEvaluatedNotice', { type: rule.type })}
                     </p>
                   </>
                 ) : (
                   <>
-                    <span className="text-[12px] text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       {threshold === undefined
                         ? t('settings.alerts.rules.summaryCooldown', { cooldown: rule.cooldown })
                         : t('settings.alerts.rules.summaryThresholdCooldown', { threshold, cooldown: rule.cooldown })}
                     </span>
-                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-medium ${
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium ${
                       rule.enabled ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'
                     }`}>
                       {rule.enabled ? t('common.active') : t('common.disabled')}
@@ -505,7 +505,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-xl h-7 px-2 text-[12px]"
+                    className="rounded-xl h-7 px-2 text-caption"
                     onClick={() => handleToggleRule(rule)}
                   >
                     {rule.enabled ? t('settings.alerts.rules.actionDisable') : t('settings.alerts.rules.actionEnable')}

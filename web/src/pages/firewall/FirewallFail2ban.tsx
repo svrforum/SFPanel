@@ -289,11 +289,11 @@ export default function FirewallFail2ban() {
   )
 
   const jailState = (jail: Fail2banJail) => jail.enabled ? (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-success/10 text-success">
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success">
       {t('firewall.fail2ban.enabled')}
     </span>
   ) : (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-destructive/10 text-destructive">
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-destructive/10 text-destructive">
       {t('firewall.fail2ban.disabled')}
     </span>
   )
@@ -308,7 +308,7 @@ export default function FirewallFail2ban() {
           handleToggleJail(jail.name, jail.enabled)
         }}
         disabled={togglingJail === jail.name}
-        className="rounded-xl text-[12px]"
+        className="rounded-xl text-caption"
       >
         {togglingJail === jail.name ? (
           <Loader2 className="h-3 w-3 animate-spin" />
@@ -327,7 +327,7 @@ export default function FirewallFail2ban() {
           handleDeleteJail(jail.name)
         }}
         aria-label={t('firewall.fail2ban.deleteJail')}
-        className="rounded-xl text-[12px] text-destructive hover:text-destructive hover:bg-destructive/10"
+        className="rounded-xl text-caption text-destructive hover:text-destructive hover:bg-destructive/10"
       >
         <Trash2 className="h-3 w-3" />
       </Button>
@@ -340,7 +340,7 @@ export default function FirewallFail2ban() {
     <div className="border-t border-border/50 bg-muted/20 px-5 py-4 space-y-4">
       {/* Jail Configuration */}
       {detailLoading ? (
-        <div className="flex items-center gap-2 py-4 text-muted-foreground text-[13px]">
+        <div className="flex items-center gap-2 py-4 text-muted-foreground text-body">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {t('common.loading')}
         </div>
@@ -349,7 +349,7 @@ export default function FirewallFail2ban() {
           {/* Config Section */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h4 className="text-[13px] font-semibold flex items-center gap-2">
+              <h4 className="text-body font-semibold flex items-center gap-2">
                 <Settings className="h-3.5 w-3.5" />
                 {t('firewall.fail2ban.config')} — <span className="font-mono">{selectedJail}</span>
               </h4>
@@ -357,7 +357,7 @@ export default function FirewallFail2ban() {
                 variant="outline"
                 size="sm"
                 onClick={() => setEditTarget(jailDetail)}
-                className="rounded-xl text-[12px]"
+                className="rounded-xl text-caption"
               >
                 <Settings className="h-3 w-3" />
                 {t('common.edit')}
@@ -365,38 +365,38 @@ export default function FirewallFail2ban() {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <div className="bg-card rounded-xl px-4 py-3 card-shadow">
-                <div className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                <div className="text-caption text-muted-foreground uppercase tracking-wider">
                   {t('firewall.fail2ban.maxRetry')}
                 </div>
-                <div className="text-[15px] font-semibold font-mono mt-1">
+                <div className="text-heading font-semibold font-mono mt-1">
                   {jailDetail.max_retry}
                 </div>
               </div>
               <div className="bg-card rounded-xl px-4 py-3 card-shadow">
-                <div className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                <div className="text-caption text-muted-foreground uppercase tracking-wider">
                   {t('firewall.fail2ban.banTime')}
                 </div>
-                <div className="text-[15px] font-semibold font-mono mt-1">
+                <div className="text-heading font-semibold font-mono mt-1">
                   {formatBanTime(jailDetail.ban_time)}
                 </div>
-                <div className="text-[12px] text-muted-foreground mt-0.5">
+                <div className="text-caption text-muted-foreground mt-0.5">
                   {jailDetail.ban_time}{t('firewall.fail2ban.seconds')}
                 </div>
               </div>
               <div className="bg-card rounded-xl px-4 py-3 card-shadow">
-                <div className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                <div className="text-caption text-muted-foreground uppercase tracking-wider">
                   {t('firewall.fail2ban.findTime')}
                 </div>
-                <div className="text-[15px] font-semibold font-mono mt-1">
+                <div className="text-heading font-semibold font-mono mt-1">
                   {formatBanTime(jailDetail.find_time)}
                 </div>
-                <div className="text-[12px] text-muted-foreground mt-0.5">
+                <div className="text-caption text-muted-foreground mt-0.5">
                   {jailDetail.find_time}{t('firewall.fail2ban.seconds')}
                 </div>
               </div>
             </div>
             {jailDetail.filter && (
-              <div className="mt-2 text-[12px] text-muted-foreground">
+              <div className="mt-2 text-caption text-muted-foreground">
                 {t('firewall.fail2ban.logFile')}: <span className="font-mono">{jailDetail.filter}</span>
               </div>
             )}
@@ -404,12 +404,12 @@ export default function FirewallFail2ban() {
 
           {/* Banned IPs Section */}
           <div>
-            <h4 className="text-[13px] font-semibold mb-3 flex items-center gap-2">
+            <h4 className="text-body font-semibold mb-3 flex items-center gap-2">
               <ShieldAlert className="h-3.5 w-3.5" />
               {t('firewall.fail2ban.bannedIPs')}
             </h4>
             {jailDetail.banned_ips.length === 0 ? (
-              <div className="py-4 text-center text-muted-foreground text-[13px]">
+              <div className="py-4 text-center text-muted-foreground text-body">
                 {t('firewall.fail2ban.noBannedIPs')}
               </div>
             ) : (
@@ -419,12 +419,12 @@ export default function FirewallFail2ban() {
                     key={ip}
                     className="flex items-center justify-between bg-card rounded-xl px-4 py-2.5 card-shadow"
                   >
-                    <span className="text-[13px] font-mono font-medium">{ip}</span>
+                    <span className="text-body font-mono font-medium">{ip}</span>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleUnban(selectedJail, ip)}
-                      className="rounded-xl text-[12px] text-destructive hover:text-destructive hover:bg-destructive/10"
+                      className="rounded-xl text-caption text-destructive hover:text-destructive hover:bg-destructive/10"
                     >
                       <Unlock className="h-3 w-3" />
                       {t('firewall.fail2ban.unban')}
@@ -478,8 +478,8 @@ export default function FirewallFail2ban() {
               <ShieldAlert className="h-8 w-8 text-destructive" />
             </div>
             <div className="text-center space-y-1">
-              <h3 className="text-[15px] font-semibold">{t('firewall.fail2ban.notInstalled')}</h3>
-              <p className="text-[13px] text-muted-foreground">{t('firewall.fail2ban.notInstalledDesc')}</p>
+              <h3 className="text-heading font-semibold">{t('firewall.fail2ban.notInstalled')}</h3>
+              <p className="text-body text-muted-foreground">{t('firewall.fail2ban.notInstalledDesc')}</p>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -532,19 +532,19 @@ export default function FirewallFail2ban() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[15px] font-semibold">{t('firewall.fail2ban.title')}</span>
+                <span className="text-heading font-semibold">{t('firewall.fail2ban.title')}</span>
                 {status.running ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-success/10 text-success">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success">
                     {t('firewall.fail2ban.running')}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-destructive/10 text-destructive">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-destructive/10 text-destructive">
                     {t('firewall.fail2ban.stopped')}
                   </span>
                 )}
               </div>
               {status.version && (
-                <span className="text-[12px] text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {t('firewall.fail2ban.version')}: {status.version}
                 </span>
               )}
@@ -579,7 +579,7 @@ export default function FirewallFail2ban() {
         <>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
               {t('firewall.fail2ban.jailCount', { count: jails.length })}
             </span>
             <Button size="sm" onClick={() => setAddJailOpen(true)} className="rounded-xl">
@@ -602,7 +602,7 @@ export default function FirewallFail2ban() {
               onRetry={fetchJails}
             />
           ) : jails.length === 0 ? (
-            <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground text-[13px]">
+            <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground text-body">
               {t('firewall.fail2ban.noJails')}
             </div>
           ) : (
@@ -612,22 +612,22 @@ export default function FirewallFail2ban() {
               <Table className="hidden md:table">
                 <TableHeader>
                   <TableRow className="border-border/50">
-                    <TableHead className="text-[12px] text-muted-foreground uppercase tracking-wider w-8">
+                    <TableHead className="text-caption text-muted-foreground uppercase tracking-wider w-8">
                       <span className="sr-only">{t('firewall.fail2ban.details')}</span>
                     </TableHead>
-                    <TableHead className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                    <TableHead className="text-caption text-muted-foreground uppercase tracking-wider">
                       {t('firewall.fail2ban.name')}
                     </TableHead>
-                    <TableHead className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                    <TableHead className="text-caption text-muted-foreground uppercase tracking-wider">
                       {t('firewall.fail2ban.status')}
                     </TableHead>
-                    <TableHead className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                    <TableHead className="text-caption text-muted-foreground uppercase tracking-wider">
                       {t('firewall.fail2ban.bannedCount')}
                     </TableHead>
-                    <TableHead className="text-[12px] text-muted-foreground uppercase tracking-wider">
+                    <TableHead className="text-caption text-muted-foreground uppercase tracking-wider">
                       {t('firewall.fail2ban.totalBanned')}
                     </TableHead>
-                    <TableHead className="text-[12px] text-muted-foreground uppercase tracking-wider text-right">
+                    <TableHead className="text-caption text-muted-foreground uppercase tracking-wider text-right">
                       {t('common.actions')}
                     </TableHead>
                   </TableRow>
@@ -648,16 +648,16 @@ export default function FirewallFail2ban() {
                       <TableCell className="text-muted-foreground">
                         {expandButton(jail)}
                       </TableCell>
-                      <TableCell className="text-[13px] font-medium font-mono">
+                      <TableCell className="text-body font-medium font-mono">
                         {jail.name}
                       </TableCell>
                       <TableCell>
                         {jailState(jail)}
                       </TableCell>
-                      <TableCell className="text-[13px] font-mono">
+                      <TableCell className="text-body font-mono">
                         {jail.banned_count}
                       </TableCell>
-                      <TableCell className="text-[13px] font-mono text-muted-foreground">
+                      <TableCell className="text-body font-mono text-muted-foreground">
                         {jail.total_banned}
                       </TableCell>
                       <TableCell className="text-right">
@@ -676,10 +676,10 @@ export default function FirewallFail2ban() {
                       {expandButton(jail)}
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[13px] font-medium font-mono break-all">{jail.name}</span>
+                          <span className="text-body font-medium font-mono break-all">{jail.name}</span>
                           {jailState(jail)}
                         </div>
-                        <p className="text-[12px] text-muted-foreground">
+                        <p className="text-caption text-muted-foreground">
                           {t('firewall.fail2ban.bannedCount')} <span className="font-mono text-foreground">{jail.banned_count}</span>
                           {' · '}
                           {t('firewall.fail2ban.totalBanned')} <span className="font-mono">{jail.total_banned}</span>

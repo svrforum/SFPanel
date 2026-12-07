@@ -109,12 +109,12 @@ export function VGSection({ vgs, pvs, onChanged }: {
           <Table>
             <TableHeader>
               <TableRow className="border-border/50">
-                <TableHead className="text-[12px]">{t('common.name')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.size')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.free')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.vg.pvCount')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.vg.lvCount')}</TableHead>
-                <TableHead className="text-[12px]">{t('disk.lvm.attr')}</TableHead>
+                <TableHead className="text-caption">{t('common.name')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.size')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.free')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.vg.pvCount')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.vg.lvCount')}</TableHead>
+                <TableHead className="text-caption">{t('disk.lvm.attr')}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -141,7 +141,7 @@ export function VGSection({ vgs, pvs, onChanged }: {
                         where touch, keyboard and screen readers find it. */}
                     <div className="flex items-center justify-end gap-2">
                       {vg.lv_count > 0 && (
-                        <span className="text-[12px] text-muted-foreground whitespace-normal text-right">{t('disk.lvm.vg.hasLvs')}</span>
+                        <span className="text-caption text-muted-foreground whitespace-normal text-right">{t('disk.lvm.vg.hasLvs')}</span>
                       )}
                       <Button
                         variant="ghost"

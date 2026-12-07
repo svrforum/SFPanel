@@ -114,14 +114,14 @@ export function FileGrid({
 
   if (loading && entries.length === 0) {
     return (
-      <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 py-16 text-body text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         {t('files.loading')}
       </div>
     )
   }
   if (entries.length === 0) {
-    return <div className="py-16 text-center text-[13px] text-muted-foreground">{emptyMessage}</div>
+    return <div className="py-16 text-center text-body text-muted-foreground">{emptyMessage}</div>
   }
 
   return (
@@ -189,10 +189,10 @@ function GridTile({ index, entry, selected, active, onToggleSelect, onOpen, acti
             <div className="aspect-square w-full overflow-hidden rounded-lg bg-secondary/40">
               <Thumbnail entry={entry} />
             </div>
-            <p className="mt-1.5 break-all text-center text-[12px] leading-tight">
+            <p className="mt-1.5 break-all text-center text-caption leading-tight">
               {entry.name}
             </p>
-            <p className="text-center text-[12px] text-muted-foreground">
+            <p className="text-center text-caption text-muted-foreground">
               {isDirLike(entry) ? '' : formatBytes(entry.size)}
             </p>
           </button>

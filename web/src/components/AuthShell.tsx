@@ -80,7 +80,7 @@ export default function AuthShell({ title, subtitle, children, below }: AuthShel
           onClick={() => switchLanguage('ko')}
           aria-pressed={currentLang === 'ko'}
           lang="ko"
-          className={`text-[12px] px-2 py-0.5 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+          className={`text-caption px-2 py-0.5 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
             currentLang === 'ko'
               ? 'bg-primary/10 text-primary font-medium'
               : 'text-muted-foreground hover:text-foreground'
@@ -88,13 +88,13 @@ export default function AuthShell({ title, subtitle, children, below }: AuthShel
         >
           한국어
         </button>
-        <span className="text-muted-foreground text-[12px]">|</span>
+        <span className="text-muted-foreground text-caption">|</span>
         <button
           type="button"
           onClick={() => switchLanguage('en')}
           aria-pressed={currentLang === 'en'}
           lang="en"
-          className={`text-[12px] px-2 py-0.5 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+          className={`text-caption px-2 py-0.5 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
             currentLang === 'en'
               ? 'bg-primary/10 text-primary font-medium'
               : 'text-muted-foreground hover:text-foreground'

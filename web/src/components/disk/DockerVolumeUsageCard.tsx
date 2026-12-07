@@ -47,25 +47,25 @@ export function DockerVolumeUsageCard() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-[14px] flex items-center gap-1.5">
+        <CardTitle className="text-body flex items-center gap-1.5">
           <Container className="h-4 w-4 text-primary" aria-hidden="true" />
           {t('disk.volumeCard.title')}
         </CardTitle>
         <Link
           to="/docker/volumes"
-          className="text-[12px] text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+          className="text-caption text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
         >
           {t('disk.volumeCard.viewAll')}
         </Link>
       </CardHeader>
       <CardContent>
         {sized.length === 0 ? (
-          <div className="text-[12px] text-muted-foreground text-center py-4">
+          <div className="text-caption text-muted-foreground text-center py-4">
             {t('disk.volumeCard.empty')}
           </div>
         ) : (
           <>
-            <div className="space-y-1 text-[12px]">
+            <div className="space-y-1 text-caption">
               {top10.map((v) => (
                 <div key={v.Name} className="flex justify-between">
                   {/* Wrapped, not cut: a volume is often a 64-character hash. */}
@@ -74,7 +74,7 @@ export function DockerVolumeUsageCard() {
                 </div>
               ))}
             </div>
-            <div className="mt-2 pt-2 border-t text-[12px] text-muted-foreground flex justify-between">
+            <div className="mt-2 pt-2 border-t text-caption text-muted-foreground flex justify-between">
               <span>
                 {t('disk.volumeCard.total', { size: formatBytes(total), count: sized.length })}
               </span>

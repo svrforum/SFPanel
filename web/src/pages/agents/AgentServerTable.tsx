@@ -58,9 +58,9 @@ export function HoldLines({ holds, unsavedId, valuesId }: {
   const unsaved = AGENTS.some((a) => holds[a].includes('unsaved'))
   return (
     <>
-      {unsaved && <p id={unsavedId} className="text-[12px] text-warning">{t('agents.actions.unsaved')}</p>}
+      {unsaved && <p id={unsavedId} className="text-caption text-warning">{t('agents.actions.unsaved')}</p>}
       {AGENTS.filter((a) => holds[a].includes('values')).map((a) => (
-        <p key={a} id={valuesId(a)} className="text-[12px] text-muted-foreground">{t('agents.actions.needValues', { agent: agentLabel(a) })}</p>
+        <p key={a} id={valuesId(a)} className="text-caption text-muted-foreground">{t('agents.actions.needValues', { agent: agentLabel(a) })}</p>
       ))}
     </>
   )
@@ -72,7 +72,7 @@ function AgentCellView({ cell }: { cell: AgentCell }) {
   // An agent that is not there, or the old Zabbix agent, has no agent config to compare and no connection to judge.
   const judged = cell.install !== 'none' && cell.install !== 'legacy'
   return (
-    <div className="space-y-1.5 text-[13px]">
+    <div className="space-y-1.5 text-body">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium">{installText(cell, t)}</span>
         {cell.version && <span className="break-all text-muted-foreground">{cell.version}</span>}
@@ -80,19 +80,19 @@ function AgentCellView({ cell }: { cell: AgentCell }) {
         {cell.held && <StatusPill tone="secondary">{t('agents.held')}</StatusPill>}
       </p>
       {judged && (cell.configError ? (
-        <p className="break-words text-[12px] text-destructive">{t('agents.readError', { error: cell.configError })}</p>
+        <p className="break-words text-caption text-destructive">{t('agents.readError', { error: cell.configError })}</p>
       ) : (
-        <p className={cn('break-words text-[12px]', cell.match === 'different' ? 'text-warning' : 'text-muted-foreground')}>{matchText(cell, t)}</p>
+        <p className={cn('break-words text-caption', cell.match === 'different' ? 'text-warning' : 'text-muted-foreground')}>{matchText(cell, t)}</p>
       ))}
-      {judged && cell.duplicates && <p className="break-words text-[12px] text-warning">{t('agents.duplicates', { keys: cell.duplicates.join(', ') })}</p>}
+      {judged && cell.duplicates && <p className="break-words text-caption text-warning">{t('agents.duplicates', { keys: cell.duplicates.join(', ') })}</p>}
       {cell.connection && (
         <div className="space-y-0.5">
           <StatusPill tone={cell.connection.tone}>{connectionText(cell.connection.state, t)}</StatusPill>
-          {cell.connection.detail && <p className="break-words text-[12px] text-muted-foreground">{cell.connection.detail}</p>}
-          {cell.connection.lastKeepalive && <p className="text-[12px] text-muted-foreground">{t('agents.lastKeepalive', { time: cell.connection.lastKeepalive })}</p>}
+          {cell.connection.detail && <p className="break-words text-caption text-muted-foreground">{cell.connection.detail}</p>}
+          {cell.connection.lastKeepalive && <p className="text-caption text-muted-foreground">{t('agents.lastKeepalive', { time: cell.connection.lastKeepalive })}</p>}
         </div>
       )}
-      {cell.readAt !== undefined && <p className="text-[12px] text-muted-foreground">{t('agents.readAt', { time: new Date(cell.readAt).toLocaleTimeString(i18n.language) })}</p>}
+      {cell.readAt !== undefined && <p className="text-caption text-muted-foreground">{t('agents.readAt', { time: new Date(cell.readAt).toLocaleTimeString(i18n.language) })}</p>}
     </div>
   )
 }
@@ -100,14 +100,14 @@ function AgentCellView({ cell }: { cell: AgentCell }) {
 /** What stands in both agents' place on a server that has not answered with them. */
 function NodeState({ online, load, onRetry }: { online: boolean; load?: StatusLoad; onRetry: () => void }) {
   const { t } = useTranslation()
-  if (!online) return <p className="text-[13px] text-muted-foreground">{t('agents.offline')}</p>
+  if (!online) return <p className="text-body text-muted-foreground">{t('agents.offline')}</p>
   // The table's one status region says that servers are being read.
-  if (!load || load.phase === 'loading') return <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
-  if (load.phase === 'absent') return <p className="text-[13px] text-warning">{t('agents.absent')}</p>
+  if (!load || load.phase === 'loading') return <p className="text-body text-muted-foreground">{t('common.loading')}</p>
+  if (load.phase === 'absent') return <p className="text-body text-warning">{t('agents.absent')}</p>
   if (load.phase === 'error') {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="break-words text-[13px] text-destructive">{t('agents.readError', { error: load.error })}</p>
+        <p className="break-words text-body text-destructive">{t('agents.readError', { error: load.error })}</p>
         <Button variant="outline" size="sm" className="rounded-xl" onClick={onRetry}>
           <RefreshCw aria-hidden="true" />
           {t('agents.retry')}
@@ -131,10 +131,10 @@ function ServerName({ row, leaderId, id }: { row: Row; leaderId: string; id: str
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex flex-wrap items-center gap-2">
-        <span id={id} className="break-all text-[13px] font-medium">{row.node.name}</span>
+        <span id={id} className="break-all text-body font-medium">{row.node.name}</span>
         <KindBadge kind={nodeRoleKind(row.node, leaderId)} />
       </div>
-      {row.refreshError && <p className="break-words text-[12px] text-warning">{t('agents.readError', { error: row.refreshError })}</p>}
+      {row.refreshError && <p className="break-words text-caption text-warning">{t('agents.readError', { error: row.refreshError })}</p>}
     </div>
   )
 }
@@ -198,7 +198,7 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
 
   return (
     <section aria-labelledby={titleId} className="space-y-3">
-      <h2 id={titleId} className="text-[15px] font-semibold">{t('agents.serversTitle')}</h2>
+      <h2 id={titleId} className="text-heading font-semibold">{t('agents.serversTitle')}</h2>
       <div className="space-y-1.5">
         <div className="flex flex-wrap gap-2">
           {AGENTS.map((agent) => (
@@ -208,7 +208,7 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
           ))}
         </div>
         <HoldLines holds={{ zabbix: deploy.zabbix.holds, wazuh: deploy.wazuh.holds }} unsavedId={unsavedId} valuesId={valuesId} />
-        {chosen.length === 0 && <p id={pickId} className="text-[12px] text-muted-foreground">{t('agents.actions.needSelection')}</p>}
+        {chosen.length === 0 && <p id={pickId} className="text-caption text-muted-foreground">{t('agents.actions.needSelection')}</p>}
       </div>
 
       {/* One region for every row still being read, not one per row. */}
@@ -263,7 +263,7 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
                 <div className="space-y-3">
                   {AGENTS.map((agent) => (
                     <div key={agent} className="space-y-1.5">
-                      <p className="text-[12px] font-semibold text-muted-foreground">{agentLabel(agent)}</p>
+                      <p className="text-caption font-semibold text-muted-foreground">{agentLabel(agent)}</p>
                       <AgentCellView cell={cells[agent]} />
                     </div>
                   ))}
@@ -277,7 +277,7 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
       </div>
 
       {/* "Matches" compares addresses; these two take effect only at enrollment. */}
-      <p className="text-[12px] text-muted-foreground">{t('agents.settings.enrollNote')}</p>
+      <p className="text-caption text-muted-foreground">{t('agents.settings.enrollNote')}</p>
     </section>
   )
 }

@@ -184,11 +184,11 @@ export default function FirewallDocker() {
 
   // Pieces shared by the tables and their phone cards.
   const portState = (blocked: boolean) => blocked ? (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-destructive/10 text-destructive">
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-destructive/10 text-destructive">
       {t('firewall.docker.blocked')}
     </span>
   ) : (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-success/10 text-success">
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success">
       {t('firewall.docker.open')}
     </span>
   )
@@ -197,7 +197,7 @@ export default function FirewallDocker() {
     <Button
       variant="ghost"
       size="sm"
-      className={`text-[12px] h-7 rounded-lg ${visibility}`}
+      className={`text-caption h-7 rounded-lg ${visibility}`}
       onClick={() => handleOpenAddForPort(port)}
     >
       <ShieldBan className="h-3.5 w-3.5 mr-1" />
@@ -207,7 +207,7 @@ export default function FirewallDocker() {
 
   const ruleAction = (rule: DockerUserRule) => (
     <>
-      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium ${
+      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
         rule.action === 'drop'
           ? 'bg-destructive/10 text-destructive'
           : 'bg-success/10 text-success'
@@ -216,7 +216,7 @@ export default function FirewallDocker() {
       </span>
       {rule.stale && (
         <span
-          className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium bg-warning/10 text-warning"
+          className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-warning/10 text-warning"
           title={t('firewall.docker.staleHint')}
         >
           <AlertTriangle className="h-3 w-3" />
@@ -266,7 +266,7 @@ export default function FirewallDocker() {
     return (
       <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground mt-4">
         <Container className="h-8 w-8 mx-auto mb-2 opacity-40" />
-        <p className="text-[13px]">{t('firewall.docker.notInstalled')}</p>
+        <p className="text-body">{t('firewall.docker.notInstalled')}</p>
       </div>
     )
   }
@@ -280,8 +280,8 @@ export default function FirewallDocker() {
             <ShieldBan className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <span className="text-[15px] font-semibold">{t('firewall.docker.title')}</span>
-            <p className="text-[12px] text-muted-foreground mt-0.5">
+            <span className="text-heading font-semibold">{t('firewall.docker.title')}</span>
+            <p className="text-caption text-muted-foreground mt-0.5">
               {t('firewall.docker.description')}
             </p>
           </div>
@@ -290,8 +290,8 @@ export default function FirewallDocker() {
 
       {/* Published Ports Section */}
       <div className="flex items-center justify-between">
-        <span className="text-[15px] font-semibold">{t('firewall.docker.publishedPorts')}</span>
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="text-heading font-semibold">{t('firewall.docker.publishedPorts')}</span>
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {ports.length}
         </span>
       </div>
@@ -307,12 +307,12 @@ export default function FirewallDocker() {
           <Table className="hidden md:table">
             <TableHeader>
               <TableRow>
-                <TableHead className="text-[12px]">{t('firewall.docker.hostPort')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.docker.protocol')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.docker.container')}</TableHead>
-                <TableHead className="text-[12px]">{t('firewall.docker.hostIP')}</TableHead>
-                <TableHead className="text-[12px]">{t('common.status')}</TableHead>
-                <TableHead className="text-right w-24 text-[12px]">{t('common.actions')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.docker.hostPort')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.docker.protocol')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.docker.container')}</TableHead>
+                <TableHead className="text-caption">{t('firewall.docker.hostIP')}</TableHead>
+                <TableHead className="text-caption">{t('common.status')}</TableHead>
+                <TableHead className="text-right w-24 text-caption">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -320,13 +320,13 @@ export default function FirewallDocker() {
                 const blocked = isPortBlocked(port.host_port, port.protocol)
                 return (
                   <TableRow key={`${port.host_port}-${port.protocol}-${port.container_ip}`} className="group">
-                    <TableCell className="font-mono text-[13px] font-medium">{port.host_port}</TableCell>
-                    <TableCell className="text-[13px] uppercase">{port.protocol}</TableCell>
-                    <TableCell className="text-[13px]">
+                    <TableCell className="font-mono text-body font-medium">{port.host_port}</TableCell>
+                    <TableCell className="text-body uppercase">{port.protocol}</TableCell>
+                    <TableCell className="text-body">
                       <span className="font-medium">{port.container_name}</span>
                       <span className="text-muted-foreground">:{port.container_port}</span>
                     </TableCell>
-                    <TableCell className="text-[13px] font-mono text-muted-foreground">{port.host_ip}</TableCell>
+                    <TableCell className="text-body font-mono text-muted-foreground">{port.host_ip}</TableCell>
                     <TableCell>{portState(blocked)}</TableCell>
                     <TableCell className="text-right">
                       {!blocked && blockButton(port, 'opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity')}
@@ -343,11 +343,11 @@ export default function FirewallDocker() {
                 <li key={`${port.host_port}-${port.protocol}-${port.container_ip}`} className="flex items-center gap-2 p-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[13px] font-medium">{port.host_port}</span>
-                      <span className="text-[12px] uppercase text-muted-foreground">{port.protocol}</span>
+                      <span className="font-mono text-body font-medium">{port.host_port}</span>
+                      <span className="text-caption uppercase text-muted-foreground">{port.protocol}</span>
                       {portState(blocked)}
                     </div>
-                    <p className="text-[12px] text-muted-foreground break-words">
+                    <p className="text-caption text-muted-foreground break-words">
                       <span className="font-medium text-foreground">{port.container_name}</span>:{port.container_port}
                       {' · '}
                       <span className="font-mono">{port.host_ip}</span>
@@ -363,9 +363,9 @@ export default function FirewallDocker() {
 
       {/* DOCKER-USER Rules Section */}
       <div className="flex items-center justify-between">
-        <span className="text-[15px] font-semibold">{t('firewall.docker.userRules')}</span>
+        <span className="text-heading font-semibold">{t('firewall.docker.userRules')}</span>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {t('firewall.docker.rulesCount', { count: rules.length })}
           </span>
           <Button size="sm" onClick={() => openAdd(initialForm)} className="rounded-xl">
@@ -383,7 +383,7 @@ export default function FirewallDocker() {
       ) : (
         <div className="space-y-3">
           {rules.some((r) => r.stale) && (
-            <div role="alert" className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[13px] text-warning">
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-body text-warning">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>{t('firewall.docker.staleBanner', { count: rules.filter((r) => r.stale).length })}</span>
             </div>
@@ -392,21 +392,21 @@ export default function FirewallDocker() {
             <Table className="hidden md:table">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16 text-[12px]">#</TableHead>
-                  <TableHead className="text-[12px]">{t('firewall.docker.port')}</TableHead>
-                  <TableHead className="text-[12px]">{t('firewall.docker.protocol')}</TableHead>
-                  <TableHead className="text-[12px]">{t('firewall.docker.source')}</TableHead>
-                  <TableHead className="text-[12px]">{t('firewall.docker.action')}</TableHead>
-                  <TableHead className="text-right w-16 text-[12px]">{t('common.actions')}</TableHead>
+                  <TableHead className="w-16 text-caption">#</TableHead>
+                  <TableHead className="text-caption">{t('firewall.docker.port')}</TableHead>
+                  <TableHead className="text-caption">{t('firewall.docker.protocol')}</TableHead>
+                  <TableHead className="text-caption">{t('firewall.docker.source')}</TableHead>
+                  <TableHead className="text-caption">{t('firewall.docker.action')}</TableHead>
+                  <TableHead className="text-right w-16 text-caption">{t('common.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rules.map((rule) => (
                   <TableRow key={rule.number} className="group">
                     <TableCell className="font-mono text-xs">{rule.number}</TableCell>
-                    <TableCell className="font-mono text-[13px] font-medium">{rule.port}</TableCell>
-                    <TableCell className="text-[13px] uppercase">{rule.protocol}</TableCell>
-                    <TableCell className="text-[13px] font-mono">
+                    <TableCell className="font-mono text-body font-medium">{rule.port}</TableCell>
+                    <TableCell className="text-body uppercase">{rule.protocol}</TableCell>
+                    <TableCell className="text-body font-mono">
                       {rule.source || <span className="text-muted-foreground">*</span>}
                     </TableCell>
                     <TableCell>{ruleAction(rule)}</TableCell>
@@ -422,11 +422,11 @@ export default function FirewallDocker() {
                 <li key={rule.number} className="flex items-center gap-2 p-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[13px] font-medium">{rule.port}</span>
-                      <span className="text-[12px] uppercase text-muted-foreground">{rule.protocol}</span>
+                      <span className="font-mono text-body font-medium">{rule.port}</span>
+                      <span className="text-caption uppercase text-muted-foreground">{rule.protocol}</span>
                       {ruleAction(rule)}
                     </div>
-                    <p className="text-[12px] text-muted-foreground break-words">
+                    <p className="text-caption text-muted-foreground break-words">
                       #{rule.number} · {t('firewall.docker.source')} <span className="font-mono">{rule.source || '*'}</span>
                     </p>
                   </div>
@@ -448,7 +448,7 @@ export default function FirewallDocker() {
           <div className="space-y-4">
             {/* Port */}
             <div className="space-y-1.5">
-              <label htmlFor="docker-rule-port" className="text-[13px] font-medium">{t('firewall.docker.port')}</label>
+              <label htmlFor="docker-rule-port" className="text-body font-medium">{t('firewall.docker.port')}</label>
               <Input
                 id="docker-rule-port"
                 type="number"
@@ -457,16 +457,16 @@ export default function FirewallDocker() {
                 placeholder="80"
                 aria-invalid={addPortInvalid || undefined}
                 aria-describedby={addPortInvalid ? 'docker-rule-port-error' : undefined}
-                className="rounded-xl text-base md:text-[13px]"
+                className="rounded-xl text-base md:text-body"
               />
               {addPortInvalid && (
-                <p id="docker-rule-port-error" className="text-[12px] text-destructive">{t('firewall.docker.invalidPort')}</p>
+                <p id="docker-rule-port-error" className="text-caption text-destructive">{t('firewall.docker.invalidPort')}</p>
               )}
             </div>
 
             {/* Protocol */}
             <div className="space-y-1.5">
-              <label htmlFor="docker-rule-protocol" className="text-[13px] font-medium">{t('firewall.docker.protocol')}</label>
+              <label htmlFor="docker-rule-protocol" className="text-body font-medium">{t('firewall.docker.protocol')}</label>
               <Select value={addForm.protocol} onValueChange={(v) => setAddForm({ ...addForm, protocol: v })}>
                 <SelectTrigger id="docker-rule-protocol" className="w-full rounded-xl">
                   <SelectValue />
@@ -480,21 +480,21 @@ export default function FirewallDocker() {
 
             {/* Source IP */}
             <div className="space-y-1.5">
-              <label htmlFor="docker-rule-source" className="text-[13px] font-medium">{t('firewall.docker.source')}</label>
+              <label htmlFor="docker-rule-source" className="text-body font-medium">{t('firewall.docker.source')}</label>
               <Input
                 id="docker-rule-source"
                 value={addForm.source}
                 onChange={(e) => setAddForm({ ...addForm, source: e.target.value })}
                 placeholder="192.168.1.0/24"
                 aria-describedby="docker-rule-source-hint"
-                className="rounded-xl text-base md:text-[13px]"
+                className="rounded-xl text-base md:text-body"
               />
-              <p id="docker-rule-source-hint" className="text-[12px] text-muted-foreground">{t('firewall.docker.sourceHint')}</p>
+              <p id="docker-rule-source-hint" className="text-caption text-muted-foreground">{t('firewall.docker.sourceHint')}</p>
             </div>
 
             {/* Action */}
             <div className="space-y-1.5">
-              <label htmlFor="docker-rule-action" className="text-[13px] font-medium">{t('firewall.docker.action')}</label>
+              <label htmlFor="docker-rule-action" className="text-body font-medium">{t('firewall.docker.action')}</label>
               <Select value={addForm.action} onValueChange={(v) => setAddForm({ ...addForm, action: v })}>
                 <SelectTrigger id="docker-rule-action" className="w-full rounded-xl">
                   <SelectValue />

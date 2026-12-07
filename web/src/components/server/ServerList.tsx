@@ -38,16 +38,16 @@ export function ServerList({ onPick, autoFocus }: { onPick: (id: string) => void
         onClick={() => onPick(n.id)}
         aria-pressed={chosen}
         className={cn(
-          'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
           chosen ? 'bg-primary/10 font-medium text-primary' : 'text-foreground/80 hover:bg-accent',
         )}
       >
         <NodeStatusMark status={n.status} />
         <span className="truncate">{n.name}</span>
         {/* Online is the usual case: said to a screen reader only. */}
-        <span className={n.status === 'online' ? 'sr-only' : 'shrink-0 text-[12px] text-muted-foreground'}>{state}</span>
+        <span className={n.status === 'online' ? 'sr-only' : 'shrink-0 text-caption text-muted-foreground'}>{state}</span>
         {(leader || attached) && (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
             {leader && <span>{t('cluster.kind.leader')}</span>}
             {attached && <span>{t('layout.server.attached')}</span>}
           </span>
@@ -60,16 +60,16 @@ export function ServerList({ onPick, autoFocus }: { onPick: (id: string) => void
   let body: ReactNode
   if (nodes.length === 0) {
     // Nothing has come yet. A failed ask says so above, once.
-    body = nodesError ? null : <p role="status" className="px-2.5 py-2 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+    body = nodesError ? null : <p role="status" className="px-2.5 py-2 text-body text-muted-foreground">{t('common.loading')}</p>
   } else if (sections.length === 0) {
-    body = <p role="status" className="px-2.5 py-2 text-[13px] text-muted-foreground">{t('layout.server.noMatch')}</p>
+    body = <p role="status" className="px-2.5 py-2 text-body text-muted-foreground">{t('layout.server.noMatch')}</p>
   } else {
     body = sections.map((section, i) => {
       if (!headed) return <div key={section.key}>{section.nodes.map(row)}</div>
       const headingId = `${idBase}-s${i}`
       return (
         <section key={section.key} aria-labelledby={headingId} className="pt-1 first:pt-0">
-          <p id={headingId} className="px-2.5 pt-2 pb-1 text-[12px] font-semibold text-muted-foreground">{sectionLabel(section, t)}</p>
+          <p id={headingId} className="px-2.5 pt-2 pb-1 text-caption font-semibold text-muted-foreground">{sectionLabel(section, t)}</p>
           {section.nodes.map(row)}
         </section>
       )
@@ -87,13 +87,13 @@ export function ServerList({ onPick, autoFocus }: { onPick: (id: string) => void
           placeholder={t('layout.server.search')}
           aria-label={t('layout.server.search')}
           autoFocus={autoFocus}
-          className="h-9 rounded-lg border-0 bg-secondary/50 pl-8 text-base shadow-none md:text-[13px]"
+          className="h-9 rounded-lg border-0 bg-secondary/50 pl-8 text-base shadow-none md:text-body"
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-1">
         {/* The list may be the last one that came, or none at all. */}
         {nodesError && (
-          <p role="status" className="flex items-center gap-1.5 px-2.5 py-2 text-[13px] text-warning">
+          <p role="status" className="flex items-center gap-1.5 px-2.5 py-2 text-body text-warning">
             <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             <span>{t('layout.server.listUnavailable')}</span>
           </p>

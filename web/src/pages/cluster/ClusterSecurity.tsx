@@ -126,7 +126,7 @@ export default function ClusterSecurity() {
     return (
       <div className="bg-card rounded-2xl p-8 card-shadow text-center">
         <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-        <p className="text-[13px] text-muted-foreground">{t('cluster.notEnabled.title')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
       </div>
     )
   }
@@ -184,7 +184,7 @@ export default function ClusterSecurity() {
             {{ current: t('cluster.security.currentCA'), next: t('cluster.security.nextCA'), previous: t('cluster.security.previousCA') }[role]}
           </StatusPill>
         ) : (
-          <span className="font-mono text-[12px]" title={p}>{shortPin(p)}</span>
+          <span className="font-mono text-caption" title={p}>{shortPin(p)}</span>
         )}
       </span>
     )
@@ -200,14 +200,14 @@ export default function ClusterSecurity() {
 
   return (
     <div className="space-y-4">
-      <p className="text-[13px] text-muted-foreground max-w-3xl">{t('cluster.security.intro')}</p>
+      <p className="text-body text-muted-foreground max-w-3xl">{t('cluster.security.intro')}</p>
 
       {error && (
         <div role="status" className="bg-warning/10 text-warning rounded-xl p-3 flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
           <div className="min-w-0">
-            <p className="text-[13px] font-medium">{t('cluster.security.stale')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+            <p className="text-body font-medium">{t('cluster.security.stale')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
         </div>
       )}
@@ -285,7 +285,7 @@ export default function ClusterSecurity() {
         summary={
           <span className="inline-flex items-center gap-1.5">
             {t('cluster.security.fingerprint')}
-            <span className="font-mono text-[12px] text-foreground" title={ca.current_pin}>{shortPin(ca.current_pin)}</span>
+            <span className="font-mono text-caption text-foreground" title={ca.current_pin}>{shortPin(ca.current_pin)}</span>
           </span>
         }
         // One rotation at a time: the leader refuses a second, going back included.
@@ -295,11 +295,11 @@ export default function ClusterSecurity() {
         columns={caColumns}
         rows={caRot?.nodes ?? []}
       >
-        {!ca.raft_tls && <p className="text-[13px] text-muted-foreground">{t('cluster.security.raftNoTLS')}</p>}
+        {!ca.raft_tls && <p className="text-body text-muted-foreground">{t('cluster.security.raftNoTLS')}</p>}
         {caRot ? (
           <CARotationStepper rotation={caRot} onAbort={abort} aborting={busy === 'abort'} />
         ) : (
-          <p className="text-[13px] text-muted-foreground">{t('cluster.security.caNever')}</p>
+          <p className="text-body text-muted-foreground">{t('cluster.security.caNever')}</p>
         )}
       </RotationCard>
 
@@ -371,9 +371,9 @@ function StartCADialog({ open, onOpenChange, clusterName, onStarted }: {
     >
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={timeoutId} className="text-[13px] font-medium">{t('cluster.security.phaseTimeout')}</label>
+          <label htmlFor={timeoutId} className="text-body font-medium">{t('cluster.security.phaseTimeout')}</label>
           <Select value={phaseTimeout} onValueChange={setPhaseTimeout}>
-            <SelectTrigger id={timeoutId} size="sm" className="rounded-xl text-[13px] min-w-[140px]">
+            <SelectTrigger id={timeoutId} size="sm" className="rounded-xl text-body min-w-[140px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

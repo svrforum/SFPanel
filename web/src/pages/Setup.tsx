@@ -120,7 +120,7 @@ export default function Setup() {
             required
             className={AUTH_INPUT_CLASS}
           />
-          <p id="password-hint" className="text-[12px] text-muted-foreground">{t('setup.passwordHint')}</p>
+          <p id="password-hint" className="text-caption text-muted-foreground">{t('setup.passwordHint')}</p>
         </div>
 
         <div className="space-y-2">

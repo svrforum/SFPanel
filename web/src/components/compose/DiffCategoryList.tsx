@@ -48,12 +48,12 @@ export function DiffCategoryList({ byCategory }: Props) {
         const isEmpty = count === 0
         return (
           <AccordionItem key={key} value={key} className={isEmpty ? 'opacity-50' : ''}>
-            <AccordionTrigger className="text-[13px]" disabled={isEmpty}>
+            <AccordionTrigger className="text-body" disabled={isEmpty}>
               <span className="flex items-center gap-2 flex-1">
                 <Icon className="h-3.5 w-3.5" />
                 <span>{labels[key]}</span>
               </span>
-              <span className="text-[12px] text-muted-foreground mr-2">
+              <span className="text-caption text-muted-foreground mr-2">
                 {isEmpty
                   ? t('compose.diff.categoryNoChanges', 'No changes')
                   : t('compose.diff.changeCount', '{{n}} changed', { n: count })}

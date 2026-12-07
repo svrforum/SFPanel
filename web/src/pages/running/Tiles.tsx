@@ -51,7 +51,7 @@ export function PortChips({ ports, className }: { ports: PortChip[]; className?:
 // tile; the port chips sit above that layer as links of their own.
 const tileClass = 'relative flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card p-3'
 const tileAttention = 'border-destructive/40 bg-destructive/5'
-const nameLink = 'min-w-0 break-words text-[14px] font-semibold outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring'
+const nameLink = 'min-w-0 break-words text-body font-semibold outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring'
 
 export function StackTile({ stack, scope, nodeId }: { stack: RunningStack; scope: Scope; nodeId: string }) {
   const { t, i18n } = useTranslation()
@@ -122,7 +122,7 @@ export function GuestTile({ guest, server, scope, onReveal }: {
   return (
     <li className={tileClass}>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-words text-[14px] font-semibold">{guest.title}</p>
+        <p className="min-w-0 break-words text-body font-semibold">{guest.title}</p>
         <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>
       </div>
       <p className="break-words text-xs text-muted-foreground">{guestMeta(guest, t)}</p>

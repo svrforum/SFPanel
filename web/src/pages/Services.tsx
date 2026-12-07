@@ -310,13 +310,13 @@ export default function Services() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[17px] font-semibold flex items-center gap-2">
+          <h2 className="text-heading font-semibold flex items-center gap-2">
             <Cog className="h-5 w-5" />
             {t('services.title')}
           </h2>
-          <p className="text-[13px] text-muted-foreground mt-1">{t('services.subtitle')}</p>
+          <p className="text-body text-muted-foreground mt-1">{t('services.subtitle')}</p>
         </div>
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('services.count', { count: allServices.length })}
         </span>
       </div>
@@ -330,7 +330,7 @@ export default function Services() {
             aria-label={t('services.searchLabel')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
         </div>
         <Button variant="outline" size="sm" className="rounded-xl" onClick={fetchServices} disabled={loading}>
@@ -365,8 +365,8 @@ export default function Services() {
         <div role="status" className="bg-warning/10 text-warning rounded-xl p-3 flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
           <div className="min-w-0">
-            <p className="text-[13px] font-medium">{t('services.loadFailed')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+            <p className="text-body font-medium">{t('services.loadFailed')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
         </div>
       )}
@@ -384,7 +384,7 @@ export default function Services() {
       {/* Mobile card view */}
       <div className="md:hidden space-y-2">
         {filtered.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-[13px]">
+          <div className="text-center text-muted-foreground py-8 text-body">
             {emptyText}
           </div>
         )}
@@ -392,9 +392,9 @@ export default function Services() {
           <div key={svc.name} className="bg-card rounded-2xl p-4 card-shadow">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium truncate" title={svc.name}>{svc.name}</p>
+                <p className="text-body font-medium truncate" title={svc.name}>{svc.name}</p>
                 {svc.description && (
-                  <p className="text-[12px] text-muted-foreground truncate mt-0.5" title={svc.description}>
+                  <p className="text-caption text-muted-foreground truncate mt-0.5" title={svc.description}>
                     {svc.description}
                   </p>
                 )}
@@ -464,10 +464,10 @@ export default function Services() {
             {filtered.map((svc) => (
               <TableRow key={svc.name}>
                 <TableCell>
-                  <span className="font-medium text-[13px] truncate block" title={svc.name}>{svc.name}</span>
+                  <span className="font-medium text-body truncate block" title={svc.name}>{svc.name}</span>
                 </TableCell>
                 <TableCell>
-                  <span className="text-[13px] text-muted-foreground truncate block" title={svc.description}>
+                  <span className="text-body text-muted-foreground truncate block" title={svc.description}>
                     {svc.description}
                   </span>
                 </TableCell>

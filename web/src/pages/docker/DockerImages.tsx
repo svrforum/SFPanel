@@ -149,7 +149,7 @@ export default function DockerImages() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary shrink-0">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary shrink-0">
           {t('docker.images.count', { count: images.length })}
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -182,8 +182,8 @@ export default function DockerImages() {
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">{t('docker.images.loadError')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+            <p className="text-body font-medium">{t('docker.images.loadError')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
           <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchImages}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export default function DockerImages() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && images.length === 0 ? 'hidden' : ''}`}>
         {images.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-[13px]">
+          <div className="text-center text-muted-foreground py-8 text-body">
             {t('docker.images.empty')}
           </div>
         )}
@@ -209,15 +209,15 @@ export default function DockerImages() {
           <div key={img.Id} className="bg-card rounded-2xl p-4 card-shadow">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium font-mono break-all">{getRepoTag(img)}</p>
+                <p className="text-body font-medium font-mono break-all">{getRepoTag(img)}</p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[12px] text-muted-foreground font-mono">{shortId(img.Id)}</span>
-                  <span className="text-[12px] text-muted-foreground">{formatBytes(img.Size)}</span>
+                  <span className="text-caption text-muted-foreground font-mono">{shortId(img.Id)}</span>
+                  <span className="text-caption text-muted-foreground">{formatBytes(img.Size)}</span>
                 </div>
                 <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                   <UsagePill inUse={img.in_use} usedBy={img.used_by} />
                   {getUpdateStatus(img.RepoTags?.[0] || '')?.has_update && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-primary/10 text-primary">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary">
                       <button className="min-h-11 underline" onClick={() => { setPullImage(img.RepoTags?.[0] || ''); setPullDialogOpen(true) }}>{t('docker.images.updateAvailable')} · {t('docker.images.pull')}</button>
                     </span>
                   )}
@@ -275,7 +275,7 @@ export default function DockerImages() {
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <UsagePill inUse={img.in_use} usedBy={img.used_by} />
                   {getUpdateStatus(img.RepoTags?.[0] || '')?.has_update && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-primary/10 text-primary">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary">
                       <button className="min-h-11 underline" onClick={() => { setPullImage(img.RepoTags?.[0] || ''); setPullDialogOpen(true) }}>{t('docker.images.updateAvailable')} · {t('docker.images.pull')}</button>
                     </span>
                   )}
@@ -321,7 +321,7 @@ export default function DockerImages() {
               placeholder="e.g., nginx:latest"
             />
             {pulling && pullProgress && (
-              <div className="mt-2 px-3 py-2 rounded-xl bg-secondary/50 text-[12px] font-mono text-muted-foreground whitespace-pre-wrap break-all max-h-48 overflow-auto">
+              <div className="mt-2 px-3 py-2 rounded-xl bg-secondary/50 text-caption font-mono text-muted-foreground whitespace-pre-wrap break-all max-h-48 overflow-auto">
                 {pullProgress}
               </div>
             )}

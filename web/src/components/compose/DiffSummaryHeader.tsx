@@ -12,7 +12,7 @@ export function DiffSummaryHeader({ summary }: Props) {
   const removed = t('compose.diff.removed', 'Removed')
   return (
     <div
-      className="flex items-center gap-4 text-[13px] bg-secondary/50 rounded-lg px-3 py-2"
+      className="flex items-center gap-4 text-body bg-secondary/50 rounded-lg px-3 py-2"
       role="status"
       aria-label={`${added} ${summary.added}, ${modified} ${summary.modified}, ${removed} ${summary.removed}`}
     >

@@ -95,20 +95,20 @@ export function ExpandFilesystemDialog({ open, onOpenChange, onExpanded }: {
         {checking ? (
           <div className="flex items-center justify-center py-8 gap-2 text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-[13px]">{t('disk.filesystems.expandChecking')}</span>
+            <span className="text-body">{t('disk.filesystems.expandChecking')}</span>
           </div>
         ) : checkError ? (
           <ListLoadState loading={false} error={checkError} errorTitle={t('disk.filesystems.expandCheckFailed')} onRetry={retryCheck} />
         ) : target ? (
           /* Selected target: show steps and confirm */
           <div className="space-y-4">
-            <div className="bg-muted/30 rounded-xl p-4 text-[13px]">
+            <div className="bg-muted/30 rounded-xl p-4 text-body">
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
                 <span className="text-muted-foreground shrink-0">{t('disk.filesystems.source')}</span>
                 <span className="font-mono font-medium truncate min-w-0" title={target.source}>{target.source}</span>
                 <span className="text-muted-foreground shrink-0">{t('disk.filesystems.fsType')}</span>
                 <span className="font-mono">{target.fstype}{target.is_lvm && (
-                  <span className="ml-1.5 text-[12px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
+                  <span className="ml-1.5 text-caption px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                     {t('disk.filesystems.expandLVM')}
                   </span>
                 )}</span>
@@ -120,32 +120,32 @@ export function ExpandFilesystemDialog({ open, onOpenChange, onExpanded }: {
             </div>
 
             <div>
-              <p className="text-[12px] text-muted-foreground uppercase tracking-wider mb-2">
+              <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">
                 {t('disk.filesystems.expandSteps')}
               </p>
               <div className="space-y-1.5">
                 {target.steps.map((step, i) => (
                   <div key={i} className="flex items-start gap-2 bg-muted/20 rounded-lg px-3 py-2">
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-primary/10 text-primary text-[12px] font-semibold flex items-center justify-center mt-0.5">
+                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-primary/10 text-primary text-caption font-semibold flex items-center justify-center mt-0.5">
                       {i + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[12px] font-medium font-mono break-all">{step.command}</p>
-                      <p className="text-[12px] text-muted-foreground">{step.description}</p>
+                      <p className="text-caption font-medium font-mono break-all">{step.command}</p>
+                      <p className="text-caption text-muted-foreground">{step.description}</p>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <p className="text-[12px] text-muted-foreground">{t('disk.filesystems.expandConfirm')}</p>
+            <p className="text-caption text-muted-foreground">{t('disk.filesystems.expandConfirm')}</p>
           </div>
         ) : candidates.length === 0 ? (
           /* No candidates */
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <ArrowUpFromLine className="h-8 w-8 text-muted-foreground/40 mb-3" />
-            <p className="text-[13px] font-medium text-muted-foreground">{t('disk.filesystems.expandNoTarget')}</p>
-            <p className="text-[12px] text-muted-foreground/70 mt-1 max-w-[300px]">{t('disk.filesystems.expandNoTargetDesc')}</p>
+            <p className="text-body font-medium text-muted-foreground">{t('disk.filesystems.expandNoTarget')}</p>
+            <p className="text-caption text-muted-foreground/70 mt-1 max-w-[300px]">{t('disk.filesystems.expandNoTargetDesc')}</p>
           </div>
         ) : (
           /* Candidate list */
@@ -159,24 +159,24 @@ export function ExpandFilesystemDialog({ open, onOpenChange, onExpanded }: {
               >
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium font-mono truncate" title={c.source}>{c.source}</p>
+                    <p className="text-body font-medium font-mono truncate" title={c.source}>{c.source}</p>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium border border-border">
+                      <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border">
                         {c.fstype}
                       </span>
                       {c.is_lvm && (
-                        <span className="text-[12px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
+                        <span className="text-caption px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                           {t('disk.filesystems.expandLVM')}
                         </span>
                       )}
-                      <span className="text-[12px] text-muted-foreground">
+                      <span className="text-caption text-muted-foreground">
                         {formatBytes(c.current_size)}
                       </span>
-                      <span className="text-[12px] font-semibold text-success">
+                      <span className="text-caption font-semibold text-success">
                         +{formatBytes(c.free_space)}
                       </span>
                     </div>
-                    <p className="text-[12px] text-muted-foreground mt-1">
+                    <p className="text-caption text-muted-foreground mt-1">
                       {t('disk.filesystems.expandStepCount', { count: c.steps.length })}
                     </p>
                   </div>

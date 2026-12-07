@@ -27,7 +27,7 @@ const taskPath = (id: string) => `/cluster/tasks/${encodeURIComponent(id)}`
 
 const entryClass = (on: boolean) =>
   cn(
-    'flex items-center gap-2 w-full px-3 py-2 rounded-xl text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'flex items-center gap-2 w-full px-3 py-2 rounded-xl text-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
     on ? 'bg-primary/10 ring-1 ring-primary/20 text-primary font-medium' : 'text-foreground/80 hover:bg-secondary/50',
   )
 
@@ -60,7 +60,7 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
     })
 
   const heading = (label: string) => (
-    <p className="px-3 pt-2 pb-1 text-[12px] font-semibold text-muted-foreground">{label}</p>
+    <p className="px-3 pt-2 pb-1 text-caption font-semibold text-muted-foreground">{label}</p>
   )
 
   return (
@@ -119,7 +119,7 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
               return (
                 <section key={repo.label.toLowerCase()} aria-label={repo.label || t('cluster.tasks.list.git')}>
                   <div className="flex items-center gap-1 px-3 pt-1 pb-0.5">
-                    <p className="min-w-0 flex-1 text-[12px] text-muted-foreground/80 truncate">{repo.label}</p>
+                    <p className="min-w-0 flex-1 text-caption text-muted-foreground/80 truncate">{repo.label}</p>
                     {sources.map((from) => {
                       const where = sources.length > 1
                         ? t('cluster.tasks.list.pullFrom', { branch: from.branch, path: from.path || '/' })
@@ -131,7 +131,7 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
                           onClick={() => onImport(from)}
                           aria-label={where}
                           title={where ?? `${from.branch} · ${from.path || '/'}`}
-                          className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] text-muted-foreground hover:bg-secondary hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-lg px-1.5 py-0.5 text-caption text-muted-foreground hover:bg-secondary hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <RefreshCw className="h-3 w-3" />
                           {t('cluster.tasks.list.pullAgain')}
@@ -148,7 +148,7 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
         {/* A search that matches nothing offers the way back; the field takes the focus the button had. */}
         {none && (
           <div className="px-3 py-2 space-y-2">
-            <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.list.noMatch')}</p>
+            <p className="text-body text-muted-foreground">{t('cluster.tasks.list.noMatch')}</p>
             {query && (
               <Button
                 type="button"
@@ -201,7 +201,7 @@ export function TaskPicker({ label, tasks, chosen, onImport }: TaskPickerProps) 
         className="flex items-center gap-2 w-full px-3 py-2.5 rounded-xl bg-secondary/50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ListChecks className="h-4 w-4 text-muted-foreground shrink-0" />
-        <span className="text-[13px] font-medium truncate">{label}</span>
+        <span className="text-body font-medium truncate">{label}</span>
         <span className="sr-only">{t('cluster.tasks.list.choose')}</span>
         <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0 transition-transform', open && 'rotate-180')} />
       </button>

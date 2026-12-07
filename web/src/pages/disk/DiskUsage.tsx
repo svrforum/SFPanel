@@ -79,8 +79,8 @@ export default function DiskUsage() {
     <div className="space-y-4 mt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[17px] font-bold">{t('disk.usage.title')}</h2>
-          <p className="text-[13px] text-muted-foreground mt-0.5">{t('disk.usage.description')}</p>
+          <h2 className="text-heading font-bold">{t('disk.usage.title')}</h2>
+          <p className="text-body text-muted-foreground mt-0.5">{t('disk.usage.description')}</p>
         </div>
         <Button variant="outline" size="sm" className="rounded-xl gap-2" onClick={() => load(path)} disabled={loading}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
@@ -116,27 +116,27 @@ export default function DiskUsage() {
             onChange={(e) => { setPathInput(e.target.value); setPathInvalid(false) }}
             aria-invalid={pathInvalid || undefined}
             aria-describedby={pathInvalid ? 'usage-path-error' : undefined}
-            className="font-mono text-base md:text-[13px] rounded-xl"
+            className="font-mono text-base md:text-body rounded-xl"
             spellCheck={false}
           />
         </form>
         {data && (
-          <span className="text-[13px] font-semibold shrink-0">{formatBytes(data.size)}</span>
+          <span className="text-body font-semibold shrink-0">{formatBytes(data.size)}</span>
         )}
       </div>
       {pathInvalid && (
-        <p id="usage-path-error" role="alert" className="text-[12px] text-destructive">{t('disk.usage.pathAbsolute')}</p>
+        <p id="usage-path-error" role="alert" className="text-caption text-destructive">{t('disk.usage.pathAbsolute')}</p>
       )}
 
       {path === '/' && !rootRequested && !data ? (
         <div className="rounded-2xl bg-secondary/40 px-5 py-8 text-center">
-          <p className="text-[13px] text-muted-foreground">{t('disk.usage.rootPrompt')}</p>
+          <p className="text-body text-muted-foreground">{t('disk.usage.rootPrompt')}</p>
           <Button className="mt-3 rounded-xl" onClick={() => setRootRequested(true)}>
             {t('disk.usage.scanRoot')}
           </Button>
         </div>
       ) : error ? (
-        <div className="flex items-center gap-2 text-[13px] text-destructive bg-destructive/10 rounded-xl p-3">
+        <div className="flex items-center gap-2 text-body text-destructive bg-destructive/10 rounded-xl p-3">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
         </div>
@@ -145,7 +145,7 @@ export default function DiskUsage() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : children.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground py-8 text-center">{t('disk.usage.empty')}</p>
+        <p className="text-body text-muted-foreground py-8 text-center">{t('disk.usage.empty')}</p>
       ) : (
         <div className="space-y-1">
           {children.map((entry) => {
@@ -157,13 +157,13 @@ export default function DiskUsage() {
                 className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-accent transition-colors text-left group outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <Folder className="h-4 w-4 text-primary shrink-0" />
-                <span className="text-[13px] font-medium w-48 truncate shrink-0" title={entry.path}>
+                <span className="text-body font-medium w-48 truncate shrink-0" title={entry.path}>
                   {pathBasename(entry.path)}
                 </span>
                 <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
                   <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
                 </div>
-                <span className="text-[12px] text-muted-foreground tabular-nums w-20 text-right shrink-0">
+                <span className="text-caption text-muted-foreground tabular-nums w-20 text-right shrink-0">
                   {formatBytes(entry.size)}
                 </span>
               </button>

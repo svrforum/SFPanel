@@ -86,7 +86,7 @@ export function TaskNodeOutput({ runId, nodeId, nodeName, step, stepName, record
   return (
     <section data-testid="task-node-output" aria-labelledby={`task-node-output-${nodeId}-${step}`} className="rounded-xl border border-border p-3 space-y-2 min-w-0">
       <div className="flex items-start gap-2">
-        <h3 id={`task-node-output-${nodeId}-${step}`} className="flex-1 min-w-0 text-[14px] font-semibold break-words">
+        <h3 id={`task-node-output-${nodeId}-${step}`} className="flex-1 min-w-0 text-body font-semibold break-words">
           {t('cluster.tasks.output.title', { node: nodeName, step: stepName })}
         </h3>
         <StatusPill tone={cellTone(cell)}>{cellText(cell, t)}</StatusPill>
@@ -94,30 +94,30 @@ export function TaskNodeOutput({ runId, nodeId, nodeName, step, stepName, record
           <X className="h-4 w-4" />
         </Button>
       </div>
-      {summary && <p className="text-[12px] text-muted-foreground break-words">{summary}</p>}
+      {summary && <p className="text-caption text-muted-foreground break-words">{summary}</p>}
       {note ? (
-        <p className="text-[13px] text-muted-foreground">{note}</p>
+        <p className="text-body text-muted-foreground">{note}</p>
       ) : (
         <>
-          {out.trimmed && <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.output.trimmed')}</p>}
+          {out.trimmed && <p className="text-caption text-muted-foreground">{t('cluster.tasks.output.trimmed')}</p>}
           <pre
             ref={box}
             onScroll={onScroll}
             data-testid="task-node-output-text"
-            className="bg-zinc-950 text-zinc-100 rounded-xl p-3 text-[12px] leading-relaxed font-mono whitespace-pre-wrap break-all max-h-96 min-h-24 overflow-y-auto"
+            className="bg-zinc-950 text-zinc-100 rounded-xl p-3 text-caption leading-relaxed font-mono whitespace-pre-wrap break-all max-h-96 min-h-24 overflow-y-auto"
           >
             {out.text}
           </pre>
           {!out.done && !error && (
-            <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {t('cluster.tasks.output.following')}
             </p>
           )}
-          {out.done && out.text === '' && <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.output.empty')}</p>}
+          {out.done && out.text === '' && <p className="text-caption text-muted-foreground">{t('cluster.tasks.output.empty')}</p>}
         </>
       )}
-      {error && <p role="alert" className="text-[12px] text-destructive break-words">{error}</p>}
+      {error && <p role="alert" className="text-caption text-destructive break-words">{error}</p>}
     </section>
   )
 }

@@ -84,7 +84,7 @@ export default function DockerHubSearch({ value, onChange, placeholder, id }: Do
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={() => results.length > 0 && setShowDropdown(true)}
           placeholder={placeholder || t('docker.search.placeholder')}
-          className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+          className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
         />
         {loading && (
           <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground animate-spin" />
@@ -108,20 +108,20 @@ export default function DockerHubSearch({ value, onChange, placeholder, id }: Do
               }}
             >
               <div className="flex items-center gap-2">
-                <span className="text-[13px] font-medium truncate">{r.name}</span>
+                <span className="text-body font-medium truncate">{r.name}</span>
                 {r.is_official && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0 rounded text-[12px] font-medium bg-primary/10 text-primary">
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0 rounded text-caption font-medium bg-primary/10 text-primary">
                     <ShieldCheck className="h-3 w-3" />
                     {t('docker.search.official')}
                   </span>
                 )}
-                <span className="ml-auto flex items-center gap-0.5 text-[12px] text-muted-foreground shrink-0">
+                <span className="ml-auto flex items-center gap-0.5 text-caption text-muted-foreground shrink-0">
                   <Star className="h-3 w-3" />
                   {r.star_count.toLocaleString()}
                 </span>
               </div>
               {r.description && (
-                <p className="text-[12px] text-muted-foreground mt-0.5 line-clamp-1">{r.description}</p>
+                <p className="text-caption text-muted-foreground mt-0.5 line-clamp-1">{r.description}</p>
               )}
             </div>
           ))}
@@ -129,14 +129,14 @@ export default function DockerHubSearch({ value, onChange, placeholder, id }: Do
       )}
 
       {showDropdown && !loading && searchError && (
-        <div role="alert" className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 p-4 text-[13px]">
+        <div role="alert" className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 p-4 text-body">
           <p className="text-destructive">{t('docker.search.failed')}</p>
-          <p className="mt-0.5 text-[12px] text-muted-foreground break-words">{searchError}</p>
+          <p className="mt-0.5 text-caption text-muted-foreground break-words">{searchError}</p>
         </div>
       )}
 
       {showDropdown && !loading && !searchError && results.length === 0 && query.trim().length >= 2 && (
-        <div className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 p-4 text-center text-[13px] text-muted-foreground">
+        <div className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 p-4 text-center text-body text-muted-foreground">
           {t('docker.search.noResults')}
         </div>
       )}

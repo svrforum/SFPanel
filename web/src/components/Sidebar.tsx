@@ -83,7 +83,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
                 <ChevronDown aria-hidden="true" className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </span>
               {/* Held while the list is on its way, so the menu does not move. */}
-              <span className="mt-0.5 flex h-4 min-w-0 items-center gap-2 text-[12px] leading-4 text-muted-foreground">
+              <span className="mt-0.5 flex h-4 min-w-0 items-center gap-2 text-caption leading-4 text-muted-foreground">
                 <span className="truncate">{detail}</span>
                 {offlineText && (
                   <span className="ml-auto shrink-0 font-medium text-destructive">{offlineText}</span>
@@ -182,7 +182,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
               <span className="sr-only">{t('layout.groups.fleet')}</span>
             </>
           ) : (
-            <p className="px-3 pt-3 pb-1 text-[12px] font-semibold text-muted-foreground">{t('layout.groups.fleet')}</p>
+            <p className="px-3 pt-3 pb-1 text-caption font-semibold text-muted-foreground">{t('layout.groups.fleet')}</p>
           )
         ) : rule}
         {byGroup('fleet').map(link)}
@@ -198,7 +198,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
             title={versionName}
             className="flex w-full flex-col items-center gap-0.5 rounded-lg py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="text-[12px] font-medium text-muted-foreground">
+            <span className="text-caption font-medium text-muted-foreground">
               {version ? `v${version.split('.').slice(0, 2).join('.')}` : '…'}
             </span>
             {update && <ArrowUpCircle aria-hidden="true" className="h-3.5 w-3.5 text-primary" />}
@@ -227,9 +227,9 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
             className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           >
             {/* Beside a long count a long version is cut short: the title keeps it whole. */}
-            <span className="truncate text-[12px] font-medium text-muted-foreground">{versionText || '…'}</span>
+            <span className="truncate text-caption font-medium text-muted-foreground">{versionText || '…'}</span>
             {update && (
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-0.5 text-[12px] font-semibold text-primary">{update.label}</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">{update.label}</span>
             )}
           </Link>
           <a href="https://github.com/svrforum/SFPanel" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub" className={iconButton}>

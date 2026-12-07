@@ -53,7 +53,7 @@ const ARRAY_TONE: Record<RaidTone, string> = {
 }
 
 function arrayStateBadge(state: string) {
-  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium'
+  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium'
   return <span className={`${base} ${ARRAY_TONE[raidTone(state)]}`}>{state}</span>
 }
 
@@ -283,10 +283,10 @@ export default function DiskRAID() {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-[15px]">{arr.name}</span>
+                        <span className="font-semibold text-heading">{arr.name}</span>
                         {arrayStateBadge(arr.state)}
                       </div>
-                      <div className="text-[13px] text-muted-foreground mt-0.5">
+                      <div className="text-body text-muted-foreground mt-0.5">
                         {arr.level.toUpperCase()} &middot; {formatBytes(arr.size)}
                       </div>
                     </div>
@@ -316,19 +316,19 @@ export default function DiskRAID() {
                 {/* Device Summary */}
                 <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div className="bg-secondary/30 rounded-lg px-3 py-2 text-center">
-                    <div className="text-[12px] text-muted-foreground">{t('disk.raid.totalDevices')}</div>
+                    <div className="text-caption text-muted-foreground">{t('disk.raid.totalDevices')}</div>
                     <div className="text-lg font-bold">{arr.total}</div>
                   </div>
                   <div className="bg-success/5 rounded-lg px-3 py-2 text-center">
-                    <div className="text-[12px] text-success">{t('disk.raid.activeDevices')}</div>
+                    <div className="text-caption text-success">{t('disk.raid.activeDevices')}</div>
                     <div className="text-lg font-bold text-success">{arr.active}</div>
                   </div>
                   <div className="bg-destructive/5 rounded-lg px-3 py-2 text-center">
-                    <div className="text-[12px] text-destructive">{t('disk.raid.failedDevices')}</div>
+                    <div className="text-caption text-destructive">{t('disk.raid.failedDevices')}</div>
                     <div className="text-lg font-bold text-destructive">{arr.failed}</div>
                   </div>
                   <div className="bg-warning/5 rounded-lg px-3 py-2 text-center">
-                    <div className="text-[12px] text-warning">{t('disk.raid.spareDevices')}</div>
+                    <div className="text-caption text-warning">{t('disk.raid.spareDevices')}</div>
                     <div className="text-lg font-bold text-warning">{arr.spare}</div>
                   </div>
                 </div>
@@ -337,7 +337,7 @@ export default function DiskRAID() {
               {/* Member Disks */}
               {arr.devices && arr.devices.length > 0 && (
                 <div className="px-5 py-3">
-                  <div className="text-[12px] font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                  <div className="text-caption font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
                     <HardDrive className="h-3 w-3" />
                     {t('disk.raid.memberDisks')} ({arr.devices.length})
                   </div>
@@ -345,11 +345,11 @@ export default function DiskRAID() {
                     {arr.devices.map((member) => (
                       <div
                         key={member.device}
-                        className="flex items-center gap-3 bg-muted/30 rounded-lg px-3 py-2 text-[13px] min-w-0"
+                        className="flex items-center gap-3 bg-muted/30 rounded-lg px-3 py-2 text-body min-w-0"
                       >
                         <HardDrive className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                         <span className="font-mono font-medium w-28 shrink-0 truncate" title={member.device}>{member.device}</span>
-                        <span className={`inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium shrink-0 ${memberStateColor(member.state)}`}>
+                        <span className={`inline-flex items-center px-1.5 py-0 rounded text-caption font-medium shrink-0 ${memberStateColor(member.state)}`}>
                           {member.state}
                         </span>
                         {member.role && (

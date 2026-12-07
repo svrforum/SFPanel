@@ -8,7 +8,7 @@ import type { NetworkInterfaceInfo } from '@/types/api'
 // BondCreateDialog — co-located with its main consumer.
 // eslint-disable-next-line react-refresh/only-export-components
 export function getStateStyle(state: string) {
-  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium'
+  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium'
   if (state === 'up') return `${base} bg-success/10 text-success`
   if (state === 'down') return `${base} bg-destructive/10 text-destructive`
   return `${base} bg-secondary text-muted-foreground`
@@ -53,14 +53,14 @@ export function InterfaceCard({
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           {getInterfaceIcon(iface)}
-          <span className="text-[15px] font-semibold truncate min-w-0" title={iface.name}>{iface.name}</span>
+          <span className="text-heading font-semibold truncate min-w-0" title={iface.name}>{iface.name}</span>
           {iface.is_default && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-primary/10 text-primary shrink-0">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0">
               {t('network.defaultGateway')}
             </span>
           )}
           {iface.bond_info && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground shrink-0">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground shrink-0">
               {t('network.bond')}
             </span>
           )}
@@ -76,24 +76,24 @@ export function InterfaceCard({
       {/* IP Address */}
       <div className="space-y-1.5 mb-3">
         {ipv4 ? (
-          <p className="text-[13px] font-mono">
+          <p className="text-body font-mono">
             {ipv4.address}/{ipv4.prefix}
           </p>
         ) : (
-          <p className="text-[13px] text-muted-foreground">{t('network.noAddresses')}</p>
+          <p className="text-body text-muted-foreground">{t('network.noAddresses')}</p>
         )}
         {iface.addresses
           .filter((a) => (a.family === 'ipv6' || a.family === 'inet6') && !a.address.startsWith('fe80'))
           .slice(0, 1)
           .map((a, idx) => (
-            <p key={idx} className="text-[12px] text-muted-foreground font-mono truncate" title={`${a.address}/${a.prefix}`}>
+            <p key={idx} className="text-caption text-muted-foreground font-mono truncate" title={`${a.address}/${a.prefix}`}>
               {a.address}/{a.prefix}
             </p>
           ))}
       </div>
 
       {/* Details */}
-      <div className="space-y-1 text-[12px] text-muted-foreground">
+      <div className="space-y-1 text-caption text-muted-foreground">
         {iface.mac_address && iface.mac_address !== '00:00:00:00:00:00' && (
           <p>MAC: {iface.mac_address}</p>
         )}
@@ -114,14 +114,14 @@ export function InterfaceCard({
           {/* Sent and received were told apart by colour alone. */}
           <div className="flex items-center gap-1">
             <ArrowUpDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-caption text-muted-foreground">
               {t('network.tx')} <span className="text-foreground">{formatBytes(iface.tx_bytes)}</span>
               {' · '}
               {t('network.rx')} <span className="text-foreground">{formatBytes(iface.rx_bytes)}</span>
             </span>
           </div>
           {(iface.tx_errors > 0 || iface.rx_errors > 0) && (
-            <span className="text-[12px] text-destructive">
+            <span className="text-caption text-destructive">
               {t('network.errors')}: {iface.tx_errors + iface.rx_errors}
             </span>
           )}
@@ -134,7 +134,7 @@ export function InterfaceCard({
           <Button
             variant="outline"
             size="sm"
-            className="w-full h-8 text-[12px] rounded-xl"
+            className="w-full h-8 text-caption rounded-xl"
             onClick={() => onConfigure(iface)}
           >
             <Settings2 className="h-3.5 w-3.5" />

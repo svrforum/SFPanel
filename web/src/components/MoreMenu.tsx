@@ -72,7 +72,7 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
         )}
       >
         <entry.icon aria-hidden="true" strokeWidth={active ? 2.3 : 2} className="h-5 w-5" />
-        <span className={cn('text-[12px] leading-tight text-center', active ? 'font-bold' : 'font-medium')}>
+        <span className={cn('text-caption leading-tight text-center', active ? 'font-bold' : 'font-medium')}>
           {/* A bottom-bar tab by the bar's own name. */}
           {t(entry.mobileLabelKey ?? entry.labelKey)}
         </span>
@@ -88,7 +88,7 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
     const headingId = `${idBase}-${group}`
     return (
       <section aria-labelledby={headingId} className="pt-2">
-        <h3 id={headingId} className="truncate px-1 text-[12px] font-semibold text-muted-foreground">{title}</h3>
+        <h3 id={headingId} className="truncate px-1 text-caption font-semibold text-muted-foreground">{title}</h3>
         {grid(items(group))}
       </section>
     )
@@ -120,9 +120,9 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
                   <span className="truncate text-sm font-bold">{currentName}</span>
                   {/* Online is the usual case: said to a screen reader only. */}
                   {state && (
-                    <span className={current?.status === 'online' ? 'sr-only' : 'shrink-0 text-[12px] text-muted-foreground'}>{state}</span>
+                    <span className={current?.status === 'online' ? 'sr-only' : 'shrink-0 text-caption text-muted-foreground'}>{state}</span>
                   )}
-                  {role && <span className="shrink-0 text-[12px] text-muted-foreground">· {role}</span>}
+                  {role && <span className="shrink-0 text-caption text-muted-foreground">· {role}</span>}
                   <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0 transition-transform', listOpen && 'rotate-180')} />
                 </button>
                 {listOpen && (

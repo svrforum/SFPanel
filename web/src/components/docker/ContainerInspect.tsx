@@ -71,8 +71,8 @@ export default function ContainerInspect({ containerId }: { containerId: string 
       <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
         <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">{t('docker.containers.inspectFailed')}</p>
-          <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+          <p className="text-body font-medium">{t('docker.containers.inspectFailed')}</p>
+          <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
         </div>
         <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={() => setAttempt((n) => n + 1)}>
           <RefreshCw className="h-3.5 w-3.5" />
@@ -93,7 +93,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Cpu className="h-4 w-4 text-primary" />
-                <span className="text-[13px] font-medium">CPU</span>
+                <span className="text-body font-medium">CPU</span>
               </div>
               <span className="text-lg font-bold">{stats.cpu_percent.toFixed(1)}%</span>
             </div>
@@ -111,11 +111,11 @@ export default function ContainerInspect({ containerId }: { containerId: string 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <MemoryStick className="h-4 w-4 text-[#8b5cf6]" />
-                <span className="text-[13px] font-medium">{t('docker.containers.memory')}</span>
+                <span className="text-body font-medium">{t('docker.containers.memory')}</span>
               </div>
               <span className="text-lg font-bold">{stats.mem_percent.toFixed(1)}%</span>
             </div>
-            <div className="flex items-center justify-between text-[12px] text-muted-foreground mt-1">
+            <div className="flex items-center justify-between text-caption text-muted-foreground mt-1">
               <span>{formatBytes(stats.mem_usage)}</span>
               <span>{formatBytes(stats.mem_limit)}</span>
             </div>
@@ -194,11 +194,11 @@ export default function ContainerInspect({ containerId }: { containerId: string 
           <div className="space-y-1">
             {data.mounts.map((m: ContainerInspectMount, i: number) => (
               <div key={i} className="bg-muted/30 rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-2 min-w-0">
-                <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium border border-border shrink-0">{m.type}</span>
+                <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border shrink-0">{m.type}</span>
                 <span className="break-all min-w-0 flex-1">{m.source}</span>
                 <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
                 <span className="break-all min-w-0 flex-1">{m.destination}</span>
-                <span className={`inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium ml-auto shrink-0 ${m.rw === 'true' ? 'bg-secondary text-secondary-foreground' : 'border border-border'}`}>
+                <span className={`inline-flex items-center px-1.5 py-0 rounded text-caption font-medium ml-auto shrink-0 ${m.rw === 'true' ? 'bg-secondary text-secondary-foreground' : 'border border-border'}`}>
                   {m.rw === 'true' ? 'rw' : 'ro'}
                 </span>
               </div>

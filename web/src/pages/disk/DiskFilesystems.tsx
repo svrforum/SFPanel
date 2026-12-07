@@ -230,14 +230,14 @@ export default function DiskFilesystems() {
         <Table>
           <TableHeader>
             <TableRow className="border-border/50">
-              <TableHead className="text-[12px]">{t('disk.filesystems.source')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.filesystems.fsType')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.filesystems.size')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.filesystems.used')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.filesystems.available')}</TableHead>
-              <TableHead className="text-[12px] min-w-[160px]">{t('disk.filesystems.usage')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.filesystems.mountPoint')}</TableHead>
-              <TableHead className="text-right text-[12px]">{t('common.actions')}</TableHead>
+              <TableHead className="text-caption">{t('disk.filesystems.source')}</TableHead>
+              <TableHead className="text-caption">{t('disk.filesystems.fsType')}</TableHead>
+              <TableHead className="text-caption">{t('disk.filesystems.size')}</TableHead>
+              <TableHead className="text-caption">{t('disk.filesystems.used')}</TableHead>
+              <TableHead className="text-caption">{t('disk.filesystems.available')}</TableHead>
+              <TableHead className="text-caption min-w-[160px]">{t('disk.filesystems.usage')}</TableHead>
+              <TableHead className="text-caption">{t('disk.filesystems.mountPoint')}</TableHead>
+              <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -255,7 +255,7 @@ export default function DiskFilesystems() {
                   {fs.source}
                 </TableCell>
                 <TableCell>
-                  <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium border border-border">
+                  <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border">
                     {fs.fstype}
                   </span>
                 </TableCell>
@@ -263,7 +263,7 @@ export default function DiskFilesystems() {
                   <TableCell colSpan={4}>
                     {/* The server behind this share did not answer. Saying so
                         beats a row of zeros, which reads as an empty disk. */}
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-[12px] font-medium text-destructive">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-caption font-medium text-destructive">
                       <span className="h-1.5 w-1.5 rounded-full bg-destructive" aria-hidden="true" />
                       {t('disk.filesystems.unresponsive')}
                     </span>
@@ -453,8 +453,8 @@ export default function DiskFilesystems() {
                 className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
               />
               <span>
-                <span className="block text-[13px] font-medium">{t('disk.filesystems.persist')}</span>
-                <span className="block text-[12px] text-muted-foreground">{t('disk.filesystems.persistDesc')}</span>
+                <span className="block text-body font-medium">{t('disk.filesystems.persist')}</span>
+                <span className="block text-caption text-muted-foreground">{t('disk.filesystems.persistDesc')}</span>
               </span>
             </label>
           </div>
@@ -487,7 +487,7 @@ export default function DiskFilesystems() {
             {/* General warning */}
             <div className="flex gap-3 rounded-xl bg-warning/10 p-3">
               <TriangleAlert className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
-              <p className="text-[12px] text-warning/90 leading-relaxed">
+              <p className="text-caption text-warning/90 leading-relaxed">
                 {t('disk.filesystems.unmountWarning')}
               </p>
             </div>
@@ -496,7 +496,7 @@ export default function DiskFilesystems() {
             {unmountTarget && isSystemMount(unmountTarget.mount_point) && (
               <div className="flex gap-3 rounded-xl bg-destructive/10 p-3">
                 <TriangleAlert className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
-                <p className="text-[12px] text-destructive/90 leading-relaxed font-medium">
+                <p className="text-caption text-destructive/90 leading-relaxed font-medium">
                   {t('disk.filesystems.unmountRootWarning')}
                 </p>
               </div>
@@ -513,8 +513,8 @@ export default function DiskFilesystems() {
                 className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
               />
               <span>
-                <span className="block text-[13px] font-medium">{t('disk.filesystems.forget')}</span>
-                <span className="block text-[12px] text-muted-foreground">{t('disk.filesystems.forgetDesc')}</span>
+                <span className="block text-body font-medium">{t('disk.filesystems.forget')}</span>
+                <span className="block text-caption text-muted-foreground">{t('disk.filesystems.forgetDesc')}</span>
               </span>
             </label>
           </div>

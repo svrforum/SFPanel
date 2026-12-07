@@ -52,17 +52,17 @@ function NodeVerdicts({ node, stepName }: { node: PlanNode; stepName: (step: num
   return (
     <li className="px-3 py-2 space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[13px] font-medium break-all">{node.name}</span>
+        <span className="text-body font-medium break-all">{node.name}</span>
         {node.leader && <StatusPill tone="primary">{t('cluster.kind.leader')}</StatusPill>}
       </div>
       {node.check_error ? (
-        <p className="text-[12px] text-destructive break-words">{t('cluster.tasks.plan.checkError', { error: node.check_error })}</p>
+        <p className="text-caption text-destructive break-words">{t('cluster.tasks.plan.checkError', { error: node.check_error })}</p>
       ) : said.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.plan.allFine')}</p>
+        <p className="text-caption text-muted-foreground">{t('cluster.tasks.plan.allFine')}</p>
       ) : (
         <ul className="space-y-0.5">
           {said.map((v) => (
-            <li key={v.step} className={cn('text-[12px] break-words', verdictTone(v))}>
+            <li key={v.step} className={cn('text-caption break-words', verdictTone(v))}>
               <span className="font-medium">{stepName(v.step)}</span>: {verdictText(v, t)}
             </li>
           ))}
@@ -100,13 +100,13 @@ export function TaskPlanDialog({
         </DialogHeader>
 
         {changed && (
-          <p data-testid="plan-notice" role="status" className="rounded-xl bg-warning/10 px-3 py-2 text-[13px] text-warning">
+          <p data-testid="plan-notice" role="status" className="rounded-xl bg-warning/10 px-3 py-2 text-body text-warning">
             {t('cluster.tasks.plan.changed')}
           </p>
         )}
 
         {waiting.length > 0 && (
-          <div data-testid="plan-managers" role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive space-y-1">
+          <div data-testid="plan-managers" role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive space-y-1">
             <p className="flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
               {t('cluster.tasks.plan.managersNotReady')}
@@ -119,14 +119,14 @@ export function TaskPlanDialog({
 
         {inputs.length > 0 && (
           <section aria-labelledby={`${id}-inputs`} className="space-y-1.5">
-            <h3 id={`${id}-inputs`} className="text-[13px] font-semibold">{t('cluster.tasks.setup.inputs')}</h3>
+            <h3 id={`${id}-inputs`} className="text-body font-semibold">{t('cluster.tasks.setup.inputs')}</h3>
             <dl data-testid="plan-inputs" className="rounded-xl border border-border divide-y divide-border">
               {inputs.map((input) => (
                 <div key={input.name} className="px-3 py-2 sm:flex sm:gap-3">
-                  <dt className="text-[12px] text-muted-foreground sm:w-40 shrink-0 break-words">{input.label}</dt>
-                  <dd className="min-w-0 flex-1 text-[13px] space-x-1.5">
+                  <dt className="text-caption text-muted-foreground sm:w-40 shrink-0 break-words">{input.label}</dt>
+                  <dd className="min-w-0 flex-1 text-body space-x-1.5">
                     <span className="font-mono whitespace-pre-wrap break-all">{input.value === '' ? t('cluster.tasks.plan.empty') : input.value}</span>
-                    {input.isDefault && <span className="text-[12px] text-muted-foreground">{t('cluster.tasks.plan.default')}</span>}
+                    {input.isDefault && <span className="text-caption text-muted-foreground">{t('cluster.tasks.plan.default')}</span>}
                     {input.raw && <StatusPill tone="warning">{t('cluster.tasks.setup.raw')}</StatusPill>}
                   </dd>
                 </div>
@@ -136,11 +136,11 @@ export function TaskPlanDialog({
         )}
 
         <section aria-labelledby={`${id}-waves`} className="space-y-1.5">
-          <h3 id={`${id}-waves`} className="text-[13px] font-semibold">{t('cluster.tasks.plan.waves')}</h3>
-          {waves.length === 0 && <p className="text-[13px] text-destructive">{t('cluster.tasks.errors.noTargets')}</p>}
+          <h3 id={`${id}-waves`} className="text-body font-semibold">{t('cluster.tasks.plan.waves')}</h3>
+          {waves.length === 0 && <p className="text-body text-destructive">{t('cluster.tasks.errors.noTargets')}</p>}
           {waves.map((wave, i) => (
             <div key={i} data-testid="plan-wave" className="rounded-xl border border-border">
-              <p className="px-3 py-1.5 text-[12px] font-medium bg-secondary/40 rounded-t-xl">{t('cluster.tasks.plan.wave', { n: i + 1 })}</p>
+              <p className="px-3 py-1.5 text-caption font-medium bg-secondary/40 rounded-t-xl">{t('cluster.tasks.plan.wave', { n: i + 1 })}</p>
               <ul className="divide-y divide-border">
                 {wave.map((node) => <NodeVerdicts key={node.id} node={node} stepName={stepName} />)}
               </ul>
@@ -150,14 +150,14 @@ export function TaskPlanDialog({
 
         {left.length > 0 && (
           <section aria-labelledby={`${id}-left`} className="space-y-1.5">
-            <h3 id={`${id}-left`} className="text-[13px] font-semibold">{t('cluster.tasks.plan.left')}</h3>
+            <h3 id={`${id}-left`} className="text-body font-semibold">{t('cluster.tasks.plan.left')}</h3>
             <ul data-testid="plan-left" className="rounded-xl border border-border divide-y divide-border">
               {left.map((node) => (
-                <li key={node.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-[13px]">
+                <li key={node.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-body">
                   <span className="font-medium break-all">{node.name}</span>
                   <span className="text-muted-foreground">{leftReasonText(node.reason, t)}</span>
                   {node.reason === 'busy' && node.run_id && (
-                    <Link to={`/cluster/tasks/runs/${encodeURIComponent(node.run_id)}`} className="font-mono text-[12px] underline underline-offset-2 hover:text-primary break-all">
+                    <Link to={`/cluster/tasks/runs/${encodeURIComponent(node.run_id)}`} className="font-mono text-caption underline underline-offset-2 hover:text-primary break-all">
                       {node.run_id}
                     </Link>
                   )}
@@ -169,7 +169,7 @@ export function TaskPlanDialog({
 
         {toConfirm.length > 0 && (
           <section aria-labelledby={`${id}-confirm`} className="space-y-1.5">
-            <h3 id={`${id}-confirm`} className="text-[13px] font-semibold">{t('cluster.tasks.plan.confirm')}</h3>
+            <h3 id={`${id}-confirm`} className="text-body font-semibold">{t('cluster.tasks.plan.confirm')}</h3>
             <ul className="space-y-2">
               {toConfirm.map((step) => {
                 const box = `${id}-confirm-${step}`
@@ -182,7 +182,7 @@ export function TaskPlanDialog({
                       disabled={busy}
                       onCheckedChange={(on) => onConfirmedChange(on === true ? [...confirmed, step].sort((a, b) => a - b) : confirmed.filter((s) => s !== step))}
                     />
-                    <label htmlFor={box} className="text-[13px] break-words cursor-pointer">
+                    <label htmlFor={box} className="text-body break-words cursor-pointer">
                       {t('cluster.tasks.plan.confirmStep', { step: stepName(step) })}
                     </label>
                   </li>
@@ -193,9 +193,9 @@ export function TaskPlanDialog({
         )}
 
         {error && (
-          <div role="alert" data-testid="plan-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive space-y-1">
+          <div role="alert" data-testid="plan-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive space-y-1">
             <p className="break-words">{error.text}</p>
-            {error.server && <p className="text-[12px] font-mono break-words opacity-80">{error.server}</p>}
+            {error.server && <p className="text-caption font-mono break-words opacity-80">{error.server}</p>}
           </div>
         )}
 

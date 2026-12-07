@@ -22,7 +22,7 @@ export default function PaginationRow({ page, total, limit, label, onPage }: Pag
   if (total <= limit) return null
   return (
     <div className="flex items-center justify-between mt-3">
-      <span className="text-[12px] text-muted-foreground">{label}</span>
+      <span className="text-caption text-muted-foreground">{label}</span>
       <div className="flex gap-1.5">
         <Button
           variant="outline"

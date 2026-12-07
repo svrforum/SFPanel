@@ -26,7 +26,7 @@ import {
 
 // Deliberately a native <select>, as the audit log's filter bar: two compact
 // dropdowns, no popover chrome.
-const selectCls = 'h-9 rounded-xl border border-border bg-card px-2 text-base md:text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring min-w-0'
+const selectCls = 'h-9 rounded-xl border border-border bg-card px-2 text-base md:text-body outline-none focus-visible:ring-2 focus-visible:ring-ring min-w-0'
 
 const runPath = (run: RunRecord) => `/cluster/tasks/runs/${encodeURIComponent(run.id)}`
 
@@ -101,7 +101,7 @@ export function TaskRunHistory({
       />
     )
   } else if (runs.length === 0) {
-    body = <p className="text-[13px] text-muted-foreground py-4">{t('cluster.tasks.history.empty')}</p>
+    body = <p className="text-body text-muted-foreground py-4">{t('cluster.tasks.history.empty')}</p>
   } else {
     body = (
       <>
@@ -132,7 +132,7 @@ export function TaskRunHistory({
         {/* Filters that match nothing offer the way back; the first filter takes the focus the button had. */}
         {shown.length === 0 ? (
           <div className="py-4 space-y-2">
-            <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.history.noMatch')}</p>
+            <p className="text-body text-muted-foreground">{t('cluster.tasks.history.noMatch')}</p>
             <Button
               type="button"
               variant="outline"
@@ -152,19 +152,19 @@ export function TaskRunHistory({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-[12px]">{t('cluster.tasks.history.status')}</TableHead>
-                  <TableHead className="text-[12px]">{t('cluster.tasks.history.task')}</TableHead>
-                  <TableHead className="text-[12px]">{t('cluster.tasks.history.nodes')}</TableHead>
-                  <TableHead className="text-[12px]">{t('cluster.tasks.history.startedBy')}</TableHead>
-                  <TableHead className="text-[12px]">{t('cluster.tasks.history.startedAt')}</TableHead>
-                  <TableHead className="text-[12px]">{t('cluster.tasks.history.took')}</TableHead>
+                  <TableHead className="text-caption">{t('cluster.tasks.history.status')}</TableHead>
+                  <TableHead className="text-caption">{t('cluster.tasks.history.task')}</TableHead>
+                  <TableHead className="text-caption">{t('cluster.tasks.history.nodes')}</TableHead>
+                  <TableHead className="text-caption">{t('cluster.tasks.history.startedBy')}</TableHead>
+                  <TableHead className="text-caption">{t('cluster.tasks.history.startedAt')}</TableHead>
+                  <TableHead className="text-caption">{t('cluster.tasks.history.took')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {cut.items.map((run) => (
                   <TableRow key={run.id} className="cursor-pointer" onClick={() => navigate(runPath(run))}>
                     <TableCell>{status(run)}</TableCell>
-                    <TableCell className="text-[13px] max-w-[280px]">
+                    <TableCell className="text-body max-w-[280px]">
                       <Link
                         to={runPath(run)}
                         onClick={(e) => e.stopPropagation()}
@@ -173,12 +173,12 @@ export function TaskRunHistory({
                         {taskName(run)}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-[12px] whitespace-nowrap">{nodeCount(run)}</TableCell>
-                    <TableCell className="text-[12px] break-all">{run.started_by}</TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-caption whitespace-nowrap">{nodeCount(run)}</TableCell>
+                    <TableCell className="text-caption break-all">{run.started_by}</TableCell>
+                    <TableCell className="text-caption text-muted-foreground whitespace-nowrap">
                       <span title={formatDate(run.started_at)}>{when(run)}</span>
                     </TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground whitespace-nowrap">{took(run)}</TableCell>
+                    <TableCell className="text-caption text-muted-foreground whitespace-nowrap">{took(run)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -195,11 +195,11 @@ export function TaskRunHistory({
                 className="block rounded-xl border border-border p-3 space-y-1.5 hover:bg-secondary/40"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-[13px] font-medium break-words min-w-0">{taskName(run)}</span>
+                  <span className="text-body font-medium break-words min-w-0">{taskName(run)}</span>
                   {status(run)}
                 </div>
                 {/* The table's column names, which a value such as "8s" needs beside it. */}
-                <dl className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
+                <dl className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
                   <div className="flex gap-1">
                     <dt>{t('cluster.tasks.history.nodes')}</dt>
                     <dd className="text-foreground">{nodeCount(run)}</dd>
@@ -235,8 +235,8 @@ export function TaskRunHistory({
   return (
     <section data-testid="task-pane-history" className="rounded-2xl bg-card p-5 card-shadow space-y-3">
       <div>
-        <h2 className="text-[18px] font-bold">{t('cluster.tasks.list.history')}</h2>
-        <p className="text-[12px] text-muted-foreground mt-0.5">{t('cluster.tasks.history.kept')}</p>
+        <h2 className="text-heading font-bold">{t('cluster.tasks.list.history')}</h2>
+        <p className="text-caption text-muted-foreground mt-0.5">{t('cluster.tasks.history.kept')}</p>
       </div>
       {body}
     </section>

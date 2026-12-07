@@ -36,10 +36,10 @@ interface TaskStepCardProps {
 }
 
 const TEXTAREA = cn(
-  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-[13px] shadow-xs outline-none',
+  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-body shadow-xs outline-none',
   'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30',
 )
-const SELECT = 'min-h-9 w-full rounded-md border border-input bg-transparent px-3 text-base md:text-[13px] dark:bg-input/30 disabled:opacity-50'
+const SELECT = 'min-h-9 w-full rounded-md border border-input bg-transparent px-3 text-base md:text-body dark:bg-input/30 disabled:opacity-50'
 
 const SERVICE_ACTIONS: TaskServiceAction[] = ['start', 'stop', 'restart', 'enable', 'disable']
 const PACKAGES_ACTIONS: PackagesAction[] = ['none', 'upgradeAll', 'upgrade', 'install', 'remove']
@@ -88,9 +88,9 @@ export function EditorField({ id, label, hint, error, children }: { id: string; 
     : children
   return (
     <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">{label}</label>
+      <label htmlFor={id} className="text-caption font-medium text-muted-foreground">{label}</label>
       {field}
-      {error ? <p id={note} className="text-[12px] text-destructive">{error}</p> : hint && <p id={note} className="text-[12px] text-muted-foreground">{hint}</p>}
+      {error ? <p id={note} className="text-caption text-destructive">{error}</p> : hint && <p id={note} className="text-caption text-muted-foreground">{hint}</p>}
     </div>
   )
 }
@@ -107,7 +107,7 @@ export function EditorCheck({ id, label, checked, onChange, disabled, describedB
   return (
     <div className="flex items-center gap-2 min-h-9">
       <Checkbox id={id} checked={checked} disabled={disabled} aria-describedby={describedBy} onCheckedChange={(on) => onChange(on === true)} />
-      <label htmlFor={id} className="text-[13px] cursor-pointer">{label}</label>
+      <label htmlFor={id} className="text-body cursor-pointer">{label}</label>
     </div>
   )
 }
@@ -264,7 +264,7 @@ function KindFields({ id, step, onChange, disabled }: { id: string; step: TaskSt
         <div className="space-y-3">
           <div role="radiogroup" className="flex flex-wrap gap-x-4 gap-y-1">
             {([false, true] as const).map((on) => (
-              <label key={String(on)} className="flex items-center gap-2 min-h-9 text-[13px] cursor-pointer">
+              <label key={String(on)} className="flex items-center gap-2 min-h-9 text-body cursor-pointer">
                 <input
                   type="radio"
                   name={`${id}-mode`}
@@ -432,7 +432,7 @@ function KindFields({ id, step, onChange, disabled }: { id: string; step: TaskSt
               ))}
             </select>
           </EditorField>
-          <p id={`${id}-agent-note`} className="text-[12px] text-muted-foreground">
+          <p id={`${id}-agent-note`} className="text-caption text-muted-foreground">
             <Link to="/agents" className="underline underline-offset-2 hover:text-primary">{t('cluster.tasks.editor.agent.hint')}</Link>
           </p>
         </div>
@@ -454,7 +454,7 @@ export function TaskStepCard({ step, index, count, onChange, onMove, onRemove, d
       className="min-w-0 rounded-xl border border-border bg-background/40 p-3 sm:p-4 space-y-3"
     >
       <div className="flex items-center gap-1">
-        <h4 id={`${id}-title`} className="min-w-0 flex-1 text-[13px] font-semibold break-words">
+        <h4 id={`${id}-title`} className="min-w-0 flex-1 text-body font-semibold break-words">
           {t('cluster.tasks.plan.step', { n })} · {stepKindLabel(step.kind, t)}
         </h4>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={t('cluster.tasks.editor.step.moveUp', { n })} disabled={disabled || index === 0} onClick={() => onMove(-1)}>

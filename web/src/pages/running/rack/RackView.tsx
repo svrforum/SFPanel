@@ -14,7 +14,7 @@ import { ICON, ICON_TONE, kindOf } from '../network/kinds'
 import type { BoardSection } from '../useRunningBoard'
 import { NO_RACK_NODE, useRackView, type RackModel, type RackNode } from './useRackView'
 
-const fieldClass = 'h-9 rounded-lg border-0 bg-secondary px-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-[13px]'
+const fieldClass = 'h-9 rounded-lg border-0 bg-secondary px-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body'
 
 /** What a unit of a rack holds, found among what the panel knows. */
 type Held =
@@ -70,7 +70,7 @@ function Face({ what, tall }: { what: Held; tall: boolean }) {
     return (
       <>
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground"><Type className="size-3.5" aria-hidden="true" /></span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-secondary-foreground">{what.text}</span>
+        <span className="min-w-0 flex-1 truncate text-body text-secondary-foreground">{what.text}</span>
       </>
     )
   }
@@ -80,7 +80,7 @@ function Face({ what, tall }: { what: Held; tall: boolean }) {
       <>
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[color-mix(in_srgb,var(--primary)_12%,var(--card))] text-primary"><Server className="size-3.5" aria-hidden="true" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold">{node?.name ?? t('running.rack.unknownNode')}</span>
+          <span className="block truncate text-body font-semibold">{node?.name ?? t('running.rack.unknownNode')}</span>
           {tall && node?.address && <span className="block truncate font-mono text-xs text-muted-foreground">{node.address}</span>}
         </span>
         {node && !node.online
@@ -96,7 +96,7 @@ function Face({ what, tall }: { what: Held; tall: boolean }) {
     <>
       <span className={cn('grid size-6 shrink-0 place-items-center rounded-md', ICON_TONE[kind])}><Icon className="size-3.5" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-[13px]', d ? 'font-semibold' : 'font-mono text-muted-foreground')}>{d ? deviceName(d)?.text ?? d.ip : what.mac}</span>
+        <span className={cn('block truncate text-body', d ? 'font-semibold' : 'font-mono text-muted-foreground')}>{d ? deviceName(d)?.text ?? d.ip : what.mac}</span>
         {tall && d && <span className="block truncate font-mono text-xs text-muted-foreground">{d.ip}</span>}
       </span>
       {(!d || d.absent) && <span className="shrink-0 text-xs text-muted-foreground">{t(d ? 'running.rack.absent' : 'running.rack.unknownDevice')}</span>}
@@ -140,7 +140,7 @@ function AddForm({ rack, unit, model, racks, onPut, onCancel }: {
     })
   }
   return (
-    <form onSubmit={submit} data-testid="rack-add-form" className="my-1 space-y-2 rounded-xl border border-primary/40 bg-card p-3 text-[13px]">
+    <form onSubmit={submit} data-testid="rack-add-form" className="my-1 space-y-2 rounded-xl border border-primary/40 bg-card p-3 text-body">
       <p className="font-semibold">{t('running.rack.addAt', { unit })}</p>
       <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
         <legend className="sr-only">{t('running.rack.what')}</legend>
@@ -203,7 +203,7 @@ function ItemPanel({ rack, item, what, onChange, onClose }: {
   const id = useId()
   const room = roomAt(rack, item.u, item.id)
   return (
-    <div role="group" aria-label={nameOf(what, t)} data-testid="rack-item-panel" className="my-1 space-y-2 rounded-xl border border-primary/40 bg-card p-3 text-[13px]">
+    <div role="group" aria-label={nameOf(what, t)} data-testid="rack-item-panel" className="my-1 space-y-2 rounded-xl border border-primary/40 bg-card p-3 text-body">
       <p className="break-words font-semibold">
         {nameOf(what, t)}
         <span className="ml-2 font-normal text-muted-foreground">{t('running.rack.at', { from: item.u, to: item.u + item.height - 1 })}</span>
@@ -256,7 +256,7 @@ function RackSettings({ rack, onSave, onDelete, onCancel }: { rack: Rack; onSave
     <form
       onSubmit={(e) => { e.preventDefault(); if (!problem) onSave(name.trim(), units) }}
       data-testid="rack-settings"
-      className="mt-3 space-y-2 rounded-xl bg-secondary/60 p-3 text-[13px]"
+      className="mt-3 space-y-2 rounded-xl bg-secondary/60 p-3 text-body"
     >
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
         <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
@@ -313,7 +313,7 @@ function RackCard({ rack, racks, model, level }: { rack: Rack; racks: Rack[]; mo
     <section data-testid="rack" data-rack={rack.id} className="w-full rounded-2xl bg-card p-4 card-shadow sm:w-[24rem]">
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <Heading level={level} className="break-words text-[15px] font-semibold">{rack.name}</Heading>
+          <Heading level={level} className="break-words text-heading font-semibold">{rack.name}</Heading>
           <p className="text-xs text-muted-foreground">{t('running.rack.summary', { units: rack.units, count: rack.items.length })}</p>
         </div>
         <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-lg" aria-expanded={editing} onClick={() => { setEditing((v) => !v); setChosen(null); setAdding(null) }}>
@@ -478,22 +478,22 @@ export function RackView({ sections, round, level }: { sections: BoardSection[];
   return (
     <div className="space-y-4" data-testid="rack-view">
       {model.failed.map((f) => (
-        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-[13px] text-destructive card-shadow">
+        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-body text-destructive card-shadow">
           {t('running.rack.loadError', { node: f.name })} {f.error}
         </p>
       ))}
-      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('common.loading')}</p>}
-      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('running.rack.unsupported')}</p>}
+      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('common.loading')}</p>}
+      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.rack.unsupported')}</p>}
       {!model.loading && !model.unsupported && (
         // Not to be changed while a node's answer is still on its way: a change
         // made to an older copy would be written over the newer one.
         <fieldset disabled={model.settling} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <legend className="sr-only">{t('running.view.rack')}</legend>
-          {model.settling && <p role="status" data-testid="rack-settling" className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('running.rack.settling')}</p>}
+          {model.settling && <p role="status" data-testid="rack-settling" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.rack.settling')}</p>}
           <NewRack count={model.racks.length} onCreate={create} />
           {problem && <p role="alert" className="break-words text-xs text-destructive">{t('running.rack.problem.saveFailed')} {problem}</p>}
           {model.racks.length === 0 && model.failed.length === 0 && (
-            <p className="rounded-2xl bg-card px-4 py-3 text-[13px] text-muted-foreground card-shadow">{t('running.rack.empty')}</p>
+            <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.rack.empty')}</p>
           )}
           <div className="flex flex-wrap items-start gap-4">
             {model.racks.map((rack) => <RackCard key={rack.id} rack={rack} racks={model.racks} model={model} level={level} />)}

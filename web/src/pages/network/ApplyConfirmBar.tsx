@@ -56,8 +56,8 @@ export function ApplyConfirmBar({
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3">
         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p id={titleId} role="alert" className="text-[13px] font-medium">{t('network.confirmTitle')}</p>
-          <p id={descId} className="text-[12px] text-muted-foreground">
+          <p id={titleId} role="alert" className="text-body font-medium">{t('network.confirmTitle')}</p>
+          <p id={descId} className="text-caption text-muted-foreground">
             {t('network.confirmDesc', { count: remaining })}
           </p>
         </div>

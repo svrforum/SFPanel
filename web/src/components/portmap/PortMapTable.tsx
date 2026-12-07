@@ -37,7 +37,7 @@ function RiskBadge({ risk }: { risk: Risk }) {
   if (!risk) return null
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[12px] font-medium ${
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-caption font-medium ${
         risk === 'anywhere' ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive'
       }`}
     >
@@ -188,11 +188,11 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('firewall.ports.search')}
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
         </div>
         <Select value={proto} onValueChange={(v) => setProto(v as ProtoFilter)}>
-          <SelectTrigger aria-label={t('firewall.ports.protocol')} className="w-28 h-9 rounded-xl text-[13px]">
+          <SelectTrigger aria-label={t('firewall.ports.protocol')} className="w-28 h-9 rounded-xl text-body">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -201,7 +201,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
             <SelectItem value="udp">UDP</SelectItem>
           </SelectContent>
         </Select>
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('firewall.ports.count', { count: shown.length })}
         </span>
         <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
@@ -220,12 +220,12 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
       ) : (
         <>
           {error && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-[13px] text-destructive">
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-body text-destructive">
               {error}
             </div>
           )}
           {risks.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-muted-foreground">
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
               {risks.map((risk) => (
                 <span key={risk} className="flex items-start gap-1.5">
                   <RiskBadge risk={risk} />
@@ -265,29 +265,29 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
                 <TableRow key={`${r.proto}/${r.port}`} className={`group ${riskBorder(r)}`}>
                   <TableCell className="font-mono">{r.port}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-[12px]">
+                    <Badge variant="outline" className="text-caption">
                       {r.proto.toUpperCase()}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-[12px]">
+                  <TableCell className="text-caption">
                     <Badge
                       variant={r.state === 'listening' ? 'default' : 'secondary'}
-                      className="text-[12px]"
+                      className="text-caption"
                     >
                       {stateLabel(r.state)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="hidden xl:table-cell font-mono text-[12px] whitespace-normal">{addressText(r)}</TableCell>
+                  <TableCell className="hidden xl:table-cell font-mono text-caption whitespace-normal">{addressText(r)}</TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <FirewallCell firewall={r.firewall} className="text-[12px]" />
+                      <FirewallCell firewall={r.firewall} className="text-caption" />
                       <RiskBadge risk={rowRisk(r)} />
                     </div>
                   </TableCell>
-                  <TableCell className="text-[12px] whitespace-normal">
+                  <TableCell className="text-caption whitespace-normal">
                     <ContainerLinks containers={r.containers} />
                   </TableCell>
-                  <TableCell className="text-[12px] whitespace-normal">
+                  <TableCell className="text-caption whitespace-normal">
                     {r.process ? (
                       <span className="font-mono">
                         <span className="whitespace-nowrap">{r.process.name}</span>
@@ -305,45 +305,45 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
           {/* Mobile cards */}
           <div className="md:hidden space-y-2">
             {shown.length === 0 && (
-              <div className="text-center text-muted-foreground py-8 text-[13px]">{empty}</div>
+              <div className="text-center text-muted-foreground py-8 text-body">{empty}</div>
             )}
             {shown.map((r) => (
               <div key={`${r.proto}/${r.port}`} className={`bg-card rounded-xl p-3 card-shadow space-y-1 ${riskBorder(r)}`}>
-                <div className="flex justify-between text-[12px]">
+                <div className="flex justify-between text-caption">
                   <span className="text-muted-foreground">{t('firewall.portmap.port')}</span>
                   <span className="font-mono">{r.port}</span>
                 </div>
-                <div className="flex justify-between text-[12px]">
+                <div className="flex justify-between text-caption">
                   <span className="text-muted-foreground">{t('firewall.portmap.protocol')}</span>
-                  <Badge variant="outline" className="text-[12px]">
+                  <Badge variant="outline" className="text-caption">
                     {r.proto.toUpperCase()}
                   </Badge>
                 </div>
-                <div className="flex justify-between text-[12px]">
+                <div className="flex justify-between text-caption">
                   <span className="text-muted-foreground">{t('firewall.portmap.state')}</span>
                   <Badge
                     variant={r.state === 'listening' ? 'default' : 'secondary'}
-                    className="text-[12px]"
+                    className="text-caption"
                   >
                     {stateLabel(r.state)}
                   </Badge>
                 </div>
-                <div className="flex justify-between gap-2 text-[12px]">
+                <div className="flex justify-between gap-2 text-caption">
                   <span className="text-muted-foreground shrink-0">{t('firewall.portmap.address')}</span>
                   <span className="font-mono text-right break-all">{addressText(r)}</span>
                 </div>
-                <div className="flex justify-between gap-2 text-[12px]">
+                <div className="flex justify-between gap-2 text-caption">
                   <span className="text-muted-foreground shrink-0">{t('firewall.portmap.firewall')}</span>
                   <span className="flex flex-wrap items-center justify-end gap-1.5">
                     <FirewallCell firewall={r.firewall} className="text-right" />
                     <RiskBadge risk={rowRisk(r)} />
                   </span>
                 </div>
-                <div className="flex justify-between gap-2 text-[12px]">
+                <div className="flex justify-between gap-2 text-caption">
                   <span className="text-muted-foreground shrink-0">{t('firewall.portmap.container')}</span>
                   <ContainerLinks containers={r.containers} align="end" />
                 </div>
-                <div className="flex justify-between gap-2 text-[12px]">
+                <div className="flex justify-between gap-2 text-caption">
                   <span className="text-muted-foreground shrink-0">{t('firewall.portmap.process')}</span>
                   {r.process ? (
                     <span className="font-mono text-right break-all">

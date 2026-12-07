@@ -37,17 +37,17 @@ export function ClusterUpdateProgress({ events }: { events: ClusterUpdateEvent[]
     <div className="bg-card rounded-2xl p-5 card-shadow" data-testid="update-progress">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold">{t('cluster.overview.updateProgress')}</h3>
+          <h3 className="text-heading font-semibold">{t('cluster.overview.updateProgress')}</h3>
           {run.target && (
-            <p className="text-[12px] text-muted-foreground">{t('cluster.overview.updateTarget', { version: run.target })}</p>
+            <p className="text-caption text-muted-foreground">{t('cluster.overview.updateTarget', { version: run.target })}</p>
           )}
           {run.wave !== undefined && run.overall !== 'complete' && (
-            <p className="text-[12px] text-muted-foreground break-words">
+            <p className="text-caption text-muted-foreground break-words">
               {t('cluster.overview.wave', { wave: run.wave, waves: run.waves ?? run.wave, nodes: run.waveNodes.join(', ') })}
             </p>
           )}
         </div>
-        <span className="text-[12px] text-muted-foreground tabular-nums shrink-0" data-testid="update-count">
+        <span className="text-caption text-muted-foreground tabular-nums shrink-0" data-testid="update-count">
           {run.done} / {run.total}
           {run.failed > 0 && (
             <span className="text-destructive ml-2">· {t('cluster.overview.updateFailed', { count: run.failed })}</span>
@@ -63,7 +63,7 @@ export function ClusterUpdateProgress({ events }: { events: ClusterUpdateEvent[]
         />
       </div>
       {run.stopReason && (
-        <div role="alert" className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
+        <div role="alert" className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-body text-destructive">
           <p className="font-semibold">{t('cluster.overview.stopped')}</p>
           <p className="break-words">{run.stopReason}</p>
         </div>
@@ -75,8 +75,8 @@ export function ClusterUpdateProgress({ events }: { events: ClusterUpdateEvent[]
           <div key={n.id} className="flex items-start gap-3">
             <span className="shrink-0 mt-0.5">{stepIcon(n.step)}</span>
             <div className="min-w-0 flex-1 sm:flex sm:items-start sm:gap-3">
-              <p className="text-[13px] font-medium break-all sm:w-40 sm:shrink-0">{n.name}</p>
-              <p className="text-[12px] text-muted-foreground min-w-0 break-words sm:mt-px">
+              <p className="text-body font-medium break-all sm:w-40 sm:shrink-0">{n.name}</p>
+              <p className="text-caption text-muted-foreground min-w-0 break-words sm:mt-px">
                 {stepLabel(n.step)}
                 {n.message ? ` — ${n.message}` : ''}
               </p>
@@ -86,13 +86,13 @@ export function ClusterUpdateProgress({ events }: { events: ClusterUpdateEvent[]
         {run.overall === 'complete' && (
           <div className="flex items-center gap-3 pt-1">
             <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
-            <span className="text-[13px] font-semibold">{t('cluster.overview.updateComplete')}</span>
+            <span className="text-body font-semibold">{t('cluster.overview.updateComplete')}</span>
           </div>
         )}
         {run.overall === 'complete' && run.leaderRestarting && (
           <div className="flex items-center gap-3">
             <RotateCw className="h-4 w-4 text-primary shrink-0" />
-            <span className="text-[13px] text-muted-foreground">{t('cluster.overview.leaderRestarting')}</span>
+            <span className="text-body text-muted-foreground">{t('cluster.overview.leaderRestarting')}</span>
           </div>
         )}
       </div>

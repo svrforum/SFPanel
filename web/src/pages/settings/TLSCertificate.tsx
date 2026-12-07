@@ -64,7 +64,7 @@ export default function TLSCertificate() {
   if (loadError) {
     return (
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold mb-3">{t('settings.tls.title', { defaultValue: 'HTTPS certificate' })}</h2>
+        <h2 className="text-heading font-semibold mb-3">{t('settings.tls.title', { defaultValue: 'HTTPS certificate' })}</h2>
         <ListLoadState loading={false} error={loadError} errorTitle={t('settings.tls.loadFailed')} onRetry={retry} />
       </div>
     )
@@ -78,11 +78,11 @@ export default function TLSCertificate() {
 
   return (
     <div className="bg-card rounded-2xl p-6 card-shadow">
-      <h2 className="text-[15px] font-semibold flex items-center gap-2">
+      <h2 className="text-heading font-semibold flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
         {t('settings.tls.title', { defaultValue: 'HTTPS certificate' })}
       </h2>
-      <p className="text-[13px] text-muted-foreground mt-1 mb-4">
+      <p className="text-body text-muted-foreground mt-1 mb-4">
         {t('settings.tls.description', {
           defaultValue:
             'This panel issues its own certificate. Install the authority below on each device once and the browser warning stops for good.',
@@ -101,22 +101,22 @@ export default function TLSCertificate() {
         />
         {status.ca_fingerprint && (
           <div className="pt-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider mb-1">
+            <p className="text-caption text-muted-foreground uppercase tracking-wider mb-1">
               {t('settings.tls.fingerprint', { defaultValue: 'SHA-256 fingerprint' })}
             </p>
             {/* Shown so an operator can match what the panel serves against what
                 their OS certificate viewer displays after installing it. */}
-            <code className="text-[12px] font-mono break-all text-foreground/80">{status.ca_fingerprint}</code>
+            <code className="text-caption font-mono break-all text-foreground/80">{status.ca_fingerprint}</code>
           </div>
         )}
         {(status.dns_names?.length || status.ip_addresses?.length) && (
           <div className="pt-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider mb-1">
+            <p className="text-caption text-muted-foreground uppercase tracking-wider mb-1">
               {t('settings.tls.validFor', { defaultValue: 'Valid for' })}
             </p>
             <div className="flex flex-wrap gap-1">
               {[...(status.dns_names ?? []), ...(status.ip_addresses ?? [])].map((name) => (
-                <span key={name} className="text-[12px] font-mono bg-secondary rounded px-1.5 py-0.5">
+                <span key={name} className="text-caption font-mono bg-secondary rounded px-1.5 py-0.5">
                   {name}
                 </span>
               ))}
@@ -125,7 +125,7 @@ export default function TLSCertificate() {
         )}
       </div>
 
-      <p className="text-[12px] text-muted-foreground mb-4 flex items-start gap-1">
+      <p className="text-caption text-muted-foreground mb-4 flex items-start gap-1">
         <AlertCircle className="h-3 w-3 shrink-0 mt-0.5" aria-hidden="true" />
         {t('settings.tls.renewalNote', {
           defaultValue:
@@ -134,7 +134,7 @@ export default function TLSCertificate() {
       </p>
 
       {expiringSoon && (
-        <p className="text-[12px] text-warning mb-4">
+        <p className="text-caption text-warning mb-4">
           {t('settings.tls.renewPending', {
             defaultValue: 'Renewal is due — it happens on the next restart.',
           })}
@@ -154,8 +154,8 @@ export default function TLSCertificate() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[12px] text-muted-foreground shrink-0">{label}</span>
-      <span className="text-[12px] text-foreground/80 text-right break-all">{value}</span>
+      <span className="text-caption text-muted-foreground shrink-0">{label}</span>
+      <span className="text-caption text-foreground/80 text-right break-all">{value}</span>
     </div>
   )
 }

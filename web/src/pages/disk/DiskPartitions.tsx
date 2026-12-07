@@ -178,7 +178,7 @@ export default function DiskPartitions() {
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Label htmlFor="partitions-disk" className="text-[13px]">{t('disk.partitions.selectDisk')}</Label>
+            <Label htmlFor="partitions-disk" className="text-body">{t('disk.partitions.selectDisk')}</Label>
           </div>
           <NativeSelect
             id="partitions-disk"
@@ -207,12 +207,12 @@ export default function DiskPartitions() {
         <Table>
           <TableHeader>
             <TableRow className="border-border/50">
-              <TableHead className="text-[12px]">{t('common.name')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.partitions.size')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.partitions.type')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.partitions.fsType')}</TableHead>
-              <TableHead className="text-[12px]">{t('disk.partitions.mountPoint')}</TableHead>
-              <TableHead className="text-right text-[12px]">{t('common.actions')}</TableHead>
+              <TableHead className="text-caption">{t('common.name')}</TableHead>
+              <TableHead className="text-caption">{t('disk.partitions.size')}</TableHead>
+              <TableHead className="text-caption">{t('disk.partitions.type')}</TableHead>
+              <TableHead className="text-caption">{t('disk.partitions.fsType')}</TableHead>
+              <TableHead className="text-caption">{t('disk.partitions.mountPoint')}</TableHead>
+              <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -241,7 +241,7 @@ export default function DiskPartitions() {
                     <span className="inline-flex items-center gap-1.5">
                       {p.name}
                       {p.boot && (
-                        <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium font-sans bg-warning/10 text-warning" title={t('disk.partitions.bootHint')}>
+                        <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium font-sans bg-warning/10 text-warning" title={t('disk.partitions.bootHint')}>
                           {t('disk.bootBadge')}
                         </span>
                       )}
@@ -255,7 +255,7 @@ export default function DiskPartitions() {
                   </TableCell>
                   <TableCell>
                     {p.fstype ? (
-                      <span className="inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium border border-border">
+                      <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border">
                         {p.fstype}
                       </span>
                     ) : (
@@ -270,7 +270,7 @@ export default function DiskPartitions() {
                         title reaches no touch, keyboard or screen reader. */}
                     <div className="flex items-center justify-end gap-2">
                       {blocked && (
-                        <span className="text-[12px] text-muted-foreground whitespace-normal text-right">
+                        <span className="text-caption text-muted-foreground whitespace-normal text-right">
                           {blocked === 'mounted' ? t('disk.partitions.blockedMounted') : blocked === 'boot' ? t('disk.partitions.blockedBoot') : t('disk.partitions.extendedNoDelete')}
                         </span>
                       )}
@@ -341,12 +341,12 @@ export default function DiskPartitions() {
               </NativeSelect>
               {/* Without it the choice is only the partition type parted
                   records, and the new partition is left empty. */}
-              <label className="flex items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-body">
                 <Checkbox checked={newFormat} onCheckedChange={(v) => setNewFormat(v === true)} />
                 {t('disk.partitions.formatAfterCreate')}
               </label>
               {!newFormat && (
-                <p className="text-[12px] text-muted-foreground">{t('disk.partitions.typeOnlyHint')}</p>
+                <p className="text-caption text-muted-foreground">{t('disk.partitions.typeOnlyHint')}</p>
               )}
             </div>
           </div>

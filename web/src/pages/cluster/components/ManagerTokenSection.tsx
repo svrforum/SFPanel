@@ -40,7 +40,7 @@ export function ManagerTokenSection({ onCreated }: { onCreated: () => void }) {
     <div className="space-y-3">
       <div className="flex items-end gap-3">
         <div className="space-y-1">
-          <label htmlFor="manager-token-ttl" className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('cluster.tokens.ttl')}</label>
+          <label htmlFor="manager-token-ttl" className="text-caption text-muted-foreground uppercase tracking-wider">{t('cluster.tokens.ttl')}</label>
           <Input
             id="manager-token-ttl"
             value={ttl}
@@ -48,7 +48,7 @@ export function ManagerTokenSection({ onCreated }: { onCreated: () => void }) {
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-32 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="w-32 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
             placeholder="24h"
           />
         </div>
@@ -60,8 +60,8 @@ export function ManagerTokenSection({ onCreated }: { onCreated: () => void }) {
       {result && commands && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium">{t('cluster.tokens.generatedToken')}</span>
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-body font-medium">{t('cluster.tokens.generatedToken')}</span>
+            <span className="text-caption text-muted-foreground">
               {t('cluster.tokens.expiresAt')}: {new Date(result.expires_at).toLocaleString()}
             </span>
           </div>
@@ -70,17 +70,17 @@ export function ManagerTokenSection({ onCreated }: { onCreated: () => void }) {
           {/* The server that joins may have no sudo: Proxmox VE's operator is root */}
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox checked={asRoot} onCheckedChange={(v) => setAsRoot(v === true)} />
-            <span className="text-[13px]">{t('cluster.tokens.asRoot')}</span>
+            <span className="text-body">{t('cluster.tokens.asRoot')}</span>
           </label>
 
           <div>
-            <span className="text-[12px] text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.tokens.joinCommand')}</span>
+            <span className="text-caption text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.tokens.joinCommand')}</span>
             <CopyBlock text={commands.join} />
           </div>
 
           {/* A server without SFPanel yet: the installer, then the same join */}
           <div>
-            <span className="text-[12px] text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.tokens.installAndJoin')}</span>
+            <span className="text-caption text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.tokens.installAndJoin')}</span>
             <CopyBlock text={commands.installAndJoin} />
           </div>
         </div>

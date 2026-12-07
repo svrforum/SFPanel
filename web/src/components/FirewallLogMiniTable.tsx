@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import type { FirewallLogEntry } from '@/lib/logParsers'
 
-const PILL_CLASS = 'inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-medium'
+const PILL_CLASS = 'inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium'
 
 // The action pill in the theme's text-role colours. The log viewer's hex
 // palette (FIREWALL_ACTION_COLORS) is drawn for its dark surface; on this
@@ -27,7 +27,7 @@ export default function FirewallLogMiniTable({ entries }: FirewallLogMiniTablePr
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[12px]">
+      <table className="w-full text-caption">
         <thead>
           <tr className="text-left text-muted-foreground border-b border-border">
             <th className="pb-2 pr-3 font-medium">{t('logs.col.timestamp')}</th>

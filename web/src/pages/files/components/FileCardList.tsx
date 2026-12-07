@@ -67,7 +67,7 @@ export function FileCardList({
 
   if (loading && entries.length === 0) {
     return (
-      <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground md:hidden">
+      <div className="flex items-center justify-center gap-2 py-10 text-body text-muted-foreground md:hidden">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         {t('files.loading')}
       </div>
@@ -76,7 +76,7 @@ export function FileCardList({
 
   if (entries.length === 0) {
     return (
-      <div className="py-10 text-center text-[13px] text-muted-foreground md:hidden">{emptyMessage}</div>
+      <div className="py-10 text-center text-body text-muted-foreground md:hidden">{emptyMessage}</div>
     )
   }
 
@@ -135,17 +135,17 @@ function FileCard({ index, entry, rowPath, selected, actions, onToggleSelect, on
               >
                 <div className="flex items-center gap-2">
                   <EntryIcon entry={entry} />
-                  <span className="min-w-0 break-all text-[14px] font-medium">{entry.name}</span>
+                  <span className="min-w-0 break-all text-body font-medium">{entry.name}</span>
                 </div>
                 {/* Wrapped, not cut: the path and the link target are shown
                     nowhere else on a phone. */}
                 {searchActive && (
-                  <p className="mt-0.5 break-all font-mono text-[12px] text-muted-foreground">{entry.path}</p>
+                  <p className="mt-0.5 break-all font-mono text-caption text-muted-foreground">{entry.path}</p>
                 )}
                 {entry.linkTarget && (
-                  <p className="mt-0.5 break-all font-mono text-[12px] text-muted-foreground">→ {entry.linkTarget}</p>
+                  <p className="mt-0.5 break-all font-mono text-caption text-muted-foreground">→ {entry.linkTarget}</p>
                 )}
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
                   <span>{isDirLike(entry) ? t('files.folder', { defaultValue: 'Folder' }) : formatBytes(entry.size)}</span>
                   <span>{formatDate(entry.modTime)}</span>
                   <span className="font-mono">{entry.mode || '-'}</span>

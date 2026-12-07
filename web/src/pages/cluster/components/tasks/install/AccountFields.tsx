@@ -9,7 +9,7 @@ import { EditorCheck, EditorField } from '../TaskStepCard'
 import { methodText, type InstallAccountFields } from './installForm'
 
 const TEXTAREA = cn(
-  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-[13px] shadow-xs outline-none',
+  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-body shadow-xs outline-none',
   'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30',
 )
 // No private key comes near this; a file this large is some other file.
@@ -56,7 +56,7 @@ export function AccountFields({ id, value, onChange, problem, stored, disabled }
         </EditorField>
       </div>
       <div className="space-y-1">
-        <p id={`${id}-method`} className="text-[12px] font-medium text-muted-foreground">{t('cluster.tasks.install.setup.method')}</p>
+        <p id={`${id}-method`} className="text-caption font-medium text-muted-foreground">{t('cluster.tasks.install.setup.method')}</p>
         <div
           role="radiogroup"
           aria-labelledby={`${id}-method`}
@@ -64,7 +64,7 @@ export function AccountFields({ id, value, onChange, problem, stored, disabled }
           className="flex flex-wrap gap-x-4 gap-y-1"
         >
           {METHODS.map((m) => (
-            <label key={m} className="flex items-center gap-2 min-h-9 text-[13px] cursor-pointer">
+            <label key={m} className="flex items-center gap-2 min-h-9 text-body cursor-pointer">
               <input
                 type="radio"
                 name={`${id}-method`}
@@ -77,7 +77,7 @@ export function AccountFields({ id, value, onChange, problem, stored, disabled }
             </label>
           ))}
         </div>
-        {problem('method') && <p id={`${id}-method-note`} className="text-[12px] text-destructive">{problem('method')}</p>}
+        {problem('method') && <p id={`${id}-method-note`} className="text-caption text-destructive">{problem('method')}</p>}
       </div>
 
       {value.method === 'password' && (
@@ -116,11 +116,11 @@ export function AccountFields({ id, value, onChange, problem, stored, disabled }
         />
       )}
       {value.method === 'tailscale' && (
-        <p className="text-[12px] text-muted-foreground max-w-prose">{t('cluster.tasks.install.setup.tailscaleHint')}</p>
+        <p className="text-caption text-muted-foreground max-w-prose">{t('cluster.tasks.install.setup.tailscaleHint')}</p>
       )}
 
       {rootUser ? (
-        <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.install.setup.sudoRoot')}</p>
+        <p className="text-caption text-muted-foreground">{t('cluster.tasks.install.setup.sudoRoot')}</p>
       ) : (
         <div className="space-y-2">
           {value.method === 'password' && (
@@ -133,7 +133,7 @@ export function AccountFields({ id, value, onChange, problem, stored, disabled }
               describedBy={problem('sudo_same') ? `${id}-sudo-same-note` : undefined}
             />
           )}
-          {problem('sudo_same') && <p id={`${id}-sudo-same-note`} className="text-[12px] text-destructive">{problem('sudo_same')}</p>}
+          {problem('sudo_same') && <p id={`${id}-sudo-same-note`} className="text-caption text-destructive">{problem('sudo_same')}</p>}
           {(value.method !== 'password' || !value.sudoSame) && (
             <div className="max-w-xs">
               <SecretField

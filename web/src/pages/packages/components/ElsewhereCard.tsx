@@ -27,10 +27,10 @@ export function ElsewhereCard() {
   return (
     <section aria-labelledby="packages-elsewhere-title" className="bg-card rounded-2xl card-shadow">
       <div className="px-6 pt-5 pb-4">
-        <h3 id="packages-elsewhere-title" className="text-[15px] font-semibold">{t('packages.elsewhere.title')}</h3>
-        <p className="text-[13px] text-muted-foreground mt-1">{t('packages.elsewhere.description')}</p>
+        <h3 id="packages-elsewhere-title" className="text-heading font-semibold">{t('packages.elsewhere.title')}</h3>
+        <p className="text-body text-muted-foreground mt-1">{t('packages.elsewhere.description')}</p>
       </div>
-      <ul className="px-6 pb-5 space-y-2 text-[13px]">
+      <ul className="px-6 pb-5 space-y-2 text-body">
         {ELSEWHERE.map(({ what, to, where }) => (
           <li key={to}>
             <span className="font-mono">{what}</span> <span className="text-muted-foreground" aria-hidden="true">→</span>{' '}

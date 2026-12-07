@@ -77,10 +77,10 @@ export default function DiskLVM() {
         <div className="flex gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-5 py-3.5" role="alert">
           <AlertTriangle className="h-5 w-5 text-warning shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="text-[13px] font-medium">{t('disk.lvm.warningsTitle')}</p>
+            <p className="text-body font-medium">{t('disk.lvm.warningsTitle')}</p>
             <ul className="mt-1 space-y-0.5">
               {warnings.map((w) => (
-                <li key={w} className="text-[12px] font-mono text-muted-foreground break-all">{w}</li>
+                <li key={w} className="text-caption font-mono text-muted-foreground break-all">{w}</li>
               ))}
             </ul>
           </div>

@@ -232,7 +232,7 @@ export default function ClusterNodes() {
     return (
       <div className="bg-card rounded-2xl p-8 card-shadow text-center">
         <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-        <p className="text-[13px] text-muted-foreground">{t('cluster.notEnabled.title')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
       </div>
     )
   }
@@ -255,7 +255,7 @@ export default function ClusterNodes() {
   const labelChips = (node: ClusterNode) => (
     <div className="flex items-center gap-1 flex-wrap">
       {Object.entries(node.labels ?? {}).filter(([k]) => k !== GROUP_LABEL).map(([k, v]) => (
-        <span key={k} className="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-medium bg-secondary text-muted-foreground">
+        <span key={k} className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-medium bg-secondary text-muted-foreground">
           {k}={v}
         </span>
       ))}
@@ -288,7 +288,7 @@ export default function ClusterNodes() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('cluster.nodes.count', { count: nodes.length })}
         </span>
         <div className="flex items-center gap-2">
@@ -307,8 +307,8 @@ export default function ClusterNodes() {
         <div role="status" className="bg-warning/10 text-warning rounded-xl p-3 flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <p className="text-[13px] font-medium">{t('cluster.nodes.loadFailed')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{nodesError}</p>
+            <p className="text-body font-medium">{t('cluster.nodes.loadFailed')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{nodesError}</p>
           </div>
         </div>
       )}
@@ -333,7 +333,7 @@ export default function ClusterNodes() {
       <NodeFilterBar filter={filter} onChange={setFilter} groups={groups} total={nodes.length} shown={shown.length} />
 
       {shown.length === 0 ? (
-        <div className="bg-card rounded-2xl p-8 card-shadow text-center text-[13px] text-muted-foreground space-y-3">
+        <div className="bg-card rounded-2xl p-8 card-shadow text-center text-body text-muted-foreground space-y-3">
           <p>{t('cluster.nodes.noMatch')}</p>
           <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setFilter(ALL_NODES)}>
             {t('cluster.nodes.clearFilters')}
@@ -361,28 +361,28 @@ export default function ClusterNodes() {
                   <TableRow key={node.id}>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <span data-node-name className="text-[13px] font-medium">{node.name}</span>
+                        <span data-node-name className="text-body font-medium">{node.name}</span>
                         {node.id === localId && (
-                          <span className="text-[12px] text-muted-foreground">({t('layout.cluster.localNode')})</span>
+                          <span className="text-caption text-muted-foreground">({t('layout.cluster.localNode')})</span>
                         )}
                       </div>
                     </TableCell>
                     <TableCell><KindBadge kind={nodeRoleKind(node, leaderId)} /></TableCell>
                     <TableCell><NodeStatus status={node.status} /></TableCell>
-                    <TableCell className="text-[13px]"><NodeVersion version={versions.get(node.id)} reference={reference} /></TableCell>
-                    <TableCell className="text-[13px]"><NodeGroup node={node} /></TableCell>
+                    <TableCell className="text-body"><NodeVersion version={versions.get(node.id)} reference={reference} /></TableCell>
+                    <TableCell className="text-body"><NodeGroup node={node} /></TableCell>
                     <TableCell>{labelChips(node)}</TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">{seen(node)}</TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">{node.api_address}</TableCell>
+                    <TableCell className="text-body text-muted-foreground">{seen(node)}</TableCell>
+                    <TableCell className="text-body text-muted-foreground">{node.api_address}</TableCell>
                     <TableCell>{menu(node)}</TableCell>
                   </TableRow>
                 ))}
                 {absent.map((c) => (
                   <TableRow key={`absent-${c.nodeId}`}>
                     <TableCell>
-                      <span data-node-name className="text-[13px] font-medium">{c.name}</span>
+                      <span data-node-name className="text-body font-medium">{c.name}</span>
                     </TableCell>
-                    <TableCell colSpan={8} className="text-[13px] text-muted-foreground">
+                    <TableCell colSpan={8} className="text-body text-muted-foreground">
                       <span className="inline-flex items-center gap-2">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                         {startedText(c)}
@@ -410,8 +410,8 @@ export default function ClusterNodes() {
             ))}
             {absent.map((c) => (
               <div key={`absent-${c.nodeId}`} className="bg-card rounded-2xl card-shadow p-4 space-y-1">
-                <p className="text-[13px] font-medium">{c.name}</p>
-                <p className="text-[12px] text-muted-foreground inline-flex items-center gap-2">
+                <p className="text-body font-medium">{c.name}</p>
+                <p className="text-caption text-muted-foreground inline-flex items-center gap-2">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                   {startedText(c)}
                 </p>

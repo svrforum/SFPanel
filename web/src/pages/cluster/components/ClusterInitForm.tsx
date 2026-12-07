@@ -17,8 +17,8 @@ export function RestartingCard({ description }: { description: string }) {
   return (
     <div role="status" className="bg-card rounded-2xl p-8 card-shadow text-center space-y-4">
       <Loader2 className="h-10 w-10 text-primary mx-auto animate-spin" aria-hidden />
-      <h2 className="text-[15px] font-semibold">{t('cluster.init.restarting')}</h2>
-      <p className="text-[13px] text-muted-foreground">{description}</p>
+      <h2 className="text-heading font-semibold">{t('cluster.init.restarting')}</h2>
+      <p className="text-body text-muted-foreground">{description}</p>
     </div>
   )
 }
@@ -110,7 +110,7 @@ export function ClusterInitForm() {
     'aria-describedby': [missing[field] ? `${ids[field]}-missing` : '', hint ?? ''].filter(Boolean).join(' ') || undefined,
   })
   const missingLine = (field: keyof typeof missing, key: string) =>
-    missing[field] ? <p id={`${ids[field]}-missing`} className="text-[12px] text-destructive">{t(key)}</p> : null
+    missing[field] ? <p id={`${ids[field]}-missing`} className="text-caption text-destructive">{t(key)}</p> : null
   const noAutoCorrect = { autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } as const
 
   if (restarting) return <RestartingCard description={t('cluster.init.restartingDesc')} />
@@ -119,8 +119,8 @@ export function ClusterInitForm() {
     <div className="bg-card rounded-2xl p-8 card-shadow space-y-6 max-w-lg mx-auto">
       <div className="text-center space-y-2">
         <Server className="h-12 w-12 text-muted-foreground mx-auto" />
-        <h2 className="text-[15px] font-semibold">{t('cluster.notEnabled.title')}</h2>
-        <p className="text-[13px] text-muted-foreground">
+        <h2 className="text-heading font-semibold">{t('cluster.notEnabled.title')}</h2>
+        <p className="text-body text-muted-foreground">
           {t('cluster.notEnabled.description')}
         </p>
       </div>
@@ -128,7 +128,7 @@ export function ClusterInitForm() {
       <div className="space-y-4">
         {/* Cluster name */}
         <div className="space-y-1.5">
-          <label htmlFor={ids.name} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+          <label htmlFor={ids.name} className="text-caption text-muted-foreground uppercase tracking-wider">
             {t('cluster.init.clusterName')}
           </label>
           <Input
@@ -138,14 +138,14 @@ export function ClusterInitForm() {
             placeholder="sfpanel"
             {...invalid('name')}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
           {missingLine('name', 'cluster.init.nameRequired')}
         </div>
 
         {/* Advertise address */}
         <div className="space-y-1.5">
-          <label id={ids.addr} htmlFor={interfaces.length > 0 ? undefined : `${ids.addr}-input`} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+          <label id={ids.addr} htmlFor={interfaces.length > 0 ? undefined : `${ids.addr}-input`} className="text-caption text-muted-foreground uppercase tracking-wider">
             {t('cluster.init.advertiseAddress')}
           </label>
           {/* One address is advertised to the other nodes: a radio each, so
@@ -156,7 +156,7 @@ export function ClusterInitForm() {
                 <label
                   key={`${iface.name}-${iface.address}`}
                   className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                    'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-body cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
                     selectedAddr === iface.address
                       ? 'bg-primary/10 ring-1 ring-primary'
                       : 'bg-secondary/50 hover:bg-secondary'
@@ -175,7 +175,7 @@ export function ClusterInitForm() {
                     className="h-4 w-4 shrink-0 accent-primary"
                   />
                   <span className="font-medium">{iface.address}</span>
-                  <span className="ml-auto text-[12px] text-muted-foreground">{iface.name}</span>
+                  <span className="ml-auto text-caption text-muted-foreground">{iface.name}</span>
                 </label>
               ))}
             </div>
@@ -187,10 +187,10 @@ export function ClusterInitForm() {
               placeholder="192.168.1.100"
               aria-describedby={`${ids.addr}-desc`}
               {...noAutoCorrect}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
             />
           )}
-          <p id={`${ids.addr}-desc`} className="text-[12px] text-muted-foreground">
+          <p id={`${ids.addr}-desc`} className="text-caption text-muted-foreground">
             {t('cluster.init.advertiseAddressDesc')}
           </p>
         </div>
@@ -214,19 +214,19 @@ export function ClusterInitForm() {
       {/* Divider */}
       <div className="flex items-center gap-3">
         <div className="flex-1 h-px bg-border" />
-        <span className="text-[12px] text-muted-foreground">{t('cluster.join.or')}</span>
+        <span className="text-caption text-muted-foreground">{t('cluster.join.or')}</span>
         <div className="flex-1 h-px bg-border" />
       </div>
 
       {/* Join existing cluster */}
       <div className="space-y-4">
         <div className="text-center space-y-1">
-          <h3 className="text-[14px] font-semibold">{t('cluster.join.title')}</h3>
-          <p className="text-[12px] text-muted-foreground">{t('cluster.join.description')}</p>
+          <h3 className="text-body font-semibold">{t('cluster.join.title')}</h3>
+          <p className="text-caption text-muted-foreground">{t('cluster.join.description')}</p>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={ids.leader} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+          <label htmlFor={ids.leader} className="text-caption text-muted-foreground uppercase tracking-wider">
             {t('cluster.join.leaderAddress')}
           </label>
           <Input
@@ -236,14 +236,14 @@ export function ClusterInitForm() {
             placeholder={t('cluster.join.leaderAddressPlaceholder')}
             {...invalid('leader', `${ids.leader}-desc`)}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
           {missingLine('leader', 'cluster.join.leaderAddressRequired')}
-          <p id={`${ids.leader}-desc`} className="text-[12px] text-muted-foreground">{t('cluster.join.leaderAddressDesc')}</p>
+          <p id={`${ids.leader}-desc`} className="text-caption text-muted-foreground">{t('cluster.join.leaderAddressDesc')}</p>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={ids.token} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+          <label htmlFor={ids.token} className="text-caption text-muted-foreground uppercase tracking-wider">
             {t('cluster.join.token')}
           </label>
           <Input
@@ -253,13 +253,13 @@ export function ClusterInitForm() {
             placeholder={t('cluster.join.tokenPlaceholder')}
             {...invalid('token')}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
           />
           {missingLine('token', 'cluster.join.tokenRequired')}
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={ids.ca} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+          <label htmlFor={ids.ca} className="text-caption text-muted-foreground uppercase tracking-wider">
             {t('cluster.join.caPin')}
           </label>
           <Input
@@ -269,10 +269,10 @@ export function ClusterInitForm() {
             placeholder={t('cluster.join.caPinPlaceholder')}
             {...invalid('ca', `${ids.ca}-desc`)}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
           />
           {missingLine('ca', 'cluster.join.caPinRequired')}
-          <p id={`${ids.ca}-desc`} className="text-[12px] text-muted-foreground">{t('cluster.join.caPinDesc')}</p>
+          <p id={`${ids.ca}-desc`} className="text-caption text-muted-foreground">{t('cluster.join.caPinDesc')}</p>
         </div>
 
         <Button

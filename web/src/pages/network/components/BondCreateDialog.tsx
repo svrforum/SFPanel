@@ -107,21 +107,21 @@ export function BondCreateDialog({
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="bond-name" className="text-[13px]">{t('network.bondName')}</Label>
+            <Label htmlFor="bond-name" className="text-body">{t('network.bondName')}</Label>
             <Input
               id="bond-name"
               value={bondName}
               onChange={(e) => setBondName(e.target.value)}
               placeholder="bond0"
-              className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] font-mono"
+              className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
               aria-invalid={nameMissing || undefined}
               aria-describedby={nameMissing ? 'bond-name-note' : undefined}
             />
-            {nameMissing && <p id="bond-name-note" className="text-[12px] text-destructive">{t('network.required')}</p>}
+            {nameMissing && <p id="bond-name-note" className="text-caption text-destructive">{t('network.required')}</p>}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="bond-mode" className="text-[13px]">{t('network.bondMode')}</Label>
+            <Label htmlFor="bond-mode" className="text-body">{t('network.bondMode')}</Label>
             <Select value={bondMode} onValueChange={setBondMode}>
               <SelectTrigger id="bond-mode" className="w-full rounded-xl">
                 <SelectValue />
@@ -137,9 +137,9 @@ export function BondCreateDialog({
           </div>
 
           <div className="space-y-2">
-            <Label id="bond-slaves-label" className="text-[13px]">{t('network.bondSlaves')}</Label>
+            <Label id="bond-slaves-label" className="text-body">{t('network.bondSlaves')}</Label>
             {availableSlaves.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">{t('network.noAvailableSlaves')}</p>
+              <p className="text-body text-muted-foreground">{t('network.noAvailableSlaves')}</p>
             ) : (
               <div className="space-y-1" role="group" aria-labelledby="bond-slaves-label" aria-describedby={slavesMissing ? 'bond-slaves-note' : undefined}>
                 {availableSlaves.map((iface, i) => (
@@ -158,7 +158,7 @@ export function BondCreateDialog({
                       onChange={() => toggleBondSlave(iface.name)}
                       className="rounded"
                     />
-                    <span className="text-[13px] font-medium">{iface.name}</span>
+                    <span className="text-body font-medium">{iface.name}</span>
                     <span className={getStateStyle(iface.state)}>
                       {iface.state}
                     </span>
@@ -166,7 +166,7 @@ export function BondCreateDialog({
                 ))}
               </div>
             )}
-            {slavesMissing && <p id="bond-slaves-note" className="text-[12px] text-destructive">{t('network.required')}</p>}
+            {slavesMissing && <p id="bond-slaves-note" className="text-caption text-destructive">{t('network.required')}</p>}
           </div>
         </div>
 

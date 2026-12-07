@@ -291,7 +291,7 @@ export default function NetworkWireGuard() {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-[13px] text-muted-foreground">{t('common.loading')}</span>
+        <span className="ml-2 text-body text-muted-foreground">{t('common.loading')}</span>
       </div>
     )
   }
@@ -301,8 +301,8 @@ export default function NetworkWireGuard() {
     return (
       <div className="bg-card rounded-2xl p-8 card-shadow text-center max-w-lg mx-auto">
         <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-        <h3 className="text-[15px] font-semibold mb-2">{t('network.wireguard.notInstalled')}</h3>
-        <p className="text-[13px] text-muted-foreground mb-6">{t('network.wireguard.notInstalledDesc')}</p>
+        <h3 className="text-heading font-semibold mb-2">{t('network.wireguard.notInstalled')}</h3>
+        <p className="text-body text-muted-foreground mb-6">{t('network.wireguard.notInstalledDesc')}</p>
         <Button onClick={handleInstall} disabled={installing}>
           {installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           {installing ? t('network.wireguard.installing') : t('network.wireguard.install')}
@@ -317,7 +317,7 @@ export default function NetworkWireGuard() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           {status?.version && (
-            <span className="text-[12px] text-muted-foreground">{status.version}</span>
+            <span className="text-caption text-muted-foreground">{status.version}</span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -336,8 +336,8 @@ export default function NetworkWireGuard() {
       {interfaces.length === 0 && (
         <div className="bg-card rounded-2xl p-8 card-shadow text-center">
           <Shield className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <h3 className="text-[15px] font-semibold mb-1">{t('network.wireguard.noInterfaces')}</h3>
-          <p className="text-[13px] text-muted-foreground mb-4">{t('network.wireguard.noInterfacesDesc')}</p>
+          <h3 className="text-heading font-semibold mb-1">{t('network.wireguard.noInterfaces')}</h3>
+          <p className="text-body text-muted-foreground mb-4">{t('network.wireguard.noInterfacesDesc')}</p>
           <Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }}>
             <Plus className="h-3.5 w-3.5" />
             {t('network.wireguard.addConfig')}
@@ -353,8 +353,8 @@ export default function NetworkWireGuard() {
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2 min-w-0">
                 <Shield className="h-4 w-4 text-primary shrink-0" />
-                <span className="text-[15px] font-semibold truncate min-w-0" title={iface.name}>{iface.name}</span>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium shrink-0 ${
+                <span className="text-heading font-semibold truncate min-w-0" title={iface.name}>{iface.name}</span>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium shrink-0 ${
                   iface.active
                     ? 'bg-success/10 text-success'
                     : 'bg-secondary text-muted-foreground'
@@ -411,7 +411,7 @@ export default function NetworkWireGuard() {
             </div>
 
             {/* Info */}
-            <div className="space-y-2 text-[13px]">
+            <div className="space-y-2 text-body">
               {iface.address && (
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <span className="text-muted-foreground shrink-0">{t('network.wireguard.address')}</span>
@@ -431,7 +431,7 @@ export default function NetworkWireGuard() {
                     {t('network.wireguard.publicKey')}
                   </span>
                   <button
-                    className="font-mono text-[12px] truncate min-w-0 max-w-[200px] hover:text-primary flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="font-mono text-caption truncate min-w-0 max-w-[200px] hover:text-primary flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                     onClick={() => copyToClipboard(iface.public_key, iface.name)}
                     title={iface.public_key}
                   >
@@ -451,15 +451,15 @@ export default function NetworkWireGuard() {
 
             {/* Peers */}
             <div className="mt-4 pt-4 border-t border-border">
-              <h4 className="text-[12px] text-muted-foreground uppercase tracking-wider mb-3">
+              <h4 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
                 {t('network.wireguard.peers.title')} ({iface.peers.length})
               </h4>
               {iface.peers.length === 0 ? (
-                <p className="text-[12px] text-muted-foreground">{t('network.wireguard.peers.noPeers')}</p>
+                <p className="text-caption text-muted-foreground">{t('network.wireguard.peers.noPeers')}</p>
               ) : (
                 <div className="space-y-3">
                   {iface.peers.map((peer, idx) => (
-                    <div key={idx} className="bg-secondary/30 rounded-xl p-3 space-y-1.5 text-[12px]">
+                    <div key={idx} className="bg-secondary/30 rounded-xl p-3 space-y-1.5 text-caption">
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-muted-foreground flex items-center gap-1">
                           <Key className="h-3 w-3" />
@@ -469,7 +469,7 @@ export default function NetworkWireGuard() {
                           {/* A peer has no name: its key is what tells it from
                               the others, so the whole key is a copy away. */}
                           <button
-                            className="font-mono text-[12px] hover:text-primary flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                            className="font-mono text-caption hover:text-primary flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                             onClick={() => copyToClipboard(peer.public_key, `${iface.name}:${peer.public_key}`)}
                             title={peer.public_key}
                           >
@@ -503,7 +503,7 @@ export default function NetworkWireGuard() {
                       {peer.allowed_ips && peer.allowed_ips.length > 0 && (
                         <div className="flex items-center justify-between gap-2 min-w-0">
                           <span className="text-muted-foreground shrink-0">{t('network.wireguard.allowedIPs')}</span>
-                          <span className="font-mono text-[12px] truncate min-w-0 text-right" title={peer.allowed_ips.join(', ')}>{peer.allowed_ips.join(', ')}</span>
+                          <span className="font-mono text-caption truncate min-w-0 text-right" title={peer.allowed_ips.join(', ')}>{peer.allowed_ips.join(', ')}</span>
                         </div>
                       )}
                       <div className="flex items-center justify-between">
@@ -542,7 +542,7 @@ export default function NetworkWireGuard() {
                   onClick={() => handleAutostart(iface.name, !iface.autostart)}
                   disabled={autostartBusy === iface.name}
                 >
-                  <span className="text-[12px] text-muted-foreground flex items-center gap-1">
+                  <span className="text-caption text-muted-foreground flex items-center gap-1">
                     <Power className="h-3 w-3" aria-hidden="true" />
                     {t('network.wireguard.peers.autostart')}
                   </span>
@@ -561,7 +561,7 @@ export default function NetworkWireGuard() {
               </div>
             ) : (
             <div className="mt-4 pt-4 border-t border-border flex items-center justify-between">
-              <span className="text-[12px] text-muted-foreground flex items-center gap-1">
+              <span className="text-caption text-muted-foreground flex items-center gap-1">
                 <Power className="h-3 w-3" />
                 {t('network.wireguard.peers.autostart')}
               </span>
@@ -569,7 +569,7 @@ export default function NetworkWireGuard() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[12px]"
+                  className="h-7 text-caption"
                   onClick={() => handleAutostart(iface.name, true)}
                   disabled={autostartBusy === iface.name}
                 >
@@ -579,7 +579,7 @@ export default function NetworkWireGuard() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[12px]"
+                  className="h-7 text-caption"
                   onClick={() => handleAutostart(iface.name, false)}
                   disabled={autostartBusy === iface.name}
                 >
@@ -616,24 +616,24 @@ export default function NetworkWireGuard() {
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="wg-create-name" className="text-[13px]">{t('network.wireguard.configName')}</Label>
+              <Label htmlFor="wg-create-name" className="text-body">{t('network.wireguard.configName')}</Label>
               <Input
                 id="wg-create-name"
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
                 placeholder="wg0"
-                className="font-mono text-base md:text-[13px]"
+                className="font-mono text-base md:text-body"
                 aria-invalid={createNameMissing || undefined}
                 aria-describedby="wg-create-name-note"
               />
-              <p id="wg-create-name-note" className={`text-[12px] ${createNameMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+              <p id="wg-create-name-note" className={`text-caption ${createNameMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                 {createNameMissing ? t('network.required') : t('network.wireguard.configNameHint')}
               </p>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="wg-create-content" className="text-[13px]">{t('network.wireguard.configContent')}</Label>
+                <Label htmlFor="wg-create-content" className="text-body">{t('network.wireguard.configContent')}</Label>
                 {/* sr-only, not hidden: a display:none input leaves the tab
                     order, and the label around it never takes focus. */}
                 <label className="cursor-pointer rounded-sm focus-within:ring-2 focus-within:ring-ring">
@@ -643,7 +643,7 @@ export default function NetworkWireGuard() {
                     className="sr-only"
                     onChange={handleFileUpload}
                   />
-                  <span className="inline-flex items-center gap-1 text-[12px] text-primary hover:text-primary/80 font-medium">
+                  <span className="inline-flex items-center gap-1 text-caption text-primary hover:text-primary/80 font-medium">
                     <Upload className="h-3 w-3" />
                     {t('network.wireguard.uploadFile')}
                   </span>
@@ -656,10 +656,10 @@ export default function NetworkWireGuard() {
                 value={createContent}
                 onChange={(e) => setCreateContent(e.target.value)}
                 placeholder={`[Interface]\nPrivateKey = ...\nAddress = 10.0.0.2/24\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = ...\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0`}
-                className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-[13px] font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[200px] resize-none"
+                className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[200px] resize-none"
                 rows={10}
               />
-              {createContentMissing && <p id="wg-create-content-note" className="text-[12px] text-destructive">{t('network.required')}</p>}
+              {createContentMissing && <p id="wg-create-content-note" className="text-caption text-destructive">{t('network.required')}</p>}
             </div>
           </div>
 
@@ -693,10 +693,10 @@ export default function NetworkWireGuard() {
               aria-label={t('network.wireguard.configContent')}
               value={editContent}
               onChange={(e) => setEditContent(e.target.value)}
-              className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-[13px] font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[250px] resize-none"
+              className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[250px] resize-none"
               rows={12}
             />
-            <p className="text-[12px] text-muted-foreground">{t('network.wireguard.editConfigHint')}</p>
+            <p className="text-caption text-muted-foreground">{t('network.wireguard.editConfigHint')}</p>
           </div>
 
           <DialogFooter>

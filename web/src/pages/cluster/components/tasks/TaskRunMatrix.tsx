@@ -30,7 +30,7 @@ interface TaskRunMatrixProps {
 const isChosen = (chosen: ChosenCell | null, node: string, step: number) => chosen?.node === node && chosen.step === step
 
 const ICON_LINK = 'inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
-const TEXT_LINK = 'inline-flex min-h-10 items-center gap-1.5 rounded-md text-[13px] font-medium text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const TEXT_LINK = 'inline-flex min-h-10 items-center gap-1.5 rounded-md text-body font-medium text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 // The run as a node × step table on a desktop, its first column held in place
 // while a long run scrolls sideways; on a phone, a card per node with its
@@ -48,7 +48,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
   return (
     <>
       <div data-testid="task-run-matrix" className="hidden md:block max-h-[70vh] overflow-auto rounded-xl border border-border">
-        <table className="border-separate border-spacing-0 text-[12px]">
+        <table className="border-separate border-spacing-0 text-caption">
           <thead>
             <tr>
               <th scope="col" className="sticky top-0 left-0 z-20 bg-card px-3 py-2 text-left font-semibold border-b border-r border-border">
@@ -76,7 +76,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
                       <button
                         type="button"
                         onClick={() => onChooseNode(row.id)}
-                        className={cn('truncate text-[13px] font-medium hover:underline', chosen?.node === row.id && 'text-primary')}
+                        className={cn('truncate text-body font-medium hover:underline', chosen?.node === row.id && 'text-primary')}
                       >
                         {row.name}
                       </button>
@@ -92,7 +92,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
                         </span>
                       )}
                     </div>
-                    {row.reason && <p className="mt-0.5 max-w-[220px] text-[12px] text-muted-foreground break-words">{row.reason}</p>}
+                    {row.reason && <p className="mt-0.5 max-w-[220px] text-caption text-muted-foreground break-words">{row.reason}</p>}
                   </th>
                   {row.cells.map((c, i) => (
                     <td key={i} data-cell={`${row.id}/${i}`} className="px-1.5 py-1.5">
@@ -120,7 +120,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
           return (
             <li key={row.id} data-testid="task-run-node-card" className="rounded-xl border border-border p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <span className="flex-1 min-w-0 break-words text-[14px] font-semibold">{row.name}</span>
+                <span className="flex-1 min-w-0 break-words text-body font-semibold">{row.name}</span>
                 <StatusPill tone={nodeStatusTone(row.status)}>{nodeStatusText(row.status, t)}</StatusPill>
               </div>
               {links && (
@@ -135,7 +135,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
                   </Link>
                 </div>
               )}
-              {row.reason && <p className="text-[12px] text-muted-foreground break-words">{row.reason}</p>}
+              {row.reason && <p className="text-caption text-muted-foreground break-words">{row.reason}</p>}
               <ol className="space-y-1">
                 {row.cells.map((c, i) => (
                   <li key={i}>
@@ -144,7 +144,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
                       aria-pressed={isChosen(chosen, row.id, i)}
                       onClick={() => onChoose(row.id, i)}
                       className={cn(
-                        'flex w-full min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-secondary/60',
+                        'flex w-full min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-body hover:bg-secondary/60',
                         isChosen(chosen, row.id, i) && 'bg-primary/10 ring-1 ring-primary/20',
                       )}
                     >

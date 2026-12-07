@@ -34,7 +34,7 @@ function smartStatusStyle(status: string | undefined, value?: number, worst?: nu
   const computed = status || (value !== undefined && worst !== undefined && threshold !== undefined
     ? getSmartAttrStatus(value, worst, threshold)
     : 'ok')
-  const base = 'inline-flex items-center px-1.5 py-0 rounded-full text-[12px] font-medium'
+  const base = 'inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium'
   switch (computed) {
     case 'ok':
     case 'passed':
@@ -139,7 +139,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
               <div className="bg-secondary/30 rounded-xl py-3 px-4 text-center">
                 <div className="flex items-center justify-center gap-1.5 mb-1">
                   <Info className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span className="text-[12px] text-muted-foreground">{t('disk.smart.health')}</span>
+                  <span className="text-caption text-muted-foreground">{t('disk.smart.health')}</span>
                 </div>
                 <span className={`text-lg font-bold ${
                   smartData.healthy === null
@@ -158,7 +158,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
               <div className="bg-secondary/30 rounded-xl py-3 px-4 text-center">
                 <div className="flex items-center justify-center gap-1.5 mb-1">
                   <ThermometerSun className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
-                  <span className="text-[12px] text-muted-foreground">{t('disk.smart.temperature')}</span>
+                  <span className="text-caption text-muted-foreground">{t('disk.smart.temperature')}</span>
                 </div>
                 <span className={`text-lg font-bold ${smartData.temperature > 50 ? 'text-destructive' : smartData.temperature > 40 ? 'text-warning' : ''}`}>
                   {smartData.temperature}&deg;C
@@ -167,7 +167,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
               <div className="bg-secondary/30 rounded-xl py-3 px-4 text-center">
                 <div className="flex items-center justify-center gap-1.5 mb-1">
                   <HardDrive className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span className="text-[12px] text-muted-foreground">{t('disk.smart.powerOnHours')}</span>
+                  <span className="text-caption text-muted-foreground">{t('disk.smart.powerOnHours')}</span>
                 </div>
                 <span className="text-lg font-bold">
                   {smartData.power_on_hours.toLocaleString()}h
@@ -178,7 +178,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
             {/* Self-Test Controls */}
             <div className="bg-secondary/30 rounded-xl p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h4 className="text-[13px] font-semibold">{t('disk.smart.selfTest.runTitle')}</h4>
+                <h4 className="text-body font-semibold">{t('disk.smart.selfTest.runTitle')}</h4>
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
@@ -202,7 +202,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                   </Button>
                 </div>
               </div>
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {smartData.self_test_remaining
                   ? t('disk.smart.selfTest.inProgress', { remaining: smartData.self_test_remaining })
                   : runningTest || driveBusy ? t('disk.smart.selfTest.running') : t('disk.smart.selfTest.hint')}
@@ -211,16 +211,16 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
 
             {/* Self-Test Log */}
             <div>
-              <h4 className="text-[13px] font-semibold mb-2">{t('disk.smart.selfTest.logTitle')}</h4>
+              <h4 className="text-body font-semibold mb-2">{t('disk.smart.selfTest.logTitle')}</h4>
               {smartData.self_tests && smartData.self_tests.length > 0 ? (
                 <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
-                        <TableHead className="text-[12px]">{t('disk.smart.selfTest.colType')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.selfTest.colStatus')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.selfTest.colResult')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.selfTest.colWhen')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.selfTest.colType')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.selfTest.colStatus')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.selfTest.colResult')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.selfTest.colWhen')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -230,12 +230,12 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                           <TableCell className="text-xs text-muted-foreground">{test.status}</TableCell>
                           <TableCell>
                             {test.passed ? (
-                              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-success">
+                              <span className="inline-flex items-center gap-1 text-caption font-medium text-success">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 {t('disk.smart.selfTest.passed')}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-destructive">
+                              <span className="inline-flex items-center gap-1 text-caption font-medium text-destructive">
                                 <XCircle className="h-3.5 w-3.5" />
                                 {t('disk.smart.selfTest.failed')}
                               </span>
@@ -248,25 +248,25 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                   </Table>
                 </div>
               ) : (
-                <p className="text-[12px] text-muted-foreground">{t('disk.smart.selfTest.empty')}</p>
+                <p className="text-caption text-muted-foreground">{t('disk.smart.selfTest.empty')}</p>
               )}
             </div>
 
             {/* SMART Attributes Table */}
             {smartData.attributes && smartData.attributes.length > 0 && (
               <div>
-                <h4 className="text-[13px] font-semibold mb-2">{t('disk.smart.attributes')}</h4>
+                <h4 className="text-body font-semibold mb-2">{t('disk.smart.attributes')}</h4>
                 <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
-                        <TableHead className="text-[12px]">ID</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.attrName')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.attrValue')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.attrWorst')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.attrThreshold')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.attrRaw')}</TableHead>
-                        <TableHead className="text-[12px]">{t('disk.smart.attrStatus')}</TableHead>
+                        <TableHead className="text-caption">ID</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.attrName')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.attrValue')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.attrWorst')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.attrThreshold')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.attrRaw')}</TableHead>
+                        <TableHead className="text-caption">{t('disk.smart.attrStatus')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

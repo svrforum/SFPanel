@@ -176,7 +176,7 @@ export function AddJailDialog({
 
         {/* Template Grid */}
         <div className="space-y-3">
-          <p id="add-jail-template-label" className="text-[13px] font-medium">{t('firewall.fail2ban.selectTemplate')}</p>
+          <p id="add-jail-template-label" className="text-body font-medium">{t('firewall.fail2ban.selectTemplate')}</p>
           {templatesError && (
             <ListLoadState
               loading={false}
@@ -186,10 +186,10 @@ export function AddJailDialog({
             />
           )}
           {tried && nothingPicked && (
-            <p id="add-jail-template-error" className="text-[12px] text-destructive">{t('firewall.fail2ban.pickTemplate')}</p>
+            <p id="add-jail-template-error" className="text-caption text-destructive">{t('firewall.fail2ban.pickTemplate')}</p>
           )}
           {templatesLoading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground text-[13px]">
+            <div className="flex items-center justify-center py-8 text-muted-foreground text-body">
               <Loader2 className="h-4 w-4 animate-spin mr-2" />
               {t('common.loading')}
             </div>
@@ -213,10 +213,10 @@ export function AddJailDialog({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium">{t('firewall.fail2ban.customJail')}</span>
+                  <span className="text-body font-medium">{t('firewall.fail2ban.customJail')}</span>
                   {isCustomMode && <Check className="h-3.5 w-3.5 text-primary" />}
                 </div>
-                <p className="text-[12px] text-muted-foreground mt-0.5 line-clamp-1">{t('firewall.fail2ban.customJailDesc')}</p>
+                <p className="text-caption text-muted-foreground mt-0.5 line-clamp-1">{t('firewall.fail2ban.customJailDesc')}</p>
               </button>
               {templates.map((tmpl) => {
                 // Backend flips `available` off both when the jail is already
@@ -239,18 +239,18 @@ export function AddJailDialog({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[13px] font-medium font-mono">{tmpl.name}</span>
+                      <span className="text-body font-medium font-mono">{tmpl.name}</span>
                       {selectedTemplate?.id === tmpl.id ? (
                         <Check className="h-3.5 w-3.5 text-primary" />
                       ) : !tmpl.available ? (
-                        <span className="text-[12px] text-muted-foreground">
+                        <span className="text-caption text-muted-foreground">
                           {isActive ? t('firewall.fail2ban.templateActive') : t('firewall.fail2ban.templateUnavailable')}
                         </span>
                       ) : (
-                        <span className="text-[12px] text-success">{t('firewall.fail2ban.templateAvailable')}</span>
+                        <span className="text-caption text-success">{t('firewall.fail2ban.templateAvailable')}</span>
                       )}
                     </div>
-                    <p className="text-[12px] text-muted-foreground mt-0.5 line-clamp-1">{tmpl.description}</p>
+                    <p className="text-caption text-muted-foreground mt-0.5 line-clamp-1">{tmpl.description}</p>
                   </button>
                 )
               })}
@@ -266,7 +266,7 @@ export function AddJailDialog({
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="add-jail-name" className="text-[13px] font-medium">{t('firewall.fail2ban.jailName')}</label>
+                    <label htmlFor="add-jail-name" className="text-body font-medium">{t('firewall.fail2ban.jailName')}</label>
                     <Input
                       id="add-jail-name"
                       value={customName}
@@ -274,14 +274,14 @@ export function AddJailDialog({
                       placeholder="my-custom-jail"
                       aria-invalid={nameMissing || undefined}
                       aria-describedby="add-jail-name-hint"
-                      className="rounded-xl text-base md:text-[13px] font-mono"
+                      className="rounded-xl text-base md:text-body font-mono"
                     />
-                    <p id="add-jail-name-hint" className={`text-[12px] ${nameMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    <p id="add-jail-name-hint" className={`text-caption ${nameMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                       {nameMissing ? t('firewall.fail2ban.required') : t('firewall.fail2ban.jailNameHint')}
                     </p>
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="add-jail-filter" className="text-[13px] font-medium">{t('firewall.fail2ban.filterName')}</label>
+                    <label htmlFor="add-jail-filter" className="text-body font-medium">{t('firewall.fail2ban.filterName')}</label>
                     <Input
                       id="add-jail-filter"
                       value={customFilter}
@@ -289,9 +289,9 @@ export function AddJailDialog({
                       placeholder="sshd"
                       aria-invalid={filterMissing || undefined}
                       aria-describedby="add-jail-filter-hint"
-                      className="rounded-xl text-base md:text-[13px] font-mono"
+                      className="rounded-xl text-base md:text-body font-mono"
                     />
-                    <p id="add-jail-filter-hint" className={`text-[12px] ${filterMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    <p id="add-jail-filter-hint" className={`text-caption ${filterMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                       {filterMissing ? t('firewall.fail2ban.required') : t('firewall.fail2ban.filterNameHint')}
                     </p>
                   </div>
@@ -299,7 +299,7 @@ export function AddJailDialog({
               </>
             )}
             <div className="space-y-1.5">
-              <label htmlFor="add-jail-log-path" className="text-[13px] font-medium">{t('firewall.fail2ban.logPath')}</label>
+              <label htmlFor="add-jail-log-path" className="text-body font-medium">{t('firewall.fail2ban.logPath')}</label>
               <Input
                 id="add-jail-log-path"
                 value={newLogPath}
@@ -307,9 +307,9 @@ export function AddJailDialog({
                 placeholder="/var/log/auth.log"
                 aria-invalid={logPathMissing || undefined}
                 aria-describedby="add-jail-log-path-hint"
-                className="rounded-xl text-base md:text-[13px] font-mono"
+                className="rounded-xl text-base md:text-body font-mono"
               />
-              <p id="add-jail-log-path-hint" className={`text-[12px] ${logPathMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
+              <p id="add-jail-log-path-hint" className={`text-caption ${logPathMissing ? 'text-destructive' : 'text-muted-foreground'}`}>
                 {logPathMissing ? t('firewall.fail2ban.required') : t('firewall.fail2ban.logPathHint')}
               </p>
             </div>
@@ -317,7 +317,7 @@ export function AddJailDialog({
                 are in seconds, and a value meant as minutes went in as seconds. */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="add-jail-max-retry" className="text-[13px] font-medium">{t('firewall.fail2ban.maxRetry')}</label>
+                <label htmlFor="add-jail-max-retry" className="text-body font-medium">{t('firewall.fail2ban.maxRetry')}</label>
                 <Input
                   id="add-jail-max-retry"
                   type="number"
@@ -325,46 +325,46 @@ export function AddJailDialog({
                   value={newMaxRetry}
                   onChange={(e) => setNewMaxRetry(e.target.value)}
                   aria-describedby="add-jail-max-retry-hint"
-                  className="rounded-xl text-base md:text-[13px] font-mono"
+                  className="rounded-xl text-base md:text-body font-mono"
                 />
-                <p id="add-jail-max-retry-hint" className="text-[12px] text-muted-foreground">{t('firewall.fail2ban.maxRetryHint')}</p>
+                <p id="add-jail-max-retry-hint" className="text-caption text-muted-foreground">{t('firewall.fail2ban.maxRetryHint')}</p>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="add-jail-ban-time" className="text-[13px] font-medium">{t('firewall.fail2ban.banTime')}</label>
+                <label htmlFor="add-jail-ban-time" className="text-body font-medium">{t('firewall.fail2ban.banTime')}</label>
                 <Input
                   id="add-jail-ban-time"
                   type="number"
                   value={newBanTime}
                   onChange={(e) => setNewBanTime(e.target.value)}
                   aria-describedby="add-jail-ban-time-hint"
-                  className="rounded-xl text-base md:text-[13px] font-mono"
+                  className="rounded-xl text-base md:text-body font-mono"
                 />
-                <p id="add-jail-ban-time-hint" className="text-[12px] text-muted-foreground">{t('firewall.fail2ban.banTimeHint')}</p>
+                <p id="add-jail-ban-time-hint" className="text-caption text-muted-foreground">{t('firewall.fail2ban.banTimeHint')}</p>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="add-jail-find-time" className="text-[13px] font-medium">{t('firewall.fail2ban.findTime')}</label>
+                <label htmlFor="add-jail-find-time" className="text-body font-medium">{t('firewall.fail2ban.findTime')}</label>
                 <Input
                   id="add-jail-find-time"
                   type="number"
                   value={newFindTime}
                   onChange={(e) => setNewFindTime(e.target.value)}
                   aria-describedby="add-jail-find-time-hint"
-                  className="rounded-xl text-base md:text-[13px] font-mono"
+                  className="rounded-xl text-base md:text-body font-mono"
                 />
-                <p id="add-jail-find-time-hint" className="text-[12px] text-muted-foreground">{t('firewall.fail2ban.findTimeHint')}</p>
+                <p id="add-jail-find-time-hint" className="text-caption text-muted-foreground">{t('firewall.fail2ban.findTimeHint')}</p>
               </div>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="add-jail-ignore-ip" className="text-[13px] font-medium">{t('firewall.fail2ban.ignoreIp')}</label>
+              <label htmlFor="add-jail-ignore-ip" className="text-body font-medium">{t('firewall.fail2ban.ignoreIp')}</label>
               <Input
                 id="add-jail-ignore-ip"
                 placeholder="127.0.0.1/8 ::1"
                 value={newIgnoreIP}
                 onChange={(e) => setNewIgnoreIP(e.target.value)}
                 aria-describedby="add-jail-ignore-ip-hint"
-                className="rounded-xl text-base md:text-[13px] font-mono"
+                className="rounded-xl text-base md:text-body font-mono"
               />
-              <p id="add-jail-ignore-ip-hint" className="text-[12px] text-muted-foreground">{t('firewall.fail2ban.ignoreIpHelp')}</p>
+              <p id="add-jail-ignore-ip-hint" className="text-caption text-muted-foreground">{t('firewall.fail2ban.ignoreIpHelp')}</p>
             </div>
           </div>
         )}

@@ -51,11 +51,11 @@ export function PendingTokens({ reload }: { reload: number }) {
   return (
     <div className="space-y-2">
       <div>
-        <h3 className="text-[13px] font-medium">{t('cluster.tokens.activeTitle')}</h3>
-        <p className="text-[12px] text-muted-foreground">{t('cluster.tokens.activeDescription')}</p>
+        <h3 className="text-body font-medium">{t('cluster.tokens.activeTitle')}</h3>
+        <p className="text-caption text-muted-foreground">{t('cluster.tokens.activeDescription')}</p>
       </div>
       {tokens.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">{t('cluster.tokens.empty')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.tokens.empty')}</p>
       ) : (
         <Table>
           <TableHeader>
@@ -70,12 +70,12 @@ export function PendingTokens({ reload }: { reload: number }) {
             {tokens.map((tok) => (
               <TableRow key={tok.id}>
                 <TableCell>
-                  <div className="font-mono text-[12px] break-all">{tok.masked}</div>
-                  <div className="text-[12px] text-muted-foreground">{t('cluster.tokens.createdBy')}: {tok.created_by}</div>
+                  <div className="font-mono text-caption break-all">{tok.masked}</div>
+                  <div className="text-caption text-muted-foreground">{t('cluster.tokens.createdBy')}: {tok.created_by}</div>
                 </TableCell>
                 {/* An older leader names no kind: every token it made is a manager token. */}
                 <TableCell><KindBadge kind={tok.kind === 'agent' ? 'agent' : 'manager'} /></TableCell>
-                <TableCell className="text-[12px] text-muted-foreground">{new Date(tok.expires_at).toLocaleString()}</TableCell>
+                <TableCell className="text-caption text-muted-foreground">{new Date(tok.expires_at).toLocaleString()}</TableCell>
                 <TableCell>
                   <Button
                     variant="ghost"

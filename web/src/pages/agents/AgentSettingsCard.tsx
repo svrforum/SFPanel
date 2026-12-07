@@ -109,7 +109,7 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
     const describedBy = [mine ? `${id}-error` : '', note ?? ''].filter(Boolean).join(' ') || undefined
     return (
       <div className="space-y-1.5">
-        <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">{label}</label>
+        <label htmlFor={id} className="text-caption font-medium text-muted-foreground">{label}</label>
         <Input
           id={id}
           value={read(values, f)}
@@ -120,12 +120,12 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="h-9 rounded-xl border-0 bg-secondary/50 text-base md:text-[13px]"
+          className="h-9 rounded-xl border-0 bg-secondary/50 text-base md:text-body"
         />
         {mine && (
           <div id={`${id}-error`} className="space-y-0.5">
-            <p className="break-words text-[12px] text-destructive">{mine.message}</p>
-            {mine.why && <p className="break-words text-[12px] text-muted-foreground">{mine.why}</p>}
+            <p className="break-words text-caption text-destructive">{mine.message}</p>
+            {mine.why && <p className="break-words text-caption text-muted-foreground">{mine.why}</p>}
           </div>
         )}
       </div>
@@ -149,13 +149,13 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
   return (
     <section aria-labelledby={`${ids}-title`} className="space-y-4 rounded-2xl bg-card p-4 card-shadow md:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={`${ids}-title`} className="text-[15px] font-semibold">{t('agents.settings.title')}</h2>
+        <h2 id={`${ids}-title`} className="text-heading font-semibold">{t('agents.settings.title')}</h2>
         <StatusPill tone="secondary">{t('agents.settings.shared')}</StatusPill>
       </div>
 
       {loadError && !settings ? (
         <div role="alert" className="flex flex-wrap items-center gap-2">
-          <p className="break-words text-[13px] text-destructive">{t('agents.readError', { error: loadError })}</p>
+          <p className="break-words text-body text-destructive">{t('agents.readError', { error: loadError })}</p>
           <Button variant="outline" size="sm" className="rounded-xl" onClick={onRetry}>
             <RefreshCw aria-hidden="true" />
             {t('agents.retry')}
@@ -165,26 +165,26 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
         <form onSubmit={save} className="space-y-4" noValidate>
           <div className="grid gap-4 md:grid-cols-2">
             <fieldset className="min-w-0 space-y-3">
-              <legend className="mb-3 text-[13px] font-semibold">{agentLabel('zabbix')}</legend>
+              <legend className="mb-3 text-body font-semibold">{agentLabel('zabbix')}</legend>
               {field('zabbix.server', t('agents.settings.zabbixServer'))}
               {field('zabbix.server_active', t('agents.settings.zabbixActive'))}
               {field('zabbix.host_metadata', t('agents.settings.zabbixMetadata'))}
             </fieldset>
             <fieldset className="min-w-0 space-y-3">
-              <legend className="mb-3 text-[13px] font-semibold">{agentLabel('wazuh')}</legend>
+              <legend className="mb-3 text-body font-semibold">{agentLabel('wazuh')}</legend>
               {field('wazuh.manager', t('agents.settings.wazuhManager'))}
               {field('wazuh.groups', t('agents.settings.wazuhGroups'))}
               {field('wazuh.version', t('agents.settings.wazuhVersion'), versionNoteId)}
-              <p id={versionNoteId} className="text-[12px] text-muted-foreground">{t('agents.settings.versionNote')}</p>
+              <p id={versionNoteId} className="text-caption text-muted-foreground">{t('agents.settings.versionNote')}</p>
             </fieldset>
           </div>
-          <p className="text-[12px] text-muted-foreground">{t('agents.settings.enrollNote')}</p>
+          <p className="text-caption text-muted-foreground">{t('agents.settings.enrollNote')}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" className="rounded-xl" disabled={!settings || saving}>
               {saving ? t('common.saving') : t('agents.settings.save')}
             </Button>
-            <span role="status" className="text-[13px] text-success">{saved ? t('agents.settings.saved') : ''}</span>
-            {refused && !refused.field && <p role="alert" className="break-words text-[13px] text-destructive">{refused.message}</p>}
+            <span role="status" className="text-body text-success">{saved ? t('agents.settings.saved') : ''}</span>
+            {refused && !refused.field && <p role="alert" className="break-words text-body text-destructive">{refused.message}</p>}
           </div>
         </form>
       )}

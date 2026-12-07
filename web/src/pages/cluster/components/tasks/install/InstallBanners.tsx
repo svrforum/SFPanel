@@ -96,9 +96,9 @@ function Banner({ testId, icon, children, error, tone = 'warning' }: BannerProps
     >
       <div className="flex gap-2 min-w-0">
         <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
-        <div className="flex-1 min-w-0 space-y-2 text-[13px]">{children}</div>
+        <div className="flex-1 min-w-0 space-y-2 text-body">{children}</div>
       </div>
-      {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive break-words">{error}</p>}
+      {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive break-words">{error}</p>}
     </div>
   )
 }
@@ -120,22 +120,22 @@ function HostKeyQuestion({ runId, rowKey, name, hostKey, tailscale }: RowQuestio
   return (
     <Banner testId={`install-wait-${rowKey}`} icon={<KeyRound className="h-4 w-4" />} error={error}>
       <p className="break-words">{t('cluster.tasks.install.run.hostKey', { server: name })}</p>
-      <code data-testid="install-host-key" className="block rounded-lg bg-background/80 px-3 py-2 font-mono text-[12px] break-all select-all">
+      <code data-testid="install-host-key" className="block rounded-lg bg-background/80 px-3 py-2 font-mono text-caption break-all select-all">
         {hostKey}
       </code>
       {tailscale === 'match' && (
-        <p data-testid="install-host-key-tailscale" className="flex items-start gap-1.5 text-[12px] text-success break-words">
+        <p data-testid="install-host-key-tailscale" className="flex items-start gap-1.5 text-caption text-success break-words">
           <CircleCheck className="h-4 w-4 mt-px shrink-0" aria-hidden />
           {t('cluster.tasks.install.run.hostKeyTailscaleMatch')}
         </p>
       )}
       {tailscale === 'mismatch' && (
-        <p data-testid="install-host-key-tailscale" className="flex items-start gap-1.5 rounded-lg bg-warning/15 px-3 py-2 text-[12px] font-medium text-warning break-words">
+        <p data-testid="install-host-key-tailscale" className="flex items-start gap-1.5 rounded-lg bg-warning/15 px-3 py-2 text-caption font-medium text-warning break-words">
           <TriangleAlert className="h-4 w-4 mt-px shrink-0" aria-hidden />
           {t('cluster.tasks.install.run.hostKeyTailscaleMismatch')}
         </p>
       )}
-      <p className="text-[12px] text-muted-foreground break-words">{t('cluster.tasks.install.run.hostKeyHint')}</p>
+      <p className="text-caption text-muted-foreground break-words">{t('cluster.tasks.install.run.hostKeyHint')}</p>
       {/* The filled button is the one the banner advises: not the approval of a key Tailscale contradicts. */}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={tailscale === 'mismatch' ? 'outline' : 'default'} disabled={busy} onClick={() => send(() => api.answerHostKey(runId, rowKey, hostKey, true))}>
@@ -168,14 +168,14 @@ function CheckWait({ rowKey, name, link, sent }: { rowKey: string; name: string;
               {t('cluster.tasks.install.run.checkOpen')}
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
-            <span className="font-mono text-[12px] text-muted-foreground break-all">{link.host}</span>
+            <span className="font-mono text-caption text-muted-foreground break-all">{link.host}</span>
           </p>
-          <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.install.run.checkHint')}</p>
+          <p className="text-caption text-muted-foreground">{t('cluster.tasks.install.run.checkHint')}</p>
         </>
       ) : sent ? (
         <>
           <p className="break-words">{t('cluster.tasks.install.run.checkUnsafe')}</p>
-          <code className="block rounded-lg bg-background/80 px-3 py-2 font-mono text-[12px] break-all">{sent}</code>
+          <code className="block rounded-lg bg-background/80 px-3 py-2 font-mono text-caption break-all">{sent}</code>
         </>
       ) : (
         <p className="text-muted-foreground">{t('cluster.tasks.install.run.checkNone')}</p>
@@ -219,7 +219,7 @@ function ReviewQuestion({ runId, names }: { runId: string; names: string[] }) {
   return (
     <Banner testId="install-review" icon={<ListChecks className="h-4 w-4" />} error={error} tone="primary">
       <p className="break-words">{t('cluster.tasks.install.run.review', { servers: names.join(', ') })}</p>
-      <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.install.run.reviewHint')}</p>
+      <p className="text-caption text-muted-foreground">{t('cluster.tasks.install.run.reviewHint')}</p>
       <Button size="sm" disabled={busy} onClick={() => send(() => api.proceedAgentInstall(runId))}>
         {t('cluster.tasks.install.run.proceed')}
       </Button>

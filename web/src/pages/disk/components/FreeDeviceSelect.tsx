@@ -37,20 +37,20 @@ export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, fa
   const [other, setOther] = useState(false)
   if (loading) {
     return (
-      <p className="flex items-center gap-2 py-2 text-[13px] text-muted-foreground">
+      <p className="flex items-center gap-2 py-2 text-body text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
         {t('common.loading')}
       </p>
     )
   }
-  if (failed) return <p role="alert" className="text-[13px] text-destructive">{t('disk.overview.fetchFailed')}</p>
-  if (free.length === 0 && !allowOther) return <p className="text-[13px] text-muted-foreground">{t('disk.noFreeDevices')}</p>
+  if (failed) return <p role="alert" className="text-body text-destructive">{t('disk.overview.fetchFailed')}</p>
+  if (free.length === 0 && !allowOther) return <p className="text-body text-muted-foreground">{t('disk.noFreeDevices')}</p>
   // With nothing to list, typing is all there is.
   const typing = other || free.length === 0
   return (
     <div className="space-y-2">
       {free.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">{t('disk.noFreeDevices')}</p>
+        <p className="text-body text-muted-foreground">{t('disk.noFreeDevices')}</p>
       ) : (
         <NativeSelect
           id={id}
@@ -89,9 +89,9 @@ export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, fa
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="font-mono text-base md:text-[13px]"
+            className="font-mono text-base md:text-body"
           />
-          <p id={`${id}-other-hint`} className="text-[12px] text-muted-foreground">{t('disk.otherDeviceHint')}</p>
+          <p id={`${id}-other-hint`} className="text-caption text-muted-foreground">{t('disk.otherDeviceHint')}</p>
         </>
       )}
     </div>
@@ -105,7 +105,7 @@ export function DeviceFacts({ device, disks }: { device: BlockDevice | undefined
   const disk = diskOf(disks, device.name)
   const partOf = disk && disk.name !== device.name ? disk : undefined
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-xl bg-muted/30 p-3 text-[13px]">
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-xl bg-muted/30 p-3 text-body">
       <dt className="text-muted-foreground">{t('disk.overview.size')}</dt>
       <dd className="font-mono">{formatBytes(device.size)}</dd>
       <dt className="text-muted-foreground">{t('disk.facts.fstype')}</dt>

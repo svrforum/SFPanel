@@ -21,12 +21,12 @@ export default function General() {
         <div className="bg-card rounded-2xl card-shadow p-5 mb-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[15px] font-semibold">{t('settings.connectedServer')}</p>
-              <p className="text-[13px] text-muted-foreground mt-1">{api.serverUrl}</p>
+              <p className="text-heading font-semibold">{t('settings.connectedServer')}</p>
+              <p className="text-body text-muted-foreground mt-1">{api.serverUrl}</p>
             </div>
             <Button
               variant="outline"
-              className="rounded-xl text-[13px]"
+              className="rounded-xl text-body"
               onClick={() => {
                 api.setServerUrl(null)
                 api.clearToken()
@@ -41,8 +41,8 @@ export default function General() {
 
       {/* Language */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold">{t('settings.language')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.languageDescription')}</p>
+        <h2 className="text-heading font-semibold">{t('settings.language')}</h2>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.languageDescription')}</p>
         <div className="flex items-center gap-2">
           <Button
             variant={i18n.language === 'en' ? 'default' : 'outline'}
@@ -67,8 +67,8 @@ export default function General() {
 
       {/* Theme */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold">{t('settings.theme')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.themeDescription')}</p>
+        <h2 className="text-heading font-semibold">{t('settings.theme')}</h2>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.themeDescription')}</p>
         <div className="flex items-center gap-2">
           {themeOptions.map((opt) => (
             <Button

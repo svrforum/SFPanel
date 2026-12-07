@@ -107,7 +107,7 @@ export default function DockerVolumes() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('docker.volumes.count', { count: volumes.length })}
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -134,8 +134,8 @@ export default function DockerVolumes() {
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">{t('docker.volumes.loadError')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+            <p className="text-body font-medium">{t('docker.volumes.loadError')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
           <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchVolumes}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -153,7 +153,7 @@ export default function DockerVolumes() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && volumes.length === 0 ? 'hidden' : ''}`}>
         {volumes.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-[13px]">
+          <div className="text-center text-muted-foreground py-8 text-body">
             {t('docker.volumes.empty')}
           </div>
         )}
@@ -161,13 +161,13 @@ export default function DockerVolumes() {
           <div key={v.Name} className="bg-card rounded-2xl p-4 card-shadow">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium font-mono break-all">{v.Name}</p>
+                <p className="text-body font-medium font-mono break-all">{v.Name}</p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[12px] text-muted-foreground">{v.Driver}</span>
+                  <span className="text-caption text-muted-foreground">{v.Driver}</span>
                   {typeof v.size_bytes === 'number' && (
-                    <span className="text-[12px] text-muted-foreground font-mono">{formatBytes(v.size_bytes)}</span>
+                    <span className="text-caption text-muted-foreground font-mono">{formatBytes(v.size_bytes)}</span>
                   )}
-                  <span className="text-[12px] text-muted-foreground">{formatDate(v.CreatedAt)}</span>
+                  <span className="text-caption text-muted-foreground">{formatDate(v.CreatedAt)}</span>
                 </div>
                 <div className="mt-1.5">
                   <UsagePill inUse={v.in_use} usedBy={v.used_by} />

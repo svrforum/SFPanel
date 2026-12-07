@@ -83,7 +83,7 @@ export default function DockerPrune({ open, onOpenChange }: DockerPruneProps) {
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" disabled={pruning} checked={allSelected} onChange={(e) => toggleAll(e.target.checked)}
                 className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0" />
-              <span className="text-[13px] font-medium">{t('docker.prune.selectAll')}</span>
+              <span className="text-body font-medium">{t('docker.prune.selectAll')}</span>
             </label>
             <div className="space-y-2 pl-1">
               {items.map(item => (
@@ -91,7 +91,7 @@ export default function DockerPrune({ open, onOpenChange }: DockerPruneProps) {
                   <input type="checkbox" disabled={pruning} checked={selected[item.key]}
                     onChange={(e) => setSelected({ ...selected, [item.key]: e.target.checked })}
                     className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0" />
-                  <span className="text-[13px]">{item.label}</span>
+                  <span className="text-body">{item.label}</span>
                 </label>
               ))}
             </div>

@@ -53,13 +53,13 @@ export function EditNodeAddressDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[15px]">
+          <DialogTitle className="text-heading">
             {t('cluster.nodes.editAddress')}{node ? ` — ${node.name}` : ''}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor={apiId} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+            <label htmlFor={apiId} className="text-caption text-muted-foreground uppercase tracking-wider">
               {t('cluster.nodes.apiAddress')}
             </label>
             <Input
@@ -69,11 +69,11 @@ export function EditNodeAddressDialog({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor={grpcId} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+            <label htmlFor={grpcId} className="text-caption text-muted-foreground uppercase tracking-wider">
               {t('cluster.nodes.grpcAddress')}
             </label>
             <Input
@@ -83,7 +83,7 @@ export function EditNodeAddressDialog({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
             />
           </div>
         </div>

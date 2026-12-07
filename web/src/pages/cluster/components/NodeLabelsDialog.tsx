@@ -88,11 +88,11 @@ export function NodeLabelsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[15px]">{t('cluster.nodes.editLabelsTitle', { name: node?.name ?? '' })}</DialogTitle>
+          <DialogTitle className="text-heading">{t('cluster.nodes.editLabelsTitle', { name: node?.name ?? '' })}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor={groupId} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+            <label htmlFor={groupId} className="text-caption text-muted-foreground uppercase tracking-wider">
               {t('cluster.nodes.group')}
             </label>
             <Input
@@ -100,16 +100,16 @@ export function NodeLabelsDialog({
               value={group}
               onChange={(e) => setGroup(e.target.value)}
               aria-describedby={`${groupId}-hint`}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
             />
-            <p id={`${groupId}-hint`} className="text-[12px] text-muted-foreground">{t('cluster.nodes.groupHint')}</p>
+            <p id={`${groupId}-hint`} className="text-caption text-muted-foreground">{t('cluster.nodes.groupHint')}</p>
           </div>
 
           {/* Existing labels */}
           <div className="space-y-2">
             {Object.entries(labels).map(([k, v]) => (
               <div key={k} className="flex items-center gap-2">
-                <span className="inline-flex items-center px-2 py-1 rounded-lg text-[12px] font-medium bg-secondary flex-1">
+                <span className="inline-flex items-center px-2 py-1 rounded-lg text-caption font-medium bg-secondary flex-1">
                   {k} = {v}
                 </span>
                 <button
@@ -122,7 +122,7 @@ export function NodeLabelsDialog({
               </div>
             ))}
             {Object.keys(labels).length === 0 && (
-              <p className="text-[13px] text-muted-foreground text-center py-2">{t('cluster.nodes.noLabels')}</p>
+              <p className="text-body text-muted-foreground text-center py-2">{t('cluster.nodes.noLabels')}</p>
             )}
           </div>
 
@@ -139,7 +139,7 @@ export function NodeLabelsDialog({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] flex-1 min-w-0"
+                className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body flex-1 min-w-0"
               />
               <Input
                 value={labelValue}
@@ -149,7 +149,7 @@ export function NodeLabelsDialog({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px] flex-1 min-w-0"
+                className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body flex-1 min-w-0"
                 onKeyDown={(e) => e.key === 'Enter' && handleAddLabel()}
               />
               <Button
@@ -163,7 +163,7 @@ export function NodeLabelsDialog({
               </Button>
             </div>
             {keyMissing && (
-              <p id={`${groupId}-key-missing`} className="text-[12px] text-destructive">{t('cluster.nodes.labelKeyRequired')}</p>
+              <p id={`${groupId}-key-missing`} className="text-caption text-destructive">{t('cluster.nodes.labelKeyRequired')}</p>
             )}
           </div>
         </div>

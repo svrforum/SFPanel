@@ -60,11 +60,11 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
     <section data-testid={`rotation-${id}`} className="bg-card rounded-2xl card-shadow p-5 space-y-4" aria-label={title}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
-          <h2 className="text-[15px] font-semibold flex items-center gap-2">
+          <h2 className="text-heading font-semibold flex items-center gap-2">
             <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
             {title}
           </h2>
-          {summary && <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">{summary}</div>}
+          {summary && <div className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">{summary}</div>}
         </div>
         {action}
       </div>
@@ -73,8 +73,8 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
 
       {waiting && waiting.length > 0 && (
         <div className="rounded-xl bg-warning/10 text-warning p-3 space-y-1">
-          <p className="text-[12px] uppercase tracking-wider font-medium">{t('cluster.security.waiting')}</p>
-          <ul aria-label={t('cluster.security.waiting')} className="text-[13px] space-y-0.5">
+          <p className="text-caption uppercase tracking-wider font-medium">{t('cluster.security.waiting')}</p>
+          <ul aria-label={t('cluster.security.waiting')} className="text-body space-y-0.5">
             {waiting.map((w) => <li key={w} className="break-words">{waitingLine(w, t)}</li>)}
           </ul>
         </div>
@@ -97,9 +97,9 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="text-[13px] font-medium">{row.name}</TableCell>
+                    <TableCell className="text-body font-medium">{row.name}</TableCell>
                     <TableCell>{online(row)}</TableCell>
-                    {columns.map((c) => <TableCell key={c.header} className="text-[13px]">{c.cell(row)}</TableCell>)}
+                    {columns.map((c) => <TableCell key={c.header} className="text-body">{c.cell(row)}</TableCell>)}
                     <TableCell>{follows(row)}</TableCell>
                   </TableRow>
                 ))}
@@ -112,16 +112,16 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
             {rows.map((row) => (
               <div key={row.id} className="rounded-xl border border-border p-3 space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-[13px] font-medium break-all min-w-0">{row.name}</span>
+                  <span className="text-body font-medium break-all min-w-0">{row.name}</span>
                   <div className="shrink-0">{online(row)}</div>
                 </div>
                 {columns.map((c) => (
-                  <div key={c.header} className="flex items-center justify-between gap-2 text-[13px]">
+                  <div key={c.header} className="flex items-center justify-between gap-2 text-body">
                     <span className="text-muted-foreground">{c.header}</span>
                     <span className="min-w-0 text-right">{c.cell(row)}</span>
                   </div>
                 ))}
-                <div className="flex items-center justify-between gap-2 text-[13px]">
+                <div className="flex items-center justify-between gap-2 text-body">
                   <span className="text-muted-foreground">{t('cluster.security.followsColumn')}</span>
                   {follows(row)}
                 </div>
@@ -139,8 +139,8 @@ export function RotationFailureNote({ failure }: { failure: RotationFailure }) {
   const { t } = useTranslation()
   return (
     <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-destructive space-y-1">
-      {failure.refused && <p className="text-[13px] font-medium">{failure.title ?? t('cluster.security.refused')}</p>}
-      <p className="text-[13px] break-words">{failure.message}</p>
+      {failure.refused && <p className="text-body font-medium">{failure.title ?? t('cluster.security.refused')}</p>}
+      <p className="text-body break-words">{failure.message}</p>
     </div>
   )
 }

@@ -37,10 +37,10 @@ import { InstallLoginsDialog } from './InstallLoginsDialog'
 import { TailnetPickDialog } from './TailnetPickDialog'
 
 const TEXTAREA = cn(
-  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-[13px] shadow-xs outline-none',
+  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-body shadow-xs outline-none',
   'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30',
 )
-const SELECT = 'min-h-9 w-28 rounded-md border border-input bg-transparent px-3 text-base md:text-[13px] dark:bg-input/30 disabled:opacity-50'
+const SELECT = 'min-h-9 w-28 rounded-md border border-input bg-transparent px-3 text-base md:text-body dark:bg-input/30 disabled:opacity-50'
 // The table's columns on a wide screen: host, port, name, group, remove. On a
 // phone each server is a card: the host and its remove button, then the rest.
 const ROW_GRID = 'grid grid-cols-3 gap-2 md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1.5fr)_minmax(0,1fr)_2.25rem]'
@@ -58,7 +58,7 @@ const blankRow = (r: InstallServerRow) => !r.host.trim() && !r.name.trim() && !r
 function RowField({ id, label, className, children }: { id: string; label: string; className?: string; children: ReactNode }) {
   return (
     <div className={cn('min-w-0 space-y-1', className)}>
-      <label htmlFor={id} className="block text-[12px] font-medium text-muted-foreground md:hidden">{label}</label>
+      <label htmlFor={id} className="block text-caption font-medium text-muted-foreground md:hidden">{label}</label>
       {children}
     </div>
   )
@@ -323,14 +323,14 @@ export function AgentInstallSetup() {
   return (
     <section data-testid="task-pane-install" className="rounded-2xl bg-card p-5 card-shadow space-y-6 min-w-0">
       <div className="space-y-2">
-        <h2 className="min-w-0 text-[18px] font-bold break-words">{name}</h2>
-        <p className="text-[13px] text-muted-foreground break-words">{description}</p>
+        <h2 className="min-w-0 text-heading font-bold break-words">{name}</h2>
+        <p className="text-body text-muted-foreground break-words">{description}</p>
       </div>
 
       <section aria-labelledby={`${id}-servers`} className="space-y-3">
-        <h3 id={`${id}-servers`} className="text-[14px] font-semibold">{t('cluster.tasks.install.setup.servers')}</h3>
+        <h3 id={`${id}-servers`} className="text-body font-semibold">{t('cluster.tasks.install.setup.servers')}</h3>
         <div className="space-y-2">
-          <div aria-hidden className={cn(ROW_GRID, 'hidden md:grid text-[12px] font-medium text-muted-foreground')}>
+          <div aria-hidden className={cn(ROW_GRID, 'hidden md:grid text-caption font-medium text-muted-foreground')}>
             <span>{t('cluster.tasks.install.setup.host')}</span>
             <span>{t('cluster.tasks.install.setup.port')}</span>
             <span>{t('cluster.tasks.install.setup.name')}</span>
@@ -422,13 +422,13 @@ export function AgentInstallSetup() {
                 </RowField>
                 {shown.length > 0 && (
                   <div id={note} className="col-span-full order-last space-y-0.5">
-                    {shown.map((text) => <p key={text} className="text-[12px] text-destructive">{text}</p>)}
+                    {shown.map((text) => <p key={text} className="text-caption text-destructive">{text}</p>)}
                   </div>
                 )}
               </div>
             )
           })}
-          {fieldProblem('servers') && <p id={`${id}-servers-note`} className="text-[12px] text-destructive">{fieldProblem('servers')}</p>}
+          {fieldProblem('servers') && <p id={`${id}-servers-note`} className="text-caption text-destructive">{fieldProblem('servers')}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => changeServers([...form.servers, emptyServerRow()])} disabled={busy}>
@@ -472,7 +472,7 @@ export function AgentInstallSetup() {
           </div>
         )}
         {pasteProblems.length > 0 && (
-          <div data-testid="install-paste-problems" className="rounded-xl bg-warning/10 px-3 py-2 text-[12px] text-warning space-y-1">
+          <div data-testid="install-paste-problems" className="rounded-xl bg-warning/10 px-3 py-2 text-caption text-warning space-y-1">
             <p className="font-medium">{t('cluster.tasks.install.setup.pasteSkipped')}</p>
             <ul className="space-y-0.5">
               {pasteProblems.map(({ problem, text }) => (
@@ -487,7 +487,7 @@ export function AgentInstallSetup() {
           <p
             data-testid="install-tailnet-note"
             className={cn(
-              'rounded-xl px-3 py-2 text-[12px] break-words',
+              'rounded-xl px-3 py-2 text-caption break-words',
               pickNote.switched ? 'bg-secondary/50 text-muted-foreground' : 'bg-warning/10 text-warning',
             )}
           >
@@ -499,9 +499,9 @@ export function AgentInstallSetup() {
       </section>
 
       <section aria-labelledby={`${id}-account`} data-testid="install-account" className="space-y-3">
-        <h3 id={`${id}-account`} className="text-[14px] font-semibold">{t('cluster.tasks.install.setup.account')}</h3>
+        <h3 id={`${id}-account`} className="text-body font-semibold">{t('cluster.tasks.install.setup.account')}</h3>
         {loginsError ? (
-          <p data-testid="install-logins-error" className="text-[12px] text-muted-foreground break-words max-w-prose">
+          <p data-testid="install-logins-error" className="text-caption text-muted-foreground break-words max-w-prose">
             {t('cluster.tasks.install.logins.loadFailed', { reason: loginsError })}
           </p>
         ) : (
@@ -528,7 +528,7 @@ export function AgentInstallSetup() {
         )}
         {managing && logins && <InstallLoginsDialog logins={logins} onChange={replaceLogins} onClose={() => setManaging(false)} />}
         {selected ? (
-          <p data-testid="install-login-summary" className="text-[13px] break-words">{loginSummary(selected, t)}</p>
+          <p data-testid="install-login-summary" className="text-body break-words">{loginSummary(selected, t)}</p>
         ) : (
           <>
             <AccountFields id={id} value={form} onChange={changeAccount} problem={fieldProblem} disabled={busy} />
@@ -575,9 +575,9 @@ export function AgentInstallSetup() {
       </section>
 
       <section aria-labelledby={`${id}-how`} className="space-y-3">
-        <h3 id={`${id}-how`} className="text-[14px] font-semibold">{t('cluster.tasks.install.setup.how')}</h3>
+        <h3 id={`${id}-how`} className="text-body font-semibold">{t('cluster.tasks.install.setup.how')}</h3>
         <div className="space-y-1">
-          <p id={`${id}-mode`} className="text-[12px] font-medium text-muted-foreground">{t('cluster.tasks.install.setup.mode')}</p>
+          <p id={`${id}-mode`} className="text-caption font-medium text-muted-foreground">{t('cluster.tasks.install.setup.mode')}</p>
           <div
             role="radiogroup"
             aria-labelledby={`${id}-mode`}
@@ -585,7 +585,7 @@ export function AgentInstallSetup() {
             className="space-y-1"
           >
             {MODES.map((m) => (
-              <label key={m} className="flex items-start gap-2 text-[13px] cursor-pointer">
+              <label key={m} className="flex items-start gap-2 text-body cursor-pointer">
                 <input
                   type="radio"
                   name={`${id}-mode`}
@@ -596,12 +596,12 @@ export function AgentInstallSetup() {
                 />
                 <span className="min-w-0">
                   <span className="font-medium">{modeLabel(m)}</span>
-                  <span className="block text-[12px] text-muted-foreground">{modeHint(m)}</span>
+                  <span className="block text-caption text-muted-foreground">{modeHint(m)}</span>
                 </span>
               </label>
             ))}
           </div>
-          {fieldProblem('mode') && <p id={`${id}-mode-note`} className="text-[12px] text-destructive">{fieldProblem('mode')}</p>}
+          {fieldProblem('mode') && <p id={`${id}-mode-note`} className="text-caption text-destructive">{fieldProblem('mode')}</p>}
         </div>
         <EditorField
           id={`${id}-concurrency`}
@@ -621,7 +621,7 @@ export function AgentInstallSetup() {
         </EditorField>
       </section>
 
-      <p className="flex items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2 text-[12px] text-muted-foreground">
+      <p className="flex items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2 text-caption text-muted-foreground">
         <Lock className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
         {selected || saving ? t('cluster.tasks.install.logins.lock') : t('cluster.tasks.install.setup.lock')}
       </p>
@@ -637,11 +637,11 @@ export function AgentInstallSetup() {
             {t('cluster.tasks.install.setup.start')}
           </Button>
         </div>
-        <p className="text-[12px] text-muted-foreground max-w-prose">{t('cluster.tasks.install.setup.previewHint')}</p>
+        <p className="text-caption text-muted-foreground max-w-prose">{t('cluster.tasks.install.setup.previewHint')}</p>
       </div>
 
       {(error || ownProblems.length > 0 || nameError) && (
-        <div role="alert" data-testid="install-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive space-y-1">
+        <div role="alert" data-testid="install-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive space-y-1">
           {error && <p className="break-words">{error}</p>}
           {unplaced && <p className="break-words">{unplaced}</p>}
           {!error && <p className="break-words">{t('cluster.tasks.install.setup.fixProblems')}</p>}

@@ -93,7 +93,7 @@ export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
     return (
       <section data-testid="task-pane-run" className="rounded-2xl bg-card p-5 card-shadow">
         {outcome === 'not_found' ? (
-          <p role="alert" className="text-[13px] text-muted-foreground">{t('cluster.tasks.errors.runNotFound')}</p>
+          <p role="alert" className="text-body text-muted-foreground">{t('cluster.tasks.errors.runNotFound')}</p>
         ) : (
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         )}
@@ -122,7 +122,7 @@ export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
           <RunActions run={run} state={state} nodeName={nodeName} onHead={setHead} />
         </>
       )}
-      {count === 0 && <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.run.noSteps')}</p>}
+      {count === 0 && <p className="text-body text-muted-foreground">{t('cluster.tasks.run.noSteps')}</p>}
       <div className="flex flex-col lg:flex-row gap-4 min-w-0">
         <div className="flex-1 min-w-0">
           <TaskRunMatrix
@@ -167,18 +167,18 @@ function RunHead({ run, state, wave, counts }: RunHeadProps) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-[18px] font-bold break-words min-w-0">{builtinText(t, run.task_id, 'name', run.task_name)}</h2>
+        <h2 className="text-heading font-bold break-words min-w-0">{builtinText(t, run.task_id, 'name', run.task_name)}</h2>
         <span data-testid="task-run-status">
           <StatusPill tone={runStatusTone(run.status)}>{runStatusText(run.status, t)}</StatusPill>
         </span>
         {/* The batch going now: an ended run has none. */}
         {wave && !state.ended && (
-          <span data-testid="task-run-wave" className="text-[13px] font-medium text-primary">
+          <span data-testid="task-run-wave" className="text-body font-medium text-primary">
             {t('cluster.tasks.run.wave', { index: wave.index, total: wave.total })}
           </span>
         )}
       </div>
-      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-muted-foreground">
         <div className="flex gap-1.5">
           <dt>{t('cluster.tasks.run.startedBy')}</dt>
           <dd className="text-foreground break-all">{run.started_by}</dd>
@@ -204,7 +204,7 @@ function RunHead({ run, state, wave, counts }: RunHeadProps) {
           </div>
         )}
       </dl>
-      {run.reason && <p className="text-[12px] text-muted-foreground break-words">{runReasonText(run.reason, t)}</p>}
+      {run.reason && <p className="text-caption text-muted-foreground break-words">{runReasonText(run.reason, t)}</p>}
       <ul data-testid="task-run-counts" aria-label={t('cluster.tasks.run.counts')} className="flex flex-wrap gap-1.5">
         {CELL_ORDER.filter((c) => counts[c] > 0).map((c) => (
           <li key={c}>
@@ -309,7 +309,7 @@ function RunActions({ run, state, nodeName, onHead }: RunActionsProps) {
           </>
         )}
       </div>
-      {error && <p role="alert" data-testid="task-run-action-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive break-words">{error}</p>}
+      {error && <p role="alert" data-testid="task-run-action-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive break-words">{error}</p>}
       {choosing && (
         <RerunDialog
           nodes={run.nodes}
@@ -357,7 +357,7 @@ function RerunDialog({ nodes, initial, nodeName, state, busy, onCancel, onRerun 
             return (
               <li key={node} className="flex items-center gap-2 min-h-9">
                 <Checkbox id={field} checked={picked.includes(node)} disabled={busy} onCheckedChange={(on) => toggle(node, on === true)} />
-                <label htmlFor={field} className="flex-1 min-w-0 break-words text-[13px] cursor-pointer">{nodeName(node)}</label>
+                <label htmlFor={field} className="flex-1 min-w-0 break-words text-body cursor-pointer">{nodeName(node)}</label>
                 <StatusPill tone={nodeStatusTone(status)}>{nodeStatusText(status, t)}</StatusPill>
               </li>
             )

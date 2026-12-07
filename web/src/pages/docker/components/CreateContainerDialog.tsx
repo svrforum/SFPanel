@@ -130,7 +130,7 @@ export function CreateContainerDialog({
           description: (
             <span>
               {t('docker.create.risky.body')}
-              <span className="mt-2 block space-y-1 font-mono text-[12px] text-muted-foreground">
+              <span className="mt-2 block space-y-1 font-mono text-caption text-muted-foreground">
                 {riskLines(err).map((line, index) => (
                   <span key={`${index}-${line}`} className="block">{line}</span>
                 ))}
@@ -163,31 +163,31 @@ export function CreateContainerDialog({
         <div className="space-y-4">
           {/* Image */}
           <div className="space-y-1.5">
-            <Label htmlFor="create-image" className="text-[13px]">{t('docker.create.image')}</Label>
+            <Label htmlFor="create-image" className="text-body">{t('docker.create.image')}</Label>
             <Input
               id="create-image"
               value={image}
               onChange={(e) => setImage(e.target.value)}
               placeholder={t('docker.create.imagePlaceholder')}
-              className="h-9 rounded-xl text-base md:text-[13px]"
+              className="h-9 rounded-xl text-base md:text-body"
             />
           </div>
 
           {/* Name */}
           <div className="space-y-1.5">
-            <Label htmlFor="create-name" className="text-[13px]">{t('docker.create.name')}</Label>
+            <Label htmlFor="create-name" className="text-body">{t('docker.create.name')}</Label>
             <Input
               id="create-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('docker.create.namePlaceholder')}
-              className="h-9 rounded-xl text-base md:text-[13px]"
+              className="h-9 rounded-xl text-base md:text-body"
             />
           </div>
 
           {/* Ports */}
           <div className="space-y-1.5">
-            <Label id="create-ports" className="text-[13px]">{t('docker.create.ports')}</Label>
+            <Label id="create-ports" className="text-body">{t('docker.create.ports')}</Label>
             <div role="group" aria-labelledby="create-ports" className="space-y-2">
               {ports.map((p, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -196,7 +196,7 @@ export function CreateContainerDialog({
                     onChange={(e) => setPorts((prev) => prev.map((r, j) => j === i ? { ...r, hostPort: e.target.value } : r))}
                     placeholder={t('docker.create.hostPort')}
                     aria-label={t('docker.create.hostPort')}
-                    className="h-9 rounded-xl text-base md:text-[13px]"
+                    className="h-9 rounded-xl text-base md:text-body"
                   />
                   <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                   <Input
@@ -204,13 +204,13 @@ export function CreateContainerDialog({
                     onChange={(e) => setPorts((prev) => prev.map((r, j) => j === i ? { ...r, containerPort: e.target.value } : r))}
                     placeholder={t('docker.create.containerPort')}
                     aria-label={t('docker.create.containerPort')}
-                    className="h-9 rounded-xl text-base md:text-[13px]"
+                    className="h-9 rounded-xl text-base md:text-body"
                   />
                   <Select
                     value={p.protocol}
                     onValueChange={(v) => setPorts((prev) => prev.map((r, j) => j === i ? { ...r, protocol: v as 'tcp' | 'udp' } : r))}
                   >
-                    <SelectTrigger aria-label={t('docker.create.protocol')} className="w-24 h-9 rounded-xl text-base md:text-[13px] shrink-0">
+                    <SelectTrigger aria-label={t('docker.create.protocol')} className="w-24 h-9 rounded-xl text-base md:text-body shrink-0">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -244,7 +244,7 @@ export function CreateContainerDialog({
 
           {/* Environment variables */}
           <div className="space-y-1.5">
-            <Label id="create-env" className="text-[13px]">{t('docker.create.env')}</Label>
+            <Label id="create-env" className="text-body">{t('docker.create.env')}</Label>
             <div role="group" aria-labelledby="create-env" className="space-y-2">
               {envs.map((e, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -253,7 +253,7 @@ export function CreateContainerDialog({
                     onChange={(ev) => setEnvs((prev) => prev.map((r, j) => j === i ? { ...r, key: ev.target.value } : r))}
                     placeholder={t('docker.create.key')}
                     aria-label={t('docker.create.key')}
-                    className="h-9 rounded-xl text-base md:text-[13px]"
+                    className="h-9 rounded-xl text-base md:text-body"
                   />
                   <span className="text-muted-foreground shrink-0">=</span>
                   <Input
@@ -261,7 +261,7 @@ export function CreateContainerDialog({
                     onChange={(ev) => setEnvs((prev) => prev.map((r, j) => j === i ? { ...r, value: ev.target.value } : r))}
                     placeholder={t('docker.create.value')}
                     aria-label={t('docker.create.value')}
-                    className="h-9 rounded-xl text-base md:text-[13px]"
+                    className="h-9 rounded-xl text-base md:text-body"
                   />
                   <Button
                     variant="ghost"
@@ -289,7 +289,7 @@ export function CreateContainerDialog({
 
           {/* Volumes */}
           <div className="space-y-1.5">
-            <Label id="create-volumes" className="text-[13px]">{t('docker.create.volumes')}</Label>
+            <Label id="create-volumes" className="text-body">{t('docker.create.volumes')}</Label>
             <div role="group" aria-labelledby="create-volumes" className="space-y-2">
               {volumes.map((v, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -298,7 +298,7 @@ export function CreateContainerDialog({
                     onChange={(e) => setVolumes((prev) => prev.map((r, j) => j === i ? { ...r, hostPath: e.target.value } : r))}
                     placeholder={t('docker.create.hostPath')}
                     aria-label={t('docker.create.hostPath')}
-                    className="h-9 rounded-xl text-base md:text-[13px]"
+                    className="h-9 rounded-xl text-base md:text-body"
                   />
                   <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                   <Input
@@ -306,9 +306,9 @@ export function CreateContainerDialog({
                     onChange={(e) => setVolumes((prev) => prev.map((r, j) => j === i ? { ...r, containerPath: e.target.value } : r))}
                     placeholder={t('docker.create.containerPath')}
                     aria-label={t('docker.create.containerPath')}
-                    className="h-9 rounded-xl text-base md:text-[13px]"
+                    className="h-9 rounded-xl text-base md:text-body"
                   />
-                  <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground shrink-0 cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-body text-muted-foreground shrink-0 cursor-pointer">
                     <Checkbox
                       checked={v.readOnly}
                       onCheckedChange={(c) => setVolumes((prev) => prev.map((r, j) => j === i ? { ...r, readOnly: c === true } : r))}
@@ -342,9 +342,9 @@ export function CreateContainerDialog({
           {/* Restart policy + Network */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="create-restart" className="text-[13px]">{t('docker.create.restartPolicy')}</Label>
+              <Label htmlFor="create-restart" className="text-body">{t('docker.create.restartPolicy')}</Label>
               <Select value={restartPolicy} onValueChange={setRestartPolicy}>
-                <SelectTrigger id="create-restart" className="h-9 rounded-xl text-base md:text-[13px]">
+                <SelectTrigger id="create-restart" className="h-9 rounded-xl text-base md:text-body">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -356,9 +356,9 @@ export function CreateContainerDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="create-network" className="text-[13px]">{t('docker.create.network')}</Label>
+              <Label htmlFor="create-network" className="text-body">{t('docker.create.network')}</Label>
               <Select value={network || '__default__'} onValueChange={(v) => setNetwork(v === '__default__' ? '' : v)}>
-                <SelectTrigger id="create-network" className="h-9 rounded-xl text-base md:text-[13px]">
+                <SelectTrigger id="create-network" className="h-9 rounded-xl text-base md:text-body">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -373,18 +373,18 @@ export function CreateContainerDialog({
 
           {/* Command */}
           <div className="space-y-1.5">
-            <Label htmlFor="create-command" className="text-[13px]">{t('docker.create.command')}</Label>
+            <Label htmlFor="create-command" className="text-body">{t('docker.create.command')}</Label>
             <Input
               id="create-command"
               value={command}
               onChange={(e) => setCommand(e.target.value)}
               placeholder={t('docker.create.commandPlaceholder')}
-              className="h-9 rounded-xl text-base md:text-[13px]"
+              className="h-9 rounded-xl text-base md:text-body"
             />
           </div>
 
           {/* Auto-start */}
-          <label className="flex items-center gap-2 text-[13px] cursor-pointer">
+          <label className="flex items-center gap-2 text-body cursor-pointer">
             <Checkbox checked={autoStart} onCheckedChange={(c) => setAutoStart(c === true)} />
             {t('docker.create.autoStart')}
           </label>

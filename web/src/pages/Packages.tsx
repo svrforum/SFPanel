@@ -23,8 +23,8 @@ export default function Packages() {
     <div className="space-y-6">
       {/* Page header */}
       <div>
-        <h2 className="text-[17px] font-semibold">{t('packages.title')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1">{t('packages.subtitle')}</p>
+        <h2 className="text-heading font-semibold">{t('packages.title')}</h2>
+        <p className="text-body text-muted-foreground mt-1">{t('packages.subtitle')}</p>
       </div>
 
       <TransactionBanner tx={tx} />

@@ -83,7 +83,7 @@ export function CreateStackDialog({
           description: (
             <span>
               {t('docker.stacks.risky.body')}
-              <span className="mt-2 block space-y-1 font-mono text-[12px] text-muted-foreground">
+              <span className="mt-2 block space-y-1 font-mono text-caption text-muted-foreground">
                 {riskLines(err).map((line, index) => (
                   <span key={`${index}-${line}`} className="block">{line}</span>
                 ))}
@@ -126,7 +126,7 @@ export function CreateStackDialog({
               <Input id="project-name" placeholder="e.g., my-project" value={newName}
                 aria-describedby="project-name-hint"
                 onChange={(e) => setNewName(e.target.value)} />
-              <p id="project-name-hint" className="text-[12px] text-muted-foreground">
+              <p id="project-name-hint" className="text-caption text-muted-foreground">
                 {t('docker.stacks.nameRule')}{' '}
                 {root
                   ? t('docker.stacks.createPathHint', { path: `${root}/${newName || '{name}'}` })

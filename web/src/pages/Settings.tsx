@@ -75,7 +75,7 @@ export default function Settings() {
   if (redirect !== null) return <Navigate replace to={{ pathname: '/settings', search: redirect }} />
 
   const fallback = (
-    <div className="p-8 text-muted-foreground text-[13px]">{t('common.loading')}</div>
+    <div className="p-8 text-muted-foreground text-body">{t('common.loading')}</div>
   )
 
   return (

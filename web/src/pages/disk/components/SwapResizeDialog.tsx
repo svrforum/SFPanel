@@ -133,7 +133,7 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
           <div className="space-y-4">
             {/* System constraints */}
             {checkLoading ? (
-              <div className="flex items-center gap-2 text-[13px] text-muted-foreground py-2">
+              <div className="flex items-center gap-2 text-body text-muted-foreground py-2">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 {t('disk.swap.checkingConstraints')}
               </div>
@@ -142,30 +142,30 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                 <div className="bg-secondary/30 rounded-xl py-2.5 px-3">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <HardDrive className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[12px] text-muted-foreground">{t('disk.swap.diskFree')}</span>
+                    <span className="text-caption text-muted-foreground">{t('disk.swap.diskFree')}</span>
                   </div>
-                  <span className="text-[14px] font-bold font-mono">{formatBytes(check.disk_free_mb * 1024 * 1024)}</span>
+                  <span className="text-body font-bold font-mono">{formatBytes(check.disk_free_mb * 1024 * 1024)}</span>
                 </div>
                 <div className="bg-secondary/30 rounded-xl py-2.5 px-3">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <Cpu className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[12px] text-muted-foreground">{t('disk.swap.ramFree')}</span>
+                    <span className="text-caption text-muted-foreground">{t('disk.swap.ramFree')}</span>
                   </div>
-                  <span className="text-[14px] font-bold font-mono">{formatBytes(check.ram_free_mb * 1024 * 1024)}</span>
+                  <span className="text-body font-bold font-mono">{formatBytes(check.ram_free_mb * 1024 * 1024)}</span>
                 </div>
                 <div className="bg-secondary/30 rounded-xl py-2.5 px-3">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <MemoryStick className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[12px] text-muted-foreground">{t('disk.swap.swapUsed')}</span>
+                    <span className="text-caption text-muted-foreground">{t('disk.swap.swapUsed')}</span>
                   </div>
-                  <span className="text-[14px] font-bold font-mono">{formatBytes(check.swap_used_mb * 1024 * 1024)}</span>
+                  <span className="text-body font-bold font-mono">{formatBytes(check.swap_used_mb * 1024 * 1024)}</span>
                 </div>
                 <div className="bg-secondary/30 rounded-xl py-2.5 px-3">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <Maximize2 className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[12px] text-muted-foreground">{t('disk.swap.maxSize')}</span>
+                    <span className="text-caption text-muted-foreground">{t('disk.swap.maxSize')}</span>
                   </div>
-                  <span className="text-[14px] font-bold font-mono">{formatBytes(check.max_size_mb * 1024 * 1024)}</span>
+                  <span className="text-body font-bold font-mono">{formatBytes(check.max_size_mb * 1024 * 1024)}</span>
                 </div>
               </div>
             )}
@@ -174,25 +174,25 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
             {swapoffUnsafe && (
               <div className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
                 <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-                <p className="text-[12px] text-destructive">{t('disk.swap.swapoffWarning')}</p>
+                <p className="text-caption text-destructive">{t('disk.swap.swapoffWarning')}</p>
               </div>
             )}
             {exceedsDisk && (
               <div className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
                 <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-                <p className="text-[12px] text-destructive">{t('disk.swap.exceedsDisk')}</p>
+                <p className="text-caption text-destructive">{t('disk.swap.exceedsDisk')}</p>
               </div>
             )}
 
             {/* Visual size comparison */}
             <div className="flex items-center justify-center gap-3">
               <div className="text-center">
-                <div className="text-[12px] text-muted-foreground mb-1">{t('disk.swap.currentSize')}</div>
+                <div className="text-caption text-muted-foreground mb-1">{t('disk.swap.currentSize')}</div>
                 <div className="text-xl font-bold font-mono">{formatBytes(target?.size ?? 0)}</div>
               </div>
               <ArrowRight className="h-5 w-5 text-muted-foreground shrink-0" />
               <div className="text-center">
-                <div className="text-[12px] text-muted-foreground mb-1">{t('disk.swap.newSizeMB')}</div>
+                <div className="text-caption text-muted-foreground mb-1">{t('disk.swap.newSizeMB')}</div>
                 <div className={`text-xl font-bold font-mono ${
                   diffMB > 0 ? 'text-success' : diffMB < 0 ? 'text-warning' : ''
                 }`}>
@@ -200,7 +200,7 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                 </div>
               </div>
               {newMB > 0 && diffMB !== 0 && (
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium ${
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
                   diffMB > 0 ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'
                 }`}>
                   {diffMB > 0 ? '+' : ''}{formatBytes(Math.abs(diffMB) * 1024 * 1024)}
@@ -224,7 +224,7 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                   />
                 )}
               </div>
-              <div className="flex justify-between text-[12px] text-muted-foreground font-mono">
+              <div className="flex justify-between text-caption text-muted-foreground font-mono">
                 <span>0</span>
                 <span>{formatBytes(maxSlider * 1024 * 1024)}</span>
               </div>
@@ -250,7 +250,7 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                   type="button"
                   aria-pressed={newMB === mb}
                   onClick={() => setSizeMB(String(mb))}
-                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`px-3 py-1.5 rounded-lg text-caption font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     newMB === mb
                       ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
                       : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
@@ -272,14 +272,14 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                 onChange={(e) => setSizeMB(e.target.value)}
                 className="font-mono"
               />
-              <span className="text-[13px] text-muted-foreground shrink-0">MB</span>
+              <span className="text-body text-muted-foreground shrink-0">MB</span>
             </div>
           </div>
         ) : (
           /* Progress phase */
           <div className="space-y-3">
             {resizing && steps.length === 0 && (
-              <div className="flex items-center gap-2 text-[13px] text-muted-foreground py-4 justify-center">
+              <div className="flex items-center gap-2 text-body text-muted-foreground py-4 justify-center">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t('disk.swap.resizing')}
               </div>
@@ -295,8 +295,8 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold font-mono">{step.name}</span>
-                    <span className={`inline-flex items-center px-1.5 py-0 rounded text-[12px] font-medium ${
+                    <span className="text-body font-semibold font-mono">{step.name}</span>
+                    <span className={`inline-flex items-center px-1.5 py-0 rounded text-caption font-medium ${
                       step.status === 'success'
                         ? 'bg-success/10 text-success'
                         : 'bg-destructive/10 text-destructive'
@@ -305,7 +305,7 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
                     </span>
                   </div>
                   {step.output && (
-                    <pre className="text-[12px] text-muted-foreground mt-1 whitespace-pre-wrap break-all font-mono leading-relaxed max-h-[80px] overflow-y-auto">
+                    <pre className="text-caption text-muted-foreground mt-1 whitespace-pre-wrap break-all font-mono leading-relaxed max-h-[80px] overflow-y-auto">
                       {step.output}
                     </pre>
                   )}
@@ -313,7 +313,7 @@ export function SwapResizeDialog({ target, onOpenChange, onResized }: {
               </div>
             ))}
             {!resizing && steps.length > 0 && (
-              <div className={`flex items-center gap-2 justify-center py-2 text-[13px] font-medium ${
+              <div className={`flex items-center gap-2 justify-center py-2 text-body font-medium ${
                 steps.every(s => s.status === 'success') ? 'text-success' : 'text-destructive'
               }`}>
                 {steps.every(s => s.status === 'success') ? (

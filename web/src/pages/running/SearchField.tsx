@@ -14,7 +14,7 @@ export function SearchField({ value, onChange, network }: { value: string; onCha
         placeholder={t(network ? 'running.network.search.placeholder' : 'running.search.placeholder')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-xl border-0 bg-secondary/50 pl-9 text-base md:text-[13px]"
+        className="h-9 rounded-xl border-0 bg-secondary/50 pl-9 text-base md:text-body"
       />
     </div>
   )

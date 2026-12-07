@@ -326,7 +326,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
           description: (
             <span>
               {t('docker.stacks.risky.body')}
-              <span className="mt-2 block space-y-1 font-mono text-[12px] text-muted-foreground">
+              <span className="mt-2 block space-y-1 font-mono text-caption text-muted-foreground">
                 {riskLines(err).map((line, index) => (
                   <span key={`${index}-${line}`} className="block">{line}</span>
                 ))}
@@ -400,8 +400,8 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
         ) : loadError ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-muted-foreground">
             <AlertCircle className="h-10 w-10 mb-3 text-destructive opacity-70" />
-            <p className="text-[13px] font-medium text-foreground">{t('appStore.detailLoadFailed')}</p>
-            <p className="text-[12px] mt-1 mb-4 break-words">{loadError}</p>
+            <p className="text-body font-medium text-foreground">{t('appStore.detailLoadFailed')}</p>
+            <p className="text-caption mt-1 mb-4 break-words">{loadError}</p>
             <Button variant="outline" size="sm" className="rounded-xl" onClick={() => void loadDetail()}>
               <RotateCcw className="h-4 w-4 mr-2" />
               {t('appStore.retry')}
@@ -410,7 +410,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
         ) : !detail ? (
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <Package className="h-10 w-10 mb-3 opacity-40" />
-            <p className="text-[13px]">{t('appStore.noApps')}</p>
+            <p className="text-body">{t('appStore.noApps')}</p>
           </div>
         ) : (
           <div className="p-6 space-y-6 min-w-0">
@@ -436,26 +436,26 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
               </div>
 
               <div className="flex-1 min-w-0">
-                <h2 className="text-[20px] font-bold tracking-tight">{detail.app.name}</h2>
-                <p className="text-[13px] text-muted-foreground mt-1 leading-relaxed">
+                <h2 className="text-title font-bold tracking-tight">{detail.app.name}</h2>
+                <p className="text-body text-muted-foreground mt-1 leading-relaxed">
                   {detail.app.description[lang] || detail.app.description['en'] || ''}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                   {detail.installed && detail.installed_at ? (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-secondary/60 text-muted-foreground">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-caption font-medium bg-secondary/60 text-muted-foreground">
                       {t('appStore.installedOn', { date: new Date(detail.installed_at).toLocaleDateString() })}
                     </span>
                   ) : null}
                   {detail.app.category && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-secondary/60 text-muted-foreground capitalize">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-caption font-medium bg-secondary/60 text-muted-foreground capitalize">
                       {detail.app.category}
                     </span>
                   )}
                   {detail.app.ports.map((port) => (
                     <span
                       key={port}
-                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-secondary/60 text-muted-foreground"
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-caption font-medium bg-secondary/60 text-muted-foreground"
                     >
                       {t('appStore.port')}: {port}
                     </span>
@@ -465,11 +465,11 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                 <div className="flex flex-wrap items-center gap-3 mt-4">
                   {detail.installed ? (
                     <>
-                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-medium bg-success/10 text-success">
+                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-body font-medium bg-success/10 text-success">
                         <Check className="h-4 w-4" />
                         {t('appStore.installed')}
                       </span>
-                      <label className="flex items-center gap-2 text-[13px] text-muted-foreground mb-2 cursor-pointer">
+                      <label className="flex items-center gap-2 text-body text-muted-foreground mb-2 cursor-pointer">
                         <input type="checkbox" checked={keepData} onChange={(e) => setKeepData(e.target.checked)} />
                         {t('appStore.keepData')}
                       </label>
@@ -516,7 +516,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                       href={detail.app.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[12px] text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-caption text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                     >
                       <Globe className="h-3.5 w-3.5" />
                       {t('appStore.website')}
@@ -527,7 +527,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                       href={detail.app.source}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[12px] text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-caption text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                     >
                       <Code2 className="h-3.5 w-3.5" />
                       {t('appStore.source')}
@@ -540,7 +540,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             {/* Screenshots */}
             {detail.app.screenshots && detail.app.screenshots.length > 0 && (
               <div>
-                <h3 className="text-[14px] font-semibold mb-3">{t('appStore.screenshots')}</h3>
+                <h3 className="text-body font-semibold mb-3">{t('appStore.screenshots')}</h3>
                 <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
                   {detail.app.screenshots.map((src, idx) => (
                     <a
@@ -570,12 +570,12 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             {/* Install Form */}
             {showInstallForm && !detail.installed && (
               <div className="bg-secondary/20 rounded-xl p-5 animate-in slide-in-from-top-2 duration-200">
-                <h3 className="text-[14px] font-semibold mb-4">{t('appStore.installTitle', { name: detail.app.name })}</h3>
+                <h3 className="text-body font-semibold mb-4">{t('appStore.installTitle', { name: detail.app.name })}</h3>
 
                 {/* Mode tabs */}
                 <div className="flex gap-1 p-1 bg-secondary/40 rounded-xl mb-4">
                   <button
-                    className={`flex-1 py-1.5 text-[12px] font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                    className={`flex-1 py-1.5 text-caption font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                       installMode === 'simple'
                         ? 'bg-card text-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
@@ -586,7 +586,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                     {t('appStore.simpleMode')}
                   </button>
                   <button
-                    className={`flex-1 py-1.5 text-[12px] font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                    className={`flex-1 py-1.5 text-caption font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                       installMode === 'advanced'
                         ? 'bg-card text-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
@@ -603,14 +603,14 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                   <div className="space-y-3 mb-5">
                     {detail.app.env.map((envDef) => (
                       <div key={envDef.key} className="space-y-1.5">
-                        <label htmlFor={`app-env-${envDef.key}`} className="text-[12px] font-medium text-foreground">
+                        <label htmlFor={`app-env-${envDef.key}`} className="text-caption font-medium text-foreground">
                           {envDef.label[lang] || envDef.label['en'] || envDef.key}
                           {envDef.required && <span className="text-destructive ml-0.5">*</span>}
                         </label>
                         {envDef.type === 'select' && envDef.options ? (
                           <select
                             id={`app-env-${envDef.key}`}
-                            className="w-full h-9 rounded-xl bg-card border border-border text-base md:text-[13px] px-3"
+                            className="w-full h-9 rounded-xl bg-card border border-border text-base md:text-body px-3"
                             value={envValues[envDef.key] || ''}
                             onChange={(e) =>
                               setEnvValues((prev) => ({ ...prev, [envDef.key]: e.target.value }))
@@ -630,7 +630,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                 // A secret for the app being installed, never the
                                 // panel's own login: keep the browser from filling it.
                                 autoComplete="new-password"
-                                className="h-9 rounded-xl bg-card border-border text-base md:text-[13px] pr-9"
+                                className="h-9 rounded-xl bg-card border-border text-base md:text-body pr-9"
                                 value={envValues[envDef.key] || ''}
                                 onChange={(e) =>
                                   setEnvValues((prev) => ({ ...prev, [envDef.key]: e.target.value }))
@@ -661,7 +661,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="rounded-xl text-[12px] shrink-0"
+                                  className="rounded-xl text-caption shrink-0"
                                   onClick={() =>
                                     setEnvValues((prev) => ({
                                       ...prev,
@@ -676,7 +676,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="rounded-xl text-[12px] shrink-0"
+                                  className="rounded-xl text-caption shrink-0"
                                   onClick={() => copyToClipboard(envValues[envDef.key] || '', `env-${envDef.key}`)}
                                 >
                                   {copiedKey === `env-${envDef.key}` ? (
@@ -690,7 +690,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                             )}
                           </div>
                           {envDef.generate && (
-                            <p className="text-[12px] text-muted-foreground">
+                            <p className="text-caption text-muted-foreground">
                               {t('appStore.passwordStoredNote')}
                             </p>
                           )}
@@ -700,7 +700,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                             <Input
                               id={`app-env-${envDef.key}`}
                               type={envDef.type === 'port' ? 'number' : 'text'}
-                              className="h-9 rounded-xl bg-card border-border text-base md:text-[13px]"
+                              className="h-9 rounded-xl bg-card border-border text-base md:text-body"
                               value={envValues[envDef.key] || ''}
                               onChange={(e) =>
                                 setEnvValues((prev) => ({ ...prev, [envDef.key]: e.target.value }))
@@ -710,7 +710,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                               const ps = detail.port_status?.find(p => p.port === parseInt(envDef.default || '0', 10))
                               if (ps?.in_use) {
                                 return (
-                                  <p className="text-[12px] text-warning mt-1">
+                                  <p className="text-caption text-warning mt-1">
                                     {t('appStore.portInUse', { port: ps.port, suggested: ps.suggested || '' })}
                                   </p>
                                 )
@@ -732,7 +732,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                         rejects the most dangerous patterns (privileged, host
                         namespaces, bind mounts into system paths, docker.sock)
                         but a broken file can still brick the stack. */}
-                    <div className="mb-3 rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-[12px] text-yellow-900 dark:text-yellow-100">
+                    <div className="mb-3 rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-caption text-yellow-900 dark:text-yellow-100">
                       <Trans
                         i18nKey="appStore.advancedWarning"
                         defaults="⚠️ Advanced mode runs arbitrary Docker Compose YAML on the host with root privileges. Dangerous patterns (privileged containers, host namespaces, bind mounts into <code>/etc</code>, <code>/root</code>, <code>/var/lib/sfpanel</code>, the Docker socket, etc.) are rejected server-side. Review your file before installing."
@@ -742,7 +742,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                     {/* Sub-tabs */}
                     <div className="flex gap-1 mb-3">
                       <button
-                        className={`px-3 py-1 text-[12px] font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                        className={`px-3 py-1 text-caption font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                           advancedTab === 'compose'
                             ? 'bg-primary/10 text-primary'
                             : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
@@ -753,7 +753,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                         docker-compose.yml
                       </button>
                       <button
-                        className={`px-3 py-1 text-[12px] font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                        className={`px-3 py-1 text-caption font-medium rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                           advancedTab === 'env'
                             ? 'bg-primary/10 text-primary'
                             : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
@@ -780,7 +780,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                 )}
 
                 {installMode === 'simple' && accessUrl && (
-                  <p className="text-[12px] text-muted-foreground mb-3 break-all">
+                  <p className="text-caption text-muted-foreground mb-3 break-all">
                     {t('appStore.accessAfterInstall')}{' '}
                     <span className="font-mono text-foreground">{accessUrl}</span>
                   </p>
@@ -842,7 +842,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             {/* Features */}
             {detail.app.features && detail.app.features.length > 0 && (
               <div>
-                <h3 className="text-[14px] font-semibold mb-3">{t('appStore.features')}</h3>
+                <h3 className="text-body font-semibold mb-3">{t('appStore.features')}</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {detail.app.features.map((feature, idx) => (
                     <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-secondary/20">
@@ -850,10 +850,10 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                         <span className="text-lg shrink-0 mt-0.5">{feature.icon}</span>
                       )}
                       <div className="min-w-0">
-                        <h4 className="text-[13px] font-semibold">
+                        <h4 className="text-body font-semibold">
                           {feature.title[lang] || feature.title['en'] || ''}
                         </h4>
-                        <p className="text-[12px] text-muted-foreground mt-0.5 leading-relaxed">
+                        <p className="text-caption text-muted-foreground mt-0.5 leading-relaxed">
                           {feature.description[lang] || feature.description['en'] || ''}
                         </p>
                       </div>
@@ -868,14 +868,14 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
               <button
                 aria-expanded={showCompose}
                 onClick={() => setShowCompose(!showCompose)}
-                className="flex items-center gap-2 text-[14px] font-semibold hover:text-primary transition-colors rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                className="flex items-center gap-2 text-body font-semibold hover:text-primary transition-colors rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
               >
                 Docker Compose
                 {showCompose ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
               {showCompose && (
                 <div className="dark rounded-xl bg-[#1e1e2e] overflow-hidden mt-2">
-                  <pre className="p-4 text-[12px] leading-relaxed overflow-x-auto font-mono text-[#cdd6f4]">
+                  <pre className="p-4 text-caption leading-relaxed overflow-x-auto font-mono text-[#cdd6f4]">
                     {detail.compose}
                   </pre>
                 </div>
@@ -885,7 +885,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             {/* README */}
             {detail.readme && (
               <div>
-                <h3 className="text-[14px] font-semibold mb-3">{t('appStore.about')}</h3>
+                <h3 className="text-body font-semibold mb-3">{t('appStore.about')}</h3>
                 <RenderedReadme
                   markdown={detail.readme}
                   baseUrl={detail.readme_base_url}

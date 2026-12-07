@@ -43,7 +43,7 @@ export function EventTimelineRow({ event }: Props) {
   return (
     <div className="flex items-start gap-2 py-1.5">
       <IconComponent className={`h-3.5 w-3.5 mt-0.5 ${color}`} />
-      <div className="flex-1 text-[12px]">
+      <div className="flex-1 text-caption">
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground tabular-nums">{time}</span>
           <span className="font-medium">{label}</span>

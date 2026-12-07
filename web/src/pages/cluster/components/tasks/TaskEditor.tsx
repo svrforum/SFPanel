@@ -144,7 +144,7 @@ function EditorLoader({ draft, taskId, from, name, onSaved }: EditorLoaderProps)
   if (!fetched) {
     return (
       <Pane>
-        <h2 className="text-[18px] font-bold break-words">{taskId ? (name ?? taskId) : newTitle}</h2>
+        <h2 className="text-heading font-bold break-words">{taskId ? (name ?? taskId) : newTitle}</h2>
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </Pane>
     )
@@ -152,7 +152,7 @@ function EditorLoader({ draft, taskId, from, name, onSaved }: EditorLoaderProps)
   if ('error' in fetched) {
     return (
       <Pane>
-        <p role="alert" className="text-[13px] text-destructive">{t('cluster.tasks.setup.loadError')}: {taskErrorMessage(fetched.error, t)}</p>
+        <p role="alert" className="text-body text-destructive">{t('cluster.tasks.setup.loadError')}: {taskErrorMessage(fetched.error, t)}</p>
       </Pane>
     )
   }
@@ -176,8 +176,8 @@ function ReadOnlyTask({ view, heading, onDeleted }: { view: TaskView; heading: s
   const git = view.source.kind === 'git'
   return (
     <Pane>
-      <h2 className="text-[18px] font-bold break-words">{heading}</h2>
-      <p className="flex items-start gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-[13px]">
+      <h2 className="text-heading font-bold break-words">{heading}</h2>
+      <p className="flex items-start gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-body">
         <Lock className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
         {git ? t('cluster.tasks.editor.readOnlyGit') : t('cluster.tasks.editor.readOnlyBuiltin')}
       </p>
@@ -196,7 +196,7 @@ function ReadOnlyTask({ view, heading, onDeleted }: { view: TaskView; heading: s
         )}
       </div>
       {view.yaml && (
-        <pre className="max-h-96 overflow-auto rounded-xl bg-zinc-950 p-4 font-mono text-[12px] text-zinc-100 whitespace-pre">{view.yaml}</pre>
+        <pre className="max-h-96 overflow-auto rounded-xl bg-zinc-950 p-4 font-mono text-caption text-zinc-100 whitespace-pre">{view.yaml}</pre>
       )}
     </Pane>
   )
@@ -393,7 +393,7 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
   return (
     <Pane>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="min-w-0 text-[18px] font-bold break-words">{heading}</h2>
+        <h2 className="min-w-0 text-heading font-bold break-words">{heading}</h2>
         <div role="group" aria-label={t('cluster.tasks.editor.view')} className="inline-flex rounded-lg bg-secondary p-0.5">
           {(['form', 'yaml'] as const).map((v) => (
             <button
@@ -407,7 +407,7 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
                 else void toForm()
               }}
               className={cn(
-                'min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors disabled:opacity-50',
+                'min-h-8 rounded-md px-3 text-body font-medium transition-colors disabled:opacity-50',
                 doc.view === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -418,7 +418,7 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
       </div>
 
       {restored && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-primary/10 px-3 py-2 text-[13px]">
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-primary/10 px-3 py-2 text-body">
           <span>{t('cluster.tasks.editor.restored')}</span>
           <Button type="button" variant="link" size="sm" className="h-auto px-0" disabled={lock} onClick={onDiscard}>
             {t('cluster.tasks.editor.discard')}
@@ -441,15 +441,15 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
       )}
 
       {notValid && (
-        <p role="alert" className="flex items-start gap-2 text-[13px] text-destructive">
+        <p role="alert" className="flex items-start gap-2 text-body text-destructive">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
           {t('cluster.tasks.editor.toFormInvalid')}
         </p>
       )}
       {problems && problems.list.length > 0 && (
         <section aria-labelledby={`${id}-problems`} className="space-y-2 rounded-xl bg-destructive/10 p-3">
-          <h3 id={`${id}-problems`} className="text-[13px] font-semibold text-destructive">{t('cluster.tasks.editor.problems')}</h3>
-          <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.editor.problemsHint')}</p>
+          <h3 id={`${id}-problems`} className="text-body font-semibold text-destructive">{t('cluster.tasks.editor.problems')}</h3>
+          <p className="text-caption text-muted-foreground">{t('cluster.tasks.editor.problemsHint')}</p>
           <ul className="space-y-1">
             {problems.list.map((p, i) => (
               <li key={i}>
@@ -457,20 +457,20 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
                   type="button"
                   disabled={lock}
                   onClick={() => showProblem(Math.max(p.line, 1))}
-                  className="w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-destructive/10 break-words"
+                  className="w-full rounded-lg px-2 py-1.5 text-left text-body hover:bg-destructive/10 break-words"
                 >
                   <span className="font-medium">
                     {p.line > 0 ? t('cluster.tasks.editor.problemLine', { line: p.line }) : t('cluster.tasks.editor.problemDocument')}
                   </span>
                   {': '}
-                  <span className="font-mono text-[12px]">{p.message}</span>
+                  <span className="font-mono text-caption">{p.message}</span>
                 </button>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive break-words">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive break-words">{error}</p>}
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={save} disabled={lock}>
@@ -569,7 +569,7 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
             value={m.description ?? ''}
             disabled={disabled}
             rows={2}
-            className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-[13px] shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30"
+            className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-body shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30"
             onChange={(e) => setModel((mm) => withOptional(mm, 'description', e.target.value))}
           />
         </EditorField>
@@ -577,8 +577,8 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
 
       <section aria-labelledby={`${id}-inputs`} className="space-y-3">
         <div className="space-y-1">
-          <h3 id={`${id}-inputs`} className="text-[14px] font-semibold">{t('cluster.tasks.editor.inputs')}</h3>
-          <p className="text-[12px] text-muted-foreground">
+          <h3 id={`${id}-inputs`} className="text-body font-semibold">{t('cluster.tasks.editor.inputs')}</h3>
+          <p className="text-caption text-muted-foreground">
             <Trans i18nKey="cluster.tasks.editor.inputsHint" values={{ example: '{{ name }}' }} components={{ code: TOKEN }} />
           </p>
         </div>
@@ -639,14 +639,14 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
           onChange={(picked) => setModel((mm) => ({ ...mm, targets: modelTargets(picked) }))}
           disabled={disabled}
         />
-        <p className="text-[12px] text-muted-foreground">{t('cluster.tasks.editor.targetsHint')}</p>
+        <p className="text-caption text-muted-foreground">{t('cluster.tasks.editor.targetsHint')}</p>
       </div>
 
       <section aria-labelledby={`${id}-how`} className="space-y-3">
-        <h3 id={`${id}-how`} className="text-[14px] font-semibold">{t('cluster.tasks.setup.howItRuns')}</h3>
+        <h3 id={`${id}-how`} className="text-body font-semibold">{t('cluster.tasks.setup.howItRuns')}</h3>
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <div className="space-y-1">
-            <label htmlFor={`${id}-batch`} className="text-[13px] font-medium">{t('cluster.tasks.setup.batch')}</label>
+            <label htmlFor={`${id}-batch`} className="text-body font-medium">{t('cluster.tasks.setup.batch')}</label>
             <Input
               id={`${id}-batch`}
               type="number"
@@ -661,7 +661,7 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
               }}
               className="block w-28"
             />
-            <p className="text-[12px] text-muted-foreground max-w-xs">{t('cluster.tasks.setup.batchHint')}</p>
+            <p className="text-caption text-muted-foreground max-w-xs">{t('cluster.tasks.setup.batchHint')}</p>
           </div>
           <div className="space-y-1">
             <EditorCheck
@@ -671,15 +671,15 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
               disabled={disabled}
               onChange={(on) => setModel((mm) => ({ ...mm, stop_on_failure: on }))}
             />
-            <p className="text-[12px] text-muted-foreground max-w-xs">{t('cluster.tasks.setup.stopOnFailureHint')}</p>
+            <p className="text-caption text-muted-foreground max-w-xs">{t('cluster.tasks.setup.stopOnFailureHint')}</p>
           </div>
         </div>
       </section>
 
       <section aria-labelledby={`${id}-steps`} className="space-y-3">
         <div className="space-y-1">
-          <h3 id={`${id}-steps`} className="text-[14px] font-semibold">{t('cluster.tasks.editor.steps')}</h3>
-          <p className="text-[12px] text-muted-foreground break-words">
+          <h3 id={`${id}-steps`} className="text-body font-semibold">{t('cluster.tasks.editor.steps')}</h3>
+          <p className="text-caption text-muted-foreground break-words">
             <Trans
               i18nKey="cluster.tasks.editor.stepsHint"
               values={{ input: '{{ name }}', nodeName: '{{ node.name }}', nodeAddress: '{{ node.address }}' }}
@@ -687,7 +687,7 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
             />
           </p>
         </div>
-        {m.steps.length === 0 && <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.editor.noSteps')}</p>}
+        {m.steps.length === 0 && <p className="text-body text-muted-foreground">{t('cluster.tasks.editor.noSteps')}</p>}
         {m.steps.map((step, i) => (
           <TaskStepCard
             key={doc.keys[i] ?? `extra-${i}`}
@@ -716,7 +716,7 @@ function FormView({ id, doc, edit, nodes, nodesError, disabled }: FormViewProps)
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          {m.steps.length >= MAX_STEPS && <span className="text-[12px] text-muted-foreground">{t('cluster.tasks.editor.stepsFull', { max: MAX_STEPS })}</span>}
+          {m.steps.length >= MAX_STEPS && <span className="text-caption text-muted-foreground">{t('cluster.tasks.editor.stepsFull', { max: MAX_STEPS })}</span>}
         </div>
       </section>
     </div>

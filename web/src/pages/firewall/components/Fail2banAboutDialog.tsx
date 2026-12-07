@@ -36,8 +36,8 @@ export function Fail2banAboutDialog({
         <div className="space-y-4">
           {/* How it works */}
           <div className="space-y-2">
-            <h4 className="text-[13px] font-semibold">{t('firewall.fail2ban.aboutHowTitle')}</h4>
-            <ol className="space-y-1.5 text-[13px] text-muted-foreground list-decimal list-inside">
+            <h4 className="text-body font-semibold">{t('firewall.fail2ban.aboutHowTitle')}</h4>
+            <ol className="space-y-1.5 text-body text-muted-foreground list-decimal list-inside">
               <li>{t('firewall.fail2ban.aboutHow1')}</li>
               <li>{t('firewall.fail2ban.aboutHow2')}</li>
               <li>{t('firewall.fail2ban.aboutHow3')}</li>
@@ -46,22 +46,22 @@ export function Fail2banAboutDialog({
 
           {/* Jail types */}
           <div className="space-y-2">
-            <h4 className="text-[13px] font-semibold">{t('firewall.fail2ban.aboutJailTitle')}</h4>
-            <ul className="space-y-1.5 text-[13px] text-muted-foreground">
+            <h4 className="text-body font-semibold">{t('firewall.fail2ban.aboutJailTitle')}</h4>
+            <ul className="space-y-1.5 text-body text-muted-foreground">
               <li className="flex items-start gap-2">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-mono font-medium bg-primary/10 text-primary shrink-0 mt-0.5">sshd</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-mono font-medium bg-primary/10 text-primary shrink-0 mt-0.5">sshd</span>
                 <span>{t('firewall.fail2ban.aboutJailSSH')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-mono font-medium bg-secondary text-muted-foreground shrink-0 mt-0.5">nginx</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-mono font-medium bg-secondary text-muted-foreground shrink-0 mt-0.5">nginx</span>
                 <span>{t('firewall.fail2ban.aboutJailNginx')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-mono font-medium bg-secondary text-muted-foreground shrink-0 mt-0.5">apache</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-mono font-medium bg-secondary text-muted-foreground shrink-0 mt-0.5">apache</span>
                 <span>{t('firewall.fail2ban.aboutJailApache')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-mono font-medium bg-secondary text-muted-foreground shrink-0 mt-0.5">recidive</span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-mono font-medium bg-secondary text-muted-foreground shrink-0 mt-0.5">recidive</span>
                 <span>{t('firewall.fail2ban.aboutJailRecidive')}</span>
               </li>
             </ul>
@@ -69,7 +69,7 @@ export function Fail2banAboutDialog({
 
           {/* Recommendation */}
           <div className="bg-primary/5 rounded-xl px-4 py-3">
-            <p className="text-[13px] text-primary font-medium">
+            <p className="text-body text-primary font-medium">
               {t('firewall.fail2ban.aboutRecommend')}
             </p>
           </div>

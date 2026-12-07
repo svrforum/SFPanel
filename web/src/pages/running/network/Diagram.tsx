@@ -80,7 +80,7 @@ function Port({ port }: { port: MapPort }) {
   )
 }
 
-const fieldClass = 'w-full rounded-lg border-0 bg-secondary px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-[13px]'
+const fieldClass = 'w-full rounded-lg border-0 bg-secondary px-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body'
 
 /**
  * What the operator writes of a device, kept by its MAC: a name and what it
@@ -264,7 +264,7 @@ export function DeviceCard({ device, prefix, portsChecked, nested }: {
               <span className="text-muted-foreground">{address.network}</span>
               <span className="font-bold text-foreground">{address.host}</span>
             </span>
-            <span className={cn('block break-words text-[13px] leading-5', name ? 'font-semibold' : 'text-muted-foreground')}>
+            <span className={cn('block break-words text-body leading-5', name ? 'font-semibold' : 'text-muted-foreground')}>
               {name?.text ?? t('running.network.device.unnamed')}
             </span>
             {(notes.length > 0 || device.mac) && (

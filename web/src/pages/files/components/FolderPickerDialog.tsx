@@ -100,11 +100,11 @@ export function FolderPickerDialog({ open, title, description, initialPath, conf
                 goTo(typed.trim() || '/')
               }
             }}
-            className="h-9 font-mono text-base md:text-[13px]"
+            className="h-9 font-mono text-base md:text-body"
             aria-label={t('files.destination', { defaultValue: 'Destination folder' })}
           />
 
-          <div className="flex items-center gap-1 text-[12px] text-muted-foreground">
+          <div className="flex items-center gap-1 text-caption text-muted-foreground">
             <button
               type="button"
               onClick={() => goTo('/')}
@@ -128,7 +128,7 @@ export function FolderPickerDialog({ open, title, description, initialPath, conf
                     <button
                       type="button"
                       onClick={() => goTo(parent || '/')}
-                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] outline-none hover:bg-secondary/50 focus-visible:bg-secondary/50"
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-body outline-none hover:bg-secondary/50 focus-visible:bg-secondary/50"
                     >
                       <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="text-muted-foreground">..</span>
@@ -136,7 +136,7 @@ export function FolderPickerDialog({ open, title, description, initialPath, conf
                   </li>
                 )}
                 {folders.length === 0 && parent === null && (
-                  <li className="px-3 py-8 text-center text-[13px] text-muted-foreground">
+                  <li className="px-3 py-8 text-center text-body text-muted-foreground">
                     {t('files.noSubfolders', { defaultValue: 'No folders here' })}
                   </li>
                 )}
@@ -145,7 +145,7 @@ export function FolderPickerDialog({ open, title, description, initialPath, conf
                     <button
                       type="button"
                       onClick={() => goTo(path === '/' ? `/${name}` : `${path}/${name}`)}
-                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] outline-none hover:bg-secondary/50 focus-visible:bg-secondary/50"
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-body outline-none hover:bg-secondary/50 focus-visible:bg-secondary/50"
                     >
                       <Folder className="h-4 w-4 shrink-0 text-blue-500" aria-hidden="true" />
                       <span className="truncate">{name}</span>

@@ -53,7 +53,7 @@ export function InstallProgressPanel({
   return (
     <div className="bg-secondary/20 rounded-xl p-5 animate-in slide-in-from-top-2 duration-200">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-[14px] font-semibold">
+        <h3 className="text-body font-semibold">
           {done
             ? success
               ? t('appStore.installComplete')
@@ -99,7 +99,7 @@ export function InstallProgressPanel({
               ) : (
                 <Circle className="h-3.5 w-3.5 text-muted-foreground/30" />
               )}
-              <span className={`text-[12px] ${isCurrent ? 'text-primary font-medium' : isComplete ? 'text-success' : isFailed ? 'text-destructive' : 'text-muted-foreground/50'}`}>
+              <span className={`text-caption ${isCurrent ? 'text-primary font-medium' : isComplete ? 'text-success' : isFailed ? 'text-destructive' : 'text-muted-foreground/50'}`}>
                 {stageLabels[stage]}
               </span>
               {stage !== 'done' && (
@@ -111,7 +111,7 @@ export function InstallProgressPanel({
       </div>
 
       {/* Log output */}
-      <div className="dark rounded-xl bg-[#1e1e2e] p-4 max-h-64 overflow-y-auto font-mono text-[12px] leading-relaxed">
+      <div className="dark rounded-xl bg-[#1e1e2e] p-4 max-h-64 overflow-y-auto font-mono text-caption leading-relaxed">
         {logs.map((log, idx) => (
           <div
             key={idx}
@@ -126,9 +126,9 @@ export function InstallProgressPanel({
 
       {done && success && (
         health === 'healthy' ? (
-          <p className="text-[13px] text-success mt-4">{t('appStore.healthHealthy')}</p>
+          <p className="text-body text-success mt-4">{t('appStore.healthHealthy')}</p>
         ) : health === 'starting' ? (
-          <p className="text-[13px] text-warning mt-4">{t('appStore.healthStarting')}</p>
+          <p className="text-body text-warning mt-4">{t('appStore.healthStarting')}</p>
         ) : null
       )}
 

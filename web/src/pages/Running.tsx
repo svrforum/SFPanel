@@ -65,7 +65,7 @@ function NoMatch({ query, onClear }: { query: string; onClear: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="rounded-2xl bg-card p-4 text-center card-shadow">
-      <p className="break-words text-[13px]">{t('running.search.noMatch', { query: query.trim() })}</p>
+      <p className="break-words text-body">{t('running.search.noMatch', { query: query.trim() })}</p>
       <Button variant="outline" size="sm" className="mt-2 rounded-xl" onClick={onClear}>{t('running.search.clear')}</Button>
     </div>
   )
@@ -95,7 +95,7 @@ function ViewSwitch({ view, onView }: { view: RunningView; onView: (view: Runnin
       aria-pressed={view === value}
       onClick={() => onView(value)}
       className={cn(
-        'inline-flex min-h-8 items-center rounded-lg px-3 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex min-h-8 items-center rounded-lg px-3 text-body font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         view === value ? 'bg-card text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground',
       )}
     >
@@ -122,7 +122,7 @@ function Canvas({ sections, scope, query, storageKey, level }: {
   return (
     <Suspense fallback={(
       <div className={cn(CANVAS_AREA, 'flex items-center justify-center rounded-2xl bg-card card-shadow')}>
-        <p role="status" className="text-[13px] text-muted-foreground">{t('running.canvas.loading')}</p>
+        <p role="status" className="text-body text-muted-foreground">{t('running.canvas.loading')}</p>
       </div>
     )}
     >
@@ -182,7 +182,7 @@ function ClusterRunning() {
     return (
       <Frame>
         <PageHeader title={t('running.title')} />
-        <div className="rounded-2xl bg-card p-4 text-[13px] card-shadow">
+        <div className="rounded-2xl bg-card p-4 text-body card-shadow">
           <p>{t('running.notCluster.body')}</p>
           <Link to="/running" className="mt-1 inline-flex min-h-11 items-center font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t('running.notCluster.link')}

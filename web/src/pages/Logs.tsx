@@ -329,7 +329,7 @@ export default function Logs() {
               onRetry={loadSources}
             />
           ) : sources.length === 0 ? (
-            <div className="bg-card rounded-2xl card-shadow py-6 text-center text-[13px] text-muted-foreground">
+            <div className="bg-card rounded-2xl card-shadow py-6 text-center text-body text-muted-foreground">
               {t('logs.noSources')}
             </div>
           ) : (
@@ -355,26 +355,26 @@ export default function Logs() {
                           : 'text-muted-foreground/50'
                     }`} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium truncate">{source.name}</p>
-                      <p className="text-[12px] text-muted-foreground truncate mt-0.5" title={source.path}>
+                      <p className="text-body font-medium truncate">{source.name}</p>
+                      <p className="text-caption text-muted-foreground truncate mt-0.5" title={source.path}>
                         {source.path}
                       </p>
                       <div className="flex items-center gap-2 mt-1.5">
                         {source.journal ? (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                             {t('logs.journal')}
                           </span>
                         ) : source.exists ? (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[12px] font-medium bg-secondary text-muted-foreground">
+                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                             {formatBytes(source.size)}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[12px] font-medium bg-secondary/50 text-muted-foreground">
+                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-secondary/50 text-muted-foreground">
                             {t('logs.notFound')}
                           </span>
                         )}
                         {source.custom && (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[12px] font-medium bg-primary/10 text-primary">
+                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-primary/10 text-primary">
                             {t('logs.customSource')}
                           </span>
                         )}
@@ -414,7 +414,7 @@ export default function Logs() {
                 <li key={link.to}>
                   <Link
                     to={href(link.to)}
-                    className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-[13px] font-medium text-foreground hover:bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-body font-medium text-foreground hover:bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                   >
                     {link.label}
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -644,7 +644,7 @@ export default function Logs() {
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
-              <label htmlFor="log-source-name" className="text-[13px] font-medium">{t('logs.sourceName')}</label>
+              <label htmlFor="log-source-name" className="text-body font-medium">{t('logs.sourceName')}</label>
               <Input
                 id="log-source-name"
                 value={newSourceName}
@@ -652,14 +652,14 @@ export default function Logs() {
                 placeholder={t('logs.sourceNamePlaceholder')}
                 aria-invalid={sourceNameError || undefined}
                 aria-describedby={sourceNameError ? 'log-source-name-error' : undefined}
-                className="h-9 rounded-xl text-base md:text-[13px]"
+                className="h-9 rounded-xl text-base md:text-body"
               />
               {sourceNameError && (
-                <p id="log-source-name-error" className="text-[12px] text-destructive">{t('logs.nameRequired')}</p>
+                <p id="log-source-name-error" className="text-caption text-destructive">{t('logs.nameRequired')}</p>
               )}
             </div>
             <div className="space-y-2">
-              <label htmlFor="log-source-path" className="text-[13px] font-medium">{t('logs.sourcePath')}</label>
+              <label htmlFor="log-source-path" className="text-body font-medium">{t('logs.sourcePath')}</label>
               <Input
                 id="log-source-path"
                 value={newSourcePath}
@@ -667,10 +667,10 @@ export default function Logs() {
                 placeholder={t('logs.sourcePathPlaceholder')}
                 aria-invalid={sourcePathError || undefined}
                 aria-describedby={sourcePathError ? 'log-source-path-error' : undefined}
-                className="h-9 rounded-xl text-base md:text-[13px] font-mono"
+                className="h-9 rounded-xl text-base md:text-body font-mono"
               />
               {sourcePathError && (
-                <p id="log-source-path-error" className="text-[12px] text-destructive">{t('logs.pathInvalid')}</p>
+                <p id="log-source-path-error" className="text-caption text-destructive">{t('logs.pathInvalid')}</p>
               )}
             </div>
             <div className="flex justify-end gap-2 pt-2">

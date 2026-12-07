@@ -153,7 +153,7 @@ export default function DockerNetworks() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('docker.networks.count', { count: networks.length })}
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -180,8 +180,8 @@ export default function DockerNetworks() {
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">{t('docker.networks.loadError')}</p>
-            <p className="text-[12px] opacity-80 mt-0.5 break-words">{error}</p>
+            <p className="text-body font-medium">{t('docker.networks.loadError')}</p>
+            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
           <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchNetworks}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -199,7 +199,7 @@ export default function DockerNetworks() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && networks.length === 0 ? 'hidden' : ''}`}>
         {networks.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-[13px]">
+          <div className="text-center text-muted-foreground py-8 text-body">
             {t('docker.networks.empty')}
           </div>
         )}
@@ -207,11 +207,11 @@ export default function DockerNetworks() {
           <div key={n.Id} className="bg-card rounded-2xl p-4 card-shadow">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium break-all">{n.Name}</p>
+                <p className="text-body font-medium break-all">{n.Name}</p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[12px] text-muted-foreground font-mono">{shortId(n.Id)}</span>
-                  <span className="text-[12px] text-muted-foreground">{n.Driver}</span>
-                  <span className="text-[12px] text-muted-foreground">{n.Scope}</span>
+                  <span className="text-caption text-muted-foreground font-mono">{shortId(n.Id)}</span>
+                  <span className="text-caption text-muted-foreground">{n.Driver}</span>
+                  <span className="text-caption text-muted-foreground">{n.Scope}</span>
                 </div>
                 <div className="mt-1.5">
                   <UsagePill inUse={n.in_use} usedBy={n.used_by} />
@@ -337,7 +337,7 @@ export default function DockerNetworks() {
                 id="network-driver"
                 value={newDriver}
                 onChange={(e) => setNewDriver(e.target.value)}
-                className="flex h-9 w-full rounded-xl border-0 bg-secondary/50 px-3 py-1 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-full rounded-xl border-0 bg-secondary/50 px-3 py-1 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {NETWORK_DRIVERS.map((d) => (
                   <option key={d} value={d}>
@@ -368,12 +368,12 @@ export default function DockerNetworks() {
           <div className="space-y-4 min-w-0">
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('docker.improvements.subnet')}</p>
-                <p className="text-[13px] font-mono break-all">{inspectTarget?.subnet || '-'}</p>
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('docker.improvements.subnet')}</p>
+                <p className="text-body font-mono break-all">{inspectTarget?.subnet || '-'}</p>
               </div>
               <div className="min-w-0">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('docker.improvements.gateway')}</p>
-                <p className="text-[13px] font-mono break-all">{inspectTarget?.gateway || '-'}</p>
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('docker.improvements.gateway')}</p>
+                <p className="text-body font-mono break-all">{inspectTarget?.gateway || '-'}</p>
               </div>
             </div>
             {inspectTarget && !isPredefined(inspectTarget.name) && <div className="flex flex-wrap gap-2">
@@ -385,22 +385,22 @@ export default function DockerNetworks() {
             </div>}
             {inspectTarget?.containers && inspectTarget.containers.length > 0 && (
               <div>
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider mb-2">{t('docker.networks.connectedContainers')}</p>
+                <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">{t('docker.networks.connectedContainers')}</p>
                 <div className="bg-card rounded-xl card-shadow overflow-hidden overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
-                        <TableHead className="text-[12px]">{t('common.name')}</TableHead>
-                        <TableHead className="text-[12px]">IPv4</TableHead>
-                        <TableHead className="text-[12px]">MAC</TableHead><TableHead>{t('common.actions')}</TableHead>
+                        <TableHead className="text-caption">{t('common.name')}</TableHead>
+                        <TableHead className="text-caption">IPv4</TableHead>
+                        <TableHead className="text-caption">MAC</TableHead><TableHead>{t('common.actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {inspectTarget.containers.map(c => (
                         <TableRow key={c.id}>
-                          <TableCell className="text-[13px] font-medium"><Link className="text-primary underline" to={`/docker/containers?container=${encodeURIComponent(c.id)}`}>{c.name}</Link></TableCell>
-                          <TableCell className="text-[13px] font-mono text-muted-foreground">{c.ipv4_address || '-'}</TableCell>
-                          <TableCell className="text-[13px] font-mono text-muted-foreground">{c.mac_address || '-'}</TableCell>
+                          <TableCell className="text-body font-medium"><Link className="text-primary underline" to={`/docker/containers?container=${encodeURIComponent(c.id)}`}>{c.name}</Link></TableCell>
+                          <TableCell className="text-body font-mono text-muted-foreground">{c.ipv4_address || '-'}</TableCell>
+                          <TableCell className="text-body font-mono text-muted-foreground">{c.mac_address || '-'}</TableCell>
                           <TableCell>{!isPredefined(inspectTarget.name) && <Button variant="outline" disabled={connecting} onClick={() => changeConnection(c.id, 'disconnect')}>{t('docker.improvements.disconnect')}</Button>}</TableCell>
                         </TableRow>
                       ))}

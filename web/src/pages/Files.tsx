@@ -510,7 +510,7 @@ export default function Files() {
       description: (
         <span>
           {t('files.deleteSelectedConfirm', { count: paths.length })}
-          <span className="mt-2 block font-mono text-[12px] text-muted-foreground">
+          <span className="mt-2 block font-mono text-caption text-muted-foreground">
             {names.join(', ')}
           </span>
           {dirCount > 0 && (
@@ -1174,7 +1174,7 @@ export default function Files() {
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-primary/5">
           <div className="flex items-center gap-2 rounded-xl bg-card px-4 py-2 card-shadow">
             <Upload className="h-4 w-4 text-primary" aria-hidden="true" />
-            <span className="text-[13px] font-medium">
+            <span className="text-body font-medium">
               {t('files.dropHere', { path: currentPath, defaultValue: 'Drop to upload into {{path}}' })}
             </span>
           </div>
@@ -1209,7 +1209,7 @@ export default function Files() {
               which one is not there on a phone. */}
           {nodeName && (
             <span
-              className="mr-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 font-mono text-[12px] text-warning"
+              className="mr-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 font-mono text-caption text-warning"
               title={t('files.browsingNode', { node: nodeName, defaultValue: 'Browsing {{node}}' })}
             >
               <Server className="h-3 w-3" aria-hidden="true" />
@@ -1261,13 +1261,13 @@ export default function Files() {
           laptop's width the buttons were drawn over the search box. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-auto items-center gap-2 min-w-0">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary shrink-0">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary shrink-0">
             {searchActive
               ? t('files.searchResultCount', { count: searchCount })
               : t('files.count', { count: displayedFiles.length })}
           </span>
           {hiddenCount > 0 && (
-            <span className="hidden text-[12px] text-muted-foreground sm:inline">
+            <span className="hidden text-caption text-muted-foreground sm:inline">
               {t('files.hiddenCount', { count: hiddenCount, defaultValue: '{{count}} hidden' })}
             </span>
           )}
@@ -1438,7 +1438,7 @@ export default function Files() {
       </div>
 
       {searchActive && searchTruncated && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t('files.searchTruncated', { count: searchResults.length })}
         </p>
       )}
@@ -1446,7 +1446,7 @@ export default function Files() {
       {/* Bulk action bar */}
       {selectedPaths.size > 0 && (
         <div className="flex items-center justify-between rounded-lg border bg-secondary/40 px-3 py-2">
-          <span className="text-[13px] font-medium">
+          <span className="text-body font-medium">
             {t('files.selectedCount', { count: selectedPaths.size })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -1488,7 +1488,7 @@ export default function Files() {
           select a folder's worth at once, and no "recently modified first". */}
       {displayedFiles.length > 0 && !(loadError && !searchActive) && (
         <div className={cn('flex items-center justify-between gap-2', mode === 'list' && 'md:hidden')}>
-          <label className="flex min-h-11 items-center gap-2 px-1 text-[13px]">
+          <label className="flex min-h-11 items-center gap-2 px-1 text-body">
             <Checkbox checked={allSelected} onCheckedChange={(checked) => selectAll(checked === true)} />
             {t('files.selectAll')}
           </label>
@@ -1656,7 +1656,7 @@ export default function Files() {
                           <span className={cn('block text-xs text-muted-foreground font-mono', virtualized ? 'truncate' : 'break-all')}>{entry.path}</span>
                         )}
                         {entry.linkTarget && (
-                          <span className={cn('block font-mono text-[12px] text-muted-foreground', virtualized ? 'truncate' : 'break-all')}>
+                          <span className={cn('block font-mono text-caption text-muted-foreground', virtualized ? 'truncate' : 'break-all')}>
                             → {entry.linkTarget}
                           </span>
                         )}
@@ -1815,7 +1815,7 @@ export default function Files() {
                 }}
               />
             </div>
-            <p className="text-center text-[13px] text-muted-foreground">
+            <p className="text-center text-body text-muted-foreground">
               {t('files.deletingNth', {
                 index: bulkProgress?.index ?? 0,
                 total: bulkProgress?.total ?? 0,
@@ -1916,7 +1916,7 @@ export default function Files() {
                 }}
               />
             </div>
-            <p className="text-center text-[13px] text-muted-foreground">
+            <p className="text-center text-body text-muted-foreground">
               {uploadProgress && uploadProgress.total > 1
                 ? t('files.uploadingNth', {
                     index: uploadProgress.index,

@@ -19,19 +19,19 @@ export const RenderedReadme = memo(function RenderedReadme({ markdown, baseUrl }
     <div
       className="rounded-xl bg-secondary/20 p-5 prose prose-sm dark:prose-invert max-w-none
         prose-headings:text-foreground prose-headings:font-semibold
-        prose-h1:text-[16px] prose-h1:mt-0 prose-h1:mb-2
-        prose-h2:text-[14px] prose-h2:mt-5 prose-h2:mb-2
-        prose-h3:text-[13px] prose-h3:mt-3 prose-h3:mb-1
-        prose-p:text-[12px] prose-p:text-muted-foreground prose-p:leading-relaxed
-        prose-li:text-[12px] prose-li:text-muted-foreground
+        prose-h1:text-heading prose-h1:mt-0 prose-h1:mb-2
+        prose-h2:text-body prose-h2:mt-5 prose-h2:mb-2
+        prose-h3:text-body prose-h3:mt-3 prose-h3:mb-1
+        prose-p:text-caption prose-p:text-muted-foreground prose-p:leading-relaxed
+        prose-li:text-caption prose-li:text-muted-foreground
         prose-strong:text-foreground prose-strong:font-medium
         prose-a:text-primary prose-a:no-underline hover:prose-a:underline
-        prose-code:text-[12px] prose-code:bg-secondary/50 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-foreground
+        prose-code:text-caption prose-code:bg-secondary/50 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-foreground
         prose-pre:bg-[#1e1e2e] prose-pre:text-[#cdd6f4] prose-pre:rounded-xl prose-pre:p-4
-        [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12px] [&_pre_code]:text-[#cdd6f4]
-        prose-table:text-[12px]
-        prose-th:text-[12px] prose-th:font-semibold prose-th:text-muted-foreground prose-th:uppercase prose-th:tracking-wider
-        prose-td:text-[12px]
+        [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-caption [&_pre_code]:text-[#cdd6f4]
+        prose-table:text-caption
+        prose-th:text-caption prose-th:font-semibold prose-th:text-muted-foreground prose-th:uppercase prose-th:tracking-wider
+        prose-td:text-caption
         prose-img:rounded-lg prose-img:my-2
         [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg
       "

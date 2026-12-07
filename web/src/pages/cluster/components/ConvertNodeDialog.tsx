@@ -66,18 +66,18 @@ export function ConvertNodeDialog({ open, onOpenChange, node, localId, nodes, on
     >
       <div className="space-y-3">
         <div className="space-y-1">
-          <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('cluster.convert.erased')}</p>
-          <p className="text-[13px]">{t('cluster.convert.erasedList')}</p>
+          <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('cluster.convert.erased')}</p>
+          <p className="text-body">{t('cluster.convert.erasedList')}</p>
         </div>
         <div className="space-y-1">
-          <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('cluster.convert.kept')}</p>
-          <p className="text-[13px]">{t('cluster.convert.keptList')}</p>
+          <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('cluster.convert.kept')}</p>
+          <p className="text-body">{t('cluster.convert.keptList')}</p>
         </div>
-        <p className="text-[13px] text-muted-foreground">{t('cluster.convert.noLogin')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.convert.noLogin')}</p>
         {isThisManager && (
           <div className="rounded-xl bg-warning/10 text-warning p-3 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
-            <p className="text-[13px]">{t('cluster.convert.thisManager', { address: otherManagerAddress(nodes, node.id) })}</p>
+            <p className="text-body">{t('cluster.convert.thisManager', { address: otherManagerAddress(nodes, node.id) })}</p>
           </div>
         )}
         {failure && (

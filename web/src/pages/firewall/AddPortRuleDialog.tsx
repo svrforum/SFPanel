@@ -103,7 +103,7 @@ export function AddPortRuleDialog({ target, onClose, onAdded }: { target: PortRu
           <div className="space-y-4">
             {/* Action selector */}
             <div className="space-y-1.5">
-              <label htmlFor="port-rule-action" className="text-[13px] font-medium">{t('firewall.rules.action')}</label>
+              <label htmlFor="port-rule-action" className="text-body font-medium">{t('firewall.rules.action')}</label>
               <Select value={ruleAction} onValueChange={setRuleAction}>
                 <SelectTrigger id="port-rule-action" className="rounded-xl">
                   <SelectValue />
@@ -119,7 +119,7 @@ export function AddPortRuleDialog({ target, onClose, onAdded }: { target: PortRu
 
             {/* Source IP */}
             <div className="space-y-1.5">
-              <label htmlFor="port-rule-from" className="text-[13px] font-medium">{t('firewall.rules.fromIP')}</label>
+              <label htmlFor="port-rule-from" className="text-body font-medium">{t('firewall.rules.fromIP')}</label>
               <Input
                 id="port-rule-from"
                 value={ruleFrom}
@@ -127,24 +127,24 @@ export function AddPortRuleDialog({ target, onClose, onAdded }: { target: PortRu
                 placeholder={t('firewall.rules.any')}
                 aria-invalid={fromError || undefined}
                 aria-describedby="port-rule-from-hint"
-                className="rounded-xl text-base md:text-[13px]"
+                className="rounded-xl text-base md:text-body"
               />
               {fromError ? (
-                <p id="port-rule-from-hint" className="text-[12px] text-destructive">{t('firewall.rules.invalidIP')}</p>
+                <p id="port-rule-from-hint" className="text-caption text-destructive">{t('firewall.rules.invalidIP')}</p>
               ) : (
-                <p id="port-rule-from-hint" className="text-[12px] text-muted-foreground">{t('firewall.rules.fromIPHint')}</p>
+                <p id="port-rule-from-hint" className="text-caption text-muted-foreground">{t('firewall.rules.fromIPHint')}</p>
               )}
             </div>
 
             {/* Comment */}
             <div className="space-y-1.5">
-              <label htmlFor="port-rule-comment" className="text-[13px] font-medium">{t('firewall.rules.comment')}</label>
+              <label htmlFor="port-rule-comment" className="text-body font-medium">{t('firewall.rules.comment')}</label>
               <Input
                 id="port-rule-comment"
                 value={ruleComment}
                 onChange={(e) => setRuleComment(e.target.value)}
                 placeholder=""
-                className="rounded-xl text-base md:text-[13px]"
+                className="rounded-xl text-base md:text-body"
               />
             </div>
           </div>

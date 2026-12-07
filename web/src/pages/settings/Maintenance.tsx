@@ -360,20 +360,20 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
     <div className="space-y-6 mt-6">
       {/* Panel Update */}
       <div className="bg-card rounded-2xl p-6 card-shadow" data-testid="panel-update">
-        <h2 className="text-[15px] font-semibold">
+        <h2 className="text-heading font-semibold">
           {clusterEnabled && updateNode ? t('settings.updateNode', { node: updateNode }) : t('settings.update')}
         </h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.updateDescription')}</p>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.updateDescription')}</p>
 
         <div className="flex items-center gap-6 mb-4">
           <div className="space-y-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.currentVersion')}</p>
-            <p className="text-[13px] font-medium">v{panelVersion}</p>
+            <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.currentVersion')}</p>
+            <p className="text-body font-medium">v{panelVersion}</p>
           </div>
           {updateInfo?.update_available && (
             <div className="space-y-1">
-              <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.latestVersion')}</p>
-              <p className="text-[13px] font-medium text-primary">v{updateInfo.latest_version}</p>
+              <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.latestVersion')}</p>
+              <p className="text-body font-medium text-primary">v{updateInfo.latest_version}</p>
             </div>
           )}
         </div>
@@ -381,7 +381,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
         {updating ? (
           <div className="flex items-center gap-2">
             <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-            <span className="text-[13px]">{updateStep && (stepLabels[updateStep] ?? updateStep)}</span>
+            <span className="text-body">{updateStep && (stepLabels[updateStep] ?? updateStep)}</span>
           </div>
         ) : (
           <div className="flex gap-2">
@@ -401,7 +401,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
         {updateError && (
           <div role="alert" className="mt-3 flex items-start gap-2 text-destructive">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-            <div className="text-[13px] space-y-0.5">
+            <div className="text-body space-y-0.5">
               <p>{updateError}</p>
               {updateReason && <p className="text-muted-foreground">{updateReason}</p>}
             </div>
@@ -410,8 +410,8 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
 
         {updateInfo?.update_available && updateInfo.release_notes && (
           <details className="mt-4">
-            <summary className="text-[13px] font-medium cursor-pointer">{t('settings.releaseNotes')}</summary>
-            <pre className="mt-2 text-[12px] text-muted-foreground whitespace-pre-wrap bg-secondary/50 rounded-xl p-3 max-h-48 overflow-auto">
+            <summary className="text-body font-medium cursor-pointer">{t('settings.releaseNotes')}</summary>
+            <pre className="mt-2 text-caption text-muted-foreground whitespace-pre-wrap bg-secondary/50 rounded-xl p-3 max-h-48 overflow-auto">
               {updateInfo.release_notes}
             </pre>
           </details>
@@ -420,36 +420,36 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
 
       {/* Settings Backup */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold">{t('settings.backup')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.backupDescription')}</p>
+        <h2 className="text-heading font-semibold">{t('settings.backup')}</h2>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.backupDescription')}</p>
 
         <div className="bg-secondary/40 rounded-xl p-3 mb-4">
-          <p className="text-[12px] text-muted-foreground uppercase tracking-wider mb-2">{t('settings.backupIncludes')}</p>
+          <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">{t('settings.backupIncludes')}</p>
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              <span className="text-[12px] text-foreground/80">sfpanel.db</span>
-              <span className="text-[12px] text-muted-foreground">— {t('settings.backupItemDB')}</span>
+              <span className="text-caption text-foreground/80">sfpanel.db</span>
+              <span className="text-caption text-muted-foreground">— {t('settings.backupItemDB')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              <span className="text-[12px] text-foreground/80">config.yaml</span>
-              <span className="text-[12px] text-muted-foreground">— {t('settings.backupItemConfig')}</span>
+              <span className="text-caption text-foreground/80">config.yaml</span>
+              <span className="text-caption text-muted-foreground">— {t('settings.backupItemConfig')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              <span className="text-[12px] text-foreground/80">compose/*</span>
-              <span className="text-[12px] text-muted-foreground">— {t('settings.backupItemCompose')}</span>
+              <span className="text-caption text-foreground/80">compose/*</span>
+              <span className="text-caption text-muted-foreground">— {t('settings.backupItemCompose')}</span>
             </div>
           </div>
-          <p className="text-[12px] text-muted-foreground mt-2 flex items-center gap-1">
+          <p className="text-caption text-muted-foreground mt-2 flex items-center gap-1">
             <AlertCircle className="h-3 w-3 shrink-0" />
             {t('settings.backupDockerDataNote')}
           </p>
         </div>
 
         {selectedIsAgent && (
-          <div role="note" className="flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 mb-4 text-[13px]">
+          <div role="note" className="flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 mb-4 text-body">
             <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
             <p>{t('settings.restoreAgentNote')}</p>
           </div>
@@ -483,20 +483,20 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
 
       {/* Scheduled Backups */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold">{t('settings.backupSchedule.title')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.backupSchedule.description')}</p>
+        <h2 className="text-heading font-semibold">{t('settings.backupSchedule.title')}</h2>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.backupSchedule.description')}</p>
 
         <label className="flex items-center gap-2 mb-4 cursor-pointer">
           <Checkbox
             checked={scheduleEnabled}
             onCheckedChange={(v) => setScheduleEnabled(v === true)}
           />
-          <span className="text-[13px] font-medium">{t('settings.backupSchedule.enable')}</span>
+          <span className="text-body font-medium">{t('settings.backupSchedule.enable')}</span>
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
           <div className="space-y-1">
-            <label htmlFor={intervalId} className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.backupSchedule.intervalLabel')}</label>
+            <label htmlFor={intervalId} className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.backupSchedule.intervalLabel')}</label>
             <Input
               id={intervalId}
               type="number"
@@ -508,11 +508,11 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
               aria-describedby={`${intervalId}-hint${scheduleError?.field === 'interval' ? ` ${intervalId}-error` : ''}`}
               className="rounded-xl"
             />
-            <p id={`${intervalId}-hint`} className="text-[12px] text-muted-foreground">{t('settings.backupSchedule.intervalHint')}</p>
-            {scheduleError?.field === 'interval' && <p id={`${intervalId}-error`} className="text-[12px] text-destructive">{scheduleError.message}</p>}
+            <p id={`${intervalId}-hint`} className="text-caption text-muted-foreground">{t('settings.backupSchedule.intervalHint')}</p>
+            {scheduleError?.field === 'interval' && <p id={`${intervalId}-error`} className="text-caption text-destructive">{scheduleError.message}</p>}
           </div>
           <div className="space-y-1">
-            <label htmlFor={retentionId} className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.backupSchedule.retentionLabel')}</label>
+            <label htmlFor={retentionId} className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.backupSchedule.retentionLabel')}</label>
             <Input
               id={retentionId}
               type="number"
@@ -524,8 +524,8 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
               aria-describedby={`${retentionId}-hint${scheduleError?.field === 'retention' ? ` ${retentionId}-error` : ''}`}
               className="rounded-xl"
             />
-            <p id={`${retentionId}-hint`} className="text-[12px] text-muted-foreground">{t('settings.backupSchedule.retentionHint')}</p>
-            {scheduleError?.field === 'retention' && <p id={`${retentionId}-error`} className="text-[12px] text-destructive">{scheduleError.message}</p>}
+            <p id={`${retentionId}-hint`} className="text-caption text-muted-foreground">{t('settings.backupSchedule.retentionHint')}</p>
+            {scheduleError?.field === 'retention' && <p id={`${retentionId}-error`} className="text-caption text-destructive">{scheduleError.message}</p>}
           </div>
         </div>
 
@@ -533,14 +533,14 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
           <div className="bg-secondary/40 rounded-xl p-3 mb-4">
             <div className="flex items-center gap-2 mb-1">
               <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.backupSchedule.lastRun')}</span>
-              <span className="text-[12px] font-medium">{new Date(schedule.last_run).toLocaleString(i18n.language)}</span>
-              <span className={`text-[12px] font-medium ${schedule.last_status === 'error' ? 'text-destructive' : 'text-success'}`}>
+              <span className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.backupSchedule.lastRun')}</span>
+              <span className="text-caption font-medium">{new Date(schedule.last_run).toLocaleString(i18n.language)}</span>
+              <span className={`text-caption font-medium ${schedule.last_status === 'error' ? 'text-destructive' : 'text-success'}`}>
                 {schedule.last_status === 'error' ? t('settings.backupSchedule.statusError') : t('settings.backupSchedule.statusSuccess')}
               </span>
             </div>
             {schedule.last_status === 'error' && schedule.last_error && (
-              <p className="text-[12px] text-destructive mt-1">{schedule.last_error}</p>
+              <p className="text-caption text-destructive mt-1">{schedule.last_error}</p>
             )}
           </div>
         )}
@@ -555,9 +555,9 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
           </Button>
         </div>
 
-        <p className="text-[12px] text-muted-foreground uppercase tracking-wider mb-2">{t('settings.backupSchedule.existingTitle')}</p>
+        <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">{t('settings.backupSchedule.existingTitle')}</p>
         {backupFiles.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">{t('settings.backupSchedule.empty')}</p>
+          <p className="text-body text-muted-foreground">{t('settings.backupSchedule.empty')}</p>
         ) : (
           <div className="flex flex-col gap-2">
             {backupFiles.map((file) => (
@@ -566,8 +566,8 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
               // nothing and pushing Delete out past the clipped edge.
               <div key={file.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-secondary/40 rounded-xl px-3 py-2">
                 <div className="min-w-0 flex-1 basis-48">
-                  <p className="text-[13px] font-medium break-all">{file.name}</p>
-                  <p className="text-[12px] text-muted-foreground">
+                  <p className="text-body font-medium break-all">{file.name}</p>
+                  <p className="text-caption text-muted-foreground">
                     {formatBytes(file.size)} · {new Date(file.mod_time).toLocaleString(i18n.language)}
                   </p>
                 </div>
@@ -609,22 +609,22 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
 
       {/* System Info */}
       <div className="bg-card rounded-2xl p-6 card-shadow">
-        <h2 className="text-[15px] font-semibold">{t('settings.systemInfo')}</h2>
-        <p className="text-[13px] text-muted-foreground mt-1 mb-4">{t('settings.systemInfoDescription')}</p>
+        <h2 className="text-heading font-semibold">{t('settings.systemInfo')}</h2>
+        <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.systemInfoDescription')}</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.version')}</p>
-            <p className="text-[13px] font-medium">v{panelVersion}</p>
+            <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.version')}</p>
+            <p className="text-body font-medium">v{panelVersion}</p>
           </div>
           {systemInfo?.host && (
             <>
               <div className="space-y-1">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('dashboard.hostname')}</p>
-                <p className="text-[13px] font-medium">{systemInfo.host.hostname || '—'}</p>
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('dashboard.hostname')}</p>
+                <p className="text-body font-medium">{systemInfo.host.hostname || '—'}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('settings.operatingSystem')}</p>
-                <p className="text-[13px] font-medium">
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.operatingSystem')}</p>
+                <p className="text-body font-medium">
                   {systemInfo.host.platform_name || (
                     <>
                       {systemInfo.host.platform || systemInfo.host.os || '—'}
@@ -634,12 +634,12 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('dashboard.kernel')}</p>
-                <p className="text-[13px] font-medium">{systemInfo.host.kernel || '—'}</p>
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('dashboard.kernel')}</p>
+                <p className="text-body font-medium">{systemInfo.host.kernel || '—'}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[12px] text-muted-foreground uppercase tracking-wider">{t('dashboard.uptime')}</p>
-                <p className="text-[13px] font-medium">
+                <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('dashboard.uptime')}</p>
+                <p className="text-body font-medium">
                   {systemInfo.host.uptime
                     ? formatUptime(systemInfo.host.uptime)
                     : '—'}

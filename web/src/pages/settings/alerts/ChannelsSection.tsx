@@ -40,7 +40,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
     'aria-describedby': formError?.field === field ? `${fieldId(field)}-error` : undefined,
   })
   const fieldError = (field: ChannelField) => formError?.field === field && (
-    <p id={`${fieldId(field)}-error`} className="text-[12px] text-destructive">{formError.message}</p>
+    <p id={`${fieldId(field)}-error`} className="text-caption text-destructive">{formError.message}</p>
   )
 
   const { run: runAddChannel, loading: channelLoading } = useApiAction(
@@ -132,13 +132,13 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
     <div className="bg-card rounded-2xl p-6 card-shadow">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-[15px] font-semibold">{t('settings.alerts.channels.title')}</h2>
-          <p className="text-[13px] text-muted-foreground mt-1">{t('settings.alerts.channels.description')}</p>
+          <h2 className="text-heading font-semibold">{t('settings.alerts.channels.title')}</h2>
+          <p className="text-body text-muted-foreground mt-1">{t('settings.alerts.channels.description')}</p>
         </div>
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl text-[13px]"
+          className="rounded-xl text-body"
           onClick={() => setShowAddChannel(!showAddChannel)}
         >
           {showAddChannel ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
@@ -151,7 +151,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
         <div className="bg-secondary/30 rounded-xl p-4 mb-4 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('name')} className="text-[13px]">{t('settings.alerts.channels.formNameLabel')}</Label>
+              <Label htmlFor={fieldId('name')} className="text-body">{t('settings.alerts.channels.formNameLabel')}</Label>
               <Input
                 id={fieldId('name')}
                 value={channelForm.name}
@@ -163,7 +163,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
               {fieldError('name')}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('type')} className="text-[13px]">{t('settings.alerts.channels.formTypeLabel')}</Label>
+              <Label htmlFor={fieldId('type')} className="text-body">{t('settings.alerts.channels.formTypeLabel')}</Label>
               <Select value={channelForm.type} onValueChange={v => setChannelForm(f => ({ ...f, type: v as ChannelType }))}>
                 <SelectTrigger id={fieldId('type')} className="rounded-xl w-full">
                   <SelectValue />
@@ -178,7 +178,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
           </div>
           {channelForm.type === 'discord' || channelForm.type === 'webhook' ? (
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('webhook_url')} className="text-[13px]">
+              <Label htmlFor={fieldId('webhook_url')} className="text-body">
                 {channelForm.type === 'webhook'
                   ? t('settings.alerts.channels.formWebhookUrlLabel')
                   : t('settings.alerts.channels.formWebhookLabel')}
@@ -196,13 +196,13 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
               />
               {fieldError('webhook_url')}
               {channelForm.type === 'webhook' && (
-                <p className="text-[12px] text-muted-foreground">{t('settings.alerts.channels.formWebhookHint')}</p>
+                <p className="text-caption text-muted-foreground">{t('settings.alerts.channels.formWebhookHint')}</p>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('bot_token')} className="text-[13px]">{t('settings.alerts.channels.formBotTokenLabel')}</Label>
+                <Label htmlFor={fieldId('bot_token')} className="text-body">{t('settings.alerts.channels.formBotTokenLabel')}</Label>
                 <Input
                   id={fieldId('bot_token')}
                   value={channelForm.bot_token}
@@ -216,7 +216,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 {fieldError('bot_token')}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('chat_id')} className="text-[13px]">{t('settings.alerts.channels.formChatIdLabel')}</Label>
+                <Label htmlFor={fieldId('chat_id')} className="text-body">{t('settings.alerts.channels.formChatIdLabel')}</Label>
                 <Input
                   id={fieldId('chat_id')}
                   value={channelForm.chat_id}
@@ -240,7 +240,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
         <ListLoadState loading={!loaded} error={loadError} errorTitle={t('settings.alerts.channels.loadFailed')} onRetry={onRetry} skeletonCount={2} />
       )}
       {!loaded ? null : channels.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground py-4">{t('settings.alerts.channels.empty')}</p>
+        <p className="text-body text-muted-foreground py-4">{t('settings.alerts.channels.empty')}</p>
       ) : (
         <div className="space-y-2">
           {channels.map(ch => (
@@ -253,8 +253,8 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 <StatusPill tone="secondary">
                   {ch.type === 'discord' ? 'Discord' : ch.type === 'telegram' ? 'Telegram' : 'Webhook'}
                 </StatusPill>
-                <span className="text-[13px] font-medium break-all">{ch.name}</span>
-                <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-medium ${
+                <span className="text-body font-medium break-all">{ch.name}</span>
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium ${
                   ch.enabled ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'
                 }`}>
                   {ch.enabled ? t('common.active') : t('common.disabled')}
@@ -264,7 +264,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl h-7 px-2 text-[12px]"
+                  className="rounded-xl h-7 px-2 text-caption"
                   onClick={() => handleToggleChannel(ch)}
                 >
                   {ch.enabled ? t('settings.alerts.channels.actionDisable') : t('settings.alerts.channels.actionEnable')}
@@ -272,7 +272,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl h-7 px-2 text-[12px]"
+                  className="rounded-xl h-7 px-2 text-caption"
                   onClick={() => handleTestChannel(ch.id)}
                   disabled={testingId === ch.id}
                 >

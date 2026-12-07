@@ -80,8 +80,8 @@ function AddAgentWays({ onJoined, onClose }: { onJoined: () => void; onClose: ()
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-[15px]">{t('cluster.addAgent.title')}</DialogTitle>
-        <DialogDescription className="text-[13px]">
+        <DialogTitle className="text-heading">{t('cluster.addAgent.title')}</DialogTitle>
+        <DialogDescription className="text-body">
           {way === 'choose' ? t('cluster.addAgent.choose') : t('cluster.addAgent.intro')}
         </DialogDescription>
       </DialogHeader>
@@ -89,12 +89,12 @@ function AddAgentWays({ onJoined, onClose }: { onJoined: () => void; onClose: ()
         <div className="space-y-2">
           {/* Leaving the page closes the dialog. */}
           <Link to={`/cluster/tasks/${encodeURIComponent(AGENT_INSTALL_TASK_ID)}`} className={wayClass}>
-            <span className="text-[13px] font-medium">{t('cluster.addAgent.waySsh')}</span>
-            <span className="text-[12px] text-muted-foreground">{t('cluster.addAgent.waySshHint')}</span>
+            <span className="text-body font-medium">{t('cluster.addAgent.waySsh')}</span>
+            <span className="text-caption text-muted-foreground">{t('cluster.addAgent.waySshHint')}</span>
           </Link>
           <button type="button" onClick={() => setWay('token')} className={wayClass}>
-            <span className="text-[13px] font-medium">{t('cluster.addAgent.wayToken')}</span>
-            <span className="text-[12px] text-muted-foreground">{t('cluster.addAgent.wayTokenHint')}</span>
+            <span className="text-body font-medium">{t('cluster.addAgent.wayToken')}</span>
+            <span className="text-caption text-muted-foreground">{t('cluster.addAgent.wayTokenHint')}</span>
           </button>
         </div>
       ) : (
@@ -212,7 +212,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
   if (joined) {
     main = (
       <div role="status" className="rounded-xl bg-success/10 p-4 space-y-3">
-        <p className="flex items-center gap-2 text-[13px] font-medium text-success">
+        <p className="flex items-center gap-2 text-body font-medium text-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {t('cluster.addAgent.joined', { name: joined.name })}
         </p>
@@ -233,7 +233,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
   } else if (error) {
     main = (
       <div role="alert" className="rounded-xl bg-destructive/10 p-4 space-y-3">
-        <p className="text-[13px] text-destructive break-words">{error}</p>
+        <p className="text-body text-destructive break-words">{error}</p>
         <Button variant="outline" className="rounded-xl" onClick={newToken}>{t('cluster.addAgent.newToken')}</Button>
       </div>
     )
@@ -248,13 +248,13 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
     main = (
       <div role="alert" className="rounded-xl bg-warning/10 text-warning p-4 flex items-start gap-2">
         <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-        <p className="text-[13px]">{t(oldTokenRevoked ? 'cluster.addAgent.oldLeader' : 'cluster.addAgent.oldLeaderNotRevoked')}</p>
+        <p className="text-body">{t(oldTokenRevoked ? 'cluster.addAgent.oldLeader' : 'cluster.addAgent.oldLeaderNotRevoked')}</p>
       </div>
     )
   } else if (expired) {
     main = (
       <div className="rounded-xl bg-secondary/50 p-4 space-y-3">
-        <p className="text-[13px]">{t('cluster.addAgent.expired')}</p>
+        <p className="text-body">{t('cluster.addAgent.expired')}</p>
         <Button variant="outline" className="rounded-xl" onClick={newToken}>{t('cluster.addAgent.newToken')}</Button>
       </div>
     )
@@ -262,7 +262,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
     main = (
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor={nameId} className="text-[12px] text-muted-foreground uppercase tracking-wider">
+          <label htmlFor={nameId} className="text-caption text-muted-foreground uppercase tracking-wider">
             {t('cluster.addAgent.name')}
           </label>
           <Input
@@ -274,10 +274,10 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
             placeholder="agent-01"
           />
-          <p id={`${nameId}-hint`} className={nameOk ? 'text-[12px] text-muted-foreground' : 'text-[12px] text-destructive'}>
+          <p id={`${nameId}-hint`} className={nameOk ? 'text-caption text-muted-foreground' : 'text-caption text-destructive'}>
             {nameOk ? t('cluster.addAgent.nameHint') : t('cluster.addAgent.nameInvalid')}
           </p>
         </div>
@@ -285,24 +285,24 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
         {/* The server that joins may have no sudo: Proxmox VE's operator is root */}
         <label className="flex items-center gap-2 cursor-pointer">
           <Checkbox checked={asRoot} onCheckedChange={(v) => setAsRoot(v === true)} />
-          <span className="text-[13px]">{t('cluster.tokens.asRoot')}</span>
+          <span className="text-body">{t('cluster.tokens.asRoot')}</span>
         </label>
 
         {/* A name the agent would refuse makes a command that cannot work. */}
         {commands && nameOk && (
           <>
             <div>
-              <span className="text-[12px] text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.addAgent.installAndJoin')}</span>
+              <span className="text-caption text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.addAgent.installAndJoin')}</span>
               <CopyBlock text={commands.installAndJoin} />
             </div>
             <div>
-              <span className="text-[12px] text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.addAgent.join')}</span>
+              <span className="text-caption text-muted-foreground uppercase tracking-wider block mb-2">{t('cluster.addAgent.join')}</span>
               <CopyBlock text={commands.join} />
             </div>
           </>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
           <span className="flex items-center gap-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
             {t('cluster.addAgent.waiting')}
@@ -320,9 +320,9 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
       {/* The native <summary> keeps the disclosure keyboard behaviour and its
           accessible name without a Collapsible component. */}
       <details className="rounded-xl border bg-secondary/20 px-3 py-2">
-        <summary className="cursor-pointer text-[13px] font-medium">{t('cluster.addAgent.advanced')}</summary>
+        <summary className="cursor-pointer text-body font-medium">{t('cluster.addAgent.advanced')}</summary>
         <div className="mt-3 space-y-5">
-          <p className="text-[12px] text-muted-foreground">{t('cluster.addAgent.managerNote')}</p>
+          <p className="text-caption text-muted-foreground">{t('cluster.addAgent.managerNote')}</p>
           <ManagerTokenSection onCreated={() => setTokensChanged((n) => n + 1)} />
           <PendingTokens reload={tokensChanged} />
         </div>

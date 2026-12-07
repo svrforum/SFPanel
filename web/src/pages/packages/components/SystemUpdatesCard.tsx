@@ -113,11 +113,11 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
   return (
     <div className="bg-card rounded-2xl card-shadow">
       <div className="px-6 pt-5 pb-4">
-        <h3 className="text-[15px] font-semibold flex items-center gap-2">
+        <h3 className="text-heading font-semibold flex items-center gap-2">
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           {t('packages.systemUpdates')}
         </h3>
-        <p className="text-[13px] text-muted-foreground mt-1">
+        <p className="text-body text-muted-foreground mt-1">
           {lastChecked
             ? t('packages.lastChecked', {
                 time: new Date(lastChecked).toLocaleString(),
@@ -183,7 +183,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
             </Button>
           )}
           {updates.length > 0 && (
-            <span className="text-[13px] text-muted-foreground ml-auto">
+            <span className="text-body text-muted-foreground ml-auto">
               {t('packages.updatesAvailable', { count: updates.length })}
             </span>
           )}
@@ -192,7 +192,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
         {/* Mobile updates card view, with the table header's select-all */}
         <div className="md:hidden space-y-2">
           {!checking && updates.length > 0 && (
-            <label className="flex items-center gap-3 px-4 py-1 text-[13px] cursor-pointer">
+            <label className="flex items-center gap-3 px-4 py-1 text-body cursor-pointer">
               <input
                 type="checkbox"
                 className="h-4 w-4 rounded border-gray-300 accent-primary shrink-0"
@@ -205,10 +205,10 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
           {checking ? (
             <div className="flex items-center justify-center gap-2 text-muted-foreground py-8">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span className="text-[13px]">{t('packages.checkingForUpdates')}</span>
+              <span className="text-body">{t('packages.checkingForUpdates')}</span>
             </div>
           ) : updates.length === 0 ? (
-            <div className="text-center text-[13px] text-muted-foreground py-8">
+            <div className="text-center text-body text-muted-foreground py-8">
               {lastChecked ? t('packages.noUpdatesAvailable') : t('packages.noUpdates')}
             </div>
           ) : (
@@ -223,10 +223,10 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
                     aria-label={pkg.name}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-medium font-mono break-all">{pkg.name}</p>
+                    <p className="text-body font-medium font-mono break-all">{pkg.name}</p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-[12px] text-muted-foreground font-mono">{pkg.current_version}</span>
-                      <span className="text-[12px] text-muted-foreground">→</span>
+                      <span className="text-caption text-muted-foreground font-mono">{pkg.current_version}</span>
+                      <span className="text-caption text-muted-foreground">→</span>
                       <StatusPill tone="success">{pkg.new_version}</StatusPill>
                     </div>
                   </div>
@@ -263,7 +263,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
                   <TableCell colSpan={5} className="text-center py-8">
                     <div className="flex items-center justify-center gap-2 text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span className="text-[13px]">{t('packages.checkingForUpdates')}</span>
+                      <span className="text-body">{t('packages.checkingForUpdates')}</span>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -271,7 +271,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
                 <TableRow>
                   <TableCell
                     colSpan={5}
-                    className="text-center text-[13px] text-muted-foreground py-8"
+                    className="text-center text-body text-muted-foreground py-8"
                   >
                     {lastChecked ? t('packages.noUpdatesAvailable') : t('packages.noUpdates')}
                   </TableCell>
@@ -288,16 +288,16 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
                         aria-label={pkg.name}
                       />
                     </TableCell>
-                    <TableCell className="font-medium font-mono text-[13px]">
+                    <TableCell className="font-medium font-mono text-body">
                       {pkg.name}
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-[13px] font-mono">
+                    <TableCell className="text-muted-foreground text-body font-mono">
                       {pkg.current_version}
                     </TableCell>
-                    <TableCell className="text-[13px] font-mono">
+                    <TableCell className="text-body font-mono">
                       <StatusPill tone="success">{pkg.new_version}</StatusPill>
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-[13px]">
+                    <TableCell className="text-muted-foreground text-body">
                       {pkg.arch}
                     </TableCell>
                   </TableRow>

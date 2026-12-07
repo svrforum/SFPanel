@@ -248,7 +248,7 @@ export default function Processes() {
   }
 
   const niceBadge = (nice: number) => {
-    const base = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[12px] font-mono'
+    const base = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-caption font-mono'
     const tone =
       nice < 0 ? 'bg-warning/10 text-warning'
         : nice > 0 ? 'bg-secondary text-muted-foreground'
@@ -266,7 +266,7 @@ export default function Processes() {
   const guardBadge = (proc: ProcessInfo) => {
     if (!proc.vmid && !proc.protected) return null
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[12px] font-medium text-warning">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-caption font-medium text-warning">
         <ShieldAlert className="h-3 w-3" />
         {proc.vmid ? t('processes.vm', { vmid: proc.vmid }) : t('processes.protectedLabel')}
       </span>
@@ -359,21 +359,21 @@ export default function Processes() {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           {depth > 0 && <CornerDownRight className="h-3 w-3 shrink-0 text-muted-foreground/50" />}
-          <p className="text-[13px] font-medium truncate" title={proc.command}>{proc.name}</p>
+          <p className="text-body font-medium truncate" title={proc.command}>{proc.name}</p>
           {guardBadge(proc)}
         </div>
         {proc.command !== proc.name && (
-          <p className="text-[12px] text-muted-foreground truncate" title={proc.command}>
+          <p className="text-caption text-muted-foreground truncate" title={proc.command}>
             {proc.command}
           </p>
         )}
-        <div className="flex items-center gap-2 mt-1 text-[12px] text-muted-foreground min-w-0">
+        <div className="flex items-center gap-2 mt-1 text-caption text-muted-foreground min-w-0">
           <StatusPill tone={statusTone(proc.status)}>
             {statusLabel(proc.status)}
           </StatusPill>
           <span className="truncate">{proc.user}</span>
         </div>
-        <div className="flex items-center gap-3 mt-1 text-[12px] text-muted-foreground flex-wrap">
+        <div className="flex items-center gap-3 mt-1 text-caption text-muted-foreground flex-wrap">
           <span className="font-mono">PID {proc.pid}</span>
           <span className="flex items-center gap-1">
             <Cpu className="h-3 w-3" />
@@ -399,13 +399,13 @@ export default function Processes() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[17px] font-semibold flex items-center gap-2">
+          <h2 className="text-heading font-semibold flex items-center gap-2">
             <Activity className="h-5 w-5" />
             {t('processes.title')}
           </h2>
-          <p className="text-[13px] text-muted-foreground mt-1">{t('processes.subtitle')}</p>
+          <p className="text-body text-muted-foreground mt-1">{t('processes.subtitle')}</p>
         </div>
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('processes.total', { count: allProcesses.length })}
         </span>
       </div>
@@ -455,8 +455,8 @@ export default function Processes() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[13px] font-medium">{card.label}</span>
-                    <span className="text-[13px] font-bold">{card.value}</span>
+                    <span className="text-body font-medium">{card.label}</span>
+                    <span className="text-body font-bold">{card.value}</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
                     <div
@@ -465,7 +465,7 @@ export default function Processes() {
                     />
                   </div>
                   {card.sub && (
-                    <p className="text-[12px] text-muted-foreground mt-1">{card.sub}</p>
+                    <p className="text-caption text-muted-foreground mt-1">{card.sub}</p>
                   )}
                 </div>
               </div>
@@ -482,7 +482,7 @@ export default function Processes() {
             placeholder={t('processes.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-[13px]"
+            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
         </div>
         <div role="group" aria-label={t('processes.viewMode')} className="inline-flex items-center rounded-xl bg-secondary/50 p-0.5">
@@ -644,7 +644,7 @@ export default function Processes() {
 
             {/* Job control: pause / resume (non-destructive) */}
             <div className="space-y-1.5">
-              <span className="text-[12px] font-medium text-muted-foreground uppercase tracking-wide">
+              <span className="text-caption font-medium text-muted-foreground uppercase tracking-wide">
                 {t('processes.signalJobControl')}
               </span>
               <div className="flex gap-2">
@@ -671,7 +671,7 @@ export default function Processes() {
 
             {/* Destructive: terminate */}
             <div className="space-y-1.5">
-              <span className="text-[12px] font-medium text-destructive uppercase tracking-wide">
+              <span className="text-caption font-medium text-destructive uppercase tracking-wide">
                 {t('processes.signalDestructive')}
               </span>
               <div className="flex gap-2">

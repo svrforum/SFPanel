@@ -29,9 +29,9 @@ export function LoadFailure({ error, title, toolTitle, command, onRetry }: {
     <div className="flex flex-wrap items-center gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-5 py-3.5" role="alert">
       <AlertTriangle className="h-5 w-5 text-warning shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium">{toolTitle}</p>
-        <p className="text-[12px] text-muted-foreground mt-0.5">{t('disk.toolMissingHint')}</p>
-        <code className="mt-1.5 inline-block rounded-md bg-secondary px-2 py-0.5 font-mono text-[12px] break-all">{command}</code>
+        <p className="text-body font-medium">{toolTitle}</p>
+        <p className="text-caption text-muted-foreground mt-0.5">{t('disk.toolMissingHint')}</p>
+        <code className="mt-1.5 inline-block rounded-md bg-secondary px-2 py-0.5 font-mono text-caption break-all">{command}</code>
       </div>
       <Button variant="outline" size="sm" onClick={onRetry} className="rounded-xl shrink-0">
         {t('common.retry')}

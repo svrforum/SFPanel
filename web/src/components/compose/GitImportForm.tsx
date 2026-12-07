@@ -57,7 +57,7 @@ export function GitImportForm({ onSuccess, onCancel }: Props) {
           description: (
             <span>
               {t('docker.stacks.risky.body')}
-              <span className="mt-2 block space-y-1 font-mono text-[12px] text-muted-foreground">
+              <span className="mt-2 block space-y-1 font-mono text-caption text-muted-foreground">
                 {riskLines(err).map((line, index) => (
                   <span key={`${index}-${line}`} className="block">{line}</span>
                 ))}
@@ -84,7 +84,7 @@ export function GitImportForm({ onSuccess, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3 text-[13px]">
+    <form onSubmit={onSubmit} className="space-y-3 text-body">
       <div>
         <Label htmlFor="git-url">{t('compose.gitImport.urlLabel')} *</Label>
         <Input
@@ -95,8 +95,8 @@ export function GitImportForm({ onSuccess, onCancel }: Props) {
           autoComplete="off"
         />
         {errors.url
-          ? <p className="text-[12px] text-destructive mt-1">{errors.url}</p>
-          : <p className="text-[12px] text-muted-foreground mt-1">{t('compose.gitImport.urlInvalid', 'Only GitHub HTTPS URLs are supported')}</p>}
+          ? <p className="text-caption text-destructive mt-1">{errors.url}</p>
+          : <p className="text-caption text-muted-foreground mt-1">{t('compose.gitImport.urlInvalid', 'Only GitHub HTTPS URLs are supported')}</p>}
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -132,19 +132,19 @@ export function GitImportForm({ onSuccess, onCancel }: Props) {
             {tokenVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
-        <p className="text-[12px] text-muted-foreground mt-1">{t('compose.gitImport.tokenHint', 'The token is used once and never stored')}</p>
+        <p className="text-caption text-muted-foreground mt-1">{t('compose.gitImport.tokenHint', 'The token is used once and never stored')}</p>
       </div>
 
       <div>
         <Label htmlFor="git-name">{t('compose.gitImport.nameLabel', 'Stack name')} *</Label>
         <Input id="git-name" value={name} onChange={e => setName(e.target.value)} placeholder="my-stack" />
         {errors.name
-          ? <p className="text-[12px] text-destructive mt-1">{errors.name}</p>
-          : <p className="text-[12px] text-muted-foreground mt-1">{t('compose.gitImport.nameHint', 'Lowercase letters/digits/hyphens, 1-50 chars')}</p>}
+          ? <p className="text-caption text-destructive mt-1">{errors.name}</p>
+          : <p className="text-caption text-muted-foreground mt-1">{t('compose.gitImport.nameHint', 'Lowercase letters/digits/hyphens, 1-50 chars')}</p>}
       </div>
 
       {errors._form && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-[12px] text-destructive">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-caption text-destructive">
           {errors._form}
         </div>
       )}

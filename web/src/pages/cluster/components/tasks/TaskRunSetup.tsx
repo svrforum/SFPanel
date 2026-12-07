@@ -38,7 +38,7 @@ const RECENT_RUNS = 5
 const COMMAND_TASK_ID = 'builtin/command'
 
 const TEXTAREA = cn(
-  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-[13px] shadow-xs outline-none',
+  'w-full min-h-24 rounded-md border border-input bg-transparent px-3 py-2 font-mono text-base md:text-body shadow-xs outline-none',
   'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30 aria-invalid:border-destructive',
 )
 
@@ -68,7 +68,7 @@ export function TaskRunSetup({ task, onDeleted, prefill = NO_PREFILL }: TaskRunS
   if (!task) {
     return (
       <section data-testid="task-pane-setup" className="rounded-2xl bg-card p-5 card-shadow">
-        <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.errors.notFound')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.tasks.errors.notFound')}</p>
       </section>
     )
   }
@@ -78,10 +78,10 @@ export function TaskRunSetup({ task, onDeleted, prefill = NO_PREFILL }: TaskRunS
     <section data-testid="task-pane-setup" className="rounded-2xl bg-card p-5 card-shadow space-y-5">
       <div className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-          <h2 className="min-w-0 text-[18px] font-bold break-words">{name}</h2>
+          <h2 className="min-w-0 text-heading font-bold break-words">{name}</h2>
           <TaskActions task={task} name={name} onDeleted={onDeleted} />
         </div>
-        {description && <p className="text-[13px] text-muted-foreground whitespace-pre-wrap break-words">{description}</p>}
+        {description && <p className="text-body text-muted-foreground whitespace-pre-wrap break-words">{description}</p>}
         {task.source.kind === 'git' && <GitSource source={task.source} />}
       </div>
       <RunForm task={task} prefill={prefill} />
@@ -101,7 +101,7 @@ function GitSource({ source }: { source: TaskSource }) {
     </div>
   )
   return (
-    <dl data-testid="task-source" className="rounded-xl bg-secondary/40 px-3 py-2 text-[12px] space-y-0.5">
+    <dl data-testid="task-source" className="rounded-xl bg-secondary/40 px-3 py-2 text-caption space-y-0.5">
       {row(t('cluster.tasks.setup.source.repo'), source.repo)}
       {row(t('cluster.tasks.setup.source.branch'), source.branch)}
       {row(t('cluster.tasks.setup.source.path'), <span className="font-mono">{source.path}</span>)}
@@ -220,10 +220,10 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
   const problemOf = (inputName: string) => problems.find((p) => p.name === inputName)
 
   if (detailError) {
-    return <p role="alert" className="text-[13px] text-destructive">{t('cluster.tasks.setup.loadError')}: {detailError}</p>
+    return <p role="alert" className="text-body text-destructive">{t('cluster.tasks.setup.loadError')}: {detailError}</p>
   }
   if (!detail) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-  if (!model) return <p role="alert" className="text-[13px] text-destructive">{t('cluster.tasks.setup.unparsable')}</p>
+  if (!model) return <p role="alert" className="text-body text-destructive">{t('cluster.tasks.setup.unparsable')}</p>
 
   const batchNumber = (() => {
     const n = Number(batch)
@@ -341,8 +341,8 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
     <div className="space-y-5">
       {inputs.length > 0 && (
         <section aria-labelledby={`${id}-inputs`} className="space-y-3">
-          <h3 id={`${id}-inputs`} className="text-[14px] font-semibold">{t('cluster.tasks.setup.inputs')}</h3>
-          <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2 text-[12px] text-warning">
+          <h3 id={`${id}-inputs`} className="text-body font-semibold">{t('cluster.tasks.setup.inputs')}</h3>
+          <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2 text-caption text-warning">
             <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
             {t('cluster.tasks.setup.inputsWarning')}
           </p>
@@ -368,7 +368,7 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
             return (
               <div key={input.name} data-testid={`task-input-${input.name}`} className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <label htmlFor={field} className="text-[13px] font-medium break-words">{inputLabel(input.name, input.label)}</label>
+                  <label htmlFor={field} className="text-body font-medium break-words">{inputLabel(input.name, input.label)}</label>
                   {input.required && <StatusPill tone="secondary">{t('cluster.tasks.setup.required')}</StatusPill>}
                   {input.raw && <StatusPill tone="warning">{t('cluster.tasks.setup.raw')}</StatusPill>}
                 </div>
@@ -378,24 +378,24 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
                   <Input {...fieldProps} onChange={(e) => change(e.target.value)} className="font-mono" />
                 )}
                 {shown && (
-                  <p id={`${field}-note`} className="text-[12px] text-destructive">
+                  <p id={`${field}-note`} className="text-caption text-destructive">
                     {shown.reason === 'required' ? t('cluster.tasks.setup.inputRequired') : t('cluster.tasks.setup.inputTooLarge')}
                   </p>
                 )}
               </div>
             )
           })}
-          {total && <p className="text-[12px] text-destructive">{t('cluster.tasks.setup.inputsTooLarge')}</p>}
+          {total && <p className="text-caption text-destructive">{t('cluster.tasks.setup.inputsTooLarge')}</p>}
         </section>
       )}
 
       <TaskTargetPicker nodes={nodes} nodesError={nodesError} targets={targets} onChange={setTargets} disabled={busy} />
 
       <section aria-labelledby={`${id}-how`} className="space-y-3">
-        <h3 id={`${id}-how`} className="text-[14px] font-semibold">{t('cluster.tasks.setup.howItRuns')}</h3>
+        <h3 id={`${id}-how`} className="text-body font-semibold">{t('cluster.tasks.setup.howItRuns')}</h3>
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <div className="space-y-1">
-            <label htmlFor={`${id}-batch`} className="text-[13px] font-medium">{t('cluster.tasks.setup.batch')}</label>
+            <label htmlFor={`${id}-batch`} className="text-body font-medium">{t('cluster.tasks.setup.batch')}</label>
             <Input
               id={`${id}-batch`}
               type="number"
@@ -407,14 +407,14 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
               onChange={(e) => setBatch(e.target.value)}
               className="block w-28"
             />
-            <p className="text-[12px] text-muted-foreground max-w-xs">{t('cluster.tasks.setup.batchHint')}</p>
+            <p className="text-caption text-muted-foreground max-w-xs">{t('cluster.tasks.setup.batchHint')}</p>
           </div>
           <div className="space-y-1">
             <div className="flex items-center gap-2 min-h-9">
               <Checkbox id={`${id}-stop`} checked={stopOnFailure} disabled={busy} onCheckedChange={(on) => setStopOnFailure(on === true)} />
-              <label htmlFor={`${id}-stop`} className="text-[13px] font-medium cursor-pointer">{t('cluster.tasks.setup.stopOnFailure')}</label>
+              <label htmlFor={`${id}-stop`} className="text-body font-medium cursor-pointer">{t('cluster.tasks.setup.stopOnFailure')}</label>
             </div>
-            <p className="text-[12px] text-muted-foreground max-w-xs">{t('cluster.tasks.setup.stopOnFailureHint')}</p>
+            <p className="text-caption text-muted-foreground max-w-xs">{t('cluster.tasks.setup.stopOnFailureHint')}</p>
           </div>
         </div>
       </section>
@@ -431,11 +431,11 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
       </div>
 
       {(error || held) && (
-        <div role="alert" data-testid="task-run-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive space-y-1">
+        <div role="alert" data-testid="task-run-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive space-y-1">
           {held && problems.length > 0 && <p className="break-words">{t('cluster.tasks.install.setup.fixProblems')}</p>}
           {held && noTargets && <p className="break-words">{t('cluster.tasks.setup.noTargets')}</p>}
           {error && <p className="break-words">{error.text}</p>}
-          {error?.server && <p className="text-[12px] font-mono break-words opacity-80">{error.server}</p>}
+          {error?.server && <p className="text-caption font-mono break-words opacity-80">{error.server}</p>}
         </div>
       )}
 
@@ -479,20 +479,20 @@ function RecentRuns({ taskId }: { taskId: string }) {
 
   return (
     <section aria-labelledby={`${id}-recent`} className="space-y-2 border-t border-border pt-4">
-      <h3 id={`${id}-recent`} className="text-[14px] font-semibold">{t('cluster.tasks.setup.recent')}</h3>
+      <h3 id={`${id}-recent`} className="text-body font-semibold">{t('cluster.tasks.setup.recent')}</h3>
       {error ? (
-        <p role="alert" className="text-[13px] text-muted-foreground break-words">{error}</p>
+        <p role="alert" className="text-body text-muted-foreground break-words">{error}</p>
       ) : runs === null ? (
         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
       ) : runs.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">{t('cluster.tasks.setup.noRecent')}</p>
+        <p className="text-body text-muted-foreground">{t('cluster.tasks.setup.noRecent')}</p>
       ) : (
         <ul className="space-y-1">
           {runs.map((run) => (
             <li key={run.id}>
               <Link
                 to={`/cluster/tasks/runs/${encodeURIComponent(run.id)}`}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-[13px] hover:bg-secondary/60"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-body hover:bg-secondary/60"
               >
                 <StatusPill tone={runStatusTone(run.status)}>{runStatusText(run.status, t)}</StatusPill>
                 <span>{formatDate(run.started_at)}</span>

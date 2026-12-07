@@ -148,7 +148,7 @@ export default function CronJobs() {
       description: (
         <>
           <span className="block">{t('cron.runNowDesc')}</span>
-          <code className="block mt-2 font-mono text-[12px] break-all">{job.command}</code>
+          <code className="block mt-2 font-mono text-caption break-all">{job.command}</code>
         </>
       ),
       confirmLabel: t('cron.runNow'),
@@ -191,7 +191,7 @@ export default function CronJobs() {
       description: (
         <>
           <span className="block">{t('cron.deleteConfirm')}</span>
-          <code className="block mt-2 font-mono text-[12px] break-all">{job.schedule} {job.command}</code>
+          <code className="block mt-2 font-mono text-caption break-all">{job.schedule} {job.command}</code>
         </>
       ),
       confirmLabel: t('cron.deleteAction'),
@@ -214,7 +214,7 @@ export default function CronJobs() {
   // Whether the job runs on its schedule, as a box that shows it: the play
   // and pause icons sat beside "Run now" and read as running it.
   const enabledToggle = (job: CronJob) => (
-    <label className="inline-flex items-center gap-1.5 h-6 px-1 text-[12px] cursor-pointer">
+    <label className="inline-flex items-center gap-1.5 h-6 px-1 text-caption cursor-pointer">
       <Checkbox
         checked={job.enabled}
         disabled={actionLoading === job.id}
@@ -230,8 +230,8 @@ export default function CronJobs() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[17px] font-semibold">{t('cron.title')}</h2>
-          <p className="text-[13px] text-muted-foreground mt-1">{t('cron.subtitle')}</p>
+          <h2 className="text-heading font-semibold">{t('cron.title')}</h2>
+          <p className="text-body text-muted-foreground mt-1">{t('cron.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" className="rounded-xl" onClick={openLogs}>
@@ -263,13 +263,13 @@ export default function CronJobs() {
         ]}
       >
         <div className="rounded-lg bg-secondary/30 px-3 py-2.5 space-y-1.5">
-          <p className="text-[12px] font-semibold text-foreground">{t('cron.guideSchedule')}: <code className="font-mono bg-muted px-1 py-0.5 rounded text-[12px]">{t('cron.guideScheduleDesc')}</code></p>
+          <p className="text-caption font-semibold text-foreground">{t('cron.guideSchedule')}: <code className="font-mono bg-muted px-1 py-0.5 rounded text-caption">{t('cron.guideScheduleDesc')}</code></p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <span className="text-[12px] text-muted-foreground">
-              <code className="font-mono bg-muted px-1 py-0.5 rounded text-[12px]">0 3 * * *</code> — {t('cron.guideExampleDaily')}
+            <span className="text-caption text-muted-foreground">
+              <code className="font-mono bg-muted px-1 py-0.5 rounded text-caption">0 3 * * *</code> — {t('cron.guideExampleDaily')}
             </span>
-            <span className="text-[12px] text-muted-foreground">
-              <code className="font-mono bg-muted px-1 py-0.5 rounded text-[12px]">0 0 * * 1</code> — {t('cron.guideExampleWeekly')}
+            <span className="text-caption text-muted-foreground">
+              <code className="font-mono bg-muted px-1 py-0.5 rounded text-caption">0 0 * * 1</code> — {t('cron.guideExampleWeekly')}
             </span>
           </div>
         </div>
@@ -278,10 +278,10 @@ export default function CronJobs() {
       {/* Filter bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold bg-primary/10 text-primary">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {t('cron.count', { count: jobCount })}
           </span>
-          <label className="flex items-center gap-2 text-[13px] text-muted-foreground cursor-pointer">
+          <label className="flex items-center gap-2 text-body text-muted-foreground cursor-pointer">
             <input
               type="checkbox"
               checked={showAllTypes}
@@ -306,7 +306,7 @@ export default function CronJobs() {
       {/* Mobile card view */}
       <div className={`md:hidden space-y-2 ${(error || loading) && jobs.length === 0 ? 'hidden' : ''}`}>
         {filteredJobs.length === 0 && !loading && !error && (
-          <div className="text-center text-muted-foreground py-8 text-[13px]">
+          <div className="text-center text-muted-foreground py-8 text-body">
             {t('cron.empty')}
           </div>
         )}
@@ -316,13 +316,13 @@ export default function CronJobs() {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <code className={`text-[13px] font-mono break-all ${job.enabled ? '' : 'text-muted-foreground'}`}>{job.command}</code>
+                    <code className={`text-body font-mono break-all ${job.enabled ? '' : 'text-muted-foreground'}`}>{job.command}</code>
                     <div className="flex items-center gap-2 mt-1.5">
-                      <code className="text-[12px] font-mono bg-muted px-1.5 py-0.5 rounded">
+                      <code className="text-caption font-mono bg-muted px-1.5 py-0.5 rounded">
                         {job.schedule}
                       </code>
                       {describeSchedule(job.schedule) && (
-                        <span className="text-[12px] text-muted-foreground">
+                        <span className="text-caption text-muted-foreground">
                           {describeSchedule(job.schedule)}
                         </span>
                       )}
@@ -364,11 +364,11 @@ export default function CronJobs() {
                 </div>
               </div>
             ) : job.type === 'comment' ? (
-              <span className="text-muted-foreground text-[13px] italic">{job.raw}</span>
+              <span className="text-muted-foreground text-body italic">{job.raw}</span>
             ) : (
               <div className="flex items-center gap-2 min-w-0">
                 <StatusPill tone="secondary">{t('cron.typeEnv')}</StatusPill>
-                <code className="text-[13px] font-mono break-all">{job.raw}</code>
+                <code className="text-body font-mono break-all">{job.raw}</code>
               </div>
             )}
           </div>
@@ -512,7 +512,7 @@ export default function CronJobs() {
               {!runLoading && runResult && !runResult.success && <AlertCircle className="h-4 w-4 text-destructive" />}
               {t('cron.runNow')}
             </DialogTitle>
-            <DialogDescription className="font-mono text-[12px] break-all">{runJob?.command}</DialogDescription>
+            <DialogDescription className="font-mono text-caption break-all">{runJob?.command}</DialogDescription>
           </DialogHeader>
           <div className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-80 overflow-y-auto">
             <pre className="text-xs font-mono whitespace-pre-wrap break-words">
@@ -542,7 +542,7 @@ export default function CronJobs() {
             </DialogDescription>
           </DialogHeader>
           <div className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-[60vh] overflow-auto">
-            <pre className="text-[12px] font-mono whitespace-pre-wrap break-words">
+            <pre className="text-caption font-mono whitespace-pre-wrap break-words">
               {logsLoading ? t('common.loading') : (logsContent || t('cron.noLogs'))}
             </pre>
           </div>
