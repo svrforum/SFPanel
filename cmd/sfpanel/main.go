@@ -277,6 +277,19 @@ func main() {
 		agentRT = rt
 		slog.Info("agent mode active", "component", "agent", "node_id", cfg.Cluster.NodeID)
 	case cfg.Cluster.Enabled:
+		// The cluster binds the advertise address and is started once: on a
+		// boot where the interface has no address yet, wait for it (see
+		// waitForAddress). After the bound the start goes ahead and fails as
+		// it did, so the panel still comes up.
+		started := time.Now()
+		switch waitForAddress(bgCtx, cfg.Cluster.AdvertiseAddress, bootAddressWait, bootAddressPoll, net.InterfaceAddrs) {
+		case addressPresent:
+			if waited := time.Since(started); waited >= bootAddressPoll {
+				slog.Info("cluster address came up after the panel started", "component", "cluster", "address", cfg.Cluster.AdvertiseAddress, "waited_ms", waited.Milliseconds())
+			}
+		case addressAbsent:
+			slog.Warn("cluster address is on no interface; starting the cluster anyway", "component", "cluster", "address", cfg.Cluster.AdvertiseAddress, "waited_ms", time.Since(started).Milliseconds())
+		}
 		var err error
 		clusterMgr, err = liveActivate(cfg, cfgPath, nil)
 		if err != nil {
