@@ -6,6 +6,18 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.102.0] – 2026-12-07
+
+Lists that are seen to change.
+
+### Changed
+
+- **A row that moves is seen to move.** Sorting or filtering a list, or a change in it, redrew the list in one frame, so a row that had moved was simply somewhere else. In the Docker volumes, networks and images lists, in services and in scheduled jobs, a row that takes another place now slides there from where it was, and a row that is new fades in. Nothing moves when the system asks for less motion.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.101.0] – 2026-12-07
 
 What the panel does while it works: the shape of a page while it loads, a button that holds still, an empty list with its next step.
