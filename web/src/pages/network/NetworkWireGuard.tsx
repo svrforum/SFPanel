@@ -299,7 +299,7 @@ export default function NetworkWireGuard() {
   // Not installed
   if (status && !status.installed) {
     return (
-      <div className="bg-card rounded-2xl p-8 card-shadow text-center max-w-lg mx-auto">
+      <div className="bg-card rounded-2xl p-8 text-center max-w-lg mx-auto">
         <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
         <h3 className="text-heading font-semibold mb-2">{t('network.wireguard.notInstalled')}</h3>
         <p className="text-body text-muted-foreground mb-6">{t('network.wireguard.notInstalledDesc')}</p>
@@ -334,7 +334,7 @@ export default function NetworkWireGuard() {
 
       {/* Empty state */}
       {interfaces.length === 0 && (
-        <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+        <div className="bg-card rounded-2xl p-8 text-center">
           <Shield className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
           <h3 className="text-heading font-semibold mb-1">{t('network.wireguard.noInterfaces')}</h3>
           <p className="text-body text-muted-foreground mb-4">{t('network.wireguard.noInterfacesDesc')}</p>
@@ -348,7 +348,7 @@ export default function NetworkWireGuard() {
       {/* Interface Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {interfaces.map((iface) => (
-          <div key={iface.name} className="bg-card rounded-2xl p-5 card-shadow">
+          <div key={iface.name} className="bg-card rounded-2xl p-5">
             {/* Interface Header */}
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2 min-w-0">

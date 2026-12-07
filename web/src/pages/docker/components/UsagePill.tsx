@@ -22,6 +22,6 @@ export function UsagePill({ inUse, usedBy }: { inUse: boolean; usedBy?: string[]
       {t('docker.unused', t('docker.images.unused'))}
     </span>
   )}
-    {usedBy?.map(name => <Link key={name} className="inline-flex min-h-11 items-center break-all rounded-md px-2 text-xs text-primary underline" to={`/docker/containers?search=${encodeURIComponent(name.replace(/^\//, ''))}`}>{name.replace(/^\//, '')}</Link>)}
+    {usedBy?.map(name => <Link key={name} className="inline-flex min-h-11 items-center break-all rounded-md px-2 text-caption text-primary underline" to={`/docker/containers?search=${encodeURIComponent(name.replace(/^\//, ''))}`}>{name.replace(/^\//, '')}</Link>)}
   </div>
 }

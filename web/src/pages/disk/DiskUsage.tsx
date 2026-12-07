@@ -82,7 +82,7 @@ export default function DiskUsage() {
           <h2 className="text-heading font-bold">{t('disk.usage.title')}</h2>
           <p className="text-body text-muted-foreground mt-0.5">{t('disk.usage.description')}</p>
         </div>
-        <Button variant="outline" size="sm" className="rounded-xl gap-2" onClick={() => load(path)} disabled={loading}>
+        <Button variant="outline" size="sm" className="gap-2" onClick={() => load(path)} disabled={loading}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           {t('common.refresh')}
         </Button>
@@ -93,7 +93,7 @@ export default function DiskUsage() {
         <Button
           variant="outline"
           size="icon-xs"
-          className="rounded-xl shrink-0"
+          className="shrink-0"
           title={t('disk.usage.up')}
           aria-label={t('disk.usage.up')}
           disabled={path === '/' || loading}
@@ -131,7 +131,7 @@ export default function DiskUsage() {
       {path === '/' && !rootRequested && !data ? (
         <div className="rounded-2xl bg-secondary/40 px-5 py-8 text-center">
           <p className="text-body text-muted-foreground">{t('disk.usage.rootPrompt')}</p>
-          <Button className="mt-3 rounded-xl" onClick={() => setRootRequested(true)}>
+          <Button className="mt-3" onClick={() => setRootRequested(true)}>
             {t('disk.usage.scanRoot')}
           </Button>
         </div>

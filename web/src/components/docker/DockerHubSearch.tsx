@@ -92,7 +92,7 @@ export default function DockerHubSearch({ value, onChange, placeholder, id }: Do
       </div>
 
       {showDropdown && results.length > 0 && (
-        <div className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 max-h-[300px] overflow-y-auto">
+        <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border/50 max-h-[300px] overflow-y-auto">
           {results.map((r) => (
             <div
               key={r.name}
@@ -129,14 +129,14 @@ export default function DockerHubSearch({ value, onChange, placeholder, id }: Do
       )}
 
       {showDropdown && !loading && searchError && (
-        <div role="alert" className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 p-4 text-body">
+        <div role="alert" className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border/50 p-4 text-body">
           <p className="text-destructive">{t('docker.search.failed')}</p>
           <p className="mt-0.5 text-caption text-muted-foreground break-words">{searchError}</p>
         </div>
       )}
 
       {showDropdown && !loading && !searchError && results.length === 0 && query.trim().length >= 2 && (
-        <div className="absolute z-50 w-full mt-1 bg-card rounded-xl card-shadow border border-border/50 p-4 text-center text-body text-muted-foreground">
+        <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border/50 p-4 text-center text-body text-muted-foreground">
           {t('docker.search.noResults')}
         </div>
       )}

@@ -162,12 +162,12 @@ export function LVSection({ lvs, vgs, onChanged }: {
     <TabsContent value="lv">
       <div className="space-y-3 mt-3">
         <div className="flex items-center justify-end">
-          <Button size="sm" onClick={() => { setCreateOpen(true); if (vgs.length > 0) setLvVgName(vgs[0].name) }} className="rounded-xl" disabled={vgs.length === 0}>
+          <Button size="sm" onClick={() => { setCreateOpen(true); if (vgs.length > 0) setLvVgName(vgs[0].name) }} disabled={vgs.length === 0}>
             <Plus />
             {t('disk.lvm.lv.create')}
           </Button>
         </div>
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="border-border/50">
@@ -224,8 +224,8 @@ export function LVSection({ lvs, vgs, onChanged }: {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{lv.attr}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground max-w-[200px] whitespace-normal break-all">
+                    <TableCell className="font-mono text-caption text-muted-foreground">{lv.attr}</TableCell>
+                    <TableCell className="font-mono text-caption text-muted-foreground max-w-[200px] whitespace-normal break-all">
                       {lv.path}
                     </TableCell>
                     <TableCell className="text-right">

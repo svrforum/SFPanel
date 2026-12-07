@@ -258,7 +258,7 @@ export default function DiskRAID() {
         <CountPill>{t('disk.raid.arrayCount', { count: arrays.length })}</CountPill>
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onClick={fetchArrays} loading={loading} />
-          <Button size="sm" onClick={() => setCreateOpen(true)} className="rounded-xl">
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus />
             {t('disk.raid.createArray')}
           </Button>
@@ -267,13 +267,13 @@ export default function DiskRAID() {
 
       {/* RAID Array Cards */}
       {arrays.length === 0 ? (
-        <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground">
+        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
           {t('disk.raid.empty')}
         </div>
       ) : (
         <div className="space-y-4">
           {arrays.map((arr) => (
-            <div key={arr.name} className="bg-card rounded-2xl card-shadow overflow-hidden">
+            <div key={arr.name} className="bg-card rounded-2xl overflow-hidden">
               {/* Array Header */}
               <div className="p-5 border-b border-border/50">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -296,7 +296,7 @@ export default function DiskRAID() {
                       variant="outline"
                       size="sm"
                       onClick={() => openAddDisk(arr)}
-                      className="rounded-xl"
+                     
                     >
                       <PlusCircle className="h-3.5 w-3.5" />
                       {t('disk.raid.addDisk')}
@@ -305,7 +305,7 @@ export default function DiskRAID() {
                       variant="outline"
                       size="sm"
                       onClick={() => setDeleteTarget(arr)}
-                      className="rounded-xl text-destructive hover:text-destructive"
+                      className="text-destructive hover:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       {t('common.delete')}
@@ -353,7 +353,7 @@ export default function DiskRAID() {
                           {member.state}
                         </span>
                         {member.role && (
-                          <span className="text-xs text-muted-foreground truncate min-w-0">{member.role}</span>
+                          <span className="text-caption text-muted-foreground truncate min-w-0">{member.role}</span>
                         )}
                         <div className="ml-auto">
                           <Button
@@ -437,7 +437,7 @@ export default function DiskRAID() {
                         className="rounded"
                       />
                       <span className="font-mono text-sm">{d.name}</span>
-                      <span className="text-xs text-muted-foreground ml-auto">
+                      <span className="text-caption text-muted-foreground ml-auto">
                         {d.model ? `${d.model} · ` : ''}{formatBytes(d.size)}
                       </span>
                     </label>

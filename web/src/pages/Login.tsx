@@ -74,7 +74,7 @@ export default function Login() {
         <AuthErrorBanner id="auth-error" error={error} tone={step ? 'info' : 'error'} />
 
         <div className="space-y-2">
-          <Label htmlFor="username" className="text-xs font-medium text-muted-foreground">{t('login.username')}</Label>
+          <Label htmlFor="username" className="text-caption font-medium text-muted-foreground">{t('login.username')}</Label>
           <Input
             id="username"
             type="text"
@@ -91,7 +91,7 @@ export default function Login() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-xs font-medium text-muted-foreground">{t('login.password')}</Label>
+          <Label htmlFor="password" className="text-caption font-medium text-muted-foreground">{t('login.password')}</Label>
           <Input
             id="password"
             type="password"
@@ -110,7 +110,7 @@ export default function Login() {
           <div className="space-y-2">
             {useRecovery ? (
               <>
-                <Label htmlFor="recovery" className="text-xs font-medium text-muted-foreground">{t('login.recoveryCode')}</Label>
+                <Label htmlFor="recovery" className="text-caption font-medium text-muted-foreground">{t('login.recoveryCode')}</Label>
                 <Input
                   id="recovery"
                   type="text"
@@ -127,7 +127,7 @@ export default function Login() {
               </>
             ) : (
               <>
-                <Label htmlFor="totp" className="text-xs font-medium text-muted-foreground">{t('login.totpCode')}</Label>
+                <Label htmlFor="totp" className="text-caption font-medium text-muted-foreground">{t('login.totpCode')}</Label>
                 <Input
                   id="totp"
                   type="text"
@@ -147,7 +147,7 @@ export default function Login() {
             <button
               type="button"
               onClick={() => setUseRecovery((v) => !v)}
-              className="text-xs font-medium text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+              className="text-caption font-medium text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
             >
               {useRecovery ? t('login.useAuthenticator') : t('login.useRecoveryCode')}
             </button>

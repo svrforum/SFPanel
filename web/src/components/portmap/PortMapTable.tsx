@@ -171,7 +171,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
           ? t('firewall.ports.noMatch', { q: search.trim() })
           : t('firewall.ports.noMatchFilter')}
       </p>
-      <Button variant="outline" size="sm" className="rounded-xl" onClick={clearFilters}>
+      <Button variant="outline" size="sm" onClick={clearFilters}>
         {t('firewall.ports.clearFilters')}
       </Button>
     </div>
@@ -308,7 +308,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
               <div className="text-center text-muted-foreground py-8 text-body">{empty}</div>
             )}
             {shown.map((r) => (
-              <div key={`${r.proto}/${r.port}`} className={`bg-card rounded-xl p-3 card-shadow space-y-1 ${riskBorder(r)}`}>
+              <div key={`${r.proto}/${r.port}`} className={`bg-card rounded-xl p-3 space-y-1 ${riskBorder(r)}`}>
                 <div className="flex justify-between text-caption">
                   <span className="text-muted-foreground">{t('firewall.portmap.port')}</span>
                   <span className="font-mono">{r.port}</span>

@@ -75,7 +75,7 @@ export function Fail2banAboutDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)} className="rounded-xl">
+          <Button onClick={() => onOpenChange(false)}>
             {t('common.close')}
           </Button>
         </DialogFooter>

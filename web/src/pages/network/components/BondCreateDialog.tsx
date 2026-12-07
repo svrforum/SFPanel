@@ -171,11 +171,11 @@ export function BondCreateDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
-            className="rounded-xl"
+           
             onClick={handleCreateBond}
             disabled={bondCreating || availableSlaves.length === 0}
           >

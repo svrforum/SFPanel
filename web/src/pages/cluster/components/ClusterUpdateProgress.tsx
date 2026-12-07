@@ -34,7 +34,7 @@ export function ClusterUpdateProgress({ events }: { events: ClusterUpdateEvent[]
   } as Record<string, string>)[step] ?? step
 
   return (
-    <div className="bg-card rounded-2xl p-5 card-shadow" data-testid="update-progress">
+    <div className="bg-card rounded-2xl p-5" data-testid="update-progress">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0">
           <h3 className="text-heading font-semibold">{t('cluster.overview.updateProgress')}</h3>

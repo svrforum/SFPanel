@@ -93,7 +93,7 @@ export function NodeSettingField({ settingKey, id, label, unit, hint, min, max, 
             className="w-24 rounded-xl"
           />
           <span className="text-body text-muted-foreground">{unit}</span>
-          <Button type="submit" size="sm" disabled={!loaded || saving} className="rounded-xl">
+          <Button type="submit" size="sm" disabled={!loaded || saving}>
             {saving ? t('common.saving') : t('common.save')}
           </Button>
         </div>

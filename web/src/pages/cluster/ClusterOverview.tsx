@@ -324,7 +324,7 @@ export default function ClusterOverview() {
     // A member whose cluster did not start: offering Init or Join here would
     // replace the membership it still has, so say what happened instead.
     return (
-      <div role="alert" className="bg-card rounded-2xl p-8 card-shadow max-w-lg mx-auto text-center space-y-3">
+      <div role="alert" className="bg-card rounded-2xl p-8 max-w-lg mx-auto text-center space-y-3">
         <Server className="h-12 w-12 text-muted-foreground mx-auto" />
         <h2 className="text-heading font-semibold">{t('cluster.notRunning.title')}</h2>
         <p className="text-body text-muted-foreground">{t('cluster.notRunning.description')}</p>
@@ -394,7 +394,7 @@ export default function ClusterOverview() {
         </div>
       )}
       {/* Cluster info */}
-      <div className="bg-card rounded-2xl p-5 card-shadow">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -443,7 +443,7 @@ export default function ClusterOverview() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl"
+                 
                   disabled={updating}
                   onClick={() => handleClusterUpdate('rolling')}
                 >
@@ -453,7 +453,7 @@ export default function ClusterOverview() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl"
+                 
                   disabled={updating}
                   onClick={() => handleClusterUpdate('simultaneous')}
                 >
@@ -465,7 +465,7 @@ export default function ClusterOverview() {
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+              className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
               onClick={() => setDisbandOpen(true)}
             >
               <Power className="h-3.5 w-3.5 mr-1.5" />
@@ -481,7 +481,7 @@ export default function ClusterOverview() {
       {/* Stats */}
       <div className={cn('grid grid-cols-2 gap-4', statCards.length > 5 ? 'md:grid-cols-3 xl:grid-cols-6' : 'md:grid-cols-5')}>
         {statCards.map((card) => (
-          <div key={card.key} data-testid={`stat-${card.key}`} className="bg-card rounded-2xl p-5 card-shadow">
+          <div key={card.key} data-testid={`stat-${card.key}`} className="bg-card rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
               <card.icon className="h-4 w-4" style={{ color: card.color }} />
               <span className="text-caption text-muted-foreground">{card.label}</span>
@@ -492,7 +492,7 @@ export default function ClusterOverview() {
       </div>
 
       {/* Node list with metrics */}
-      <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+      <div className="bg-card rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-border">
           <h3 className="text-heading font-semibold">{t('cluster.overview.nodeStatus')}</h3>
         </div>
@@ -581,7 +581,7 @@ export default function ClusterOverview() {
 
       {/* Recent events */}
       {events.length > 0 && (
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-border flex items-center gap-2">
             <Bell className="h-4 w-4 text-muted-foreground" />
             <h3 className="text-heading font-semibold">{t('cluster.overview.recentEvents')}</h3>

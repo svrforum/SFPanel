@@ -416,7 +416,7 @@ export default function NetworkInterfaces() {
 
       {/* Top actions */}
       <div className="flex items-center justify-end">
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={fetchData} disabled={loading}>
+        <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </Button>
@@ -437,7 +437,7 @@ export default function NetworkInterfaces() {
 
       {/* Empty state */}
       {!loading && !loadError && interfaces.length === 0 && (
-        <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+        <div className="bg-card rounded-2xl p-8 text-center">
           <NetworkIcon className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
           <p className="text-body text-muted-foreground">{t('network.noInterfaces')}</p>
         </div>
@@ -483,7 +483,7 @@ export default function NetworkInterfaces() {
           <Globe className="h-4 w-4" />
           {t('network.dnsServers')}
         </h2>
-        <div className="bg-card rounded-2xl p-5 card-shadow">
+        <div className="bg-card rounded-2xl p-5">
           {!dnsEditing ? (
             <div className="flex items-center justify-between">
               <div className="flex-1">
@@ -506,7 +506,7 @@ export default function NetworkInterfaces() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl"
+                 
                   onClick={() => {
                     setDnsInput(dnsConfig.servers.join(', '))
                     setDnsEditing(true)
@@ -531,10 +531,10 @@ export default function NetworkInterfaces() {
                 <p className="text-caption text-muted-foreground">{t('network.dnsHint')}</p>
               </div>
               <div className="flex items-center gap-2 justify-end">
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setDnsEditing(false)}>
+                <Button variant="outline" size="sm" onClick={() => setDnsEditing(false)}>
                   {t('common.cancel')}
                 </Button>
-                <Button size="sm" className="rounded-xl" onClick={handleSaveDns} disabled={dnsSaving}>
+                <Button size="sm" onClick={handleSaveDns} disabled={dnsSaving}>
                   {dnsSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {t('common.save')}
                 </Button>
@@ -553,7 +553,7 @@ export default function NetworkInterfaces() {
             {routes.length}
           </span>
         </h2>
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
+        <div className="bg-card rounded-2xl overflow-hidden overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -616,7 +616,7 @@ export default function NetworkInterfaces() {
             )}
           </h2>
           {writable && (
-            <Button size="sm" className="rounded-xl" onClick={() => setBondCreateOpen(true)}>
+            <Button size="sm" onClick={() => setBondCreateOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               {t('network.createBond')}
             </Button>
@@ -624,12 +624,12 @@ export default function NetworkInterfaces() {
         </div>
 
         {bondInterfaces.length === 0 ? (
-          <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+          <div className="bg-card rounded-2xl p-8 text-center">
             <Unlink className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
             <p className="text-body text-muted-foreground">{t('network.noBonds')}</p>
           </div>
         ) : (
-          <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+          <div className="bg-card rounded-2xl overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -820,10 +820,10 @@ export default function NetworkInterfaces() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" className="rounded-xl" onClick={() => setConfigTarget(null)}>
+            <Button variant="outline" onClick={() => setConfigTarget(null)}>
               {t('common.cancel')}
             </Button>
-            <Button className="rounded-xl" onClick={handleSaveConfig} disabled={configSaving}>
+            <Button onClick={handleSaveConfig} disabled={configSaving}>
               {configSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {t('common.save')}
             </Button>
@@ -870,10 +870,10 @@ export default function NetworkInterfaces() {
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="rounded-xl" onClick={() => setApplyDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setApplyDialogOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button className="rounded-xl" onClick={handleApplyConfig} disabled={applying}>
+            <Button onClick={handleApplyConfig} disabled={applying}>
               {applying && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {t('network.applyConfig')}
             </Button>

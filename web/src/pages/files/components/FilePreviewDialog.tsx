@@ -122,11 +122,11 @@ export function FilePreviewDialog({ target, onOpenChange, onDownload }: {
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.close')}
           </Button>
           <Button
-            className="rounded-xl"
+           
             onClick={() => { if (target) onDownload(target) }}
           >
             <Download className="h-4 w-4" />

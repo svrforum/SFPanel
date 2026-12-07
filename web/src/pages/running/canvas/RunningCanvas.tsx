@@ -345,7 +345,7 @@ function Flow({ sections, scope, query, storageKey, level }: CanvasProps) {
   return (
     <div
       ref={frame}
-      className={cn('running-canvas overflow-hidden', expanded ? 'fixed inset-0 z-50 bg-background' : cn(CANVAS_AREA, 'rounded-2xl card-shadow'))}
+      className={cn('running-canvas overflow-hidden', expanded ? 'fixed inset-0 z-50 bg-background' : cn(CANVAS_AREA, 'rounded-2xl'))}
       onFocus={onFocus}
       onKeyDown={(e) => {
         if (expanded && e.key === 'Escape') toggleExpanded()

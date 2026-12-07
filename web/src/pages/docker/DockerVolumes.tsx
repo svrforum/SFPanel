@@ -137,13 +137,13 @@ export default function DockerVolumes() {
             <p className="text-body font-medium">{t('docker.volumes.loadError')}</p>
             <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
-          <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchVolumes}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchVolumes}>
             <RefreshCw className="h-3.5 w-3.5" />
             {t('common.retry')}
           </Button>
         </div>
       ) : loading && volumes.length === 0 ? (
-        <div className="bg-card rounded-2xl p-3 card-shadow space-y-2">
+        <div className="bg-card rounded-2xl p-3 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full rounded-xl" />
           ))}
@@ -158,7 +158,7 @@ export default function DockerVolumes() {
           </div>
         )}
         {sortedVolumes.map((v) => (
-          <div key={v.Name} className="bg-card rounded-2xl p-4 card-shadow">
+          <div key={v.Name} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium font-mono break-all">{v.Name}</p>
@@ -171,7 +171,7 @@ export default function DockerVolumes() {
                 </div>
                 <div className="mt-1.5">
                   <UsagePill inUse={v.in_use} usedBy={v.used_by} />
-                  <div className="flex flex-wrap gap-3 text-xs text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}<Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint.substring(0, v.Mountpoint.lastIndexOf('/')) || '/')}`}>{t('docker.improvements.openParent')}</Link></div>
+                  <div className="flex flex-wrap gap-3 text-caption text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}<Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint.substring(0, v.Mountpoint.lastIndexOf('/')) || '/')}`}>{t('docker.improvements.openParent')}</Link></div>
                 </div>
               </div>
               <Button
@@ -192,7 +192,7 @@ export default function DockerVolumes() {
       {/* Fixed columns, as on the images table: a 64-character volume name
           used to widen its column until size, date and delete were past the
           card's edge, with the scrollbar at the bottom of a long table. */}
-      <div className={`bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto ${(error || loading) && volumes.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && volumes.length === 0 ? 'hidden' : 'hidden md:block'}`}>
       <Table className="table-fixed w-full min-w-[760px]">
         <TableHeader>
           <TableRow>
@@ -223,13 +223,13 @@ export default function DockerVolumes() {
               </TableCell>
               <TableCell className="overflow-hidden">
                 <UsagePill inUse={v.in_use} usedBy={v.used_by} />
-                  <div className="flex flex-wrap gap-3 text-xs text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}<Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint.substring(0, v.Mountpoint.lastIndexOf('/')) || '/')}`}>{t('docker.improvements.openParent')}</Link></div>
+                  <div className="flex flex-wrap gap-3 text-caption text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}<Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint.substring(0, v.Mountpoint.lastIndexOf('/')) || '/')}`}>{t('docker.improvements.openParent')}</Link></div>
               </TableCell>
               <TableCell className="text-muted-foreground truncate">{v.Driver}</TableCell>
-              <TableCell className="text-muted-foreground text-xs font-mono truncate" title={v.Mountpoint}>
+              <TableCell className="text-muted-foreground text-caption font-mono truncate" title={v.Mountpoint}>
                 {v.Mountpoint}
               </TableCell>
-              <TableCell className="text-right font-mono text-xs">
+              <TableCell className="text-right font-mono text-caption">
                 {typeof v.size_bytes === 'number' && v.size_bytes !== null ? (
                   formatBytes(v.size_bytes)
                 ) : (

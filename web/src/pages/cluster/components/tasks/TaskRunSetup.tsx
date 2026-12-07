@@ -67,7 +67,7 @@ export function TaskRunSetup({ task, onDeleted, prefill = NO_PREFILL }: TaskRunS
   const { t } = useTranslation()
   if (!task) {
     return (
-      <section data-testid="task-pane-setup" className="rounded-2xl bg-card p-5 card-shadow">
+      <section data-testid="task-pane-setup" className="rounded-2xl bg-card p-5">
         <p className="text-body text-muted-foreground">{t('cluster.tasks.errors.notFound')}</p>
       </section>
     )
@@ -75,7 +75,7 @@ export function TaskRunSetup({ task, onDeleted, prefill = NO_PREFILL }: TaskRunS
   const description = builtinText(t, task.id, 'description', task.description ?? '')
   const name = builtinText(t, task.id, 'name', task.name)
   return (
-    <section data-testid="task-pane-setup" className="rounded-2xl bg-card p-5 card-shadow space-y-5">
+    <section data-testid="task-pane-setup" className="rounded-2xl bg-card p-5 space-y-5">
       <div className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <h2 className="min-w-0 text-heading font-bold break-words">{name}</h2>

@@ -135,7 +135,7 @@ export default function Connect() {
       title={t('connect.title')}
       subtitle={t('connect.subtitle')}
       below={showDiag ? (
-        <div className="mt-4 bg-card rounded-2xl card-shadow p-4">
+        <div className="mt-4 bg-card rounded-2xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-body font-semibold">{t('connect.diagTitle')}</span>
             <button
@@ -171,7 +171,7 @@ export default function Connect() {
         <AuthErrorBanner id="auth-error" error={error} />
 
         <div className="space-y-2">
-          <Label htmlFor="server-url" className="text-xs font-medium text-muted-foreground">
+          <Label htmlFor="server-url" className="text-caption font-medium text-muted-foreground">
             {t('connect.serverUrl')}
           </Label>
           <Input

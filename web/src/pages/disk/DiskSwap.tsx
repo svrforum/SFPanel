@@ -223,7 +223,7 @@ export default function DiskSwap() {
       {/* Toolbar */}
       <div className="flex items-center justify-end gap-2">
         <RefreshButton onClick={fetchSwap} loading={loading} />
-        <Button size="sm" onClick={() => setCreateOpen(true)} className="rounded-xl">
+        <Button size="sm" onClick={() => setCreateOpen(true)}>
           <Plus />
           {t('disk.swap.createSwap')}
         </Button>
@@ -231,14 +231,14 @@ export default function DiskSwap() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-card rounded-2xl card-shadow p-4">
+        <div className="bg-card rounded-2xl p-4">
           <div className="flex items-center gap-2 mb-1">
             <MemoryStick className="h-4 w-4 text-primary" />
             <span className="text-body text-muted-foreground">{t('disk.swap.total')}</span>
           </div>
           <div className="text-2xl font-bold">{formatBytes(summary.total)}</div>
         </div>
-        <div className="bg-card rounded-2xl card-shadow p-4">
+        <div className="bg-card rounded-2xl p-4">
           <div className="flex items-center gap-2 mb-1">
             <MemoryStick className="h-4 w-4 text-warning" />
             <span className="text-body text-muted-foreground">{t('disk.swap.used')}</span>
@@ -256,7 +256,7 @@ export default function DiskSwap() {
             </div>
           )}
         </div>
-        <div className="bg-card rounded-2xl card-shadow p-4">
+        <div className="bg-card rounded-2xl p-4">
           <div className="flex items-center gap-2 mb-1">
             <MemoryStick className="h-4 w-4 text-success" />
             <span className="text-body text-muted-foreground">{t('disk.swap.free')}</span>
@@ -266,7 +266,7 @@ export default function DiskSwap() {
       </div>
 
       {/* Swappiness Control */}
-      <div className="bg-card rounded-2xl card-shadow p-5">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h3 id="swappiness-title" className="text-body font-semibold">{t('disk.swap.swappiness')}</h3>
@@ -283,7 +283,7 @@ export default function DiskSwap() {
               size="sm"
               onClick={() => void runSaveSwappiness(swappiness)}
               disabled={savingSwappiness || swappiness === summary.swappiness}
-              className="rounded-xl"
+             
             >
               <Save className="h-3.5 w-3.5" />
               {t('common.save')}
@@ -291,7 +291,7 @@ export default function DiskSwap() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground w-4">0</span>
+          <span className="text-caption text-muted-foreground w-4">0</span>
           <input
             type="range"
             aria-labelledby="swappiness-title"
@@ -301,7 +301,7 @@ export default function DiskSwap() {
             onChange={(e) => setSwappiness(parseInt(e.target.value, 10))}
             className="flex-1 h-2 bg-secondary rounded-full appearance-none cursor-pointer accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
           />
-          <span className="text-xs text-muted-foreground w-7">100</span>
+          <span className="text-caption text-muted-foreground w-7">100</span>
         </div>
         <div className="flex items-center justify-between mt-1 text-caption text-muted-foreground">
           <span>{t('disk.swap.preferRAM')}</span>
@@ -310,7 +310,7 @@ export default function DiskSwap() {
       </div>
 
       {/* Swap Entries Table */}
-      <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+      <div className="bg-card rounded-2xl overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-border/50">
@@ -342,7 +342,7 @@ export default function DiskSwap() {
                 </TableCell>
                 <TableCell className="text-muted-foreground">{formatBytes(entry.size)}</TableCell>
                 <TableCell className="text-muted-foreground">{formatBytes(entry.used)}</TableCell>
-                <TableCell className="text-muted-foreground font-mono text-xs">{entry.priority}</TableCell>
+                <TableCell className="text-muted-foreground font-mono text-caption">{entry.priority}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     {entry.type === 'file' && (

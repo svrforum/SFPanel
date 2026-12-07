@@ -5,7 +5,7 @@ export default function ResourceStatus({ resource, label }: { resource: Status; 
   const { t, i18n } = useTranslation()
   const time = resource.updatedAt == null ? '' : new Date(resource.updatedAt).toLocaleTimeString(i18n.language)
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
       {label && <span>{label}</span>}
       {resource.error ? (
         <>

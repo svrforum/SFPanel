@@ -191,7 +191,7 @@ export default function Tuning() {
       {head}
 
       {/* System Specs */}
-      <div className="bg-card rounded-2xl p-5 card-shadow">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Cpu className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-heading font-semibold">{t('settings.tuning.systemSpecs')}</h3>
@@ -213,7 +213,7 @@ export default function Tuning() {
       </div>
 
       {/* Overall Progress */}
-      <div className="bg-card rounded-2xl p-5 card-shadow">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-primary" />
@@ -236,7 +236,7 @@ export default function Tuning() {
           <Button
             onClick={() => handleApply()}
             disabled={applying !== null || countdown > 0 || status.applied === status.total_params}
-            className="rounded-xl"
+           
           >
             <Zap className="h-4 w-4 mr-2" />
             {applying === 'all' ? t('settings.tuning.applying') : t('settings.tuning.applyAll')}
@@ -245,7 +245,7 @@ export default function Tuning() {
             variant="outline"
             onClick={handleReset}
             disabled={resetting || countdown > 0}
-            className="rounded-xl"
+           
           >
             <RotateCcw className="h-4 w-4 mr-2" />
             {resetting ? t('settings.tuning.resettingDefaults') : t('settings.tuning.resetDefaults')}
@@ -268,7 +268,7 @@ export default function Tuning() {
               <Button
                 onClick={handleConfirm}
                 disabled={confirming}
-                className="rounded-xl shrink-0"
+                className="shrink-0"
               >
                 <Check className="h-4 w-4 mr-2" />
                 {confirming ? t('settings.tuning.confirming') : t('settings.tuning.keepChanges')}
@@ -286,7 +286,7 @@ export default function Tuning() {
 
       {/* What Proxmox's admin guide warns of, beyond sysctl */}
       {status.advisories?.map(advisory => (
-        <div key={advisory.id} role="alert" className="bg-card rounded-2xl card-shadow p-5 flex items-start gap-3">
+        <div key={advisory.id} role="alert" className="bg-card rounded-2xl p-5 flex items-start gap-3">
           <div className="p-2 rounded-xl bg-secondary">
             <AlertTriangle className="h-4 w-4 text-warning" />
           </div>
@@ -302,7 +302,7 @@ export default function Tuning() {
 
       {/* Left to Proxmox VE: shown, never tuned */}
       {status.managed && status.managed.length > 0 && (
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <div className="p-5 flex items-start gap-3">
             <div className="p-2 rounded-xl bg-secondary">
               <Info className="h-4 w-4 text-muted-foreground" />
@@ -328,7 +328,7 @@ export default function Tuning() {
 
       {/* Set in the host's own sysctl files: shown with the file, never tuned over */}
       {status.operator && status.operator.length > 0 && (
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <div className="p-5 flex items-start gap-3">
             <div className="p-2 rounded-xl bg-secondary">
               <Info className="h-4 w-4 text-muted-foreground" />
@@ -360,7 +360,7 @@ export default function Tuning() {
         const allApplied = cat.applied === cat.total
 
         return (
-          <div key={cat.name} className="bg-card rounded-2xl card-shadow overflow-hidden">
+          <div key={cat.name} className="bg-card rounded-2xl overflow-hidden">
             {/* Category Header. The toggle is a real button holding the title
                 and stretched over the row (after:inset-0), and Apply is its
                 sibling above that layer: the row used to be a role="button"

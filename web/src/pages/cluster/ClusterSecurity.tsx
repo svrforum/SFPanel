@@ -124,7 +124,7 @@ export default function ClusterSecurity() {
 
   if (status?.enabled === false) {
     return (
-      <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+      <div className="bg-card rounded-2xl p-8 text-center">
         <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
         <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
       </div>
@@ -149,7 +149,7 @@ export default function ClusterSecurity() {
     <Button
       size="sm"
       variant={secret === 'jwt' || secret === 'ca' ? 'destructive' : 'outline'}
-      className="rounded-xl"
+     
       onClick={onClick}
       loading={busy === secret}
       disabled={disabled || (busy !== null && busy !== secret)}

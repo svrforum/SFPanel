@@ -26,7 +26,7 @@ export function CountPill({ children }: { children: ReactNode }) {
 export function RefreshButton({ onClick, loading }: { onClick: () => void; loading: boolean }) {
   const { t } = useTranslation()
   return (
-    <Button variant="outline" size="sm" onClick={onClick} disabled={loading} className="rounded-xl">
+    <Button variant="outline" size="sm" onClick={onClick} disabled={loading}>
       <RefreshCw className={loading ? 'animate-spin' : ''} />
       {t('common.refresh')}
     </Button>

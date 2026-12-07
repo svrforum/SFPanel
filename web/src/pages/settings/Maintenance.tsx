@@ -359,7 +359,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   return (
     <div className="space-y-6 mt-6">
       {/* Panel Update */}
-      <div className="bg-card rounded-2xl p-6 card-shadow" data-testid="panel-update">
+      <div className="bg-card rounded-2xl p-6" data-testid="panel-update">
         <h2 className="text-heading font-semibold">
           {clusterEnabled && updateNode ? t('settings.updateNode', { node: updateNode }) : t('settings.update')}
         </h2>
@@ -385,11 +385,11 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
           </div>
         ) : (
           <div className="flex gap-2">
-            <Button onClick={handleCheckUpdate} disabled={updateChecking} className="rounded-xl" variant="outline">
+            <Button onClick={handleCheckUpdate} disabled={updateChecking} variant="outline">
               {updateChecking ? t('settings.checking') : t('settings.checkForUpdates')}
             </Button>
             {updateInfo?.update_available && (
-              <Button onClick={handleRunUpdate} className="rounded-xl">
+              <Button onClick={handleRunUpdate}>
                 {t('settings.updateNow')}
               </Button>
             )}
@@ -419,7 +419,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
       </div>
 
       {/* Settings Backup */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.backup')}</h2>
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.backupDescription')}</p>
 
@@ -456,14 +456,14 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
         )}
 
         <div className="flex flex-wrap gap-3">
-          <Button onClick={handleDownloadBackup} disabled={backupLoading} variant="outline" className="rounded-xl">
+          <Button onClick={handleDownloadBackup} disabled={backupLoading} variant="outline">
             <Download className="h-4 w-4 mr-2" />
             {backupLoading ? t('settings.downloadingBackup') : t('settings.downloadBackup')}
           </Button>
 
           <Button
             variant="outline"
-            className="rounded-xl"
+           
             disabled={restoreLoading}
             onClick={() => document.getElementById('restore-file-input')?.click()}
           >
@@ -482,7 +482,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
       </div>
 
       {/* Scheduled Backups */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.backupSchedule.title')}</h2>
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.backupSchedule.description')}</p>
 
@@ -546,10 +546,10 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
         )}
 
         <div className="flex flex-wrap gap-3 mb-6">
-          <Button onClick={handleSaveSchedule} disabled={savingSchedule} className="rounded-xl">
+          <Button onClick={handleSaveSchedule} disabled={savingSchedule}>
             {savingSchedule ? t('settings.backupSchedule.saving') : t('settings.backupSchedule.save')}
           </Button>
-          <Button onClick={handleRunNow} disabled={runningNow} variant="outline" className="rounded-xl">
+          <Button onClick={handleRunNow} disabled={runningNow} variant="outline">
             <Play className="h-4 w-4 mr-2" />
             {runningNow ? t('settings.backupSchedule.running') : t('settings.backupSchedule.runNow')}
           </Button>
@@ -576,7 +576,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
                     onClick={() => handleDownloadBackupFile(file.name)}
                     variant="outline"
                     size="sm"
-                    className="rounded-xl shrink-0"
+                    className="shrink-0"
                   >
                     <Download className="h-4 w-4 mr-1" />
                     {t('settings.backupSchedule.download')}
@@ -586,7 +586,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
                     disabled={restoreLoading}
                     variant="outline"
                     size="sm"
-                    className="rounded-xl shrink-0"
+                    className="shrink-0"
                   >
                     <RotateCcw className="h-4 w-4 mr-1" />
                     {t('settings.backupSchedule.restore')}
@@ -595,7 +595,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
                     onClick={() => handleDeleteBackupFile(file.name)}
                     variant="outline"
                     size="sm"
-                    className="rounded-xl shrink-0 text-destructive hover:text-destructive"
+                    className="shrink-0 text-destructive hover:text-destructive"
                   >
                     <Trash2 className="h-4 w-4 mr-1" />
                     {t('settings.backupSchedule.delete')}
@@ -608,7 +608,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
       </div>
 
       {/* System Info */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.systemInfo')}</h2>
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.systemInfoDescription')}</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

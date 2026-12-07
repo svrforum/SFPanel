@@ -15,6 +15,6 @@ export function ResourceFilters({ query, onQuery, usage, onUsage, sort, onSort, 
     {sizeSort && <select className="min-h-11 rounded-xl bg-secondary px-3 text-base md:text-sm" aria-label={t('docker.improvements.sort')} value={sort} onChange={e => onSort(e.target.value)}>
       <option value="name">{t('common.name')}</option><option value="size">{t('docker.improvements.sizeSort')}</option>
     </select>}
-    <span className="text-xs text-muted-foreground" role="status">{t('docker.improvements.results', { count })}</span>
+    <span className="text-caption text-muted-foreground" role="status">{t('docker.improvements.results', { count })}</span>
   </div>
 }

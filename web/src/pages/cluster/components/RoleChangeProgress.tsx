@@ -39,7 +39,7 @@ export function RoleChangeProgress({ nodeId, name, target, nodes, startedAt, onD
     // The node held the JWT key and the proxy secret until a moment ago.
     if (toAgent) {
       action = (
-        <Button asChild size="sm" variant="outline" className="rounded-xl">
+        <Button asChild size="sm" variant="outline">
           <Link to="/cluster/security">{t('cluster.convert.toSecurity')}</Link>
         </Button>
       )

@@ -134,7 +134,7 @@ export default function ClusterTasks() {
 
   if (status?.enabled === false) {
     return (
-      <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+      <div className="bg-card rounded-2xl p-8 text-center">
         <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
         <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
       </div>
@@ -182,7 +182,7 @@ export default function ClusterTasks() {
   }
   else {
     pane = (
-      <section data-testid="task-pane-none" className="hidden md:block rounded-2xl bg-card p-5 card-shadow space-y-2">
+      <section data-testid="task-pane-none" className="hidden md:block rounded-2xl bg-card p-5 space-y-2">
         <h2 className="text-lg font-semibold">{t('cluster.tasks.empty.title')}</h2>
         <p className="text-body text-muted-foreground">{t('cluster.tasks.empty.description')}</p>
       </section>

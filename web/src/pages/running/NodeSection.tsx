@@ -46,8 +46,8 @@ function GuestsGroup({ group, scope, query, level, onReveal }: {
   if (load.phase === 'error') {
     return (
       <div className="px-4 pt-3 pb-1">
-        <Heading level={level} className="text-xs font-semibold text-muted-foreground">{t('running.groups.guestsTitle')}</Heading>
-        <p role="alert" className="mt-1 break-words text-xs text-destructive">{t('running.guest.loadError')} {load.error}</p>
+        <Heading level={level} className="text-caption font-semibold text-muted-foreground">{t('running.groups.guestsTitle')}</Heading>
+        <p role="alert" className="mt-1 break-words text-caption text-destructive">{t('running.guest.loadError')} {load.error}</p>
       </div>
     )
   }
@@ -55,9 +55,9 @@ function GuestsGroup({ group, scope, query, level, onReveal }: {
   if (shown.length === 0) return null
   return (
     <div className="px-4 pt-3 pb-1">
-      <Heading level={level} className="text-xs font-semibold text-muted-foreground">{t('running.groups.guests', { count: shown.length })}</Heading>
+      <Heading level={level} className="text-caption font-semibold text-muted-foreground">{t('running.groups.guests', { count: shown.length })}</Heading>
       {load.refreshError && (
-        <p className="mt-1 text-xs text-destructive">{t('running.node.refreshError', { time: new Date(load.at).toLocaleTimeString(i18n.language) })}</p>
+        <p className="mt-1 text-caption text-destructive">{t('running.node.refreshError', { time: new Date(load.at).toLocaleTimeString(i18n.language) })}</p>
       )}
       <ul className={cn(grid, 'mt-2')}>
         {shown.map((g) => (
@@ -97,7 +97,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
     content = (
       <>
         {load.refreshError && (
-          <p className="flex flex-wrap items-center gap-x-2 px-4 pt-3 text-xs">
+          <p className="flex flex-wrap items-center gap-x-2 px-4 pt-3 text-caption">
             <span className="text-destructive">{t('running.node.refreshError', { time: new Date(load.at).toLocaleTimeString(i18n.language) })}</span>
             <button type="button" onClick={section.retry} className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <RefreshCw className="size-3.5" aria-hidden="true" />{t('common.retry')}
@@ -106,7 +106,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
         )}
         {shown.stacks.length > 0 && (
           <div className="px-4 pt-3 pb-1">
-            <Heading level={groupLevel} className="text-xs font-semibold text-muted-foreground">{t('running.groups.stacks', { count: shown.stacks.length })}</Heading>
+            <Heading level={groupLevel} className="text-caption font-semibold text-muted-foreground">{t('running.groups.stacks', { count: shown.stacks.length })}</Heading>
             <ul className={cn(grid, 'mt-2')}>
               {shown.stacks.map((s) => <StackTile key={`${s.managed ? 'managed' : 'label'}:${s.name}`} stack={s} scope={scope} nodeId={node.id} />)}
             </ul>
@@ -114,7 +114,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
         )}
         {shown.standalone.length > 0 && (
           <div className="px-4 pt-3 pb-1">
-            <Heading level={groupLevel} className="text-xs font-semibold text-muted-foreground">{t('running.groups.standalone', { count: shown.standalone.length })}</Heading>
+            <Heading level={groupLevel} className="text-caption font-semibold text-muted-foreground">{t('running.groups.standalone', { count: shown.standalone.length })}</Heading>
             <ul className={cn(grid, 'mt-2')}>
               {shown.standalone.map((c) => <ContainerTile key={c.id} container={c} scope={scope} nodeId={node.id} />)}
             </ul>
@@ -123,7 +123,7 @@ export function NodeBody({ section, scope, query, groupLevel, onReveal }: BodyPr
         {empty && !section.guests && (
           <div className="px-4 py-6 text-center">
             <p className="text-body font-medium">{t('running.empty.title')}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-caption text-muted-foreground">
               {t('running.empty.hint')}{' '}
               <NodeLink target={{ to: '/appstore', onNode: scope === 'cluster' }} nodeId={node.id} className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('running.empty.appStore')}</NodeLink>
               {' · '}
@@ -154,7 +154,7 @@ export function Meters({ metrics, className }: { metrics: SectionMetrics; classN
     { key: 'disk', label: t('running.node.disk'), value: metrics.disk },
   ]
   return (
-    <dl className={cn('flex flex-wrap gap-x-3 text-xs text-muted-foreground', className)}>
+    <dl className={cn('flex flex-wrap gap-x-3 text-caption text-muted-foreground', className)}>
       {rows.map((r) => (
         <div key={r.key} className="flex gap-1">
           <dt>{r.label}</dt>
@@ -179,7 +179,7 @@ export function NodeSection({ section, folded, onToggle, query, onReveal }: {
   const { node, kind, metrics } = section
   const ago = node.status !== 'online' && node.lastSeen ? lastSeenAgo(node.lastSeen, i18n.language) : ''
   return (
-    <section id={nodeSectionId(node.id)} aria-labelledby={headingId} className="scroll-mt-4 rounded-2xl bg-card card-shadow">
+    <section id={nodeSectionId(node.id)} aria-labelledby={headingId} className="scroll-mt-4 rounded-2xl bg-card">
       <header className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2', !folded && 'border-b border-border')}>
         <Heading level={2} id={headingId} className="min-w-0 text-heading font-semibold">
           <button
@@ -196,7 +196,7 @@ export function NodeSection({ section, folded, onToggle, query, onReveal }: {
         </Heading>
         {kind && <KindBadge kind={kind} />}
         <NodeStatus status={node.status} />
-        {ago && <span className="text-xs text-muted-foreground">{t('running.node.lastSeen', { ago })}</span>}
+        {ago && <span className="text-caption text-muted-foreground">{t('running.node.lastSeen', { ago })}</span>}
         {metrics && <Meters metrics={metrics} className="basis-full sm:ml-auto sm:basis-auto" />}
       </header>
       {!folded && (

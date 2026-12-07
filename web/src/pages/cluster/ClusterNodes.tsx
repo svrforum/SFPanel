@@ -230,7 +230,7 @@ export default function ClusterNodes() {
   // or when it failed, the page used to say this too.
   if (status?.enabled === false) {
     return (
-      <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+      <div className="bg-card rounded-2xl p-8 text-center">
         <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
         <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
       </div>
@@ -292,11 +292,11 @@ export default function ClusterNodes() {
           {t('cluster.nodes.count', { count: nodes.length })}
         </span>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={refresh} disabled={loading}>
+          <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4 mr-1", loading && "animate-spin")} />
             {t('common.refresh')}
           </Button>
-          <Button size="sm" className="rounded-xl" onClick={() => setAddAgent(true)}>
+          <Button size="sm" onClick={() => setAddAgent(true)}>
             <Plus className="h-4 w-4 mr-1" />
             {t('cluster.addAgent.button')}
           </Button>
@@ -333,15 +333,15 @@ export default function ClusterNodes() {
       <NodeFilterBar filter={filter} onChange={setFilter} groups={groups} total={nodes.length} shown={shown.length} />
 
       {shown.length === 0 ? (
-        <div className="bg-card rounded-2xl p-8 card-shadow text-center text-body text-muted-foreground space-y-3">
+        <div className="bg-card rounded-2xl p-8 text-center text-body text-muted-foreground space-y-3">
           <p>{t('cluster.nodes.noMatch')}</p>
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setFilter(ALL_NODES)}>
+          <Button variant="outline" size="sm" onClick={() => setFilter(ALL_NODES)}>
             {t('cluster.nodes.clearFilters')}
           </Button>
         </div>
       ) : (
         <>
-          <div className="hidden md:block bg-card rounded-2xl card-shadow overflow-hidden">
+          <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -409,7 +409,7 @@ export default function ClusterNodes() {
               />
             ))}
             {absent.map((c) => (
-              <div key={`absent-${c.nodeId}`} className="bg-card rounded-2xl card-shadow p-4 space-y-1">
+              <div key={`absent-${c.nodeId}`} className="bg-card rounded-2xl p-4 space-y-1">
                 <p className="text-body font-medium">{c.name}</p>
                 <p className="text-caption text-muted-foreground inline-flex items-center gap-2">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />

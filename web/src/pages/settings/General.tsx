@@ -18,7 +18,7 @@ export default function General() {
     <div className="space-y-6 mt-6">
       {/* Server Connection (Tauri only) */}
       {api.isTauri && api.serverUrl && (
-        <div className="bg-card rounded-2xl card-shadow p-5 mb-6">
+        <div className="bg-card rounded-2xl p-5 mb-6">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-heading font-semibold">{t('settings.connectedServer')}</p>
@@ -26,7 +26,7 @@ export default function General() {
             </div>
             <Button
               variant="outline"
-              className="rounded-xl text-body"
+              className="text-body"
               onClick={() => {
                 api.setServerUrl(null)
                 api.clearToken()
@@ -40,7 +40,7 @@ export default function General() {
       )}
 
       {/* Language */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.language')}</h2>
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.languageDescription')}</p>
         <div className="flex items-center gap-2">
@@ -48,7 +48,7 @@ export default function General() {
             variant={i18n.language === 'en' ? 'default' : 'outline'}
             size="sm"
             onClick={() => i18n.changeLanguage('en')}
-            className="rounded-xl"
+           
             aria-pressed={i18n.language === 'en'}
           >
             English
@@ -57,7 +57,7 @@ export default function General() {
             variant={i18n.language?.startsWith('ko') ? 'default' : 'outline'}
             size="sm"
             onClick={() => i18n.changeLanguage('ko')}
-            className="rounded-xl"
+           
             aria-pressed={i18n.language?.startsWith('ko')}
           >
             한국어
@@ -66,7 +66,7 @@ export default function General() {
       </div>
 
       {/* Theme */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.theme')}</h2>
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.themeDescription')}</p>
         <div className="flex items-center gap-2">
@@ -76,7 +76,7 @@ export default function General() {
               variant={theme === opt.value ? 'default' : 'outline'}
               size="sm"
               onClick={() => { setThemePref(opt.value); setTheme(opt.value) }}
-              className="rounded-xl"
+             
               aria-pressed={theme === opt.value}
             >
               {opt.label}

@@ -110,7 +110,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
   )
 
   return (
-    <div className="bg-card rounded-2xl card-shadow">
+    <div className="bg-card rounded-2xl">
       <div className="px-6 pt-5 pb-4">
         <h3 className="text-heading font-semibold flex items-center gap-2">
           <Package className="h-4 w-4" aria-hidden="true" />
@@ -138,7 +138,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
             />
           </div>
           <Button
-            className="rounded-xl"
+           
             onClick={handleSearch}
             disabled={searching || !searchQuery.trim()}
           >
@@ -157,7 +157,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
             {/* Mobile search results */}
             <div className="md:hidden space-y-2">
               {searchResults.map((pkg) => (
-                <div key={pkg.name} className="bg-card rounded-2xl p-4 card-shadow">
+                <div key={pkg.name} className="bg-card rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -174,7 +174,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                       {!pkg.installed ? (
                         <Button
                           size="sm"
-                          className="rounded-xl"
+                         
                           onClick={() => handleInstallPackage(pkg.name)}
                           disabled={installName === pkg.name || tx.busy}
                           aria-label={t('packages.installName', { name: pkg.name })}
@@ -189,7 +189,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                         <Button
                           size="sm"
                           variant="destructive"
-                          className="rounded-xl"
+                         
                           onClick={() => handleRemovePackage(pkg.name)}
                           disabled={removeName === pkg.name || tx.busy}
                           aria-label={t('packages.removeName', { name: pkg.name })}
@@ -202,7 +202,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                         </Button>
                       )}
                       {fleet && (
-                        <Button asChild size="sm" variant="outline" className="rounded-xl">
+                        <Button asChild size="sm" variant="outline">
                           <Link
                             to={fleet('builtin/package-install', { packages: pkg.name })}
                             aria-label={t('cluster.tasks.fleet.installOnManyFor', { name: pkg.name })}
@@ -219,7 +219,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
             </div>
 
             {/* Desktop search results */}
-            <div className="hidden md:block bg-card rounded-2xl card-shadow overflow-hidden">
+            <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -247,7 +247,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                           {!pkg.installed ? (
                             <Button
                               size="sm"
-                              className="rounded-xl"
+                             
                               onClick={() => handleInstallPackage(pkg.name)}
                               disabled={installName === pkg.name || tx.busy}
                               aria-label={t('packages.installName', { name: pkg.name })}
@@ -268,7 +268,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                             <Button
                               size="sm"
                               variant="destructive"
-                              className="rounded-xl"
+                             
                               onClick={() => handleRemovePackage(pkg.name)}
                               disabled={removeName === pkg.name || tx.busy}
                               aria-label={t('packages.removeName', { name: pkg.name })}
@@ -287,7 +287,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
                             </Button>
                           )}
                           {fleet && (
-                            <Button asChild size="sm" variant="outline" className="rounded-xl">
+                            <Button asChild size="sm" variant="outline">
                               <Link
                                 to={fleet('builtin/package-install', { packages: pkg.name })}
                                 aria-label={t('cluster.tasks.fleet.installOnManyFor', { name: pkg.name })}

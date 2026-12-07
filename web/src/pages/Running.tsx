@@ -37,8 +37,8 @@ export default function Running({ scope = 'node' }: { scope?: 'node' | 'cluster'
 
 function Stat({ label, value, testId, tone }: { label: string; value: string; testId: string; tone?: string }) {
   return (
-    <div data-testid={testId} className="flex min-w-[6.5rem] flex-col-reverse rounded-2xl bg-card px-4 py-2.5 card-shadow">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+    <div data-testid={testId} className="flex min-w-[6.5rem] flex-col-reverse rounded-2xl bg-card px-4 py-2.5">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className={cn('text-xl font-bold tabular-nums', tone)}>{value}</dd>
     </div>
   )
@@ -56,7 +56,7 @@ function TotalsRow({ totals, showNodes, loaded }: { totals: Totals; showNodes: b
         <Stat testId="total-running" label={t('running.totals.running')} value={count(totals.running)} />
         <Stat testId="total-attention" label={t('running.totals.attention')} value={String(totals.attention)} tone={totals.attention > 0 ? 'text-destructive' : undefined} />
       </dl>
-      {totals.failed > 0 && <p className="text-xs text-muted-foreground">{t('running.totals.failed', { count: totals.failed })}</p>}
+      {totals.failed > 0 && <p className="text-caption text-muted-foreground">{t('running.totals.failed', { count: totals.failed })}</p>}
     </div>
   )
 }
@@ -64,9 +64,9 @@ function TotalsRow({ totals, showNodes, loaded }: { totals: Totals; showNodes: b
 function NoMatch({ query, onClear }: { query: string; onClear: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="rounded-2xl bg-card p-4 text-center card-shadow">
+    <div className="rounded-2xl bg-card p-4 text-center">
       <p className="break-words text-body">{t('running.search.noMatch', { query: query.trim() })}</p>
-      <Button variant="outline" size="sm" className="mt-2 rounded-xl" onClick={onClear}>{t('running.search.clear')}</Button>
+      <Button variant="outline" size="sm" className="mt-2" onClick={onClear}>{t('running.search.clear')}</Button>
     </div>
   )
 }
@@ -96,7 +96,7 @@ function ViewSwitch({ view, onView }: { view: RunningView; onView: (view: Runnin
       onClick={() => onView(value)}
       className={cn(
         'inline-flex min-h-8 items-center rounded-lg px-3 text-body font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        view === value ? 'bg-card text-foreground card-shadow' : 'text-muted-foreground hover:text-foreground',
+        view === value ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       {label}
@@ -121,7 +121,7 @@ function Canvas({ sections, scope, query, storageKey, level }: {
   const { t } = useTranslation()
   return (
     <Suspense fallback={(
-      <div className={cn(CANVAS_AREA, 'flex items-center justify-center rounded-2xl bg-card card-shadow')}>
+      <div className={cn(CANVAS_AREA, 'flex items-center justify-center rounded-2xl bg-card')}>
         <p role="status" className="text-body text-muted-foreground">{t('running.canvas.loading')}</p>
       </div>
     )}
@@ -182,7 +182,7 @@ function ClusterRunning() {
     return (
       <Frame>
         <PageHeader title={t('running.title')} />
-        <div className="rounded-2xl bg-card p-4 text-body card-shadow">
+        <div className="rounded-2xl bg-card p-4 text-body">
           <p>{t('running.notCluster.body')}</p>
           <Link to="/running" className="mt-1 inline-flex min-h-11 items-center font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t('running.notCluster.link')}
@@ -281,7 +281,7 @@ function NodeRunning() {
       <AttentionList items={board.items} scope="node" level={2} />
       <SearchField value={query} onChange={setQuery} />
       {noMatch ? <NoMatch query={query} onClear={() => setQuery('')} /> : (
-        <div className="rounded-2xl bg-card pb-1 card-shadow">
+        <div className="rounded-2xl bg-card pb-1">
           <NodeBody section={section} scope="node" query={query} groupLevel={2} />
         </div>
       )}

@@ -129,7 +129,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
   }
 
   return (
-    <div className="bg-card rounded-2xl p-6 card-shadow">
+    <div className="bg-card rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-heading font-semibold">{t('settings.alerts.channels.title')}</h2>
@@ -138,7 +138,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl text-body"
+          className="text-body"
           onClick={() => setShowAddChannel(!showAddChannel)}
         >
           {showAddChannel ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
@@ -229,7 +229,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
               </div>
             </div>
           )}
-          <Button onClick={handleAddChannel} disabled={channelLoading} className="rounded-xl">
+          <Button onClick={handleAddChannel} disabled={channelLoading}>
             {channelLoading ? t('settings.alerts.channels.addInProgress') : t('settings.alerts.channels.addButton')}
           </Button>
         </div>
@@ -264,7 +264,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl h-7 px-2 text-caption"
+                  className="h-7 px-2 text-caption"
                   onClick={() => handleToggleChannel(ch)}
                 >
                   {ch.enabled ? t('settings.alerts.channels.actionDisable') : t('settings.alerts.channels.actionEnable')}
@@ -272,7 +272,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl h-7 px-2 text-caption"
+                  className="h-7 px-2 text-caption"
                   onClick={() => handleTestChannel(ch.id)}
                   disabled={testingId === ch.id}
                 >
@@ -282,7 +282,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl h-7 px-2 text-destructive hover:text-destructive"
+                  className="h-7 px-2 text-destructive hover:text-destructive"
                   onClick={() => handleDeleteChannel(ch)}
                   aria-label={t('common.delete')}
                 >

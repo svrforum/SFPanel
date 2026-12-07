@@ -123,7 +123,7 @@ export function StackProgressDialog({
         </div>
         {progress.done && (
           <DialogFooter>
-            <Button onClick={onClose} className="rounded-xl">
+            <Button onClick={onClose}>
               {t('common.close')}
             </Button>
           </DialogFooter>

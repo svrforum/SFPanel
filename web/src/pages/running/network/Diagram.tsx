@@ -53,7 +53,7 @@ export interface DeviceActions {
 }
 const Actions = createContext<DeviceActions | null>(null)
 
-const chipBase = 'inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs'
+const chipBase = 'inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-caption'
 
 function Port({ port }: { port: MapPort }) {
   const { t } = useTranslation()
@@ -139,11 +139,11 @@ function LabelForm({ device, actions }: { device: MapDevice; actions: DeviceActi
     <form onSubmit={submit} className="mt-2 space-y-1.5 border-t border-border/60 pt-2" data-testid="net-label-form">
       {namable && (
         <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-1.5">
-          <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+          <label htmlFor={`${id}-name`} className="text-caption text-muted-foreground">
             {t('running.network.edit.name')}
             <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} maxLength={64} autoComplete="off" className={cn(fieldClass, 'mt-0.5 h-9 text-foreground')} />
           </label>
-          <label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">
+          <label htmlFor={`${id}-kind`} className="text-caption text-muted-foreground">
             {t('running.network.edit.kind')}
             <select id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value)} className={cn(fieldClass, 'mt-0.5 h-9 text-foreground')}>
               <option value="">{t('running.network.edit.kindNone')}</option>
@@ -152,11 +152,11 @@ function LabelForm({ device, actions }: { device: MapDevice; actions: DeviceActi
           </label>
         </div>
       )}
-      <label htmlFor={`${id}-note`} className="block text-xs text-muted-foreground">
+      <label htmlFor={`${id}-note`} className="block text-caption text-muted-foreground">
         {t('running.network.edit.note')}
         <textarea id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className={cn(fieldClass, 'mt-0.5 py-1.5 text-foreground')} />
       </label>
-      <label htmlFor={`${id}-watch`} className="flex min-h-9 cursor-pointer items-start gap-1.5 text-xs">
+      <label htmlFor={`${id}-watch`} className="flex min-h-9 cursor-pointer items-start gap-1.5 text-caption">
         <input id={`${id}-watch`} type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" aria-describedby={`${id}-watch-hint`} />
         <span>
           <span className="text-foreground">{t('running.network.edit.watch')}</span>
@@ -164,7 +164,7 @@ function LabelForm({ device, actions }: { device: MapDevice; actions: DeviceActi
         </span>
       </label>
       {actions.rules && (
-        <p className="pl-[22px] text-xs">
+        <p className="pl-[22px] text-caption">
           <Link to={actions.rules.to} onClick={openRules} className="inline-flex min-h-9 items-center rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {actions.rules.serverName ? t('running.network.edit.rulesOn', { node: actions.rules.serverName }) : t('running.network.edit.rules')}
           </Link>
@@ -190,8 +190,8 @@ function LabelForm({ device, actions }: { device: MapDevice; actions: DeviceActi
           </Button>
         )}
       </div>
-      {woken && <p role="status" className="text-xs text-muted-foreground">{t('running.network.edit.woken')}</p>}
-      {problem && <p role="alert" className="break-words text-xs text-destructive">{t('running.network.edit.failed')} {problem === 'no-registry' ? t('running.network.edit.noRegistry') : problem}</p>}
+      {woken && <p role="status" className="text-caption text-muted-foreground">{t('running.network.edit.woken')}</p>}
+      {problem && <p role="alert" className="break-words text-caption text-destructive">{t('running.network.edit.failed')} {problem === 'no-registry' ? t('running.network.edit.noRegistry') : problem}</p>}
     </form>
   )
 }
@@ -268,7 +268,7 @@ export function DeviceCard({ device, prefix, portsChecked, nested }: {
               {name?.text ?? t('running.network.device.unnamed')}
             </span>
             {(notes.length > 0 || device.mac) && (
-              <span className={cn('block break-words text-xs leading-4 text-muted-foreground', notes.length === 0 && 'font-mono')}>
+              <span className={cn('block break-words text-caption leading-4 text-muted-foreground', notes.length === 0 && 'font-mono')}>
                 {notes.join(' · ') || device.mac}
               </span>
             )}
@@ -278,7 +278,7 @@ export function DeviceCard({ device, prefix, portsChecked, nested }: {
             <span className="sr-only">{t('running.network.device.details')}</span>
           </span>
         </summary>
-        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
+        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-caption">
           <dt className="text-muted-foreground">{t('running.network.field.address')}</dt>
           <dd className="break-all font-mono">{device.ip}</dd>
           <dt className="text-muted-foreground">{t('running.network.field.mac')}</dt>
@@ -307,36 +307,36 @@ export function DeviceCard({ device, prefix, portsChecked, nested }: {
         {actions?.canEdit && device.mac && <LabelForm key={`${device.label?.name ?? ''}|${device.label?.kind ?? ''}|${device.label?.note ?? ''}|${device.label?.watch ?? false}`} device={device} actions={actions} />}
       </details>
       {(device.fresh || device.absent) && (
-        <p className="mt-1.5 flex flex-wrap gap-1 text-xs">
+        <p className="mt-1.5 flex flex-wrap gap-1 text-caption">
           {device.fresh && <span className="rounded-md bg-[color-mix(in_srgb,var(--primary)_12%,var(--card))] px-1.5 py-0.5 font-medium text-primary">{t('running.network.device.fresh')}</span>}
           {device.absent && <span className="rounded-md bg-secondary px-1.5 py-0.5 text-secondary-foreground">{t('running.network.device.absent', { time: when(device.lastSeen) })}</span>}
         </p>
       )}
       {device.label?.watch && (
-        <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground" data-testid="net-watch">
+        <p className="mt-1.5 flex items-center gap-1 text-caption text-muted-foreground" data-testid="net-watch">
           <Eye className="size-3.5 shrink-0" aria-hidden="true" />
           {t('running.network.device.watched')}
         </p>
       )}
       {device.label?.note && (
-        <p className="mt-1.5 flex items-start gap-1 text-xs text-muted-foreground" data-testid="net-note">
+        <p className="mt-1.5 flex items-start gap-1 text-caption text-muted-foreground" data-testid="net-note">
           <StickyNote className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span className="line-clamp-2 break-words">{device.label.note}</span>
         </p>
       )}
       {device.suspect.length > 0 && !device.conflict && (
-        <p className="mt-1.5 flex items-start gap-1 text-xs font-medium text-warning">
+        <p className="mt-1.5 flex items-start gap-1 text-caption font-medium text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span className="break-all">{t('running.network.device.suspect', { macs: device.suspect.join(', ') })}</span>
         </p>
       )}
       {device.conflict && (
-        <p className="mt-1.5 flex items-start gap-1 text-xs font-medium text-destructive">
+        <p className="mt-1.5 flex items-start gap-1 text-caption font-medium text-destructive">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span className="break-words">{t('running.network.device.conflict', { node: device.conflict.name })}</span>
         </p>
       )}
-      {device.timedOut && <p className="mt-1.5 text-xs text-muted-foreground">{t('running.network.device.timedOut')}</p>}
+      {device.timedOut && <p className="mt-1.5 text-caption text-muted-foreground">{t('running.network.device.timedOut')}</p>}
       {shown.length > 0 && (
         <ul aria-label={t('running.network.device.ports')} className="mt-1.5 flex flex-wrap gap-1">
           {shown.map((p) => <li key={`${p.port}/${p.proto}`}><Port port={p} /></li>)}
@@ -365,7 +365,7 @@ function Hung({ groups, prefix, portsChecked, nested }: { groups: Group[]; prefi
       {/* Flat under the trunk: the stylesheet ends the trunk at the last block. */}
       {groups.filter((g) => g.devices.length > 0).flatMap((group, index) => {
         const id = group.label ?? String(index)
-        const blocks = group.label ? [<p key={`${id}/label`} className="nm-block nm-label pb-0.5 text-xs font-semibold text-muted-foreground">{group.label}</p>] : []
+        const blocks = group.label ? [<p key={`${id}/label`} className="nm-block nm-label pb-0.5 text-caption font-semibold text-muted-foreground">{group.label}</p>] : []
         // In the order of the addresses: a device with guests breaks the row
         // it would have stood in and takes a block of its own.
         let run: MapDevice[] = []
@@ -419,7 +419,7 @@ export function Diagram({ segment, actions }: { segment: Segment; actions?: Devi
   const hung = segment.gear.length + segment.servers.length + segment.devices.length > 0
   const drawn = (
     <div className="nm" data-testid="net-diagram">
-      <p className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-xs font-medium text-secondary-foreground">
+      <p className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-3 text-caption font-medium text-secondary-foreground">
         <Globe className="size-3.5" aria-hidden="true" />
         {t('running.network.internet')}
       </p>
@@ -429,7 +429,7 @@ export function Diagram({ segment, actions }: { segment: Segment; actions?: Devi
             <div key={d.key} className="w-full max-w-[22rem]"><DeviceCard device={d} prefix={segment.prefix} portsChecked={segment.portsChecked} /></div>
           ))
           : (
-            <p data-testid="net-no-gateway" className="w-full max-w-[22rem] rounded-xl border border-dashed border-border bg-card p-2.5 text-xs text-muted-foreground">
+            <p data-testid="net-no-gateway" className="w-full max-w-[22rem] rounded-xl border border-dashed border-border bg-card p-2.5 text-caption text-muted-foreground">
               {segment.gatewayAddress ? t('running.network.gatewaySilent', { address: segment.gatewayAddress }) : t('running.network.gatewayNone')}
             </p>
           )}

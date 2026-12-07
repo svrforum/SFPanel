@@ -29,14 +29,14 @@ export default function QuickActions() {
     <nav aria-label={t('dashboard.quickActions')}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{t('dashboard.quickActions')}</h2>
-        <button type="button" onClick={() => setEditing(true)} className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        <button type="button" onClick={() => setEditing(true)} className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-caption text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           <Settings2 className="size-4" aria-hidden="true" />{t('dashboard.customize')}
         </button>
       </div>
       <div className="grid grid-cols-4 gap-2">
         {selected.map((to) => {
           const item = choices.find((choice) => choice.to === to)!
-          return <Link key={to} to={to} title={t(item.labelKey)} className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-card px-2 py-2 text-xs font-medium hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring sm:flex-row sm:justify-start sm:gap-2 sm:px-3 sm:text-sm">
+          return <Link key={to} to={to} title={t(item.labelKey)} className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-card px-2 py-2 text-caption font-medium hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring sm:flex-row sm:justify-start sm:gap-2 sm:px-3 sm:text-sm">
             <item.icon className="size-4 shrink-0 text-primary" aria-hidden="true" /><span className="max-w-full truncate">{t(item.labelKey)}</span>
           </Link>
         })}

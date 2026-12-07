@@ -45,7 +45,7 @@ export function InterfaceCard({
 
   return (
     <div
-      className={`bg-card rounded-2xl p-5 card-shadow transition ${
+      className={`bg-card rounded-2xl p-5 transition ${
         iface.is_default ? 'ring-1 ring-primary/30' : ''
       }`}
     >
@@ -134,7 +134,7 @@ export function InterfaceCard({
           <Button
             variant="outline"
             size="sm"
-            className="w-full h-8 text-caption rounded-xl"
+            className="w-full h-8 text-caption"
             onClick={() => onConfigure(iface)}
           >
             <Settings2 className="h-3.5 w-3.5" />

@@ -52,13 +52,13 @@ function Lamps({ ports }: { ports: Port[] }) {
           data-testid="rack-port"
           data-up={p.up}
           title={`${p.name}${p.speed ? ` ${p.speed}` : ''} · ${t(p.up ? 'running.rack.portUp' : 'running.rack.portDown')}`}
-          className="inline-flex h-5 items-center gap-1 rounded-[5px] border border-border bg-secondary/60 px-1 font-mono text-xs text-secondary-foreground"
+          className="inline-flex h-5 items-center gap-1 rounded-[5px] border border-border bg-secondary/60 px-1 font-mono text-caption text-secondary-foreground"
         >
           <span className={cn('size-2 rounded-full', p.up ? 'bg-success' : 'border border-muted-foreground')} />
           {speeds && p.up && p.speed}
         </span>
       ))}
-      {ports.length > LAMPS && <span className="text-xs text-muted-foreground">+{ports.length - LAMPS}</span>}
+      {ports.length > LAMPS && <span className="text-caption text-muted-foreground">+{ports.length - LAMPS}</span>}
     </span>
   )
 }
@@ -81,10 +81,10 @@ function Face({ what, tall }: { what: Held; tall: boolean }) {
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[color-mix(in_srgb,var(--primary)_12%,var(--card))] text-primary"><Server className="size-3.5" aria-hidden="true" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body font-semibold">{node?.name ?? t('running.rack.unknownNode')}</span>
-          {tall && node?.address && <span className="block truncate font-mono text-xs text-muted-foreground">{node.address}</span>}
+          {tall && node?.address && <span className="block truncate font-mono text-caption text-muted-foreground">{node.address}</span>}
         </span>
         {node && !node.online
-          ? <span className="shrink-0 text-xs font-medium text-destructive">{t('running.rack.offline')}</span>
+          ? <span className="shrink-0 text-caption font-medium text-destructive">{t('running.rack.offline')}</span>
           : node?.ports && <Lamps ports={node.ports} />}
       </>
     )
@@ -97,9 +97,9 @@ function Face({ what, tall }: { what: Held; tall: boolean }) {
       <span className={cn('grid size-6 shrink-0 place-items-center rounded-md', ICON_TONE[kind])}><Icon className="size-3.5" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate text-body', d ? 'font-semibold' : 'font-mono text-muted-foreground')}>{d ? deviceName(d)?.text ?? d.ip : what.mac}</span>
-        {tall && d && <span className="block truncate font-mono text-xs text-muted-foreground">{d.ip}</span>}
+        {tall && d && <span className="block truncate font-mono text-caption text-muted-foreground">{d.ip}</span>}
       </span>
-      {(!d || d.absent) && <span className="shrink-0 text-xs text-muted-foreground">{t(d ? 'running.rack.absent' : 'running.rack.unknownDevice')}</span>}
+      {(!d || d.absent) && <span className="shrink-0 text-caption text-muted-foreground">{t(d ? 'running.rack.absent' : 'running.rack.unknownDevice')}</span>}
     </>
   )
 }
@@ -154,7 +154,7 @@ function AddForm({ rack, unit, model, racks, onPut, onCancel }: {
       {kind === 'node' && (nodes.length === 0
         ? <p className="text-muted-foreground">{t('running.rack.noNodes')}</p>
         : (
-          <label htmlFor={`${id}-node`} className="block text-xs text-muted-foreground">
+          <label htmlFor={`${id}-node`} className="block text-caption text-muted-foreground">
             {t('running.rack.pickNode')}
             <select id={`${id}-node`} value={node} onChange={(e) => setNode(e.target.value)} className={cn(fieldClass, 'mt-0.5 block w-full')}>
               {nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
@@ -164,7 +164,7 @@ function AddForm({ rack, unit, model, racks, onPut, onCancel }: {
       {kind === 'device' && (devices.length === 0
         ? <p className="text-muted-foreground">{t('running.rack.noDevices')}</p>
         : (
-          <label htmlFor={`${id}-mac`} className="block text-xs text-muted-foreground">
+          <label htmlFor={`${id}-mac`} className="block text-caption text-muted-foreground">
             {t('running.rack.pickDevice')}
             <select id={`${id}-mac`} value={mac} onChange={(e) => setMac(e.target.value)} className={cn(fieldClass, 'mt-0.5 block w-full')}>
               {devices.map((d) => <option key={d.mac} value={d.mac}>{`${deviceName(d)?.text ?? d.mac} · ${d.ip}`}</option>)}
@@ -172,13 +172,13 @@ function AddForm({ rack, unit, model, racks, onPut, onCancel }: {
           </label>
         ))}
       {kind === 'text' && (
-        <label htmlFor={`${id}-text`} className="block text-xs text-muted-foreground">
+        <label htmlFor={`${id}-text`} className="block text-caption text-muted-foreground">
           {t('running.rack.textLabel')}
           <input id={`${id}-text`} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_NAME} autoComplete="off" placeholder={t('running.rack.textPlaceholder')} className={cn(fieldClass, 'mt-0.5 block w-full')} />
         </label>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${id}-height`} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <label htmlFor={`${id}-height`} className="flex items-center gap-1.5 text-caption text-muted-foreground">
           {t('running.rack.height')}
           <select id={`${id}-height`} value={height} onChange={(e) => setHeight(Number(e.target.value))} className={fieldClass}>
             {Array.from({ length: room }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{t('running.rack.heightUnits', { count: h })}</option>)}
@@ -209,7 +209,7 @@ function ItemPanel({ rack, item, what, onChange, onClose }: {
         <span className="ml-2 font-normal text-muted-foreground">{t('running.rack.at', { from: item.u, to: item.u + item.height - 1 })}</span>
       </p>
       {what.kind === 'node' && what.node && (
-        <ul className="space-y-0.5 text-xs text-muted-foreground" aria-label={t('running.rack.portList')}>
+        <ul className="space-y-0.5 text-caption text-muted-foreground" aria-label={t('running.rack.portList')}>
           {what.node.address && <li className="font-mono">{what.node.address}</li>}
           {(what.node.ports ?? []).map((p) => (
             <li key={p.name}><span className="font-mono text-foreground">{p.name}</span> {p.speed} · {t(p.up ? 'running.rack.portUp' : 'running.rack.portDown')}</li>
@@ -217,7 +217,7 @@ function ItemPanel({ rack, item, what, onChange, onClose }: {
         </ul>
       )}
       {what.kind === 'device' && (
-        <p className="break-all font-mono text-xs text-muted-foreground">{what.device ? `${what.device.ip} · ${what.mac}` : what.mac}</p>
+        <p className="break-all font-mono text-caption text-muted-foreground">{what.device ? `${what.device.ip} · ${what.mac}` : what.mac}</p>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={!fits(rack, item.u + 1, item.height, item.id)} onClick={() => { const next = move(rack, item.id, 1); if (next) onChange(next) }}>
@@ -228,7 +228,7 @@ function ItemPanel({ rack, item, what, onChange, onClose }: {
           <ChevronDown aria-hidden="true" />
           {t('running.rack.down')}
         </Button>
-        <label htmlFor={`${id}-height`} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <label htmlFor={`${id}-height`} className="flex items-center gap-1.5 text-caption text-muted-foreground">
           {t('running.rack.height')}
           <select id={`${id}-height`} value={item.height} onChange={(e) => { const next = resize(rack, item.id, Number(e.target.value)); if (next) onChange(next) }} className={fieldClass}>
             {Array.from({ length: Math.max(room, item.height) }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{t('running.rack.heightUnits', { count: h })}</option>)}
@@ -259,16 +259,16 @@ function RackSettings({ rack, onSave, onDelete, onCancel }: { rack: Rack; onSave
       className="mt-3 space-y-2 rounded-xl bg-secondary/60 p-3 text-body"
     >
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-        <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+        <label htmlFor={`${id}-name`} className="text-caption text-muted-foreground">
           {t('running.rack.name')}
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} autoComplete="off" className={cn(fieldClass, 'mt-0.5 block w-full')} />
         </label>
-        <label htmlFor={`${id}-units`} className="text-xs text-muted-foreground">
+        <label htmlFor={`${id}-units`} className="text-caption text-muted-foreground">
           {t('running.rack.units')}
           <input id={`${id}-units`} type="number" min={least} max={MAX_UNITS} value={units} onChange={(e) => setUnits(Number(e.target.value))} className={cn(fieldClass, 'mt-0.5 block w-full')} />
         </label>
       </div>
-      {problem && <p className="text-xs text-destructive">{t(`running.rack.problem.${problem}`, { min: least })}</p>}
+      {problem && <p className="text-caption text-destructive">{t(`running.rack.problem.${problem}`, { min: least })}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button type="submit" size="sm" className="rounded-lg" disabled={!!problem}>{t('running.rack.save')}</Button>
         <Button type="button" variant="ghost" size="sm" className="rounded-lg" onClick={onCancel}>{t('common.cancel')}</Button>
@@ -310,11 +310,11 @@ function RackCard({ rack, racks, model, level }: { rack: Rack; racks: Rack[]; mo
     void write(rack, true)
   }
   return (
-    <section data-testid="rack" data-rack={rack.id} className="w-full rounded-2xl bg-card p-4 card-shadow sm:w-[24rem]">
+    <section data-testid="rack" data-rack={rack.id} className="w-full rounded-2xl bg-card p-4 sm:w-[24rem]">
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Heading level={level} className="break-words text-heading font-semibold">{rack.name}</Heading>
-          <p className="text-xs text-muted-foreground">{t('running.rack.summary', { units: rack.units, count: rack.items.length })}</p>
+          <p className="text-caption text-muted-foreground">{t('running.rack.summary', { units: rack.units, count: rack.items.length })}</p>
         </div>
         <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-lg" aria-expanded={editing} onClick={() => { setEditing((v) => !v); setChosen(null); setAdding(null) }}>
           <Pencil aria-hidden="true" />
@@ -335,7 +335,7 @@ function RackCard({ rack, racks, model, level }: { rack: Rack; racks: Rack[]; mo
         style={{ gridTemplateRows: template }}
       >
         {Array.from({ length: rack.units }, (_, i) => rack.units - i).map((unit) => (
-          <li key={`n${unit}`} aria-hidden="true" className="col-start-1 flex items-center justify-end pr-0.5 font-mono text-xs tabular-nums text-muted-foreground" style={{ gridRow: row(rack.units - unit + 1) }}>
+          <li key={`n${unit}`} aria-hidden="true" className="col-start-1 flex items-center justify-end pr-0.5 font-mono text-caption tabular-nums text-muted-foreground" style={{ gridRow: row(rack.units - unit + 1) }}>
             {unit}
           </li>
         ))}
@@ -409,7 +409,7 @@ function RackCard({ rack, racks, model, level }: { rack: Rack; racks: Rack[]; mo
           )
         })}
       </ol>
-      {problem && <p role="alert" className="mt-2 break-words text-xs text-destructive">{t('running.rack.problem.saveFailed')} {problem}</p>}
+      {problem && <p role="alert" className="mt-2 break-words text-caption text-destructive">{t('running.rack.problem.saveFailed')} {problem}</p>}
     </section>
   )
 }
@@ -424,7 +424,7 @@ function NewRack({ count, onCreate }: { count: number; onCreate: (rack: Rack) =>
   const problem = rackProblem(name, units, count)
   if (!open) {
     return (
-      <Button type="button" size="sm" className="rounded-xl" onClick={() => setOpen(true)}>
+      <Button type="button" size="sm" onClick={() => setOpen(true)}>
         <Plus aria-hidden="true" />
         {t('running.rack.add')}
       </Button>
@@ -441,19 +441,19 @@ function NewRack({ count, onCreate }: { count: number; onCreate: (rack: Rack) =>
         setName('')
         void onCreate(rack)
       }}
-      className="flex w-full flex-wrap items-end gap-2 rounded-2xl bg-card p-4 card-shadow sm:w-auto"
+      className="flex w-full flex-wrap items-end gap-2 rounded-2xl bg-card p-4 sm:w-auto"
     >
-      <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+      <label htmlFor={`${id}-name`} className="text-caption text-muted-foreground">
         {t('running.rack.name')}
         <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} autoComplete="off" autoFocus className={cn(fieldClass, 'mt-0.5 block w-56 max-w-full')} />
       </label>
-      <label htmlFor={`${id}-units`} className="text-xs text-muted-foreground">
+      <label htmlFor={`${id}-units`} className="text-caption text-muted-foreground">
         {t('running.rack.units')}
         <input id={`${id}-units`} type="number" min={1} max={MAX_UNITS} value={units} onChange={(e) => setUnits(Number(e.target.value))} className={cn(fieldClass, 'mt-0.5 block w-20')} />
       </label>
       <Button type="submit" size="sm" className="rounded-lg" disabled={!!problem}>{t('running.rack.create')}</Button>
       <Button type="button" variant="ghost" size="sm" className="rounded-lg" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-      {problem && name !== '' && <p className="w-full text-xs text-destructive">{t(`running.rack.problem.${problem}`, { min: 1 })}</p>}
+      {problem && name !== '' && <p className="w-full text-caption text-destructive">{t(`running.rack.problem.${problem}`, { min: 1 })}</p>}
     </form>
   )
 }
@@ -478,22 +478,22 @@ export function RackView({ sections, round, level }: { sections: BoardSection[];
   return (
     <div className="space-y-4" data-testid="rack-view">
       {model.failed.map((f) => (
-        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-body text-destructive card-shadow">
+        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-body text-destructive">
           {t('running.rack.loadError', { node: f.name })} {f.error}
         </p>
       ))}
-      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('common.loading')}</p>}
-      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.rack.unsupported')}</p>}
+      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('common.loading')}</p>}
+      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.rack.unsupported')}</p>}
       {!model.loading && !model.unsupported && (
         // Not to be changed while a node's answer is still on its way: a change
         // made to an older copy would be written over the newer one.
         <fieldset disabled={model.settling} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <legend className="sr-only">{t('running.view.rack')}</legend>
-          {model.settling && <p role="status" data-testid="rack-settling" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.rack.settling')}</p>}
+          {model.settling && <p role="status" data-testid="rack-settling" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.rack.settling')}</p>}
           <NewRack count={model.racks.length} onCreate={create} />
-          {problem && <p role="alert" className="break-words text-xs text-destructive">{t('running.rack.problem.saveFailed')} {problem}</p>}
+          {problem && <p role="alert" className="break-words text-caption text-destructive">{t('running.rack.problem.saveFailed')} {problem}</p>}
           {model.racks.length === 0 && model.failed.length === 0 && (
-            <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.rack.empty')}</p>
+            <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.rack.empty')}</p>
           )}
           <div className="flex flex-wrap items-start gap-4">
             {model.racks.map((rack) => <RackCard key={rack.id} rack={rack} racks={model.racks} model={model} level={level} />)}

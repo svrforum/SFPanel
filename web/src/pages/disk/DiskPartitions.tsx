@@ -195,7 +195,7 @@ export default function DiskPartitions() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onClick={fetchDisks} loading={loading} />
-          <Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }} disabled={!selectedDisk} className="rounded-xl">
+          <Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }} disabled={!selectedDisk}>
             <Plus />
             {t('disk.partitions.createPartition')}
           </Button>
@@ -203,7 +203,7 @@ export default function DiskPartitions() {
       </div>
 
       {/* Partitions Table */}
-      <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+      <div className="bg-card rounded-2xl overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-border/50">
@@ -222,7 +222,7 @@ export default function DiskPartitions() {
                   {needsTable ? (
                     <div className="flex flex-col items-center gap-3">
                       <span>{t('disk.partitions.noTable')}</span>
-                      <Button size="sm" variant="outline" onClick={() => setTableOpen(true)} className="rounded-xl">
+                      <Button size="sm" variant="outline" onClick={() => setTableOpen(true)}>
                         {t('disk.partitions.createTable')}
                       </Button>
                     </div>
@@ -262,7 +262,7 @@ export default function DiskPartitions() {
                       <span className="text-muted-foreground">-</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground font-mono text-xs">
+                  <TableCell className="text-muted-foreground font-mono text-caption">
                     {p.mountpoint || '-'}
                   </TableCell>
                   <TableCell className="text-right">

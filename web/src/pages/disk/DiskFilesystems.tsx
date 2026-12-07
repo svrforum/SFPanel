@@ -206,19 +206,19 @@ export default function DiskFilesystems() {
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onClick={fetchFilesystems} loading={loading} />
           {overlayCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setShowOverlay((v) => !v)} className="rounded-xl">
+            <Button variant="ghost" size="sm" onClick={() => setShowOverlay((v) => !v)}>
               {showOverlay ? t('disk.filesystems.hideOverlay') : t('disk.filesystems.showOverlay', { count: overlayCount })}
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => setMountOpen(true)} className="rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => setMountOpen(true)}>
             <FolderUp className="h-3.5 w-3.5" />
             {t('disk.filesystems.mount')}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setExpandOpen(true)} className="rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => setExpandOpen(true)}>
             <ArrowUpFromLine className="h-3.5 w-3.5" />
             {t('disk.filesystems.expand')}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setFormatOpen(true)} className="rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => setFormatOpen(true)}>
             <HardDrive className="h-3.5 w-3.5" />
             {t('disk.filesystems.format')}
           </Button>
@@ -226,7 +226,7 @@ export default function DiskFilesystems() {
       </div>
 
       {/* Filesystems Table */}
-      <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+      <div className="bg-card rounded-2xl overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-border/50">
@@ -283,7 +283,7 @@ export default function DiskFilesystems() {
                         }}
                       />
                     </div>
-                    <span className={`text-xs font-medium min-w-[36px] text-right ${
+                    <span className={`text-caption font-medium min-w-[36px] text-right ${
                       fs.use_percent >= 85 ? 'text-destructive' : fs.use_percent >= 70 ? 'text-warning' : 'text-muted-foreground'
                     }`}>
                       {fs.use_percent.toFixed(0)}%
@@ -291,7 +291,7 @@ export default function DiskFilesystems() {
                   </div>
                 </TableCell>
                 </>)}
-                <TableCell className="text-muted-foreground font-mono text-xs max-w-[150px] whitespace-normal break-all">
+                <TableCell className="text-muted-foreground font-mono text-caption max-w-[150px] whitespace-normal break-all">
                   {fs.mount_point}
                 </TableCell>
                 <TableCell className="text-right">

@@ -111,7 +111,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
   }, [updates])
 
   return (
-    <div className="bg-card rounded-2xl card-shadow">
+    <div className="bg-card rounded-2xl">
       <div className="px-6 pt-5 pb-4">
         <h3 className="text-heading font-semibold flex items-center gap-2">
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -130,7 +130,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
-            className="rounded-xl"
+           
             onClick={handleCheckUpdates}
             disabled={checking || busy}
           >
@@ -147,7 +147,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
             )}
           </Button>
           <Button
-            className="rounded-xl"
+           
             onClick={() => handleUpgradePackages()}
             disabled={updates.length === 0 || busy || checking}
           >
@@ -166,7 +166,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
           {selectedPackages.size > 0 && (
             <Button
               variant="secondary"
-              className="rounded-xl"
+             
               onClick={() => handleUpgradePackages(Array.from(selectedPackages))}
               disabled={busy || checking}
             >
@@ -175,7 +175,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
             </Button>
           )}
           {fleet && (
-            <Button asChild variant="outline" className="rounded-xl">
+            <Button asChild variant="outline">
               <Link to={fleet('builtin/package-update')}>
                 <ListChecks aria-hidden="true" />
                 {t('cluster.tasks.fleet.updateOnMany')}
@@ -213,7 +213,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
             </div>
           ) : (
             updates.map((pkg) => (
-              <div key={pkg.name} className="bg-card rounded-2xl p-4 card-shadow">
+              <div key={pkg.name} className="bg-card rounded-2xl p-4">
                 <div className="flex items-start gap-3">
                   <input
                     type="checkbox"
@@ -237,7 +237,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
         </div>
 
         {/* Desktop updates table */}
-        <div className="hidden md:block bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>

@@ -24,7 +24,7 @@ export function ContainerSparkline({ containerId, metric, width = 80, height = 2
   if (!observed.length || resource.error) {
     return <span title={t(resource.error ? 'dashboard.loadFailed' : resource.loading ? 'common.loading' : 'charts.noSamples')}
       aria-label={`${label}: ${t(resource.error ? 'dashboard.loadFailed' : resource.loading ? 'common.loading' : 'charts.noSamples')}`}
-      className="inline-block shrink-0 text-center text-xs text-muted-foreground" style={{ width, height, lineHeight: `${height}px` }}>—</span>
+      className="inline-block shrink-0 text-center text-caption text-muted-foreground" style={{ width, height, lineHeight: `${height}px` }}>—</span>
   }
   const end = points.at(-1)!.ts
   const start = end - 3600000

@@ -104,9 +104,9 @@ export function CronJobDialog({
               className="font-mono"
             />
             {errors.schedule && (
-              <p id="cron-schedule-error" className="text-xs text-destructive">{t(errors.schedule)}</p>
+              <p id="cron-schedule-error" className="text-caption text-destructive">{t(errors.schedule)}</p>
             )}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {t('cron.scheduleHint')}: <code className="bg-muted px-1 py-0.5 rounded">* * * * *</code>{' '}
               ({t('cron.scheduleFormat')})
             </p>
@@ -145,7 +145,7 @@ export function CronJobDialog({
               className="font-mono w-full"
             />
             {errors.command && (
-              <p id="cron-command-error" className="text-xs text-destructive">{t(errors.command)}</p>
+              <p id="cron-command-error" className="text-caption text-destructive">{t(errors.command)}</p>
             )}
           </div>
 

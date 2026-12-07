@@ -150,7 +150,7 @@ export function NodeVersionDialog({
                     <p className="text-body text-muted-foreground">{t('packages.nodeNvmNotInstalled')}</p>
                     <Button
                       size="sm"
-                      className="rounded-xl"
+                     
                       onClick={onInstallNvm}
                       disabled={nvmInstalling}
                     >
@@ -266,7 +266,7 @@ export function NodeVersionDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('packages.close')}
           </Button>
         </DialogFooter>

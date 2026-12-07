@@ -74,7 +74,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
           <p className="text-body font-medium">{t('docker.containers.inspectFailed')}</p>
           <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
         </div>
-        <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={() => setAttempt((n) => n + 1)}>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setAttempt((n) => n + 1)}>
           <RefreshCw className="h-3.5 w-3.5" />
           {t('common.retry')}
         </Button>
@@ -140,15 +140,15 @@ export default function ContainerInspect({ containerId }: { containerId: string 
         </h4>
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm bg-muted/30 rounded-lg p-3">
           <div className="text-muted-foreground shrink-0">{t('docker.containers.image')}</div>
-          <div className="font-mono text-xs break-all min-w-0 text-right">{data.image}</div>
+          <div className="font-mono text-caption break-all min-w-0 text-right">{data.image}</div>
           <div className="text-muted-foreground shrink-0">{t('docker.containers.command')}</div>
-          <div className="font-mono text-xs break-all min-w-0 text-right">{data.cmd || data.entrypoint || '-'}</div>
+          <div className="font-mono text-caption break-all min-w-0 text-right">{data.cmd || data.entrypoint || '-'}</div>
           <div className="text-muted-foreground shrink-0">{t('docker.containers.workingDir')}</div>
-          <div className="font-mono text-xs break-all min-w-0 text-right">{data.working_dir || '/'}</div>
+          <div className="font-mono text-caption break-all min-w-0 text-right">{data.working_dir || '/'}</div>
           <div className="text-muted-foreground shrink-0">{t('docker.containers.hostname')}</div>
-          <div className="font-mono text-xs break-all min-w-0 text-right">{data.hostname}</div>
+          <div className="font-mono text-caption break-all min-w-0 text-right">{data.hostname}</div>
           <div className="text-muted-foreground shrink-0">{t('docker.containers.startedAt')}</div>
-          <div className="text-xs truncate min-w-0 text-right">{data.started_at ? new Date(data.started_at).toLocaleString() : '-'}</div>
+          <div className="text-caption truncate min-w-0 text-right">{data.started_at ? new Date(data.started_at).toLocaleString() : '-'}</div>
         </div>
       </div>
 
@@ -163,19 +163,19 @@ export default function ContainerInspect({ containerId }: { containerId: string 
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left px-3 py-1.5 text-xs text-muted-foreground font-medium">{t('docker.containers.hostPort')}</th>
-                  <th className="text-left px-3 py-1.5 text-xs text-muted-foreground font-medium"><ChevronRight className="h-3 w-3 inline" /></th>
-                  <th className="text-left px-3 py-1.5 text-xs text-muted-foreground font-medium">{t('docker.containers.containerPort')}</th>
-                  <th className="text-left px-3 py-1.5 text-xs text-muted-foreground font-medium">{t('docker.containers.protocol')}</th>
+                  <th className="text-left px-3 py-1.5 text-caption text-muted-foreground font-medium">{t('docker.containers.hostPort')}</th>
+                  <th className="text-left px-3 py-1.5 text-caption text-muted-foreground font-medium"><ChevronRight className="h-3 w-3 inline" /></th>
+                  <th className="text-left px-3 py-1.5 text-caption text-muted-foreground font-medium">{t('docker.containers.containerPort')}</th>
+                  <th className="text-left px-3 py-1.5 text-caption text-muted-foreground font-medium">{t('docker.containers.protocol')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.ports.map((p: ContainerInspectPort, i: number) => (
                   <tr key={i} className="border-b last:border-0">
-                    <td className="px-3 py-1 font-mono text-xs">{p.host_port ? `${p.host_ip || '0.0.0.0'}:${p.host_port}` : '-'}</td>
+                    <td className="px-3 py-1 font-mono text-caption">{p.host_port ? `${p.host_ip || '0.0.0.0'}:${p.host_port}` : '-'}</td>
                     <td className="px-3 py-1"><ChevronRight className="h-3 w-3 text-muted-foreground" /></td>
-                    <td className="px-3 py-1 font-mono text-xs">{p.container_port}</td>
-                    <td className="px-3 py-1 text-xs text-muted-foreground">{p.protocol}</td>
+                    <td className="px-3 py-1 font-mono text-caption">{p.container_port}</td>
+                    <td className="px-3 py-1 text-caption text-muted-foreground">{p.protocol}</td>
                   </tr>
                 ))}
               </tbody>
@@ -193,7 +193,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
           </h4>
           <div className="space-y-1">
             {data.mounts.map((m: ContainerInspectMount, i: number) => (
-              <div key={i} className="bg-muted/30 rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-2 min-w-0">
+              <div key={i} className="bg-muted/30 rounded-lg px-3 py-2 text-caption font-mono flex items-center gap-2 min-w-0">
                 <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border shrink-0">{m.type}</span>
                 <span className="break-all min-w-0 flex-1">{m.source}</span>
                 <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
@@ -216,7 +216,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
           </h4>
           <div className="space-y-1">
             {data.networks.map((n: ContainerInspectNetwork, i: number) => (
-              <div key={i} className="bg-muted/30 rounded-lg px-3 py-2 text-xs flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+              <div key={i} className="bg-muted/30 rounded-lg px-3 py-2 text-caption flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
                 <span className="font-medium truncate min-w-0">{n.name}</span>
                 <span className="font-mono text-muted-foreground">IP: {n.ip_address || '-'}</span>
                 <span className="font-mono text-muted-foreground">GW: {n.gateway || '-'}</span>
@@ -239,7 +239,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
               const key = eqIdx >= 0 ? e.substring(0, eqIdx) : e
               const val = eqIdx >= 0 ? e.substring(eqIdx + 1) : ''
               return (
-                <div key={i} className="text-xs font-mono py-0.5 flex min-w-0">
+                <div key={i} className="text-caption font-mono py-0.5 flex min-w-0">
                   <span className="text-blue-400 shrink-0 break-all">{key}</span>
                   <span className="text-muted-foreground mx-1 shrink-0">=</span>
                   <span className="text-foreground break-all min-w-0">{val}</span>

@@ -137,7 +137,7 @@ export function InstallProgressPanel({
           {success && accessUrl && (
             <Button
               size="sm"
-              className="rounded-xl"
+             
               onClick={() =>
                 window.open(accessUrl, '_blank', 'noopener')
               }
@@ -150,7 +150,7 @@ export function InstallProgressPanel({
             <Button
               size="sm"
               variant="outline"
-              className="rounded-xl"
+             
               onClick={onManage}
             >
               <Boxes className="h-4 w-4 mr-1.5" />
@@ -158,7 +158,7 @@ export function InstallProgressPanel({
             </Button>
           )}
           {!success && (
-            <Button size="sm" className="rounded-xl" onClick={onBackToForm}>
+            <Button size="sm" onClick={onBackToForm}>
               <RotateCcw className="h-4 w-4 mr-1.5" />
               {t('appStore.backToForm')}
             </Button>
@@ -166,7 +166,7 @@ export function InstallProgressPanel({
           <Button
             size="sm"
             variant={success ? 'ghost' : 'outline'}
-            className="rounded-xl"
+           
             onClick={onClose}
           >
             {t('common.close')}

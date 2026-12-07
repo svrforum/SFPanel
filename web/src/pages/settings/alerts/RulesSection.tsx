@@ -218,7 +218,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
   }
 
   return (
-    <div className="bg-card rounded-2xl p-6 card-shadow">
+    <div className="bg-card rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-heading font-semibold">{t('settings.alerts.rules.title')}</h2>
@@ -227,7 +227,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl text-body"
+          className="text-body"
           onClick={() => setShowAddRule(!showAddRule)}
         >
           {showAddRule ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
@@ -443,7 +443,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
             )}
             {fieldError('nodes')}
           </div>
-          <Button onClick={handleAddRule} disabled={ruleLoading} className="rounded-xl">
+          <Button onClick={handleAddRule} disabled={ruleLoading}>
             {ruleLoading ? t('settings.alerts.rules.addInProgress') : t('settings.alerts.rules.addButton')}
           </Button>
         </div>
@@ -505,7 +505,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-xl h-7 px-2 text-caption"
+                    className="h-7 px-2 text-caption"
                     onClick={() => handleToggleRule(rule)}
                   >
                     {rule.enabled ? t('settings.alerts.rules.actionDisable') : t('settings.alerts.rules.actionEnable')}
@@ -514,7 +514,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl h-7 px-2 text-destructive hover:text-destructive"
+                  className="h-7 px-2 text-destructive hover:text-destructive"
                   onClick={() => handleDeleteRule(rule)}
                   aria-label={t('common.delete')}
                 >

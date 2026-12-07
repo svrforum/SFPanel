@@ -157,7 +157,7 @@ export default function AppStore() {
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl"
+         
           onClick={handleRefresh}
           disabled={refreshing}
         >
@@ -171,7 +171,7 @@ export default function AppStore() {
       </div>
 
       {/* How it works */}
-      <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+      <div className="bg-card rounded-2xl overflow-hidden">
         <button
           aria-expanded={showGuide}
           onClick={() => setShowGuide(!showGuide)}
@@ -300,7 +300,7 @@ export default function AppStore() {
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <AlertCircle className="h-10 w-10 mb-3 text-destructive opacity-70" />
           <p className="text-body mb-4">{t('appStore.loadFailed')}</p>
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={handleRetry}>
+          <Button variant="outline" size="sm" onClick={handleRetry}>
             <RotateCcw className="h-4 w-4 mr-2" />
             {t('appStore.retry')}
           </Button>
@@ -310,7 +310,7 @@ export default function AppStore() {
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <Search className="h-10 w-10 mb-3 opacity-40" />
             <p className="text-body mb-4">{t('appStore.noResults', { query: search })}</p>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setSearch('')}>
+            <Button variant="outline" size="sm" onClick={() => setSearch('')}>
               <X className="h-4 w-4 mr-2" />
               {t('appStore.clearSearch')}
             </Button>
@@ -319,7 +319,7 @@ export default function AppStore() {
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <CheckCircle2 className="h-10 w-10 mb-3 opacity-40" />
             <p className="text-body mb-4">{t('appStore.noInstalledApps')}</p>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setInstalledOnly(false)}>
+            <Button variant="outline" size="sm" onClick={() => setInstalledOnly(false)}>
               <X className="h-4 w-4 mr-2" />
               {t('appStore.installedOnly')}
             </Button>
@@ -338,7 +338,7 @@ export default function AppStore() {
             // rather than a button inside a button.
             <div
               key={app.id}
-              className="relative bg-card rounded-2xl p-5 card-shadow hover:card-shadow-hover transition group has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
+              className="relative bg-card rounded-2xl p-5 hover:card-shadow-hover transition group has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
             >
               <div className="flex items-start gap-4">
                 <div className="h-12 w-12 rounded-xl bg-secondary/30 p-1.5 flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-105 transition-transform">

@@ -88,10 +88,10 @@ export function EditNodeAddressDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button className="rounded-xl" onClick={handleSave} disabled={saving}>
+          <Button onClick={handleSave} disabled={saving}>
             {saving ? t('common.saving') : t('common.save')}
           </Button>
         </DialogFooter>

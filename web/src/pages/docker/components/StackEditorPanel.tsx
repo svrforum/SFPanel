@@ -151,7 +151,7 @@ export function StackEditorPanel({
 
       {tab === 'compose' ? (
         <>
-          <div className="rounded-2xl overflow-hidden card-shadow">
+          <div className="rounded-2xl overflow-hidden">
             <ComposeEditor value={yaml} onChange={onYamlChange} />
           </div>
           {validationResult && (
@@ -169,7 +169,7 @@ export function StackEditorPanel({
               variant="outline"
               onClick={handleValidate}
               disabled={validating || !yaml.trim()}
-              className="rounded-xl"
+             
             >
               {validating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
               {t('docker.stacks.validate')}
@@ -178,7 +178,7 @@ export function StackEditorPanel({
               variant="outline"
               onClick={onOpenDiff}
               disabled={!yaml.trim()}
-              className="rounded-xl"
+             
               title={!yaml.trim() ? t('compose.diff.yamlRequired', 'Enter YAML first') : t('compose.diff.title', 'Preview changes')}
             >
               <Eye className="h-3.5 w-3.5" />
@@ -188,7 +188,7 @@ export function StackEditorPanel({
               variant="outline"
               onClick={handleSaveYaml}
               disabled={saving || deploying || !yaml.trim()}
-              className="rounded-xl"
+             
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? t('common.saving') : t('common.save')}
@@ -196,7 +196,7 @@ export function StackEditorPanel({
             <Button
               onClick={onDeploy}
               disabled={saving || deploying || !yaml.trim()}
-              className="rounded-xl"
+             
             >
               <ArrowUp className="h-3.5 w-3.5" />
               {deploying ? t('common.saving') : t('docker.stacks.deploy')}
@@ -205,14 +205,14 @@ export function StackEditorPanel({
         </>
       ) : (
         <>
-          <div className="rounded-2xl overflow-hidden card-shadow">
+          <div className="rounded-2xl overflow-hidden">
             <ComposeEditor value={env} onChange={onEnvChange} language="ini" />
           </div>
           <div className="flex justify-end gap-2">
             <Button
               onClick={handleSaveEnv}
               disabled={envSaving}
-              className="rounded-xl"
+             
             >
               <Save className="h-3.5 w-3.5" />
               {envSaving ? t('common.saving') : t('common.save')}

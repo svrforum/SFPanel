@@ -66,7 +66,7 @@ export function ApplyConfirmBar({
           size="sm"
           onClick={onConfirm}
           aria-describedby={`${titleId} ${descId}`}
-          className="shrink-0 rounded-xl"
+          className="shrink-0"
         >
           {t('network.confirmAction')}
         </Button>

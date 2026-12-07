@@ -58,8 +58,8 @@ function PromoteBody({ node, onStarted, onClose }: { node: ClusterNode; onStarte
         <RoleChangeFailureNote failure={failure} refusedTitle={t('cluster.promote.refused')} noAnswer={t('cluster.promote.noAnswer')} />
       )}
       <DialogFooter>
-        <Button variant="outline" className="rounded-xl" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
-        <Button className="rounded-xl" loading={busy} onClick={promote}>{t('cluster.promote.menu')}</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
+        <Button loading={busy} onClick={promote}>{t('cluster.promote.menu')}</Button>
       </DialogFooter>
     </>
   )

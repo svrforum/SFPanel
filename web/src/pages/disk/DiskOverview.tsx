@@ -132,7 +132,7 @@ export default function DiskOverview() {
             size="sm"
             onClick={handleInstallSmartmontools}
             disabled={installingSmartmontools}
-            className="rounded-xl shrink-0"
+            className="shrink-0"
           >
             <Download className="h-3.5 w-3.5" />
             {installingSmartmontools ? t('disk.overview.installing') : t('disk.overview.installSmartmontools')}
@@ -148,7 +148,7 @@ export default function DiskOverview() {
 
       {/* Disk Cards */}
       {hostDisks.length === 0 && guestVolumes.length === 0 ? (
-        <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground">
+        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
           {t('disk.overview.noDisks')}
         </div>
       ) : (
@@ -156,7 +156,7 @@ export default function DiskOverview() {
           {hostDisks.map((disk) => {
             const iostat = getIOStatForDevice(disk.name)
             return (
-              <div key={disk.name} className="bg-card rounded-2xl card-shadow overflow-hidden" role="region" aria-label={`${disk.name} ${formatBytes(disk.size)}`}>
+              <div key={disk.name} className="bg-card rounded-2xl overflow-hidden" role="region" aria-label={`${disk.name} ${formatBytes(disk.size)}`}>
                 {/* Disk Header */}
                 <div className="p-5 border-b border-border/50">
                   {/* Wraps on a phone: the size and S.M.A.R.T. button took the
@@ -187,7 +187,7 @@ export default function DiskOverview() {
                         variant="outline"
                         size="sm"
                         onClick={() => setSmartDisk(disk.name)}
-                        className="rounded-xl"
+                       
                       >
                         <Activity className="h-3.5 w-3.5" />
                         {t('disk.smart.title')}
@@ -225,7 +225,7 @@ export default function DiskOverview() {
                             </span>
                           )}
                           {child.mountpoint && (
-                            <span className="text-muted-foreground font-mono text-xs truncate min-w-0 flex-1 basis-full sm:basis-0" title={child.mountpoint}>
+                            <span className="text-muted-foreground font-mono text-caption truncate min-w-0 flex-1 basis-full sm:basis-0" title={child.mountpoint}>
                               {child.mountpoint}
                             </span>
                           )}
@@ -269,7 +269,7 @@ export default function DiskOverview() {
       )}
 
       {guestVolumes.length > 0 && (
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <button
             type="button"
             onClick={() => setGuestsOpen((v) => !v)}
@@ -293,7 +293,7 @@ export default function DiskOverview() {
                     {vol.owner}
                   </span>
                   {(vol.mountpoint || vol.fstype) && (
-                    <span className="text-muted-foreground font-mono text-xs truncate min-w-0" title={vol.mountpoint || vol.fstype}>
+                    <span className="text-muted-foreground font-mono text-caption truncate min-w-0" title={vol.mountpoint || vol.fstype}>
                       {vol.mountpoint || vol.fstype}
                     </span>
                   )}
@@ -342,7 +342,7 @@ export default function DiskOverview() {
           </div>
           {!installingSmartmontools && (
             <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => setInstallModalOpen(false)} className="rounded-xl">
+              <Button variant="outline" size="sm" onClick={() => setInstallModalOpen(false)}>
                 {t('common.close')}
               </Button>
             </div>

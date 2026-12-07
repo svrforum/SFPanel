@@ -58,7 +58,7 @@ export function AttentionList({ items, scope, level }: { items: AttentionItem[];
   }
 
   return (
-    <section aria-labelledby={headingId} className="rounded-2xl border border-destructive/30 bg-card p-4 card-shadow">
+    <section aria-labelledby={headingId} className="rounded-2xl border border-destructive/30 bg-card p-4">
       <Heading level={level} id={headingId} className="flex items-center gap-2 text-sm font-semibold text-destructive">
         <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
         {t('running.attention.title', { count: items.length })}

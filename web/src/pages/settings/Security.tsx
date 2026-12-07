@@ -230,7 +230,7 @@ export default function Security() {
   return (
     <div className="space-y-6 mt-6">
       {/* Change Password */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.changePassword')}</h2>
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.changePasswordDescription')}</p>
         <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
@@ -282,14 +282,14 @@ export default function Security() {
             />
             {passwordError?.field === 'confirm-password' && <p id="confirm-password-error" className="text-caption text-destructive">{passwordError.message}</p>}
           </div>
-          <Button type="submit" disabled={passwordLoading} className="rounded-xl">
+          <Button type="submit" disabled={passwordLoading}>
             {passwordLoading ? t('settings.changing') : t('settings.changePassword')}
           </Button>
         </form>
       </div>
 
       {/* 2FA Management */}
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <div className="flex items-center gap-3">
           <h2 className="text-heading font-semibold">{t('settings.twoFA')}</h2>
           {twoFAEnabled === true ? (
@@ -309,7 +309,7 @@ export default function Security() {
           />
         ) : !showTwoFASetup ? (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => runSetup2FA()} disabled={twoFALoading} className="rounded-xl">
+            <Button onClick={() => runSetup2FA()} disabled={twoFALoading}>
               {getTwoFAButtonLabel()}
             </Button>
             {twoFAEnabled && (
@@ -317,7 +317,7 @@ export default function Security() {
                 variant="destructive"
                 onClick={() => { setDisableCodeError(''); setDisableOpen(true) }}
                 disabled={twoFALoading}
-                className="rounded-xl"
+               
               >
                 {t('settings.disable2FA')}
               </Button>
@@ -358,7 +358,7 @@ export default function Security() {
                 {codeError && <p id="totp-code-error" className="text-caption text-destructive">{codeError}</p>}
               </div>
               <div className="flex gap-2">
-                <Button type="submit" disabled={twoFALoading} className="rounded-xl">
+                <Button type="submit" disabled={twoFALoading}>
                   {twoFALoading ? t('settings.verifying') : t('settings.verifyAndEnable')}
                 </Button>
                 <Button
@@ -368,7 +368,7 @@ export default function Security() {
                     setShowTwoFASetup(false)
                     setTwoFACode('')
                   }}
-                  className="rounded-xl"
+                 
                 >
                   {t('common.cancel')}
                 </Button>
@@ -430,7 +430,7 @@ export default function Security() {
 
       {/* Recovery Codes */}
       {twoFAEnabled && (
-        <div className="bg-card rounded-2xl p-6 card-shadow">
+        <div className="bg-card rounded-2xl p-6">
           <h2 className="text-heading font-semibold">{t('settings.recoveryCodes.title')}</h2>
           <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.recoveryCodes.description')}</p>
 
@@ -459,11 +459,11 @@ export default function Security() {
                 ))}
               </div>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={handleCopyRecoveryCodes} className="rounded-xl">
+                <Button type="button" variant="outline" onClick={handleCopyRecoveryCodes}>
                   <Copy className="h-4 w-4 mr-1.5" />
                   {t('settings.recoveryCodes.copyAll')}
                 </Button>
-                <Button type="button" variant="outline" onClick={handleDownloadRecoveryCodes} className="rounded-xl">
+                <Button type="button" variant="outline" onClick={handleDownloadRecoveryCodes}>
                   <Download className="h-4 w-4 mr-1.5" />
                   {t('settings.recoveryCodes.download')}
                 </Button>
@@ -471,7 +471,7 @@ export default function Security() {
             </div>
           )}
 
-          <Button onClick={handleGenerateRecoveryCodes} disabled={recoveryLoading} className="rounded-xl">
+          <Button onClick={handleGenerateRecoveryCodes} disabled={recoveryLoading}>
             {recoveryLoading
               ? t('settings.recoveryCodes.generating')
               : recoveryGenerated

@@ -119,7 +119,7 @@ function ServerBoxView({ data }: NodeProps<ServerNode>) {
   const pad = CANVAS.boxPadding
   return (
     <div
-      className="relative flex flex-col rounded-2xl border-solid border-border bg-card text-card-foreground card-shadow"
+      className="relative flex flex-col rounded-2xl border-solid border-border bg-card text-card-foreground"
       style={{ width: CANVAS.boxWidth, height: boxHeight({ id: node.id, name: node.name, rows }), padding: pad, borderWidth: CANVAS.boxBorder }}
     >
       {/* The edge of the host this server is a guest of comes down into the top of the box. */}

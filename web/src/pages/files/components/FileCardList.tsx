@@ -115,7 +115,7 @@ function FileCard({ index, entry, rowPath, selected, actions, onToggleSelect, on
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-          <div {...innerTrigger} data-row-index={index} className="rounded-2xl bg-card p-3 card-shadow">
+          <div {...innerTrigger} data-row-index={index} className="rounded-2xl bg-card p-3">
             <div className="flex items-start gap-3">
               {/* A 44px hit area around the checkbox: the desktop one is a
                   16px square, which is a coin-flip with a thumb. */}
@@ -163,7 +163,7 @@ function FileCard({ index, entry, rowPath, selected, actions, onToggleSelect, on
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-11 w-11 shrink-0 rounded-xl"
+                      className="h-11 w-11 shrink-0"
                       aria-label={t('common.actions')}
                     >
                       <MoreVertical className="h-4 w-4" />

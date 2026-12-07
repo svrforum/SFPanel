@@ -100,12 +100,12 @@ export function VGSection({ vgs, pvs, onChanged }: {
     <TabsContent value="vg">
       <div className="space-y-3 mt-3">
         <div className="flex items-center justify-end">
-          <Button size="sm" onClick={() => setCreateOpen(true)} className="rounded-xl" disabled={freePvs.length === 0}>
+          <Button size="sm" onClick={() => setCreateOpen(true)} disabled={freePvs.length === 0}>
             <Plus />
             {t('disk.lvm.vg.create')}
           </Button>
         </div>
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="border-border/50">
@@ -133,7 +133,7 @@ export function VGSection({ vgs, pvs, onChanged }: {
                   <TableCell className="text-muted-foreground">{vg.free}</TableCell>
                   <TableCell className="text-muted-foreground">{vg.pv_count}</TableCell>
                   <TableCell className="text-muted-foreground">{vg.lv_count}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{vg.attr}</TableCell>
+                  <TableCell className="font-mono text-caption text-muted-foreground">{vg.attr}</TableCell>
                   <TableCell className="text-right">
                     {/* Disabled while the group still holds logical volumes:
                         vgremove refuses that anyway, and a button that always
@@ -227,7 +227,7 @@ export function VGSection({ vgs, pvs, onChanged }: {
                         className="rounded"
                       />
                       <span className="font-mono text-sm">{pv.name}</span>
-                      <span className="text-xs text-muted-foreground ml-auto">{pv.size}</span>
+                      <span className="text-caption text-muted-foreground ml-auto">{pv.size}</span>
                     </label>
                   ))}
                 </div>

@@ -68,7 +68,7 @@ export default function Audit() {
 
   return (
     <div className="space-y-6 mt-6">
-      <div className="bg-card rounded-2xl p-6 card-shadow">
+      <div className="bg-card rounded-2xl p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-heading font-semibold">{t('settings.auditLog')}</h2>
@@ -78,7 +78,7 @@ export default function Audit() {
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl text-destructive hover:text-destructive"
+              className="text-destructive hover:text-destructive"
               onClick={async () => {
                 if (!(await confirm({
                   title: t('settings.auditClearConfirm'),
@@ -142,7 +142,7 @@ export default function Audit() {
           filtered ? (
             <div className="flex flex-wrap items-center gap-3 py-4">
               <p className="text-body text-muted-foreground">{t('settings.auditNoMatch')}</p>
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={clearFilters}>{t('settings.auditClearFilters')}</Button>
+              <Button variant="outline" size="sm" onClick={clearFilters}>{t('settings.auditClearFilters')}</Button>
             </div>
           ) : (
             <p className="text-body text-muted-foreground py-4">{t('settings.auditLogEmpty')}</p>
@@ -150,7 +150,7 @@ export default function Audit() {
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden md:block bg-card rounded-2xl card-shadow overflow-hidden">
+            <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -197,7 +197,7 @@ export default function Audit() {
             {/* Mobile cards */}
             <div className="md:hidden space-y-2">
               {auditLogs.map(log => (
-                <div key={log.id} className="bg-card rounded-xl p-3 card-shadow space-y-1">
+                <div key={log.id} className="bg-card rounded-xl p-3 space-y-1">
                   <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.auditTime')}</span>
                     <span className="text-muted-foreground">{new Date(log.created_at).toLocaleString(i18n.language)}</span>

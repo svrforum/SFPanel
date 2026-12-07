@@ -70,7 +70,7 @@ function ListErrorBanner({ message, onRetry }: { message: string; onRetry: () =>
           <p className="text-caption opacity-80 mt-0.5 break-words">{message}</p>
         </div>
       </div>
-      <Button variant="outline" size="sm" className="rounded-xl w-full" onClick={onRetry}>
+      <Button variant="outline" size="sm" className="w-full" onClick={onRetry}>
         <RefreshCw className="h-3.5 w-3.5" />
         {t('common.retry')}
       </Button>
@@ -679,7 +679,7 @@ export default function DockerStacks() {
           {projects.filter(p => matchesStackFilter(p, stackSearch, stackFilter)).map(p => (
             <div
               key={p.name}
-              className={`bg-card rounded-2xl p-4 card-shadow ${
+              className={`bg-card rounded-2xl p-4 ${
                 selectedName === p.name ? 'ring-1 ring-primary/20' : ''
               }`}
             >
@@ -704,7 +704,7 @@ export default function DockerStacks() {
                 {p.real_status !== 'running' && (
                   <Button
                     size="sm" variant="ghost"
-                    className="rounded-xl h-7 px-2 text-caption text-success"
+                    className="h-7 px-2 text-caption text-success"
                     disabled={actionLoading === p.name}
                     onClick={() => handleUp(p.name)}
                   >
@@ -716,7 +716,7 @@ export default function DockerStacks() {
                   <>
                     <Button
                       size="sm" variant="ghost"
-                      className="rounded-xl h-7 px-2 text-caption text-destructive"
+                      className="h-7 px-2 text-caption text-destructive"
                       disabled={actionLoading === p.name}
                       onClick={() => handleDown(p.name)}
                     >
@@ -725,7 +725,7 @@ export default function DockerStacks() {
                     </Button>
                     <Button
                       size="sm" variant="ghost"
-                      className="rounded-xl h-7 px-2 text-caption"
+                      className="h-7 px-2 text-caption"
                       disabled={actionLoading === p.name}
                       onClick={() => handleUp(p.name)}
                     >
@@ -751,7 +751,7 @@ export default function DockerStacks() {
       {/* Stack detail (right panel) */}
       <div className="flex-1 min-w-0">
         {!selectedName ? (
-          <section className="hidden md:block space-y-4 rounded-2xl bg-card p-5 card-shadow">
+          <section className="hidden md:block space-y-4 rounded-2xl bg-card p-5">
             <h2 className="text-lg font-semibold">{t('docker.improvements.overview')}</h2>
             <p className="text-sm text-muted-foreground">{t('docker.improvements.stackFlow')}</p>
             <div className="grid grid-cols-4 gap-3">{([
@@ -805,7 +805,7 @@ export default function DockerStacks() {
                 {selectedProject?.real_status !== 'running' && (
                   <Button
                     size="sm"
-                    className="rounded-xl"
+                   
                     disabled={actionLoading === selectedName}
                     onClick={() => handleUp(selectedName)}
                   >
@@ -820,7 +820,7 @@ export default function DockerStacks() {
                 {selectedProject?.real_status === 'running' || selectedProject?.real_status === 'partial' ? (
                   <Button
                     variant="outline" size="sm"
-                    className="rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     disabled={actionLoading === selectedName}
                     onClick={() => handleDown(selectedName)}
                   >
@@ -834,7 +834,7 @@ export default function DockerStacks() {
                 ) : null}
                 {selectedProject?.real_status === 'running' && (
                   <Button
-                    variant="outline" size="sm" className="rounded-xl"
+                    variant="outline" size="sm"
                     disabled={actionLoading === selectedName}
                     onClick={() => handleUp(selectedName)}
                   >
@@ -847,7 +847,7 @@ export default function DockerStacks() {
                   </Button>
                 )}
                 <Button
-                  variant="outline" size="sm" className="rounded-xl"
+                  variant="outline" size="sm"
                   disabled={checkingUpdates}
                   onClick={handleCheckUpdates}
                 >
@@ -859,7 +859,7 @@ export default function DockerStacks() {
                   {t('docker.stacks.checkUpdates')}
                 </Button>
                 {selectedProject && (
-                  <Button asChild variant="outline" size="sm" className="rounded-xl">
+                  <Button asChild variant="outline" size="sm">
                     <Link to={href(terminalDirHref(selectedProject.path))}>
                       <SquareTerminal className="h-3.5 w-3.5" />
                       {t('terminal.openHere')}
@@ -868,7 +868,7 @@ export default function DockerStacks() {
                 )}
                 {clusterNodeCount > 1 && (
                   <Button
-                    variant="outline" size="sm" className="rounded-xl"
+                    variant="outline" size="sm"
                     onClick={() => selectedName && openMigrate(selectedName)}
                   >
                     <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -879,7 +879,7 @@ export default function DockerStacks() {
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline" size="sm"
-                      className="rounded-xl border-warning/30 text-warning hover:bg-warning/10 hover:text-warning"
+                      className="border-warning/30 text-warning hover:bg-warning/10 hover:text-warning"
                       disabled={rollingBack}
                       onClick={handleRollback}
                       title={rollbackInfo.details?.map(e => {
@@ -929,7 +929,7 @@ export default function DockerStacks() {
                   </span>
                   {updateCheck.has_updates && (
                     <Button
-                      size="sm" className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground"
+                      size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground"
                       disabled={progress.open && !progress.done}
                       onClick={handleUpdate}
                     >
@@ -999,7 +999,7 @@ export default function DockerStacks() {
               <TabsContent value="services">
                 {servicesError && <ListErrorBanner message={servicesError} onRetry={() => selectedName && void fetchServices(selectedName)} />}
                 {/* Desktop table */}
-                <div className="hidden md:block bg-card rounded-2xl card-shadow overflow-hidden">
+                <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
@@ -1031,9 +1031,9 @@ export default function DockerStacks() {
                                 className="text-left hover:text-primary hover:underline max-w-full truncate rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0">{svc.name}</button>
                             ) : svc.name}
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-xs font-mono">{svc.image}</TableCell>
+                          <TableCell className="text-muted-foreground text-caption font-mono">{svc.image}</TableCell>
                           <TableCell>{<ContainerStateBadge state={svc.state} status={svc.status} />}</TableCell>
-                          <TableCell className="text-muted-foreground text-xs font-mono">{svc.ports || '-'}</TableCell>
+                          <TableCell className="text-muted-foreground text-caption font-mono">{svc.ports || '-'}</TableCell>
                           <TableCell className="text-right">
                             <ServiceActions
                               svc={svc}
@@ -1063,7 +1063,7 @@ export default function DockerStacks() {
                     </p>
                   )}
                   {services.map(svc => (
-                    <div key={svc.name} className="bg-card rounded-2xl p-4 card-shadow">
+                    <div key={svc.name} className="bg-card rounded-2xl p-4">
                       <div className="flex items-center gap-2 mb-2 min-w-0">
                         {svc.container_id ? (
                           <button onClick={() => setInspectService(svc)} title={t('docker.containers.inspect')}

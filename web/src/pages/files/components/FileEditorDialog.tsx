@@ -228,10 +228,10 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 {t('files.saveHint', { defaultValue: 'Ctrl+S saves' })}
               </span>
-              <Button variant="outline" className="rounded-xl" onClick={() => void requestClose()}>
+              <Button variant="outline" onClick={() => void requestClose()}>
                 {t('common.cancel')}
               </Button>
-              <Button className="rounded-xl" onClick={() => void handleSave()} disabled={saving}>
+              <Button onClick={() => void handleSave()} disabled={saving}>
                 {saving ? (
                   <>
                     <Loader2 className="animate-spin" />

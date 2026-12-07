@@ -15,7 +15,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 export function RestartingCard({ description }: { description: string }) {
   const { t } = useTranslation()
   return (
-    <div role="status" className="bg-card rounded-2xl p-8 card-shadow text-center space-y-4">
+    <div role="status" className="bg-card rounded-2xl p-8 text-center space-y-4">
       <Loader2 className="h-10 w-10 text-primary mx-auto animate-spin" aria-hidden />
       <h2 className="text-heading font-semibold">{t('cluster.init.restarting')}</h2>
       <p className="text-body text-muted-foreground">{description}</p>
@@ -116,7 +116,7 @@ export function ClusterInitForm() {
   if (restarting) return <RestartingCard description={t('cluster.init.restartingDesc')} />
 
   return (
-    <div className="bg-card rounded-2xl p-8 card-shadow space-y-6 max-w-lg mx-auto">
+    <div className="bg-card rounded-2xl p-8 space-y-6 max-w-lg mx-auto">
       <div className="text-center space-y-2">
         <Server className="h-12 w-12 text-muted-foreground mx-auto" />
         <h2 className="text-heading font-semibold">{t('cluster.notEnabled.title')}</h2>
@@ -199,7 +199,7 @@ export function ClusterInitForm() {
       <Button
         onClick={handleInit}
         disabled={initializing}
-        className="w-full rounded-xl"
+        className="w-full"
       >
         {initializing ? (
           <>
@@ -279,7 +279,7 @@ export function ClusterInitForm() {
           onClick={handleJoin}
           disabled={joining}
           variant="outline"
-          className="w-full rounded-xl"
+          className="w-full"
         >
           {joining ? (
             <>

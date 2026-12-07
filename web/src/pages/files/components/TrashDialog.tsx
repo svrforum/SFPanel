@@ -194,14 +194,14 @@ export function TrashDialog({ open, onOpenChange, onRestored }: {
         <DialogFooter className="gap-2 sm:gap-2">
           <Button
             variant="outline"
-            className="mr-auto rounded-xl"
+            className="mr-auto"
             disabled={entries.length === 0}
             onClick={() => void handleEmpty()}
           >
             <Trash2 className="h-4 w-4" />
             {t('files.emptyTrash', { defaultValue: 'Empty trash' })}
           </Button>
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.close')}
           </Button>
         </DialogFooter>

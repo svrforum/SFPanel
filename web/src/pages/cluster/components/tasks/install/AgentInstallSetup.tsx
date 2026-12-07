@@ -321,7 +321,7 @@ export function AgentInstallSetup() {
   }
 
   return (
-    <section data-testid="task-pane-install" className="rounded-2xl bg-card p-5 card-shadow space-y-6 min-w-0">
+    <section data-testid="task-pane-install" className="rounded-2xl bg-card p-5 space-y-6 min-w-0">
       <div className="space-y-2">
         <h2 className="min-w-0 text-heading font-bold break-words">{name}</h2>
         <p className="text-body text-muted-foreground break-words">{description}</p>

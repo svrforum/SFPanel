@@ -308,7 +308,7 @@ export default function FirewallFail2ban() {
           handleToggleJail(jail.name, jail.enabled)
         }}
         disabled={togglingJail === jail.name}
-        className="rounded-xl text-caption"
+        className="text-caption"
       >
         {togglingJail === jail.name ? (
           <Loader2 className="h-3 w-3 animate-spin" />
@@ -327,7 +327,7 @@ export default function FirewallFail2ban() {
           handleDeleteJail(jail.name)
         }}
         aria-label={t('firewall.fail2ban.deleteJail')}
-        className="rounded-xl text-caption text-destructive hover:text-destructive hover:bg-destructive/10"
+        className="text-caption text-destructive hover:text-destructive hover:bg-destructive/10"
       >
         <Trash2 className="h-3 w-3" />
       </Button>
@@ -357,14 +357,14 @@ export default function FirewallFail2ban() {
                 variant="outline"
                 size="sm"
                 onClick={() => setEditTarget(jailDetail)}
-                className="rounded-xl text-caption"
+                className="text-caption"
               >
                 <Settings className="h-3 w-3" />
                 {t('common.edit')}
               </Button>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              <div className="bg-card rounded-xl px-4 py-3 card-shadow">
+              <div className="bg-card rounded-xl px-4 py-3">
                 <div className="text-caption text-muted-foreground uppercase tracking-wider">
                   {t('firewall.fail2ban.maxRetry')}
                 </div>
@@ -372,7 +372,7 @@ export default function FirewallFail2ban() {
                   {jailDetail.max_retry}
                 </div>
               </div>
-              <div className="bg-card rounded-xl px-4 py-3 card-shadow">
+              <div className="bg-card rounded-xl px-4 py-3">
                 <div className="text-caption text-muted-foreground uppercase tracking-wider">
                   {t('firewall.fail2ban.banTime')}
                 </div>
@@ -383,7 +383,7 @@ export default function FirewallFail2ban() {
                   {jailDetail.ban_time}{t('firewall.fail2ban.seconds')}
                 </div>
               </div>
-              <div className="bg-card rounded-xl px-4 py-3 card-shadow">
+              <div className="bg-card rounded-xl px-4 py-3">
                 <div className="text-caption text-muted-foreground uppercase tracking-wider">
                   {t('firewall.fail2ban.findTime')}
                 </div>
@@ -417,14 +417,14 @@ export default function FirewallFail2ban() {
                 {jailDetail.banned_ips.map((ip) => (
                   <div
                     key={ip}
-                    className="flex items-center justify-between bg-card rounded-xl px-4 py-2.5 card-shadow"
+                    className="flex items-center justify-between bg-card rounded-xl px-4 py-2.5"
                   >
                     <span className="text-body font-mono font-medium">{ip}</span>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handleUnban(selectedJail, ip)}
-                      className="rounded-xl text-caption text-destructive hover:text-destructive hover:bg-destructive/10"
+                      className="text-caption text-destructive hover:text-destructive hover:bg-destructive/10"
                     >
                       <Unlock className="h-3 w-3" />
                       {t('firewall.fail2ban.unban')}
@@ -472,7 +472,7 @@ export default function FirewallFail2ban() {
   if (!status?.installed) {
     return (
       <div className="space-y-4 mt-4">
-        <div className="bg-card rounded-2xl p-6 card-shadow">
+        <div className="bg-card rounded-2xl p-6">
           <div className="flex flex-col items-center justify-center py-8 gap-4">
             <div className="p-3 rounded-2xl bg-destructive/10">
               <ShieldAlert className="h-8 w-8 text-destructive" />
@@ -486,7 +486,7 @@ export default function FirewallFail2ban() {
                 variant="outline"
                 size="sm"
                 onClick={() => setAboutOpen(true)}
-                className="rounded-xl"
+               
               >
                 <Info className="h-3.5 w-3.5" />
                 {t('firewall.fail2ban.learnMore')}
@@ -494,7 +494,7 @@ export default function FirewallFail2ban() {
               <Button
                 onClick={handleInstall}
                 disabled={installLoading}
-                className="rounded-xl"
+               
               >
                 {installLoading ? (
                   <>
@@ -524,7 +524,7 @@ export default function FirewallFail2ban() {
   return (
     <div className="space-y-4 mt-4">
       {/* Status Card */}
-      <div className="bg-card rounded-2xl p-5 card-shadow">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-primary/10">
@@ -565,7 +565,7 @@ export default function FirewallFail2ban() {
               size="sm"
               onClick={handleRefresh}
               disabled={statusLoading || jailsLoading}
-              className="rounded-xl"
+             
             >
               <RefreshCw className={(statusLoading || jailsLoading) ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
               {t('common.refresh')}
@@ -582,7 +582,7 @@ export default function FirewallFail2ban() {
             <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
               {t('firewall.fail2ban.jailCount', { count: jails.length })}
             </span>
-            <Button size="sm" onClick={() => setAddJailOpen(true)} className="rounded-xl">
+            <Button size="sm" onClick={() => setAddJailOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               {t('firewall.fail2ban.addJail')}
             </Button>
@@ -602,11 +602,11 @@ export default function FirewallFail2ban() {
               onRetry={fetchJails}
             />
           ) : jails.length === 0 ? (
-            <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground text-body">
+            <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground text-body">
               {t('firewall.fail2ban.noJails')}
             </div>
           ) : (
-            <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+            <div className="bg-card rounded-2xl overflow-hidden">
               {/* A table from md, cards below it: on a phone the delete button
                   was past the screen's edge. */}
               <Table className="hidden md:table">

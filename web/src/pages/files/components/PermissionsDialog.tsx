@@ -193,11 +193,11 @@ export function PermissionsDialog({ entry, onOpenChange, onApplied }: {
         )}
 
         <DialogFooter className="gap-2 sm:gap-2">
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
-            className="rounded-xl"
+           
             onClick={handleApply}
             disabled={saving || isLink || (!modeChanged && !ownerChanged)}
           >

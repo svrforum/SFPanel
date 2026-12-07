@@ -22,7 +22,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
   const searching = query.trim() !== ''
   const when = segment ? new Date(segment.finishedAt).toLocaleString(i18n.language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
   return (
-    <section data-testid="net-network" data-cidr={entry.cidr} className="space-y-3 rounded-2xl bg-card p-4 card-shadow">
+    <section data-testid="net-network" data-cidr={entry.cidr} className="space-y-3 rounded-2xl bg-card p-4">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <Heading level={level} className="break-all font-mono text-heading font-bold tabular-nums">{entry.cidr}</Heading>
@@ -118,7 +118,7 @@ export function NetworkView({ sections, scope, query, round, level, onClearQuery
   return (
     <div className="space-y-4" data-testid="net-view">
       {ended && (
-        <p role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2 text-body card-shadow">
+        <p role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2 text-body">
           <span className="break-words">{t(`running.network.scan.ended.${ended.state}`, { node: endedNode, network: ended.network })}</span>
           <button type="button" onClick={model.dismissEnded} aria-label={t('common.close')} className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <X className="size-4" aria-hidden="true" />
@@ -126,14 +126,14 @@ export function NetworkView({ sections, scope, query, round, level, onClearQuery
         </p>
       )}
       {model.failed.map((f) => (
-        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-body text-destructive card-shadow">
+        <p key={f.id} role="alert" className="break-words rounded-2xl bg-card px-4 py-3 text-body text-destructive">
           {t('running.network.loadError', { node: f.name })} {f.error}
         </p>
       ))}
-      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('common.loading')}</p>}
-      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.network.unsupported')}</p>}
+      {model.loading && <p role="status" className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('common.loading')}</p>}
+      {model.unsupported && <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.network.unsupported')}</p>}
       {!model.loading && !model.unsupported && model.entries.length === 0 && model.failed.length === 0 && (
-        <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground card-shadow">{t('running.network.none')}</p>
+        <p className="rounded-2xl bg-card px-4 py-3 text-body text-muted-foreground">{t('running.network.none')}</p>
       )}
       {model.entries.map((entry) => (
         <Network key={entry.key} entry={entry} model={model} scope={scope} query={query} level={level} onClear={onClearQuery} />

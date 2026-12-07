@@ -292,7 +292,7 @@ export default function Services() {
   const emptyText = narrowed ? (
     <div className="space-y-3">
       <p>{t('services.noMatch')}</p>
-      <Button variant="outline" size="sm" className="rounded-xl" onClick={clearFilters}>
+      <Button variant="outline" size="sm" onClick={clearFilters}>
         {t('services.clearFilters')}
       </Button>
     </div>
@@ -333,7 +333,7 @@ export default function Services() {
             className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
         </div>
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={fetchServices} disabled={loading}>
+        <Button variant="outline" size="sm" onClick={fetchServices} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </Button>
@@ -348,14 +348,14 @@ export default function Services() {
             size="sm"
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
-            className="h-7 text-xs rounded-xl"
+            className="h-7 text-caption"
           >
             {t(f.labelKey)}{' '}
             <span className="tabular-nums">{searched.filter((s) => matchesFilter(s, f.key)).length}</span>
           </Button>
         ))}
         {narrowed && (
-          <span className="text-xs text-muted-foreground ml-2">
+          <span className="text-caption text-muted-foreground ml-2">
             {filtered.length} / {allServices.length}
           </span>
         )}
@@ -389,7 +389,7 @@ export default function Services() {
           </div>
         )}
         {filtered.map((svc) => (
-          <div key={svc.name} className="bg-card rounded-2xl p-4 card-shadow">
+          <div key={svc.name} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium truncate" title={svc.name}>{svc.name}</p>
@@ -442,7 +442,7 @@ export default function Services() {
       </div>
 
       {/* Services table (desktop) */}
-      <div className={`bg-card rounded-2xl card-shadow overflow-hidden ${(error || loading) && allServices.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden ${(error || loading) && allServices.length === 0 ? 'hidden' : 'hidden md:block'}`}>
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>

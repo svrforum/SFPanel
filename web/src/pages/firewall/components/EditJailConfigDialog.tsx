@@ -164,14 +164,14 @@ export function EditJailConfigDialog({
             variant="outline"
             onClick={onClose}
             disabled={loading}
-            className="rounded-xl"
+           
           >
             {t('common.cancel')}
           </Button>
           <Button
             onClick={handleSave}
             disabled={loading}
-            className="rounded-xl"
+           
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('common.save')}

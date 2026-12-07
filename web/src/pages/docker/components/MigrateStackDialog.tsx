@@ -177,7 +177,7 @@ export function MigrateStackDialog({
         {inForm && (
           <div className="space-y-4">
             {sourceName && (
-              <p data-testid="migrate-source" className="flex items-center gap-2 text-xs text-muted-foreground">
+              <p data-testid="migrate-source" className="flex items-center gap-2 text-caption text-muted-foreground">
                 <span>{t('docker.migrate.fromNode', { node: sourceName })}</span>
                 {sourceKind && <KindBadge kind={sourceKind} />}
               </p>
@@ -205,7 +205,7 @@ export function MigrateStackDialog({
                 </SelectContent>
               </Select>
               {nodes.length === 0 && (
-                <p className="text-xs text-muted-foreground">{t('docker.migrate.noTargets')}</p>
+                <p className="text-caption text-muted-foreground">{t('docker.migrate.noTargets')}</p>
               )}
             </div>
 
@@ -219,7 +219,7 @@ export function MigrateStackDialog({
                     aria-pressed={disposition === d}
                     onClick={() => setDisposition(d)}
                     className={cn(
-                      'rounded-lg border p-2 text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0',
+                      'rounded-lg border p-2 text-caption font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0',
                       disposition === d ? 'border-primary bg-primary/10' : 'border-border hover:bg-accent',
                     )}
                   >
@@ -227,7 +227,7 @@ export function MigrateStackDialog({
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">{t(`docker.migrate.dispDesc.${disposition}`)}</p>
+              <p className="text-caption text-muted-foreground">{t(`docker.migrate.dispDesc.${disposition}`)}</p>
             </div>
 
             <label className="flex items-start gap-2 text-sm">
@@ -255,11 +255,11 @@ export function MigrateStackDialog({
                 onChange={(e) => setRateLimit(e.target.value)}
                 className="w-40"
               />
-              <p className="text-xs text-muted-foreground">{t('docker.migrate.rateLimitHint')}</p>
+              <p className="text-caption text-muted-foreground">{t('docker.migrate.rateLimitHint')}</p>
             </div>
 
             {report && (
-              <div className="space-y-2 rounded-lg border p-3 text-xs">
+              <div className="space-y-2 rounded-lg border p-3 text-caption">
                 {report.blocks?.length > 0 && (
                   <div className="text-destructive">
                     <div className="font-semibold">{t('docker.migrate.blocked')}</div>
@@ -319,7 +319,7 @@ export function MigrateStackDialog({
         )}
 
         {(running || terminal) && (
-          <div className="max-h-72 space-y-1 overflow-auto rounded-lg border p-3 font-mono text-xs">
+          <div className="max-h-72 space-y-1 overflow-auto rounded-lg border p-3 font-mono text-caption">
             {events.map((ev, i) => (
               <div
                 key={i}
@@ -342,7 +342,7 @@ export function MigrateStackDialog({
         )}
 
         {inForm && !!targetId && report === null && !checking && (
-          <p className="text-xs text-muted-foreground">{t('docker.migrate.preflightRequired')}</p>
+          <p className="text-caption text-muted-foreground">{t('docker.migrate.preflightRequired')}</p>
         )}
         <DialogFooter>
           {inForm && (

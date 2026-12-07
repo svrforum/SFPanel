@@ -9,7 +9,7 @@ import { containerTarget, nodeSectionId, stackTarget, type Scope } from './targe
 import type { GuestServer } from './useRunningBoard'
 import { containerWord, exitText, guestMeta, guestWord, serviceNote, stackWord } from './words'
 
-const chipBase = 'inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs'
+const chipBase = 'inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-caption'
 
 /**
  * The published ports. A link opens the service in a new tab; a port bound to
@@ -64,7 +64,7 @@ export function StackTile({ stack, scope, nodeId }: { stack: RunningStack; scope
         <NodeLink target={stackTarget(scope, stack)} nodeId={nodeId} className={nameLink}>{stack.name}</NodeLink>
         <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>
       </div>
-      <p className="break-words text-xs text-muted-foreground">
+      <p className="break-words text-caption text-muted-foreground">
         {stack.services.length === 0 ? t('running.stack.noContainers') : stack.services.map((s, i) => {
           // A stack that is down says so in its pill: its services do not each
           // repeat "stopped", only what ended otherwise.
@@ -94,7 +94,7 @@ export function ContainerTile({ container, scope, nodeId }: { container: Running
         <NodeLink target={containerTarget(scope, container.id)} nodeId={nodeId} className={nameLink}>{container.name}</NodeLink>
         <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>
       </div>
-      <p className="break-all text-xs text-muted-foreground">
+      <p className="break-all text-caption text-muted-foreground">
         {exited ? exitText(container, t, i18n.language) : t('running.image', { image: container.image })}
       </p>
       <PortChips ports={container.ports} className="relative z-10" />
@@ -125,14 +125,14 @@ export function GuestTile({ guest, server, scope, onReveal }: {
         <p className="min-w-0 break-words text-body font-semibold">{guest.title}</p>
         <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>
       </div>
-      <p className="break-words text-xs text-muted-foreground">{guestMeta(guest, t)}</p>
+      <p className="break-words text-caption text-muted-foreground">{guestMeta(guest, t)}</p>
       {guest.tags.length > 0 && (
         <ul aria-label={t('running.guest.tags')} className="flex flex-wrap gap-1.5">
-          {guest.tags.map((tag) => <li key={tag} className="break-all rounded-lg bg-secondary px-2 py-0.5 text-xs text-muted-foreground">{tag}</li>)}
+          {guest.tags.map((tag) => <li key={tag} className="break-all rounded-lg bg-secondary px-2 py-0.5 text-caption text-muted-foreground">{tag}</li>)}
         </ul>
       )}
       {server && (
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-caption">
           <span className="text-muted-foreground">{t('running.guest.isNode')}</span>{' '}
           {scope === 'cluster' ? (
             <a

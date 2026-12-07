@@ -74,7 +74,7 @@ export default function TaskEditor({ taskId, name, onSaved }: TaskEditorProps) {
 
 function Pane({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section data-testid="task-pane-editor" className={cn('min-w-0 rounded-2xl bg-card p-4 sm:p-5 card-shadow space-y-5', className)}>
+    <section data-testid="task-pane-editor" className={cn('min-w-0 rounded-2xl bg-card p-4 sm:p-5 space-y-5', className)}>
       {children}
     </section>
   )

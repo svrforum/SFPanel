@@ -52,7 +52,7 @@ export function ManagerTokenSection({ onCreated }: { onCreated: () => void }) {
             placeholder="24h"
           />
         </div>
-        <Button onClick={handleGenerate} disabled={generating} variant="outline" className="rounded-xl">
+        <Button onClick={handleGenerate} disabled={generating} variant="outline">
           {generating ? t('common.creating') : t('cluster.tokens.generate')}
         </Button>
       </div>

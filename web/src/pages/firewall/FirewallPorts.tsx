@@ -35,7 +35,7 @@ export default function FirewallPorts() {
       <Button
         variant="ghost"
         size="sm"
-        className="h-7 text-xs opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity"
+        className="h-7 text-caption opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity"
         aria-label={t('firewall.ports.addRuleFor', { port: row.port, proto: proto.toUpperCase() })}
         onClick={() => setTarget({ port: row.port, proto })}
       >

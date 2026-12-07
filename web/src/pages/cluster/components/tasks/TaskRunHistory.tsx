@@ -233,7 +233,7 @@ export function TaskRunHistory({
   }
 
   return (
-    <section data-testid="task-pane-history" className="rounded-2xl bg-card p-5 card-shadow space-y-3">
+    <section data-testid="task-pane-history" className="rounded-2xl bg-card p-5 space-y-3">
       <div>
         <h2 className="text-heading font-bold">{t('cluster.tasks.list.history')}</h2>
         <p className="text-caption text-muted-foreground mt-0.5">{t('cluster.tasks.history.kept')}</p>

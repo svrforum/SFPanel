@@ -1172,7 +1172,7 @@ export default function Files() {
     >
       {dragActive && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-primary/5">
-          <div className="flex items-center gap-2 rounded-xl bg-card px-4 py-2 card-shadow">
+          <div className="flex items-center gap-2 rounded-xl bg-card px-4 py-2">
             <Upload className="h-4 w-4 text-primary" aria-hidden="true" />
             <span className="text-body font-medium">
               {t('files.dropHere', { path: currentPath, defaultValue: 'Drop to upload into {{path}}' })}
@@ -1325,7 +1325,7 @@ export default function Files() {
               <LayoutGrid />
             </Button>
           </div>
-          <Button asChild variant="outline" size="sm" className="rounded-xl">
+          <Button asChild variant="outline" size="sm">
             <Link to={href(terminalDirHref(currentPath))} title={t('terminal.openHere')} aria-label={t('terminal.openHere')}>
               <SquareTerminal />
               <span className="hidden sm:inline">{t('terminal.openHere')}</span>
@@ -1334,7 +1334,7 @@ export default function Files() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-xl"
+           
             onClick={() => setTrashOpen(true)}
             title={t('files.trash', { defaultValue: 'Trash' })}
           >
@@ -1344,7 +1344,7 @@ export default function Files() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-xl"
+           
             onClick={toggleHidden}
             // One name and the pressed state, not a name that flips with it:
             // "Hide dotfiles, pressed" read as the opposite of what was on.
@@ -1450,7 +1450,7 @@ export default function Files() {
             {t('files.selectedCount', { count: selectedPaths.size })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" size="sm" className="rounded-xl" onClick={() => setSelectedPaths(new Set())}>
+            <Button variant="ghost" size="sm" onClick={() => setSelectedPaths(new Set())}>
               {t('common.cancel')}
             </Button>
             {/* Selecting rows used to lead to exactly one action. Deleting is
@@ -1458,7 +1458,7 @@ export default function Files() {
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl"
+             
               onClick={() => setMoveTargets(displayedFiles.filter((e) => selectedPaths.has(entryPath(e))))}
               disabled={bulkDeleting}
             >
@@ -1468,14 +1468,14 @@ export default function Files() {
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl"
+             
               onClick={() => void handleArchive(displayedFiles.filter((e) => selectedPaths.has(entryPath(e))))}
               disabled={bulkDeleting}
             >
               <FileArchive />
               {t('files.archive', { defaultValue: 'Archive' })}
             </Button>
-            <Button variant="destructive" size="sm" className="rounded-xl" onClick={handleBulkDelete} disabled={bulkDeleting}>
+            <Button variant="destructive" size="sm" onClick={handleBulkDelete} disabled={bulkDeleting}>
               {bulkDeleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
               {t('files.deleteSelected')}
             </Button>
@@ -1563,7 +1563,7 @@ export default function Files() {
       <div
         ref={rows.scrollRef}
         className={cn(
-          'hidden rounded-2xl bg-card card-shadow md:block',
+          'hidden rounded-2xl bg-card md:block',
           virtualized ? 'max-h-[calc(100vh-20rem)] overflow-auto' : 'overflow-hidden',
         )}
       >
@@ -1653,7 +1653,7 @@ export default function Files() {
                       <div className="min-w-0" title={virtualized ? `${searchActive ? entry.path : entry.name}${entry.linkTarget ? ` → ${entry.linkTarget}` : ''}` : undefined}>
                         <span className={cn('block', virtualized ? 'truncate' : 'line-clamp-2 break-all')}>{entry.name}</span>
                         {searchActive && (
-                          <span className={cn('block text-xs text-muted-foreground font-mono', virtualized ? 'truncate' : 'break-all')}>{entry.path}</span>
+                          <span className={cn('block text-caption text-muted-foreground font-mono', virtualized ? 'truncate' : 'break-all')}>{entry.path}</span>
                         )}
                         {entry.linkTarget && (
                           <span className={cn('block font-mono text-caption text-muted-foreground', virtualized ? 'truncate' : 'break-all')}>
@@ -1669,12 +1669,12 @@ export default function Files() {
                   <TableCell className="text-muted-foreground text-sm">
                     {formatDate(entry.modTime)}
                   </TableCell>
-                  <TableCell className="truncate font-mono text-xs text-muted-foreground">
+                  <TableCell className="truncate font-mono text-caption text-muted-foreground">
                     {entry.owner
                       ? `${entry.owner.user || entry.owner.uid}:${entry.owner.group || entry.owner.gid}`
                       : '-'}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs font-mono">
+                  <TableCell className="text-muted-foreground text-caption font-mono">
                     {entry.mode || '-'}
                   </TableCell>
                   <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -1826,7 +1826,7 @@ export default function Files() {
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-xl"
+             
               onClick={() => { bulkCancelRef.current = true }}
             >
               {t('common.cancel')}
@@ -1932,7 +1932,7 @@ export default function Files() {
                 an upload could only be stopped by reloading the page. */}
             <Button
               variant="outline"
-              className="rounded-xl"
+             
               onClick={() => uploadAbortRef.current?.abort()}
             >
               {t('common.cancel')}

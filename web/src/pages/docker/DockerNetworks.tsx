@@ -183,13 +183,13 @@ export default function DockerNetworks() {
             <p className="text-body font-medium">{t('docker.networks.loadError')}</p>
             <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
-          <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchNetworks}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchNetworks}>
             <RefreshCw className="h-3.5 w-3.5" />
             {t('common.retry')}
           </Button>
         </div>
       ) : loading && networks.length === 0 ? (
-        <div className="bg-card rounded-2xl p-3 card-shadow space-y-2">
+        <div className="bg-card rounded-2xl p-3 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full rounded-xl" />
           ))}
@@ -204,7 +204,7 @@ export default function DockerNetworks() {
           </div>
         )}
         {sortedNetworks.map((n) => (
-          <div key={n.Id} className="bg-card rounded-2xl p-4 card-shadow">
+          <div key={n.Id} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium break-all">{n.Name}</p>
@@ -245,7 +245,7 @@ export default function DockerNetworks() {
       </div>
 
       {/* Desktop table */}
-      <div className={`bg-card rounded-2xl card-shadow overflow-hidden ${(error || loading) && networks.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden ${(error || loading) && networks.length === 0 ? 'hidden' : 'hidden md:block'}`}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -273,7 +273,7 @@ export default function DockerNetworks() {
                   {n.Name}
                 </div>
               </TableCell>
-              <TableCell className="text-muted-foreground font-mono text-xs">
+              <TableCell className="text-muted-foreground font-mono text-caption">
                 {shortId(n.Id)}
               </TableCell>
               <TableCell>
@@ -386,7 +386,7 @@ export default function DockerNetworks() {
             {inspectTarget?.containers && inspectTarget.containers.length > 0 && (
               <div>
                 <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">{t('docker.networks.connectedContainers')}</p>
-                <div className="bg-card rounded-xl card-shadow overflow-hidden overflow-x-auto">
+                <div className="bg-card rounded-xl overflow-hidden overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">

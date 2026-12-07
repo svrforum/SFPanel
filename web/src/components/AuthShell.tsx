@@ -68,7 +68,7 @@ export default function AuthShell({ title, subtitle, children, below }: AuthShel
           <p className="text-sm text-muted-foreground mt-2">{subtitle}</p>
         </div>
 
-        <div className="bg-card rounded-2xl card-shadow-lg p-8">{children}</div>
+        <div className="bg-card rounded-2xl-lg p-8">{children}</div>
 
         {below}
       </div>

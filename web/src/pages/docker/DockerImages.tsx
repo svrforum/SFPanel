@@ -161,7 +161,7 @@ export default function DockerImages() {
             <Sparkles className={pruning ? 'animate-spin' : ''} />
             {t('docker.sidebar.prune')}
           </Button>
-          <Button variant="outline" size="sm" className="rounded-xl shrink-0"
+          <Button variant="outline" size="sm" className="shrink-0"
             onClick={handleCheckUpdates} disabled={checkingUpdates}>
             {checkingUpdates ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             {t('docker.images.checkUpdates')}
@@ -185,13 +185,13 @@ export default function DockerImages() {
             <p className="text-body font-medium">{t('docker.images.loadError')}</p>
             <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
-          <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchImages}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchImages}>
             <RefreshCw className="h-3.5 w-3.5" />
             {t('common.retry')}
           </Button>
         </div>
       ) : loading && images.length === 0 ? (
-        <div className="bg-card rounded-2xl p-3 card-shadow space-y-2">
+        <div className="bg-card rounded-2xl p-3 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full rounded-xl" />
           ))}
@@ -206,7 +206,7 @@ export default function DockerImages() {
           </div>
         )}
         {sortedImages.map((img) => (
-          <div key={img.Id} className="bg-card rounded-2xl p-4 card-shadow">
+          <div key={img.Id} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium font-mono break-all">{getRepoTag(img)}</p>
@@ -240,7 +240,7 @@ export default function DockerImages() {
       {/* Desktop table */}
       {/* Fixed columns: one long repository name used to widen its column until
           the size, date and delete button were cut off past the card's edge. */}
-      <div className={`bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto ${(error || loading) && images.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && images.length === 0 ? 'hidden' : 'hidden md:block'}`}>
       <Table className="table-fixed w-full min-w-[700px]">
         <TableHeader>
           <TableRow>
@@ -268,7 +268,7 @@ export default function DockerImages() {
                   <span className="truncate" title={getRepoTag(img)}>{getRepoTag(img)}</span>
                 </div>
               </TableCell>
-              <TableCell className="text-muted-foreground font-mono text-xs truncate">
+              <TableCell className="text-muted-foreground font-mono text-caption truncate">
                 {shortId(img.Id)}
               </TableCell>
               <TableCell className="overflow-hidden">

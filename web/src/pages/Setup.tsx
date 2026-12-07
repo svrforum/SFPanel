@@ -88,7 +88,7 @@ export default function Setup() {
         <AuthErrorBanner id="auth-error" error={error} />
 
         <div className="space-y-2">
-          <Label htmlFor="username" className="text-xs font-medium text-muted-foreground">{t('setup.username')}</Label>
+          <Label htmlFor="username" className="text-caption font-medium text-muted-foreground">{t('setup.username')}</Label>
           <Input
             id="username"
             type="text"
@@ -103,7 +103,7 @@ export default function Setup() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-xs font-medium text-muted-foreground">{t('setup.password')}</Label>
+          <Label htmlFor="password" className="text-caption font-medium text-muted-foreground">{t('setup.password')}</Label>
           {/* The rule stays under the field while typing: it was a
               placeholder that said 8 when the check is 12, and it went away
               at the first key. No minLength either — the browser's own
@@ -124,7 +124,7 @@ export default function Setup() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="confirm-password" className="text-xs font-medium text-muted-foreground">{t('setup.confirmPassword')}</Label>
+          <Label htmlFor="confirm-password" className="text-caption font-medium text-muted-foreground">{t('setup.confirmPassword')}</Label>
           <Input
             id="confirm-password"
             type="password"

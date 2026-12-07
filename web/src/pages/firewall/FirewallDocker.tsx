@@ -264,7 +264,7 @@ export default function FirewallDocker() {
 
   if (!dockerInstalled) {
     return (
-      <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground mt-4">
+      <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground mt-4">
         <Container className="h-8 w-8 mx-auto mb-2 opacity-40" />
         <p className="text-body">{t('firewall.docker.notInstalled')}</p>
       </div>
@@ -274,7 +274,7 @@ export default function FirewallDocker() {
   return (
     <div className="space-y-4 mt-4">
       {/* Header */}
-      <div className="bg-card rounded-2xl p-5 card-shadow">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-primary/10">
             <ShieldBan className="h-5 w-5 text-primary" />
@@ -297,11 +297,11 @@ export default function FirewallDocker() {
       </div>
 
       {ports.length === 0 ? (
-        <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground">
+        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
           {t('firewall.docker.noPublishedPorts')}
         </div>
       ) : (
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           {/* A table from md, cards below it: on a phone the state and the
               Block button were past the screen's edge. */}
           <Table className="hidden md:table">
@@ -368,7 +368,7 @@ export default function FirewallDocker() {
           <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {t('firewall.docker.rulesCount', { count: rules.length })}
           </span>
-          <Button size="sm" onClick={() => openAdd(initialForm)} className="rounded-xl">
+          <Button size="sm" onClick={() => openAdd(initialForm)}>
             <Plus className="h-3.5 w-3.5" />
             {t('firewall.docker.addRule')}
           </Button>
@@ -376,7 +376,7 @@ export default function FirewallDocker() {
       </div>
 
       {rules.length === 0 ? (
-        <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground">
+        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
           <ShieldCheck className="h-8 w-8 mx-auto mb-2 opacity-40" />
           {t('firewall.docker.noRules')}
         </div>
@@ -388,7 +388,7 @@ export default function FirewallDocker() {
               <span>{t('firewall.docker.staleBanner', { count: rules.filter((r) => r.stale).length })}</span>
             </div>
           )}
-          <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+          <div className="bg-card rounded-2xl overflow-hidden">
             <Table className="hidden md:table">
               <TableHeader>
                 <TableRow>
@@ -403,7 +403,7 @@ export default function FirewallDocker() {
               <TableBody>
                 {rules.map((rule) => (
                   <TableRow key={rule.number} className="group">
-                    <TableCell className="font-mono text-xs">{rule.number}</TableCell>
+                    <TableCell className="font-mono text-caption">{rule.number}</TableCell>
                     <TableCell className="font-mono text-body font-medium">{rule.port}</TableCell>
                     <TableCell className="text-body uppercase">{rule.protocol}</TableCell>
                     <TableCell className="text-body font-mono">
@@ -507,13 +507,13 @@ export default function FirewallDocker() {
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding} className="rounded-xl">
+            <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding}>
               {t('common.cancel')}
             </Button>
             <Button
               onClick={handleAddRule}
               disabled={adding}
-              className="rounded-xl"
+             
             >
               {adding && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('firewall.docker.addRule')}

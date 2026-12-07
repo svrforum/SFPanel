@@ -54,7 +54,7 @@ export function ContainerHistoryTab({ containerId }: { containerId: string }) {
         </div>
         <ResourceStatus resource={metrics} />
       </div>
-      <p className="text-xs text-muted-foreground">{t('charts.containerCpuHint')}</p>
+      <p className="text-caption text-muted-foreground">{t('charts.containerCpuHint')}</p>
       <div className="min-w-0 rounded-xl border border-border p-3">
         {metrics.updatedAt != null && (points.length ? (
           <TimeSeriesChart points={points} series={series} title={t('charts.containerHistory')}

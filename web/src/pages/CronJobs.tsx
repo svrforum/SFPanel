@@ -234,15 +234,15 @@ export default function CronJobs() {
           <p className="text-body text-muted-foreground mt-1">{t('cron.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={openLogs}>
+          <Button variant="outline" size="sm" onClick={openLogs}>
             <ScrollText />
             {t('cron.logs')}
           </Button>
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={fetchJobs} disabled={loading}>
+          <Button variant="outline" size="sm" onClick={fetchJobs} disabled={loading}>
             <RefreshCw className={loading ? 'animate-spin' : ''} />
             {t('common.refresh')}
           </Button>
-          <Button size="sm" className="rounded-xl" onClick={openCreateDialog}>
+          <Button size="sm" onClick={openCreateDialog}>
             <Plus />
             {t('cron.newJob')}
           </Button>
@@ -311,7 +311,7 @@ export default function CronJobs() {
           </div>
         )}
         {filteredJobs.map((job) => (
-          <div key={job.id} className="bg-card rounded-2xl p-4 card-shadow">
+          <div key={job.id} className="bg-card rounded-2xl p-4">
             {job.type === 'job' ? (
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -376,7 +376,7 @@ export default function CronJobs() {
       </div>
 
       {/* Desktop table */}
-      <div className={`bg-card rounded-2xl card-shadow overflow-hidden ${(error || loading) && jobs.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden ${(error || loading) && jobs.length === 0 ? 'hidden' : 'hidden md:block'}`}>
         <Table>
             <TableHeader>
               <TableRow>
@@ -404,23 +404,23 @@ export default function CronJobs() {
                     {job.type === 'job' ? (
                       enabledToggle(job)
                     ) : (
-                      <span className="text-muted-foreground text-xs">--</span>
+                      <span className="text-muted-foreground text-caption">--</span>
                     )}
                   </TableCell>
                   <TableCell>
                     {job.type === 'job' ? (
                       <div className="space-y-1">
-                        <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">
+                        <code className="text-caption font-mono bg-muted px-1.5 py-0.5 rounded">
                           {job.schedule}
                         </code>
                         {describeSchedule(job.schedule) && (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-caption text-muted-foreground">
                             {describeSchedule(job.schedule)}
                           </p>
                         )}
                       </div>
                     ) : (
-                      <span className="text-muted-foreground text-xs">--</span>
+                      <span className="text-muted-foreground text-caption">--</span>
                     )}
                   </TableCell>
                   {/* TableCell is nowrap, so break-all alone never wrapped a long
@@ -428,11 +428,11 @@ export default function CronJobs() {
                       lg the column is too narrow to wrap usefully; it scrolls. */}
                   <TableCell className="lg:whitespace-normal">
                     {job.type === 'comment' ? (
-                      <span className="text-muted-foreground text-xs italic">{job.raw}</span>
+                      <span className="text-muted-foreground text-caption italic">{job.raw}</span>
                     ) : job.type === 'env' ? (
-                      <code className="text-xs font-mono">{job.raw}</code>
+                      <code className="text-caption font-mono">{job.raw}</code>
                     ) : (
-                      <code className={`text-xs font-mono break-all ${job.enabled ? '' : 'text-muted-foreground'}`}>{job.command}</code>
+                      <code className={`text-caption font-mono break-all ${job.enabled ? '' : 'text-muted-foreground'}`}>{job.command}</code>
                     )}
                   </TableCell>
                   {showAllTypes && (
@@ -515,14 +515,14 @@ export default function CronJobs() {
             <DialogDescription className="font-mono text-caption break-all">{runJob?.command}</DialogDescription>
           </DialogHeader>
           <div className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-80 overflow-y-auto">
-            <pre className="text-xs font-mono whitespace-pre-wrap break-words">
+            <pre className="text-caption font-mono whitespace-pre-wrap break-words">
               {runLoading
                 ? t('cron.running')
                 : (runResult?.output || '') + (runResult?.error ? `\n${runResult.error}` : '') || t('cron.noOutput')}
             </pre>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="rounded-xl" onClick={() => setRunJob(null)}>
+            <Button variant="outline" onClick={() => setRunJob(null)}>
               {t('common.close')}
             </Button>
           </DialogFooter>
@@ -547,11 +547,11 @@ export default function CronJobs() {
             </pre>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="rounded-xl" onClick={openLogs} disabled={logsLoading}>
+            <Button variant="outline" onClick={openLogs} disabled={logsLoading}>
               <RefreshCw className={logsLoading ? 'animate-spin' : ''} />
               {t('common.refresh')}
             </Button>
-            <Button variant="outline" className="rounded-xl" onClick={() => setLogsOpen(false)}>
+            <Button variant="outline" onClick={() => setLogsOpen(false)}>
               {t('common.close')}
             </Button>
           </DialogFooter>

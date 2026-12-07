@@ -329,7 +329,7 @@ export default function Logs() {
               onRetry={loadSources}
             />
           ) : sources.length === 0 ? (
-            <div className="bg-card rounded-2xl card-shadow py-6 text-center text-body text-muted-foreground">
+            <div className="bg-card rounded-2xl py-6 text-center text-body text-muted-foreground">
               {t('logs.noSources')}
             </div>
           ) : (
@@ -342,7 +342,7 @@ export default function Logs() {
                     selectedSource === source.id
                       ? 'bg-primary/10 ring-1 ring-primary/20'
                       : source.exists
-                        ? 'bg-card card-shadow hover:card-shadow-hover'
+                        ? 'bg-card hover:card-shadow-hover'
                         : 'bg-secondary/50 opacity-50 cursor-not-allowed'
                   }`}
                 >
@@ -433,7 +433,7 @@ export default function Logs() {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="rounded-xl md:hidden"
+              className="md:hidden"
               onClick={() => { setSelectedSource(null); setSourceParam(null) }}
               aria-label={t('common.back')}
             >
@@ -442,13 +442,13 @@ export default function Logs() {
 
             {/* Line count selector */}
             <div role="group" aria-labelledby="log-lines-label" className="flex items-center gap-1 mr-2 overflow-x-auto no-scrollbar">
-              <span id="log-lines-label" className="text-xs text-muted-foreground mr-1 shrink-0">{t('logs.lines')}:</span>
+              <span id="log-lines-label" className="text-caption text-muted-foreground mr-1 shrink-0">{t('logs.lines')}:</span>
               {LINE_COUNT_OPTIONS.map((count) => (
                 <Button
                   key={count}
                   variant={lineCount === count ? 'default' : 'outline'}
                   size="xs"
-                  className="rounded-xl shrink-0"
+                  className="shrink-0"
                   aria-pressed={lineCount === count}
                   onClick={() => setLineCount(count)}
                 >
@@ -464,7 +464,7 @@ export default function Logs() {
                   type="button"
                   aria-pressed={viewMode === 'raw'}
                   onClick={() => setViewMode('raw')}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`px-3 py-1 rounded-lg text-caption font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     viewMode === 'raw'
                       ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
@@ -476,7 +476,7 @@ export default function Logs() {
                   type="button"
                   aria-pressed={viewMode === 'parsed'}
                   onClick={() => setViewMode('parsed')}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
+                  className={`px-3 py-1 rounded-lg text-caption font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
                     viewMode === 'parsed'
                       ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
@@ -496,7 +496,7 @@ export default function Logs() {
               onClick={handleToggleLive}
               disabled={!selectedSource}
               aria-pressed={isLive}
-              className={`rounded-xl ${isLive ? 'bg-red-600 hover:bg-red-700 text-white' : ''}`}
+              className={`${isLive ? 'bg-red-600 hover:bg-red-700 text-white' : ''}`}
             >
               <Radio className={`h-3.5 w-3.5 ${isLive ? 'animate-pulse' : ''}`} />
               <span className="sr-only sm:not-sr-only">{t('logs.live')}</span>
@@ -509,7 +509,7 @@ export default function Logs() {
             <Button
               variant={autoScroll ? 'default' : 'outline'}
               size="sm"
-              className="rounded-xl"
+             
               onClick={() => setAutoScroll(!autoScroll)}
               aria-pressed={autoScroll}
               title={t('logs.autoScroll')}
@@ -522,7 +522,7 @@ export default function Logs() {
             <Button
               variant="outline"
               size="icon-sm"
-              className="rounded-xl"
+             
               onClick={handleRefresh}
               disabled={!selectedSource || logLoading}
               title={t('logs.refresh')}
@@ -536,7 +536,7 @@ export default function Logs() {
               ref={viewer.setSearchToggleEl}
               variant={viewer.searchOpen ? 'default' : 'outline'}
               size="icon-sm"
-              className="rounded-xl"
+             
               aria-pressed={viewer.searchOpen}
               onClick={viewer.toggleSearch}
               title={t('logs.search')}
@@ -549,7 +549,7 @@ export default function Logs() {
             <Button
               variant="outline"
               size="icon-sm"
-              className="rounded-xl"
+             
               onClick={handleDownload}
               disabled={logLines.length === 0}
               title={t('logs.download')}
@@ -562,7 +562,7 @@ export default function Logs() {
             <Button
               variant="outline"
               size="icon-sm"
-              className="rounded-xl"
+             
               onClick={handleClear}
               title={t('logs.clear')}
               aria-label={t('logs.clear')}
@@ -576,7 +576,7 @@ export default function Logs() {
 
           {/* Log info bar: each item keeps its words on one line (a phone
               broke "lines shown" mid-word); the path gives way first. */}
-          <div className="flex items-center justify-between gap-3 px-3 py-1.5 bg-secondary/50 border border-b-0 rounded-t-xl text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 px-3 py-1.5 bg-secondary/50 border border-b-0 rounded-t-xl text-caption text-muted-foreground">
             <div className="flex min-w-0 items-center gap-3">
               {selectedSourceData ? (
                 <>
@@ -674,13 +674,13 @@ export default function Logs() {
               )}
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => openAddDialog(false)} className="rounded-xl">
+              <Button variant="outline" onClick={() => openAddDialog(false)}>
                 {t('common.cancel')}
               </Button>
               <Button
                 onClick={handleAddSource}
                 disabled={addingSource}
-                className="rounded-xl"
+               
               >
                 {addingSource ? t('common.saving') : t('logs.addSource')}
               </Button>

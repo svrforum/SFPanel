@@ -58,11 +58,11 @@ function formatContainerName(names: string[]): string {
 // Container stats display in table rows — receives stats from batch polling
 function ContainerStatsCell({ containerId, stats, state }: { containerId: string; stats?: ContainerStatsResult; state: string }) {
   if (state !== 'running' || !stats) {
-    return <span className="text-muted-foreground text-xs">-</span>
+    return <span className="text-muted-foreground text-caption">-</span>
   }
 
   return (
-    <div className="flex items-center gap-2 text-xs whitespace-nowrap pr-2">
+    <div className="flex items-center gap-2 text-caption whitespace-nowrap pr-2">
       <span className="inline-flex items-center gap-1">
         <Cpu className="h-3 w-3 text-blue-500" />
         <span className={stats.cpu_percent > 80 ? 'text-red-500 font-medium' : ''}>{stats.cpu_percent.toFixed(1)}%</span>
@@ -143,17 +143,17 @@ function ContainerRow({
           <div className="truncate text-caption text-muted-foreground font-normal" title={serviceName}>{serviceName}</div>
         )}
       </TableCell>
-      <TableCell className="text-muted-foreground text-xs font-mono truncate" title={c.Image}>
+      <TableCell className="text-muted-foreground text-caption font-mono truncate" title={c.Image}>
         {c.Image}
       </TableCell>
       <TableCell className="overflow-hidden">{<ContainerStateBadge state={c.State} status={c.Status} />}</TableCell>
       <TableCell className="overflow-hidden">
         <ContainerStatsCell containerId={c.Id} stats={statsMap[c.Id]} state={c.State} />
       </TableCell>
-      <TableCell className="text-muted-foreground text-xs font-mono truncate" title={formatPorts(c.Ports)}>
+      <TableCell className="text-muted-foreground text-caption font-mono truncate" title={formatPorts(c.Ports)}>
         {formatPorts(c.Ports)}
       </TableCell>
-      <TableCell className="text-muted-foreground text-xs truncate" title={new Date(c.Created * 1000).toLocaleString()}>{relativeSince(new Date(c.Created * 1000).toISOString(), i18n.language)}</TableCell>
+      <TableCell className="text-muted-foreground text-caption truncate" title={new Date(c.Created * 1000).toLocaleString()}>{relativeSince(new Date(c.Created * 1000).toISOString(), i18n.language)}</TableCell>
       <TableCell className="text-right whitespace-nowrap">
         <div className="flex items-center justify-end gap-1">
           <Button
@@ -272,7 +272,7 @@ function MobileContainerCard({
   onToggleSelect?: (id: string) => void
 }) {
   return (
-    <div className={`bg-card rounded-2xl p-4 card-shadow ${grouped ? 'ml-4' : ''}`}>
+    <div className={`bg-card rounded-2xl p-4 ${grouped ? 'ml-4' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         {batchMode && <label className="flex min-h-11 min-w-11 items-center justify-center"><Checkbox aria-label={formatContainerName(c.Names)} checked={selected} onCheckedChange={() => onToggleSelect?.(c.Id)} /></label>}
         <div role="button" tabIndex={0} className="min-w-0 flex-1 cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0" onClick={() => onDetail(c)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDetail(c) } }}>
@@ -284,7 +284,7 @@ function MobileContainerCard({
         {<ContainerStateBadge state={c.State} status={c.Status} />}
       </div>
       {c.State === 'running' && stats && (
-        <div className="flex items-center gap-3 text-xs mt-2">
+        <div className="flex items-center gap-3 text-caption mt-2">
           <span className="flex items-center gap-1">
             <Cpu className="h-3 w-3 text-blue-500" />
             <span className={stats.cpu_percent > 80 ? 'text-red-500 font-medium' : ''}>{stats.cpu_percent.toFixed(1)}%</span>
@@ -874,7 +874,7 @@ export default function DockerContainers() {
             type="button"
             aria-pressed={filterState === f.key}
             onClick={() => setFilterState(f.key)}
-            className={`rounded-2xl p-2 md:p-4 text-left transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${filterState === f.key ? 'bg-primary/10 ring-2 ring-primary' : 'bg-card card-shadow hover:card-shadow-hover'}`}
+            className={`rounded-2xl p-2 md:p-4 text-left transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${filterState === f.key ? 'bg-primary/10 ring-2 ring-primary' : 'bg-card hover:card-shadow-hover'}`}
           >
             <span className={`block text-caption md:text-body ${f.tone || 'text-muted-foreground'}`}>{f.label}</span>
             <span className={`block text-base md:text-2xl font-bold mt-0.5 md:mt-1 ${f.tone}`}>{f.count}</span>
@@ -890,19 +890,19 @@ export default function DockerContainers() {
             <span className="text-body text-muted-foreground mr-1">
               {t('docker.containers.selected', { count: selectedIds.size })}
             </span>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => handleBatchAction('start')} disabled={actionLoading === 'batch'}>
+            <Button variant="outline" size="sm" onClick={() => handleBatchAction('start')} disabled={actionLoading === 'batch'}>
               <Play />
               {t('docker.containers.batchStart')}
             </Button>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => handleBatchAction('stop')} disabled={actionLoading === 'batch'}>
+            <Button variant="outline" size="sm" onClick={() => handleBatchAction('stop')} disabled={actionLoading === 'batch'}>
               <Square />
               {t('docker.containers.batchStop')}
             </Button>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => handleBatchAction('restart')} disabled={actionLoading === 'batch'}>
+            <Button variant="outline" size="sm" onClick={() => handleBatchAction('restart')} disabled={actionLoading === 'batch'}>
               <RotateCw />
               {t('docker.containers.batchRestart')}
             </Button>
-            <Button variant="destructive" size="sm" className="rounded-xl" onClick={() => handleBatchAction('remove')} disabled={actionLoading === 'batch'}>
+            <Button variant="destructive" size="sm" onClick={() => handleBatchAction('remove')} disabled={actionLoading === 'batch'}>
               <Trash2 />
               {t('docker.containers.batchDelete')}
             </Button>
@@ -917,7 +917,7 @@ export default function DockerContainers() {
             size="sm"
             aria-pressed={batchMode}
             onClick={() => { setBatchMode(!batchMode); setSelectedIds(new Set()) }}
-            className="rounded-xl"
+           
           >
             <CheckSquare />
             {t('docker.containers.batchMode')}
@@ -927,7 +927,7 @@ export default function DockerContainers() {
               variant="outline"
               size="icon-sm"
               onClick={toggleAllStacks}
-              className="rounded-xl"
+             
               title={allStacksExpanded ? t('docker.containers.collapseAll') : t('docker.containers.expandAll')}
               aria-label={allStacksExpanded ? t('docker.containers.collapseAll') : t('docker.containers.expandAll')}
             >
@@ -937,11 +937,11 @@ export default function DockerContainers() {
           {/* Not on a phone: the list refreshes itself every 15 seconds and a
               failed load offers its own retry. "New stack" is the stacks
               screen's own +. */}
-          <Button variant="outline" size="sm" onClick={fetchContainers} disabled={loading} className="hidden rounded-xl md:inline-flex">
+          <Button variant="outline" size="sm" onClick={fetchContainers} disabled={loading} className="hidden md:inline-flex">
             <RefreshCw className={loading ? 'animate-spin' : ''} />
             <span>{t('common.refresh')}</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)} className="rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
             <Box />
             <span>{t('docker.create.button')}</span>
           </Button>
@@ -957,13 +957,13 @@ export default function DockerContainers() {
             <p className="text-body font-medium">{t('docker.containers.loadError')}</p>
             <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
           </div>
-          <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchContainers}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchContainers}>
             <RefreshCw className="h-3.5 w-3.5" />
             {t('common.retry')}
           </Button>
         </div>
       ) : loading && containers.length === 0 ? (
-        <div className="bg-card rounded-2xl p-3 card-shadow space-y-2">
+        <div className="bg-card rounded-2xl p-3 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full rounded-xl" />
           ))}
@@ -1030,7 +1030,7 @@ export default function DockerContainers() {
       </div>
 
       {/* Desktop table view */}
-      <div className={`bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto ${(error || loading) && containers.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && containers.length === 0 ? 'hidden' : 'hidden md:block'}`}>
       <Table className="table-fixed w-full min-w-[760px]">
         <TableHeader>
           <TableRow className="border-border/50">
@@ -1152,7 +1152,7 @@ export default function DockerContainers() {
                   : 'Container'}
               </span>
             </DialogTitle>
-            <DialogDescription className="font-mono text-xs truncate">
+            <DialogDescription className="font-mono text-caption truncate">
               {detailContainer?.Image} &middot; {detailContainer?.Id.substring(0, 12)}
             </DialogDescription>
           </DialogHeader>

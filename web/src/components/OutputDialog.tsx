@@ -204,12 +204,12 @@ export function OutputDialog({ state, onClose, returnFocus }: {
           </DialogDescription>
         </DialogHeader>
         <div ref={outputRef} className="dark bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-96 overflow-y-auto">
-          <pre className="text-xs font-mono whitespace-pre-wrap break-words">
+          <pre className="text-caption font-mono whitespace-pre-wrap break-words">
             {state.output || t('common.output.waitingForOutput')}
           </pre>
         </div>
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={onClose} disabled={!state.done}>
+          <Button variant="outline" onClick={onClose} disabled={!state.done}>
             {state.done ? t('common.close') : t('common.output.pleaseWait')}
           </Button>
         </DialogFooter>

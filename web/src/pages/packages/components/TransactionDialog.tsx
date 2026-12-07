@@ -61,12 +61,12 @@ export function TransactionDialog({
           </DialogDescription>
         </DialogHeader>
         <div ref={outputRef} className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-96 overflow-y-auto">
-          <pre className="text-xs font-mono whitespace-pre-wrap break-words">
+          <pre className="text-caption font-mono whitespace-pre-wrap break-words">
             {state.output || t('common.output.waitingForOutput')}
           </pre>
         </div>
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={dismiss}>
+          <Button variant="outline" onClick={dismiss}>
             {state.done ? t('common.close') : t('packages.txHide')}
           </Button>
         </DialogFooter>

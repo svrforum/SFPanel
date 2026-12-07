@@ -159,10 +159,10 @@ export function FolderPickerDialog({ open, title, description, initialPath, conf
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button className="rounded-xl" onClick={() => onConfirm(typed.trim() || path)}>
+          <Button onClick={() => onConfirm(typed.trim() || path)}>
             {confirmLabel}
           </Button>
         </DialogFooter>

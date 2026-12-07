@@ -28,7 +28,7 @@ export function TransactionBanner({ tx }: { tx: AptTransactions }) {
         <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" aria-hidden="true" />
         {text}
       </p>
-      <Button size="sm" className="rounded-xl" onClick={() => tx.follow()}>
+      <Button size="sm" onClick={() => tx.follow()}>
         {t('packages.txShowProgress')}
       </Button>
     </div>

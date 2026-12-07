@@ -9,7 +9,7 @@ export default function DashboardSection({ id, title, summary, action, children,
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
   return (
-    <section id={id} aria-label={title} className={cn('min-w-0 rounded-2xl bg-card p-4 card-shadow md:p-5', className)}>
+    <section id={id} aria-label={title} className={cn('min-w-0 rounded-2xl bg-card p-4 md:p-5', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="hidden text-sm font-semibold md:block">{title}</h2>
         <h2 className="min-w-0 flex-1 md:hidden">
@@ -20,7 +20,7 @@ export default function DashboardSection({ id, title, summary, action, children,
         </h2>
         {action}
       </div>
-      {summary && <div className="mt-1 text-xs text-muted-foreground">{summary}</div>}
+      {summary && <div className="mt-1 text-caption text-muted-foreground">{summary}</div>}
       <div id={contentId} className={cn('mt-3 min-w-0 md:block', !expanded && 'hidden')}>{children}</div>
     </section>
   )

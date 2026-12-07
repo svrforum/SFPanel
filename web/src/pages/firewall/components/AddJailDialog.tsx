@@ -374,14 +374,14 @@ export function AddJailDialog({
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={addJailLoading}
-            className="rounded-xl"
+           
           >
             {t('common.cancel')}
           </Button>
           <Button
             onClick={handleCreateJail}
             disabled={addJailLoading}
-            className="rounded-xl"
+           
           >
             {addJailLoading ? (
               <>

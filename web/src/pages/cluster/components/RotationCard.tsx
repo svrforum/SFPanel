@@ -57,7 +57,7 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
     )
 
   return (
-    <section data-testid={`rotation-${id}`} className="bg-card rounded-2xl card-shadow p-5 space-y-4" aria-label={title}>
+    <section data-testid={`rotation-${id}`} className="bg-card rounded-2xl p-5 space-y-4" aria-label={title}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           <h2 className="text-heading font-semibold flex items-center gap-2">

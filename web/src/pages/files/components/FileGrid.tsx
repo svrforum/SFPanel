@@ -159,7 +159,7 @@ function GridTile({ index, entry, selected, active, onToggleSelect, onOpen, acti
         <div
           data-row-index={index}
           className={cn(
-            'group relative rounded-2xl bg-card p-2 card-shadow transition-colors',
+            'group relative rounded-2xl bg-card p-2 transition-colors',
             selected && 'ring-2 ring-primary',
             active && !selected && 'ring-1 ring-ring/40',
           )}

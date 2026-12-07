@@ -450,7 +450,7 @@ export default function NetworkTailscale() {
   if (status && !status.installed) {
     return (
       <>
-        <div className="bg-card rounded-2xl p-8 card-shadow text-center max-w-lg mx-auto">
+        <div className="bg-card rounded-2xl p-8 text-center max-w-lg mx-auto">
           <Globe className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-heading font-semibold mb-2">{t('network.tailscale.notInstalled')}</h3>
           <p className="text-body text-muted-foreground mb-6">{t('network.tailscale.notInstalledDesc')}</p>
@@ -498,7 +498,7 @@ export default function NetworkTailscale() {
           </Button>
         </div>
 
-        <div className="bg-card rounded-2xl p-6 card-shadow max-w-lg mx-auto">
+        <div className="bg-card rounded-2xl p-6 max-w-lg mx-auto">
           <div className="text-center mb-6">
             <Globe className="h-10 w-10 text-primary mx-auto mb-3" />
             <h3 className="text-heading font-semibold mb-1">{t('network.tailscale.notConnected')}</h3>
@@ -590,7 +590,7 @@ export default function NetworkTailscale() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Self Info Card */}
         {status?.self && (
-          <div className="bg-card rounded-2xl p-5 card-shadow">
+          <div className="bg-card rounded-2xl p-5">
             <h3 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
               {t('network.tailscale.thisDevice')}
             </h3>
@@ -648,7 +648,7 @@ export default function NetworkTailscale() {
         )}
 
         {/* Network Settings Card */}
-        <div className="bg-card rounded-2xl p-5 card-shadow">
+        <div className="bg-card rounded-2xl p-5">
           <h3 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
             {t('network.tailscale.networkSettings')}
           </h3>
@@ -744,12 +744,12 @@ export default function NetworkTailscale() {
         </h3>
 
         {peers.length === 0 ? (
-          <div className="bg-card rounded-2xl p-8 card-shadow text-center">
+          <div className="bg-card rounded-2xl p-8 text-center">
             <Monitor className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
             <p className="text-body text-muted-foreground">{t('network.tailscale.noPeers')}</p>
           </div>
         ) : (
-          <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
+          <div className="bg-card rounded-2xl overflow-hidden overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

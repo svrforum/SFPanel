@@ -218,7 +218,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
         </p>
         <div className="flex gap-2">
           <Button
-            className="rounded-xl"
+           
             onClick={() => {
               onClose()
               openNode(joined.id, navigate)
@@ -226,7 +226,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
           >
             {t('cluster.nodes.open')}
           </Button>
-          <Button variant="outline" className="rounded-xl" onClick={onClose}>{t('common.close')}</Button>
+          <Button variant="outline" onClick={onClose}>{t('common.close')}</Button>
         </div>
       </div>
     )
@@ -234,7 +234,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
     main = (
       <div role="alert" className="rounded-xl bg-destructive/10 p-4 space-y-3">
         <p className="text-body text-destructive break-words">{error}</p>
-        <Button variant="outline" className="rounded-xl" onClick={newToken}>{t('cluster.addAgent.newToken')}</Button>
+        <Button variant="outline" onClick={newToken}>{t('cluster.addAgent.newToken')}</Button>
       </div>
     )
   } else if (!token) {
@@ -255,7 +255,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
     main = (
       <div className="rounded-xl bg-secondary/50 p-4 space-y-3">
         <p className="text-body">{t('cluster.addAgent.expired')}</p>
-        <Button variant="outline" className="rounded-xl" onClick={newToken}>{t('cluster.addAgent.newToken')}</Button>
+        <Button variant="outline" onClick={newToken}>{t('cluster.addAgent.newToken')}</Button>
       </div>
     )
   } else {

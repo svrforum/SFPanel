@@ -78,7 +78,7 @@ export function CARotationStepper({ rotation, onAbort, aborting }: {
               </span>
             </p>
           ) : <span />}
-          <Button size="sm" variant="outline" className="rounded-xl" onClick={onAbort} loading={aborting}>
+          <Button size="sm" variant="outline" onClick={onAbort} loading={aborting}>
             {t('cluster.security.abort')}
           </Button>
         </div>

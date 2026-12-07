@@ -19,7 +19,7 @@ function Segments<T extends string>({ label, value, options, onChange }: {
   // say nothing about what each one is all of.
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-caption text-muted-foreground">{label}</span>
       <div role="group" aria-label={label} className="flex items-center gap-1">
         {options.map((o) => (
           <Button
@@ -28,7 +28,7 @@ function Segments<T extends string>({ label, value, options, onChange }: {
             size="sm"
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
-            className="h-7 text-xs rounded-xl"
+            className="h-7 text-caption"
           >
             {o.label}
           </Button>
@@ -87,12 +87,12 @@ export function NodeFilterBar({ filter, onChange, groups, total, shown }: {
         ]}
       />
       <div className="flex items-center gap-1.5">
-        <span className="text-xs text-muted-foreground">{t('cluster.nodes.filterGroup')}</span>
+        <span className="text-caption text-muted-foreground">{t('cluster.nodes.filterGroup')}</span>
         <Select
           value={filter.group === null ? ANY_GROUP : filter.group === '' ? NO_GROUP : filter.group}
           onValueChange={(v) => set({ group: v === ANY_GROUP ? null : v === NO_GROUP ? '' : v })}
         >
-          <SelectTrigger size="sm" className="rounded-xl text-xs min-w-[120px]" aria-label={t('cluster.nodes.filterGroup')}>
+          <SelectTrigger size="sm" className="rounded-xl text-caption min-w-[120px]" aria-label={t('cluster.nodes.filterGroup')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -105,7 +105,7 @@ export function NodeFilterBar({ filter, onChange, groups, total, shown }: {
         </Select>
       </div>
       {filtered && (
-        <span className="text-xs text-muted-foreground">{t('cluster.nodes.shown', { shown, total })}</span>
+        <span className="text-caption text-muted-foreground">{t('cluster.nodes.shown', { shown, total })}</span>
       )}
     </div>
   )

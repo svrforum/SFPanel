@@ -54,7 +54,7 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
   const failed = server.interfaces?.phase === 'error' ? server.interfaces.error : server.ports?.phase === 'error' ? server.ports.error : null
   const address = nics?.shown[0]?.addresses[0]
   return (
-    <details data-testid="net-server" data-node={server.id} open={open || undefined} className="group rounded-2xl bg-card card-shadow">
+    <details data-testid="net-server" data-node={server.id} open={open || undefined} className="group rounded-2xl bg-card">
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 rounded-2xl px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
         <Server className="size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -79,7 +79,7 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
             </p>
           )}
           <div>
-            <p className="pb-1 text-xs font-semibold text-muted-foreground">{t('running.network.server.interfaces')}</p>
+            <p className="pb-1 text-caption font-semibold text-muted-foreground">{t('running.network.server.interfaces')}</p>
             {nics ? (
               <>
                 {nics.shown.length === 0 && <p className="text-body text-muted-foreground">{t('running.network.server.noInterfaces')}</p>}
@@ -87,19 +87,19 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
                   {nics.shown.map((i) => (
                     <li key={i.name} data-testid="net-interface" className="text-body">
                       <span className="font-semibold">{i.name}</span>
-                      {i.isDefault && <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 text-xs text-secondary-foreground">{t('running.network.server.defaultRoute')}</span>}
-                      {!i.up && <span className="ml-1.5 text-xs text-muted-foreground">{t('running.network.server.down')}</span>}
+                      {i.isDefault && <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 text-caption text-secondary-foreground">{t('running.network.server.defaultRoute')}</span>}
+                      {!i.up && <span className="ml-1.5 text-caption text-muted-foreground">{t('running.network.server.down')}</span>}
                       {i.addresses.map((a) => <span key={a} className="block break-all font-mono text-body">{a}</span>)}
-                      {i.mac && <span className="block font-mono text-xs text-muted-foreground">{i.mac}</span>}
+                      {i.mac && <span className="block font-mono text-caption text-muted-foreground">{i.mac}</span>}
                     </li>
                   ))}
                 </ul>
-                {nics.inner > 0 && <p className="pt-2 text-xs text-muted-foreground">{t('running.network.server.inner', { count: nics.inner })}</p>}
+                {nics.inner > 0 && <p className="pt-2 text-caption text-muted-foreground">{t('running.network.server.inner', { count: nics.inner })}</p>}
               </>
             ) : !failed && <p role="status" className="text-body text-muted-foreground">{t('common.loading')}</p>}
           </div>
           <div>
-            <p className="pb-1 text-xs font-semibold text-muted-foreground">{t('running.network.server.ports')}</p>
+            <p className="pb-1 text-caption font-semibold text-muted-foreground">{t('running.network.server.ports')}</p>
             {ports ? (
               <>
                 {ports.open.length === 0
@@ -107,7 +107,7 @@ export function ServerNetwork({ server, open }: { server: NetworkServer; open: b
                   : <PortRows ports={ports.open} label={t('running.network.server.ports')} />}
                 {ports.local.length > 0 && (
                   <details className="group/local pt-1">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-caption font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                       <ChevronRight className="size-3.5 shrink-0 transition-transform group-open/local:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
                       {t('running.network.server.local', { count: ports.local.length })}
                     </summary>

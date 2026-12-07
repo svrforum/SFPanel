@@ -28,14 +28,14 @@ const AGENTS: readonly AgentName[] = ['zabbix', 'wazuh']
 export function ActionLink({ to, enabled, describedBy, children }: { to: string; enabled: boolean; describedBy?: string; children: ReactNode }) {
   if (!enabled) {
     return (
-      <Button type="button" variant="outline" size="sm" className="rounded-xl aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled="true" aria-describedby={describedBy}>
+      <Button type="button" variant="outline" size="sm" className="aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled="true" aria-describedby={describedBy}>
         <ListChecks aria-hidden="true" />
         {children}
       </Button>
     )
   }
   return (
-    <Button asChild variant="outline" size="sm" className="rounded-xl">
+    <Button asChild variant="outline" size="sm">
       <Link to={to}>
         <ListChecks aria-hidden="true" />
         {children}
@@ -108,7 +108,7 @@ function NodeState({ online, load, onRetry }: { online: boolean; load?: StatusLo
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p className="break-words text-body text-destructive">{t('agents.readError', { error: load.error })}</p>
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={onRetry}>
+        <Button variant="outline" size="sm" onClick={onRetry}>
           <RefreshCw aria-hidden="true" />
           {t('agents.retry')}
         </Button>
@@ -214,7 +214,7 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
       {/* One region for every row still being read, not one per row. */}
       <p role="status" className="sr-only">{reading ? t('common.loading') : ''}</p>
 
-      <div className="hidden overflow-hidden rounded-2xl bg-card card-shadow md:block">
+      <div className="hidden overflow-hidden rounded-2xl bg-card md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -254,7 +254,7 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
           const nameId = `${ids}-card-${row.node.id}`
           const { cells } = row
           return (
-            <div key={row.node.id} data-testid={`agent-card-${row.node.id}`} className="space-y-3 rounded-2xl bg-card p-4 card-shadow">
+            <div key={row.node.id} data-testid={`agent-card-${row.node.id}`} className="space-y-3 rounded-2xl bg-card p-4">
               <div className="flex items-start gap-3">
                 <div className="pt-0.5">{pick(row, nameId)}</div>
                 <ServerName row={row} leaderId={leaderId} id={nameId} />

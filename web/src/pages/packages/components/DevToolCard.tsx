@@ -74,7 +74,7 @@ export function DevToolCard({
             </span>
           </div>
           {onRetry && (
-            <Button size="sm" variant="outline" className="rounded-xl w-full" onClick={onRetry}>
+            <Button size="sm" variant="outline" className="w-full" onClick={onRetry}>
               {t('common.retry')}
             </Button>
           )}
@@ -89,7 +89,7 @@ export function DevToolCard({
       ) : (
         <Button
           size="sm"
-          className="rounded-xl w-full"
+          className="w-full"
           onClick={onInstall}
           disabled={installing || installDisabled}
           title={installDisabled && footnote ? footnote : ''}

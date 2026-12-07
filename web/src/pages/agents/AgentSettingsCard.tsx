@@ -147,7 +147,7 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
   )
 
   return (
-    <section aria-labelledby={`${ids}-title`} className="space-y-4 rounded-2xl bg-card p-4 card-shadow md:p-5">
+    <section aria-labelledby={`${ids}-title`} className="space-y-4 rounded-2xl bg-card p-4 md:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={`${ids}-title`} className="text-heading font-semibold">{t('agents.settings.title')}</h2>
         <StatusPill tone="secondary">{t('agents.settings.shared')}</StatusPill>
@@ -156,7 +156,7 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
       {loadError && !settings ? (
         <div role="alert" className="flex flex-wrap items-center gap-2">
           <p className="break-words text-body text-destructive">{t('agents.readError', { error: loadError })}</p>
-          <Button variant="outline" size="sm" className="rounded-xl" onClick={onRetry}>
+          <Button variant="outline" size="sm" onClick={onRetry}>
             <RefreshCw aria-hidden="true" />
             {t('agents.retry')}
           </Button>
@@ -180,7 +180,7 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
           </div>
           <p className="text-caption text-muted-foreground">{t('agents.settings.enrollNote')}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" className="rounded-xl" disabled={!settings || saving}>
+            <Button type="submit" disabled={!settings || saving}>
               {saving ? t('common.saving') : t('agents.settings.save')}
             </Button>
             <span role="status" className="text-body text-success">{saved ? t('agents.settings.saved') : ''}</span>

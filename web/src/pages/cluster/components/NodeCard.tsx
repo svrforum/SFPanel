@@ -59,7 +59,7 @@ export function NodeCard({ node, kind, isLocal, version, reference, lastSeen, la
 }) {
   const { t } = useTranslation()
   return (
-    <div data-testid="node-card" className="bg-card rounded-2xl card-shadow p-4 space-y-2.5">
+    <div data-testid="node-card" className="bg-card rounded-2xl p-4 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span data-node-name className="text-body font-medium break-all">{node.name}</span>

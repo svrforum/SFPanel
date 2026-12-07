@@ -155,7 +155,7 @@ export function NodeLabelsDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl"
+               
                 onClick={handleAddLabel}
                 aria-label={t('cluster.nodes.addLabel')}
               >
@@ -168,10 +168,10 @@ export function NodeLabelsDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button className="rounded-xl" onClick={handleSave}>
+          <Button onClick={handleSave}>
             {t('common.save')}
           </Button>
         </DialogFooter>

@@ -101,14 +101,14 @@ function Schedule({ entry, nodeId, nodeName, onSchedule }: {
         )}
       </div>
       {mine && (mine.pausedReason
-        ? <p role="status" className="text-xs font-medium text-warning">{t(`running.network.schedule.paused.${mine.pausedReason}`, { defaultValue: t('running.network.schedule.paused.other') })}</p>
-        : mine.nextRun > 0 && <p className="text-xs text-muted-foreground">{t(mine.portsDaily ? 'running.network.schedule.nextDaily' : 'running.network.schedule.next', { time: time(mine.nextRun) })}</p>)}
+        ? <p role="status" className="text-caption font-medium text-warning">{t(`running.network.schedule.paused.${mine.pausedReason}`, { defaultValue: t('running.network.schedule.paused.other') })}</p>
+        : mine.nextRun > 0 && <p className="text-caption text-muted-foreground">{t(mine.portsDaily ? 'running.network.schedule.nextDaily' : 'running.network.schedule.next', { time: time(mine.nextRun) })}</p>)}
       {others.map((x) => (
-        <p key={x.nodeId} className="text-xs text-muted-foreground">
+        <p key={x.nodeId} className="text-caption text-muted-foreground">
           {t('running.network.schedule.other', { node: x.nodeName, interval: t(`running.network.schedule.every.${x.intervalMinutes}`, { defaultValue: String(x.intervalMinutes) }) })}
         </p>
       ))}
-      {problem && <p role="alert" className="break-words text-xs text-destructive">{t('running.network.schedule.failed')} {problem}</p>}
+      {problem && <p role="alert" className="break-words text-caption text-destructive">{t('running.network.schedule.failed')} {problem}</p>}
     </div>
   )
 }
@@ -149,7 +149,7 @@ export function ScanControl({ entry, onStart, onCancel, onInstall, onSchedule }:
           <span>{t(run.scheduled ? 'running.network.scan.runningScheduled' : run.ports ? 'running.network.scan.runningPorts' : 'running.network.scan.runningHosts', { node: run.nodeName })}</span>
           <Elapsed />
         </p>
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={() => void onCancel(run.nodeId)}>
+        <Button variant="outline" size="sm" onClick={() => void onCancel(run.nodeId)}>
           <Square aria-hidden="true" />
           {t('running.network.scan.stop')}
         </Button>
@@ -180,11 +180,11 @@ export function ScanControl({ entry, onStart, onCancel, onInstall, onSchedule }:
         {noTool ? (
           <>
             <p>{t('running.network.scan.noTool', { node: noTool.nodeName })}</p>
-            <Button variant="outline" size="sm" className="rounded-xl" disabled={busy} onClick={() => void install(noTool.nodeId, noTool.nodeName)}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void install(noTool.nodeId, noTool.nodeName)}>
               {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
               {t('running.network.scan.installNmap')}
             </Button>
-            {installProblem && <p role="alert" className="basis-full break-words text-xs text-destructive">{t('running.network.scan.installFailed')} {installProblem}</p>}
+            {installProblem && <p role="alert" className="basis-full break-words text-caption text-destructive">{t('running.network.scan.installFailed')} {installProblem}</p>}
           </>
         ) : (
           <p>{tooLarge ? t('running.network.scan.tooLarge', { prefix: prefixOf(entry.cidr) }) : t('running.network.scan.nobody')}</p>
@@ -227,19 +227,19 @@ export function ScanControl({ entry, onStart, onCancel, onInstall, onSchedule }:
           />
           {t('running.network.scan.withPorts')}
         </label>
-        <Button ref={scanButton} size="sm" className="rounded-xl" onClick={() => void start()} disabled={busy} aria-describedby={installedOn ? `${id}-installed` : undefined}>
+        <Button ref={scanButton} size="sm" onClick={() => void start()} disabled={busy} aria-describedby={installedOn ? `${id}-installed` : undefined}>
           <Radar aria-hidden="true" />
           {entry.segment ? t('running.network.scan.again') : t('running.network.scan.start')}
         </Button>
       </div>
-      {installedOn && <p id={`${id}-installed`} role="status" className="text-xs text-success">{t('running.network.scan.installed', { node: installedOn })}</p>}
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+      {installedOn && <p id={`${id}-installed`} role="status" className="text-caption text-success">{t('running.network.scan.installed', { node: installedOn })}</p>}
+      <p id={`${id}-hint`} className="text-caption text-muted-foreground">
         {t(ports ? 'running.network.scan.hintPorts' : 'running.network.scan.hintHosts', { node: chosen.nodeName })}
       </p>
-      {problem && <p role="alert" className="break-words text-xs text-destructive">{t('running.network.scan.startFailed')} {problem}</p>}
+      {problem && <p role="alert" className="break-words text-caption text-destructive">{t('running.network.scan.startFailed')} {problem}</p>}
       {/* Not refused: said. A scan of a network with a duplicated address can turn the scanning server's own table against it. */}
       {(entry.segment?.conflicts.length ?? 0) > 0 && (
-        <p className="flex items-start gap-1 text-xs text-warning" data-testid="net-scan-caution">
+        <p className="flex items-start gap-1 text-caption text-warning" data-testid="net-scan-caution">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>{t('running.network.scan.conflictCaution', { node: chosen.nodeName })}</span>
         </p>

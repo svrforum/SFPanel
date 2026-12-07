@@ -20,7 +20,7 @@ export default function MovedSettings() {
   const { t } = useTranslation()
   const { href } = useServerScope()
   return (
-    <section aria-labelledby="moved-settings-title" className="bg-card rounded-2xl p-6 card-shadow mt-6">
+    <section aria-labelledby="moved-settings-title" className="bg-card rounded-2xl p-6 mt-6">
       <h2 id="moved-settings-title" className="text-heading font-semibold">{t('settings.moved.title')}</h2>
       <ul className="mt-3 space-y-2">
         {MOVED.map(({ to, key }) => (

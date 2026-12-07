@@ -92,12 +92,12 @@ export function PVSection({ pvs, onChanged }: {
     <TabsContent value="pv">
       <div className="space-y-3 mt-3">
         <div className="flex items-center justify-end">
-          <Button size="sm" onClick={() => setCreateOpen(true)} className="rounded-xl">
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus />
             {t('disk.lvm.pv.create')}
           </Button>
         </div>
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="border-border/50">
@@ -123,7 +123,7 @@ export function PVSection({ pvs, onChanged }: {
                   <TableCell className="text-muted-foreground">{pv.vg_name || '-'}</TableCell>
                   <TableCell className="text-muted-foreground">{pv.size}</TableCell>
                   <TableCell className="text-muted-foreground">{pv.free}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{pv.attr}</TableCell>
+                  <TableCell className="font-mono text-caption text-muted-foreground">{pv.attr}</TableCell>
                   <TableCell className="text-right">
                     {/* Why Delete is off, in the row: a disabled button's
                         title reaches no touch, keyboard or screen reader. */}

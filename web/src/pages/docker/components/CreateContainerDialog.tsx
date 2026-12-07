@@ -233,7 +233,7 @@ export function CreateContainerDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl"
+               
                 onClick={() => setPorts((prev) => [...prev, { hostPort: '', containerPort: '', protocol: 'tcp' }])}
               >
                 <Plus />
@@ -278,7 +278,7 @@ export function CreateContainerDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl"
+               
                 onClick={() => setEnvs((prev) => [...prev, { key: '', value: '' }])}
               >
                 <Plus />
@@ -330,7 +330,7 @@ export function CreateContainerDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl"
+               
                 onClick={() => setVolumes((prev) => [...prev, { hostPath: '', containerPath: '', readOnly: false }])}
               >
                 <Plus />
@@ -390,10 +390,10 @@ export function CreateContainerDialog({
           </label>
         </div>
         <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)} disabled={submitting}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
             {t('common.cancel')}
           </Button>
-          <Button className="rounded-xl" onClick={handleSubmit} disabled={submitting}>
+          <Button onClick={handleSubmit} disabled={submitting}>
             {submitting ? <Loader2 className="animate-spin" /> : <Plus />}
             {submitting ? t('docker.create.creating') : t('docker.create.submit')}
           </Button>

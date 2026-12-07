@@ -305,7 +305,7 @@ export default function Processes() {
       ref={isMobile ? undefined : measureRow}
       className="group"
     >
-      <TableCell className="font-mono text-xs w-20">{proc.pid}</TableCell>
+      <TableCell className="font-mono text-caption w-20">{proc.pid}</TableCell>
       <TableCell>
         <div className="flex items-start gap-1" style={{ paddingLeft: depth * 16 }}>
           {depth > 0 && (
@@ -317,25 +317,25 @@ export default function Processes() {
               {guardBadge(proc)}
             </span>
             {proc.command !== proc.name && (
-              <p className="text-xs text-muted-foreground truncate max-w-[400px]" title={proc.command}>
+              <p className="text-caption text-muted-foreground truncate max-w-[400px]" title={proc.command}>
                 {proc.command}
               </p>
             )}
           </div>
         </div>
       </TableCell>
-      <TableCell className="text-xs">{proc.user}</TableCell>
-      <TableCell className="text-right font-mono text-xs w-20">
+      <TableCell className="text-caption">{proc.user}</TableCell>
+      <TableCell className="text-right font-mono text-caption w-20">
         <span className={usageTone(proc.cpu)}>
           {proc.cpu.toFixed(1)}
         </span>
       </TableCell>
-      <TableCell className="text-right font-mono text-xs w-20">
+      <TableCell className="text-right font-mono text-caption w-20">
         <span className={usageTone(proc.memory)}>
           {proc.memory.toFixed(1)}
         </span>
       </TableCell>
-      <TableCell className="text-right font-mono text-xs w-24 text-muted-foreground">
+      <TableCell className="text-right font-mono text-caption w-24 text-muted-foreground">
         {formatBytes(proc.rss)}
       </TableCell>
       <TableCell className="w-16">{niceBadge(proc.nice)}</TableCell>
@@ -353,7 +353,7 @@ export default function Processes() {
   // Shared mobile card; `depth` indents in tree mode.
   const renderMobileCard = (proc: ProcessInfo, depth = 0) => (
     <div
-      className="bg-card rounded-xl p-3 card-shadow flex items-center justify-between"
+      className="bg-card rounded-xl p-3 flex items-center justify-between"
       style={{ marginLeft: depth * 14 }}
     >
       <div className="min-w-0 flex-1">
@@ -448,7 +448,7 @@ export default function Processes() {
               sub: sysMetrics.swap_total > 0 ? `${formatBytes(sysMetrics.swap_used)} / ${formatBytes(sysMetrics.swap_total)}` : null,
             },
           ].map((card) => (
-            <div key={card.key} className="bg-card rounded-2xl p-3 md:p-4 card-shadow">
+            <div key={card.key} className="bg-card rounded-2xl p-3 md:p-4">
               <div className="flex items-center gap-3">
                 <div className={`p-2 rounded-xl ${card.iconWrap}`}>
                   <card.icon className={`h-4 w-4 ${card.iconColor}`} />
@@ -489,7 +489,7 @@ export default function Processes() {
           <Button
             variant={viewMode === 'list' ? 'default' : 'ghost'}
             size="sm"
-            className="h-8 rounded-lg text-xs"
+            className="h-8 rounded-lg text-caption"
             aria-pressed={viewMode === 'list'}
             onClick={() => setViewMode('list')}
           >
@@ -499,7 +499,7 @@ export default function Processes() {
           <Button
             variant={viewMode === 'tree' ? 'default' : 'ghost'}
             size="sm"
-            className="h-8 rounded-lg text-xs"
+            className="h-8 rounded-lg text-caption"
             aria-pressed={viewMode === 'tree'}
             onClick={() => setViewMode('tree')}
           >
@@ -507,7 +507,7 @@ export default function Processes() {
             {t('processes.viewTree')}
           </Button>
         </div>
-        <Button variant="outline" size="sm" className="rounded-xl w-full sm:w-auto" onClick={fetchProcesses} disabled={loading}>
+        <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={fetchProcesses} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </Button>
@@ -516,7 +516,7 @@ export default function Processes() {
       {/* Sort buttons: each sorts one way only (CPU and memory highest first,
           PID and name ascending), so they carry no up/down arrow. */}
       <div role="group" aria-labelledby="process-sort-label" className="flex items-center gap-2 flex-wrap">
-        <span id="process-sort-label" className="text-xs text-muted-foreground">{t('processes.sortBy')}:</span>
+        <span id="process-sort-label" className="text-caption text-muted-foreground">{t('processes.sortBy')}:</span>
         {(['cpu', 'memory', 'pid', 'name'] as SortField[]).map((field) => (
           <Button
             key={field}
@@ -524,13 +524,13 @@ export default function Processes() {
             size="sm"
             aria-pressed={sortField === field}
             onClick={() => setSortField(field)}
-            className="h-7 text-xs rounded-xl"
+            className="h-7 text-caption"
           >
             {t(`processes.sort_${field}`)}
           </Button>
         ))}
         {searchQuery && (
-          <span className="text-xs text-muted-foreground ml-2">
+          <span className="text-caption text-muted-foreground ml-2">
             {sorted.length} / {allProcesses.length}
           </span>
         )}
@@ -545,7 +545,7 @@ export default function Processes() {
           onRetry={fetchProcesses}
         />
       ) : sorted.length === 0 ? (
-        <div className="bg-card rounded-2xl p-8 card-shadow text-center text-muted-foreground">
+        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
           {searchQuery ? t('processes.noResults') : t('processes.empty')}
         </div>
       ) : null}
@@ -584,7 +584,7 @@ export default function Processes() {
           {/* Desktop table view: one table, so the body's columns are the
               header's. A header table over a separate body table sized its
               columns apart, and CPU values stood under MEM %. */}
-          <div className="hidden md:block bg-card rounded-2xl card-shadow overflow-hidden">
+          <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
             <div
               ref={isMobile ? undefined : scrollRef}
               className="overflow-auto"
@@ -650,7 +650,7 @@ export default function Processes() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  className="rounded-xl flex-1"
+                  className="flex-1"
                   onClick={() => handleKill('STOP')}
                   disabled={killing || killGuarded}
                 >
@@ -659,7 +659,7 @@ export default function Processes() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="rounded-xl flex-1"
+                  className="flex-1"
                   onClick={() => handleKill('CONT')}
                   disabled={killing}
                 >
@@ -677,7 +677,7 @@ export default function Processes() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  className="rounded-xl flex-1"
+                  className="flex-1"
                   onClick={() => handleKill('TERM')}
                   disabled={killing || killGuarded}
                 >
@@ -686,7 +686,7 @@ export default function Processes() {
                 </Button>
                 <Button
                   variant="destructive"
-                  className="rounded-xl flex-1"
+                  className="flex-1"
                   onClick={() => handleKill('KILL')}
                   disabled={killing || killGuarded}
                 >
@@ -697,7 +697,7 @@ export default function Processes() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" className="rounded-xl" onClick={() => setKillTarget(null)}>
+            <Button variant="ghost" onClick={() => setKillTarget(null)}>
               {t('common.cancel')}
             </Button>
           </DialogFooter>
@@ -724,7 +724,7 @@ export default function Processes() {
               <Button
                 variant="outline"
                 size="icon"
-                className="rounded-xl"
+               
                 onClick={() => stepNice(-1)}
                 disabled={renicing || reniceValue === -20}
                 aria-label={t('processes.niceDown')}
@@ -743,7 +743,7 @@ export default function Processes() {
               <Button
                 variant="outline"
                 size="icon"
-                className="rounded-xl"
+               
                 onClick={() => stepNice(1)}
                 disabled={renicing || reniceValue === 19}
                 aria-label={t('processes.niceUp')}
@@ -753,10 +753,10 @@ export default function Processes() {
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" className="rounded-xl" onClick={() => setReniceTarget(null)}>
+            <Button variant="ghost" onClick={() => setReniceTarget(null)}>
               {t('common.cancel')}
             </Button>
-            <Button className="rounded-xl" onClick={handleRenice} disabled={renicing || reniceNext === null}>
+            <Button onClick={handleRenice} disabled={renicing || reniceNext === null}>
               {renicing ? <Loader2 className="animate-spin h-4 w-4" /> : <Gauge className="h-4 w-4" />}
               {t('processes.renice')}
             </Button>

@@ -402,7 +402,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             <AlertCircle className="h-10 w-10 mb-3 text-destructive opacity-70" />
             <p className="text-body font-medium text-foreground">{t('appStore.detailLoadFailed')}</p>
             <p className="text-caption mt-1 mb-4 break-words">{loadError}</p>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => void loadDetail()}>
+            <Button variant="outline" size="sm" onClick={() => void loadDetail()}>
               <RotateCcw className="h-4 w-4 mr-2" />
               {t('appStore.retry')}
             </Button>
@@ -476,7 +476,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         onClick={handleUninstall}
                         disabled={uninstalling}
                       >
@@ -490,7 +490,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                     </>
                   ) : (
                     <Button
-                      className="rounded-xl px-5"
+                      className="px-5"
                       size="sm"
                       onClick={() => {
                         if (!showInstallForm && detail) {
@@ -661,7 +661,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="rounded-xl text-caption shrink-0"
+                                  className="text-caption shrink-0"
                                   onClick={() =>
                                     setEnvValues((prev) => ({
                                       ...prev,
@@ -676,7 +676,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="rounded-xl text-caption shrink-0"
+                                  className="text-caption shrink-0"
                                   onClick={() => copyToClipboard(envValues[envDef.key] || '', `env-${envDef.key}`)}
                                 >
                                   {copiedKey === `env-${envDef.key}` ? (
@@ -787,7 +787,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                 )}
 
                 <div className="flex flex-wrap gap-3">
-                  <Button className="rounded-xl px-5" size="sm" onClick={handleInstall} disabled={installing}>
+                  <Button className="px-5" size="sm" onClick={handleInstall} disabled={installing}>
                     {installing ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
@@ -803,7 +803,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-xl"
+                   
                     onClick={() => setShowInstallForm(false)}
                     disabled={installing}
                   >

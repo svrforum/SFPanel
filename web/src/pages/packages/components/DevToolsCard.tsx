@@ -129,7 +129,7 @@ export function DevToolsCard({ output }: { output: SSEOutput }) {
   )
 
   return (
-    <div className="bg-card rounded-2xl card-shadow">
+    <div className="bg-card rounded-2xl">
       <div className="px-6 pt-5 pb-4">
         <h3 className="text-heading font-semibold flex items-center gap-2">
           <Package className="h-4 w-4" aria-hidden="true" />

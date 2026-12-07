@@ -29,7 +29,7 @@ export function ListLoadState({
           <p className="text-body font-medium">{errorTitle}</p>
           <p className="text-caption mt-0.5 break-words">{error}</p>
         </div>
-        <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={onRetry}>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={onRetry}>
           <RefreshCw className="h-3.5 w-3.5" />
           {t('common.retry')}
         </Button>
@@ -38,7 +38,7 @@ export function ListLoadState({
   }
   if (loading) {
     return (
-      <div className="bg-card rounded-2xl p-3 card-shadow space-y-2">
+      <div className="bg-card rounded-2xl p-3 space-y-2">
         {Array.from({ length: skeletonCount }).map((_, i) => (
           <Skeleton key={i} className="h-10 w-full rounded-xl" />
         ))}

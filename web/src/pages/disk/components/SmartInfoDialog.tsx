@@ -185,7 +185,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                     size="sm"
                     onClick={() => handleRunSmartTest('short')}
                     disabled={runningTest || driveBusy}
-                    className="rounded-xl"
+                   
                   >
                     {runningTest && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                     {t('disk.smart.selfTest.short')}
@@ -195,7 +195,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                     size="sm"
                     onClick={() => handleRunSmartTest('long')}
                     disabled={runningTest || driveBusy}
-                    className="rounded-xl"
+                   
                   >
                     {runningTest && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
                     {t('disk.smart.selfTest.long')}
@@ -213,7 +213,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
             <div>
               <h4 className="text-body font-semibold mb-2">{t('disk.smart.selfTest.logTitle')}</h4>
               {smartData.self_tests && smartData.self_tests.length > 0 ? (
-                <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
+                <div className="bg-card rounded-2xl overflow-hidden overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
@@ -226,8 +226,8 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                     <TableBody>
                       {smartData.self_tests.map((test, idx) => (
                         <TableRow key={`${test.type}-${test.lifetime_hours}-${idx}`}>
-                          <TableCell className="text-xs">{test.type}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{test.status}</TableCell>
+                          <TableCell className="text-caption">{test.type}</TableCell>
+                          <TableCell className="text-caption text-muted-foreground">{test.status}</TableCell>
                           <TableCell>
                             {test.passed ? (
                               <span className="inline-flex items-center gap-1 text-caption font-medium text-success">
@@ -241,7 +241,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                               </span>
                             )}
                           </TableCell>
-                          <TableCell className="font-mono text-xs">@ {test.lifetime_hours.toLocaleString()} h</TableCell>
+                          <TableCell className="font-mono text-caption">@ {test.lifetime_hours.toLocaleString()} h</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -256,7 +256,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
             {smartData.attributes && smartData.attributes.length > 0 && (
               <div>
                 <h4 className="text-body font-semibold mb-2">{t('disk.smart.attributes')}</h4>
-                <div className="bg-card rounded-2xl card-shadow overflow-hidden overflow-x-auto">
+                <div className="bg-card rounded-2xl overflow-hidden overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="border-border/50">
@@ -274,12 +274,12 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                         const statusInfo = smartStatusStyle(attr.status, attr.value, attr.worst, attr.threshold)
                         return (
                           <TableRow key={attr.id}>
-                            <TableCell className="font-mono text-xs">{attr.id}</TableCell>
-                            <TableCell className="text-xs">{attr.name}</TableCell>
-                            <TableCell className="font-mono text-xs">{attr.value}</TableCell>
-                            <TableCell className="font-mono text-xs">{attr.worst}</TableCell>
-                            <TableCell className="font-mono text-xs">{attr.threshold}</TableCell>
-                            <TableCell className="font-mono text-xs">{attr.raw_value}</TableCell>
+                            <TableCell className="font-mono text-caption">{attr.id}</TableCell>
+                            <TableCell className="text-caption">{attr.name}</TableCell>
+                            <TableCell className="font-mono text-caption">{attr.value}</TableCell>
+                            <TableCell className="font-mono text-caption">{attr.worst}</TableCell>
+                            <TableCell className="font-mono text-caption">{attr.threshold}</TableCell>
+                            <TableCell className="font-mono text-caption">{attr.raw_value}</TableCell>
                             <TableCell>
                               <span className={statusInfo.className}>
                                 {statusInfo.level === 'ok' ? t('disk.smart.attrOk') : statusInfo.level === 'warn' ? t('disk.smart.attrWarn') : t('disk.smart.attrFail')}

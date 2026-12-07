@@ -25,7 +25,7 @@ export function ElsewhereCard() {
   const { t } = useTranslation()
   const { href } = useServerScope()
   return (
-    <section aria-labelledby="packages-elsewhere-title" className="bg-card rounded-2xl card-shadow">
+    <section aria-labelledby="packages-elsewhere-title" className="bg-card rounded-2xl">
       <div className="px-6 pt-5 pb-4">
         <h3 id="packages-elsewhere-title" className="text-heading font-semibold">{t('packages.elsewhere.title')}</h3>
         <p className="text-body text-muted-foreground mt-1">{t('packages.elsewhere.description')}</p>

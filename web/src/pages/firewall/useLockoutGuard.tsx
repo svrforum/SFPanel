@@ -64,7 +64,7 @@ export function useLockoutGuard() {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">
+          <Button variant="outline" onClick={() => setOpen(false)}>
             {t('common.cancel')}
           </Button>
           <Button
@@ -79,7 +79,7 @@ export function useLockoutGuard() {
                 setLockout((l) => (l ? { ...l, busy: false } : l))
               }
             }}
-            className="rounded-xl"
+           
           >
             {lockout?.busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('firewall.lockout.proceed')}

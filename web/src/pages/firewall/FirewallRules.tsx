@@ -512,7 +512,7 @@ export default function FirewallRules() {
       `inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${on ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'}`
     return (
       <div className="space-y-4 mt-4">
-        <div className="bg-card rounded-2xl p-5 card-shadow space-y-4">
+        <div className="bg-card rounded-2xl p-5 space-y-4">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary/10 shrink-0">
               <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -544,7 +544,7 @@ export default function FirewallRules() {
             </div>
           )}
           {url && (
-            <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Button asChild variant="outline" size="sm">
               <a href={url} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-3.5 w-3.5" />
                 {t('firewall.pve.openUi')}
@@ -561,7 +561,7 @@ export default function FirewallRules() {
   if (status && !installed) {
     return (
       <div className="space-y-4 mt-4">
-        <div className="bg-card rounded-2xl p-5 card-shadow">
+        <div className="bg-card rounded-2xl p-5">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary/10 shrink-0">
               <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -584,7 +584,7 @@ export default function FirewallRules() {
   return (
     <div className="space-y-4 mt-4">
       {/* Status Card */}
-      <div className="bg-card rounded-2xl p-5 card-shadow">
+      <div className="bg-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-primary/10">
@@ -618,7 +618,7 @@ export default function FirewallRules() {
           <Button
             variant={status?.active ? 'destructive' : 'default'}
             size="sm"
-            className="rounded-xl"
+           
             onClick={handleToggleFirewall}
             disabled={toggling || !status}
           >
@@ -637,7 +637,7 @@ export default function FirewallRules() {
         <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('firewall.rules.count', { count: rulesTotal })}
         </span>
-        <Button size="sm" onClick={() => { setAddTried(false); setAddOpen(true) }} className="rounded-xl">
+        <Button size="sm" onClick={() => { setAddTried(false); setAddOpen(true) }}>
           <Plus className="h-3.5 w-3.5" />
           {t('firewall.rules.addRule')}
         </Button>
@@ -651,23 +651,23 @@ export default function FirewallRules() {
             <p className="text-body font-medium">{t('firewall.rules.loadError')}</p>
             <p className="text-caption opacity-80 mt-0.5 break-words">{rulesError}</p>
           </div>
-          <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={fetchRules}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchRules}>
             <RefreshCw className="h-3.5 w-3.5" />
             {t('common.retry')}
           </Button>
         </div>
       ) : rulesLoading && rules.length === 0 ? (
-        <div className="bg-card rounded-2xl p-3 card-shadow space-y-2">
+        <div className="bg-card rounded-2xl p-3 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full rounded-xl" />
           ))}
         </div>
       ) : rules.length === 0 ? (
-        <div className="bg-card rounded-2xl card-shadow p-8 text-center text-muted-foreground">
+        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
           {t('firewall.rules.noRules')}
         </div>
       ) : (
-        <div className="bg-card rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-card rounded-2xl overflow-hidden">
           {/* A table from md, cards below it: six columns put the action and
               the buttons past a phone's edge. */}
           <Table className="hidden md:table">
@@ -684,7 +684,7 @@ export default function FirewallRules() {
             <TableBody>
               {rules.map((rule) => (
                 <TableRow key={`${rule.number}-${rule.to}-${rule.action}-${rule.from}`} className="group">
-                  <TableCell className="font-mono text-xs">{rule.number}</TableCell>
+                  <TableCell className="font-mono text-caption">{rule.number}</TableCell>
                   <TableCell className="text-body font-mono">
                     {rule.to}
                     {rule.v6 && v6Badge}
@@ -745,14 +745,14 @@ export default function FirewallRules() {
           </DialogHeader>
           <RuleFormFields form={editForm} setForm={setEditForm} submitted={editTried} />
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setEditTarget(null)} disabled={editing} className="rounded-xl">
+            <Button variant="outline" onClick={() => setEditTarget(null)} disabled={editing}>
               {t('common.cancel')}
             </Button>
             <Button
               // Not onClick={handleEditRule}: the click event would arrive as force.
               onClick={handleSaveEdit}
               disabled={editing}
-              className="rounded-xl"
+             
             >
               {editing && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('common.save')}
@@ -775,13 +775,13 @@ export default function FirewallRules() {
           </DialogHeader>
           <RuleFormFields form={addForm} setForm={setAddForm} submitted={addTried} />
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding} className="rounded-xl">
+            <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding}>
               {t('common.cancel')}
             </Button>
             <Button
               onClick={handleAddRule}
               disabled={adding}
-              className="rounded-xl"
+             
             >
               {adding && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('firewall.rules.addRule')}

@@ -91,7 +91,7 @@ export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
 
   if (!run) {
     return (
-      <section data-testid="task-pane-run" className="rounded-2xl bg-card p-5 card-shadow">
+      <section data-testid="task-pane-run" className="rounded-2xl bg-card p-5">
         {outcome === 'not_found' ? (
           <p role="alert" className="text-body text-muted-foreground">{t('cluster.tasks.errors.runNotFound')}</p>
         ) : (
@@ -110,7 +110,7 @@ export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
     : (id: string) => (Object.hasOwn(names, id) ? { terminal: hrefWithNode('/terminal', id), open: hrefWithNode('/dashboard', id) } : null)
 
   return (
-    <section data-testid="task-pane-run" className="rounded-2xl bg-card p-5 card-shadow space-y-4 min-w-0">
+    <section data-testid="task-pane-run" className="rounded-2xl bg-card p-5 space-y-4 min-w-0">
       {install ? (
         <>
           <InstallRunHead run={run} onHead={setHead} />

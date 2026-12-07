@@ -149,10 +149,10 @@ export function AddPortRuleDialog({ target, onClose, onAdded }: { target: PortRu
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={onClose} className="rounded-xl">
+            <Button variant="outline" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleAddClick} disabled={adding} className="rounded-xl">
+            <Button onClick={handleAddClick} disabled={adding}>
               {adding && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('firewall.rules.addRule')}
             </Button>

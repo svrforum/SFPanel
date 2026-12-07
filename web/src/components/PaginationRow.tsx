@@ -27,7 +27,7 @@ export default function PaginationRow({ page, total, limit, label, onPage }: Pag
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl h-7 px-2"
+          className="h-7 px-2"
           aria-label={t('common.previous')}
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
@@ -37,7 +37,7 @@ export default function PaginationRow({ page, total, limit, label, onPage }: Pag
         <Button
           variant="outline"
           size="sm"
-          className="rounded-xl h-7 px-2"
+          className="h-7 px-2"
           aria-label={t('common.next')}
           disabled={page >= totalPages}
           onClick={() => onPage(page + 1)}
