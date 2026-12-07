@@ -79,7 +79,7 @@ test('a file over the limit says so and offers to change the limit', async ({ pa
 test('in Korean the refusal reads in Korean', async ({ page }) => {
   await openFiles(page, { lang: 'ko', upload: () => tooLarge('1') })
   await page.locator('input[type="file"]').setInputFiles(big)
-  await expect(page.getByText('big.iso: 이 서버의 업로드 한도 1 MB보다 큽니다', { exact: true })).toBeVisible()
+  await expect(page.getByText('big.iso: 이 서버의 업로드 한도 1 MB보다 커요', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '한도 바꾸기' })).toBeVisible()
 })
 

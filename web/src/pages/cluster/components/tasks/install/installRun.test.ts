@@ -314,7 +314,7 @@ describe('installReasonText', () => {
         { status: 'failed', reason: 'AGENT_INSTALL_UNREACHABLE', reason_details: { address: '100.64.0.31:22', tailscale: 'leader_none', managers: 'm2,m3' } },
         ko,
       ),
-    ).toBe('100.64.0.31:22은(는) Tailscale 주소인데 리더가 Tailscale에 없습니다. 서버 목록에서 Tailscale에 있는 매니저(m2, m3)로 리더십을 이전한 뒤 다시 설치하세요.')
+    ).toBe('100.64.0.31:22은(는) Tailscale 주소인데 리더가 Tailscale에 없어요. 서버 목록에서 Tailscale에 있는 매니저(m2, m3)로 리더십을 이전한 뒤 다시 설치하세요.')
   })
 
   it("says a saved login's password goes only to private and tailnet servers, and to type the account for this one", async () => {
@@ -326,7 +326,7 @@ describe('installReasonText', () => {
     expect(off({ address: '' })).toContain('and the server is on neither')
     const ko = await translator('ko')
     expect(installReasonText({ status: 'failed', reason: 'AGENT_INSTALL_LOGIN_OFF_NETWORK', reason_details: { address: '203.0.113.9' } }, ko)).toBe(
-      '저장된 로그인의 비밀번호는 사설망이나 리더의 tailnet에 있는 서버에만 보냅니다. 이 서버(203.0.113.9)는 둘 다 아니니 계정을 직접 입력해 설치하세요.',
+      '저장된 로그인의 비밀번호는 사설망이나 리더의 tailnet에 있는 서버에만 보내요. 이 서버(203.0.113.9)는 둘 다 아니니 계정을 직접 입력해 설치하세요.',
     )
   })
 
@@ -347,17 +347,17 @@ describe('installReasonText', () => {
     )
     const ko = await translator('ko')
     expect(off(ko, 'not_listed')).toBe(
-      '저장된 로그인의 비밀번호는 사설망이나 리더의 tailnet에 있는 서버에만 보냅니다. 리더의 tailnet에는 100.64.0.31인 기기가 없습니다. 주소를 확인하거나 계정을 직접 입력해 설치하세요.',
+      '저장된 로그인의 비밀번호는 사설망이나 리더의 tailnet에 있는 서버에만 보내요. 리더의 tailnet에는 100.64.0.31인 기기가 없어요. 주소를 확인하거나 계정을 직접 입력해 설치하세요.',
     )
     expect(off(ko, 'unknown')).toBe(
-      '리더가 자기 tailnet을 확인하지 못해(Tailscale이 꺼져 있거나 응답하지 않음) 저장된 로그인을 100.64.0.31에 보내지 않았습니다. Tailscale이 켜진 매니저로 리더를 옮긴 뒤 다시 설치하세요.',
+      '리더가 자기 tailnet을 확인하지 못해(Tailscale이 꺼져 있거나 응답하지 않음) 저장된 로그인을 100.64.0.31에 보내지 않았어요. Tailscale이 켜진 매니저로 리더를 옮긴 뒤 다시 설치하세요.',
     )
   })
 
   it('reads in Korean with the particles written for both endings', async () => {
     const t = await translator('ko')
     expect(installReasonText({ status: 'failed', reason: 'AGENT_INSTALL_PORT_BUSY', reason_details: { port: '3628', owner: 'nginx' } }, t)).toBe(
-      '포트 3628을(를) nginx이(가) 쓰고 있습니다. 에이전트에는 3628·3629 포트가 필요하니 그 프로그램을 멈추거나 다른 포트로 옮긴 뒤 다시 설치하세요.',
+      '포트 3628을(를) nginx이(가) 쓰고 있어요. 에이전트에는 3628·3629 포트가 필요하니 그 프로그램을 멈추거나 다른 포트로 옮긴 뒤 다시 설치하세요.',
     )
   })
 

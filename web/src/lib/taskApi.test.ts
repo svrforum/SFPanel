@@ -426,7 +426,7 @@ describe('TASK_MANAGERS_NOT_READY managers', () => {
   it('reads in Korean', async () => {
     const word = await wording('ko')
     expect(word(managers)).toBe(
-      '모든 매니저가 온라인이고 그룹 작업을 아는 버전이어야 합니다. 기다리는 매니저: manager-3: 오프라인; manager-2: 0.79.0, 그룹 작업을 모르는 버전 — 업데이트하세요',
+      '모든 매니저가 온라인이고 그룹 작업을 아는 버전이어야 해요. 기다리는 매니저: manager-3: 오프라인; manager-2: 0.79.0, 그룹 작업을 모르는 버전 — 업데이트하세요',
     )
   })
 
@@ -474,7 +474,7 @@ describe('GIT_RATE_LIMITED reset time', () => {
 
   it('reads as a local clock time in Korean', async () => {
     const word = await wording('ko')
-    expect(word({ reset_at: reset, limit: '60' })).toBe(`GitHub 요청 한도를 다 썼습니다. ${clock(reset)} 이후에 다시 하거나 토큰을 넣으세요.`)
+    expect(word({ reset_at: reset, limit: '60' })).toBe(`GitHub 요청 한도를 다 썼어요. ${clock(reset)} 이후에 다시 하거나 토큰을 넣으세요.`)
   })
 
   it('is the clock of the time zone the browser is in', async () => {
@@ -492,7 +492,7 @@ describe('GIT_RATE_LIMITED reset time', () => {
       const en_ = await wording('en')
       expect(en_({ reset_at }), reset_at).toBe("GitHub's request allowance is used up. Try again after it resets, within the hour, or add a token.")
       const ko_ = await wording('ko')
-      expect(ko_({ reset_at }), reset_at).toBe('GitHub 요청 한도를 다 썼습니다. 한 시간 안에 한도가 초기화된 이후에 다시 하거나 토큰을 넣으세요.')
+      expect(ko_({ reset_at }), reset_at).toBe('GitHub 요청 한도를 다 썼어요. 한 시간 안에 한도가 초기화된 이후에 다시 하거나 토큰을 넣으세요.')
     }
   })
 })

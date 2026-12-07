@@ -321,7 +321,7 @@ test('Korean mobile separates live metrics from failed sources and retries each 
   })
   await page.addInitScript(() => localStorage.setItem('sfpanel_language', 'ko'))
   await page.goto('/dashboard')
-  await expect(page.getByText('4개 항목을 갱신하지 못했습니다.', { exact: false })).toBeVisible()
+  await expect(page.getByText('4개 항목을 갱신하지 못했어요.', { exact: false })).toBeVisible()
   await expect.poll(() => sockets.length).toBeGreaterThan(0)
   sockets.at(-1)!.send(JSON.stringify(metrics))
   await expect(page.getByText('자원 수치 실시간', { exact: true })).toBeVisible()
@@ -329,12 +329,12 @@ test('Korean mobile separates live metrics from failed sources and retries each 
   unavailable = false
   for (const region of [page.locator('#resources'), page.getByRole('region', { name: '백업', exact: true })]) {
     await region.getByRole('button', { name: '다시 시도' }).click()
-    await expect(region.getByText('정보를 불러오지 못했습니다')).toHaveCount(0)
+    await expect(region.getByText('정보를 불러오지 못했어요')).toHaveCount(0)
   }
   const logs = page.locator('#recent-logs')
   await logs.getByRole('button', { name: '다시 시도' }).first().click()
   await logs.getByRole('button', { name: '다시 시도' }).click()
-  await expect(page.getByText(/개 항목을 갱신하지 못했습니다/)).toHaveCount(0)
+  await expect(page.getByText(/개 항목을 갱신하지 못했어요/)).toHaveCount(0)
   expect(await page.evaluate(() => document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth)).toBeTruthy()
   await page.locator('main').evaluate((element) => element.scrollTo(0, 0))
   await page.screenshot({ path: '/tmp/sfpanel-dashboard-mobile-ko-recovered.png' })

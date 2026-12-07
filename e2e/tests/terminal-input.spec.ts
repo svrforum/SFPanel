@@ -152,10 +152,10 @@ test('what the composer wrote goes out as one paste and one Enter', async ({ pag
   // The program asked for bracketed paste, as an AI CLI does: the lines of a
   // prompt must not each be an Enter.
   await t.terminal.evaluate(el => new Promise<void>(done => (el as any).__termRef.current.write('\x1b[?2004h', done)))
-  await t.composer.fill('첫 줄입니다\nsecond line')
+  await t.composer.fill('첫 줄여요\nsecond line')
   await t.send.tap()
   await expect.poll(() => t.input.length).toBe(2)
-  expect(t.input[0]).toBe('\x1b[200~첫 줄입니다\rsecond line\x1b[201~')
+  expect(t.input[0]).toBe('\x1b[200~첫 줄여요\rsecond line\x1b[201~')
   expect(t.input[1]).toBe('\r')
   // Out of copy mode first: there the text would be that mode's keys.
   expect(t.control).toEqual(['{"type":"latest"}'])

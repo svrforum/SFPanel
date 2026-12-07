@@ -32,8 +32,8 @@ function crashCopy(): { title: string; body: string; reload: string } {
     }
     if (lng.toLowerCase().startsWith('ko')) {
         return {
-            title: '오류가 발생했습니다',
-            body: '예상치 못한 오류가 발생했습니다. 페이지를 새로고침해 주세요.',
+            title: '오류가 발생했어요',
+            body: '예상치 못한 오류가 발생했어요. 페이지를 새로고침해 주세요.',
             reload: '새로고침',
         }
     }

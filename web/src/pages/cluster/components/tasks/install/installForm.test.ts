@@ -116,7 +116,7 @@ describe('parseServerLines', () => {
   it('words a line problem with its line number in both languages', () => {
     expect(lineProblemText({ line: 4, field: 'port' }, lookup(en))).toBe('Line 4: The SSH port is a number from 1 to 65535.')
     expect(lineProblemText({ line: 3, field: 'host', sameLine: 1 }, lookup(en))).toBe('Line 3: This server is already on line 1.')
-    expect(lineProblemText({ line: 4, field: 'port' }, lookup(ko))).toBe('4번째 줄: SSH 포트는 1~65535 사이의 숫자입니다.')
+    expect(lineProblemText({ line: 4, field: 'port' }, lookup(ko))).toBe('4번째 줄: SSH 포트는 1~65535 사이의 숫자예요.')
     for (const field of ['host', 'port', 'name', 'group', 'extra'] as const) {
       expect(lineProblemText({ line: 2, field }, lookup(en)), field).not.toMatch(/cluster\.tasks|\{\{|[가-힣]/)
       expect(lineProblemText({ line: 2, field }, lookup(ko)), field).not.toMatch(/cluster\.tasks|\{\{/)
@@ -213,7 +213,7 @@ describe('formProblems', () => {
       expect(formProblemText(p, lookup(ko)), p.field).not.toMatch(/cluster\.tasks|\{\{/)
     }
     expect(formProblemText({ field: 'host', index: 2, sameAs: 0 }, lookup(en))).toBe('This server is already on row 1.')
-    expect(formProblemText({ field: 'servers', max: 50 }, lookup(ko))).toBe('한 번에 50대까지 설치할 수 있습니다.')
+    expect(formProblemText({ field: 'servers', max: 50 }, lookup(ko))).toBe('한 번에 50대까지 설치할 수 있어요.')
   })
 })
 

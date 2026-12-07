@@ -37,13 +37,13 @@ const builtin = (file: string, name: string, description: string) => ({
   id: `builtin/${file}`, name, description, source: { kind: 'builtin' }, read_only: true,
 })
 const BUILTINS = [
-  builtin('package-update', '패키지 업데이트', '패키지 목록을 새로 받고 설치된 패키지를 모두 업그레이드합니다.'),
-  builtin('package-install', '패키지 설치', '패키지 목록을 새로 받고 입력한 패키지를 한 번에 설치합니다. 여러 개는 공백이나 쉼표로 나눕니다.'),
-  builtin('service-restart', '서비스 재시작', '입력한 서비스를 재시작합니다.'),
-  builtin('command', '명령 실행', '입력한 명령을 root 권한으로 실행합니다. 입력한 그대로 셸에 전달됩니다.'),
-  builtin('reboot', '재부팅 (필요할 때만)', '업데이트 뒤 재부팅이 필요한 서버만 재부팅하고, 다시 연결될 때까지 기다립니다.'),
+  builtin('package-update', '패키지 업데이트', '패키지 목록을 새로 받고 설치된 패키지를 모두 업그레이드해요.'),
+  builtin('package-install', '패키지 설치', '패키지 목록을 새로 받고 입력한 패키지를 한 번에 설치해요. 여러 개는 공백이나 쉼표로 나눠요.'),
+  builtin('service-restart', '서비스 재시작', '입력한 서비스를 재시작해요.'),
+  builtin('command', '명령 실행', '입력한 명령을 root 권한으로 실행해요. 입력한 그대로 셸에 전달돼요.'),
+  builtin('reboot', '재부팅 (필요할 때만)', '업데이트 뒤 재부팅이 필요한 서버만 재부팅하고, 다시 연결될 때까지 기다려요.'),
   // The agent install: listed after the tasks, with no document behind it.
-  builtin('agent-install', '에이전트 설치 (SSH)', 'SSH로 서버에 접속해 SFPanel 에이전트를 설치하고 클러스터에 등록합니다.'),
+  builtin('agent-install', '에이전트 설치 (SSH)', 'SSH로 서버에 접속해 SFPanel 에이전트를 설치하고 클러스터에 등록해요.'),
 ]
 const USER_TASKS = [
   { id: '0a1b2c3d4e5f6071', name: 'Deploy web', description: 'Pulls and restarts the web stack', source: { kind: 'user' }, read_only: false, updated_at: seen, updated_by: 'admin' },
@@ -606,7 +606,7 @@ test.describe('run setup', () => {
   // reason in its details, and a run skips it there; a node whose version
   // does not run the step is left out.
   test('a node that leaves an agent alone reads as skipped and why, and one that cannot run the step is left out', async ({ page }) => {
-    const listed = builtin('zabbix-agent', 'Zabbix 에이전트 배포', 'Zabbix 에이전트 2를 설치하거나 이미 있는 것을 알아보고, 연결값만 맞춥니다.')
+    const listed = builtin('zabbix-agent', 'Zabbix 에이전트 배포', 'Zabbix 에이전트 2를 설치하거나 이미 있는 것을 알아보고, 연결값만 맞춰요.')
     const zabbix = {
       ...listed,
       yaml: 'name: Zabbix 에이전트 배포\n',
@@ -2148,7 +2148,7 @@ test.describe('editor', () => {
         task: {
           ...COMMAND.task,
           name: '명령 실행 복사본',
-          description: '입력한 명령을 root 권한으로 실행합니다. 입력한 그대로 셸에 전달됩니다.',
+          description: '입력한 명령을 root 권한으로 실행해요. 입력한 그대로 셸에 전달돼요.',
         },
       })
       expect(calls[2].body).toEqual({ yaml })
@@ -2409,9 +2409,9 @@ test.describe('Git import', () => {
       await koList.getByRole('region', { name: 'acme/ops', exact: true }).getByRole('button', { name: '다시 받기' }).click()
       const dialog = importDialog(page)
       await expect(dialog.getByRole('heading', { name: 'Git에서 작업 가져오기' })).toBeVisible()
-      await expect(dialog).toContainText('저장하지 않습니다')
+      await expect(dialog).toContainText('저장하지 않아요')
       await dialog.getByRole('button', { name: '미리보기' }).click()
-      await expect(dialog.getByRole('alert')).toHaveText('GitHub 요청 한도를 다 썼습니다. 10:07 이후에 다시 하거나 토큰을 넣으세요.')
+      await expect(dialog.getByRole('alert')).toHaveText('GitHub 요청 한도를 다 썼어요. 10:07 이후에 다시 하거나 토큰을 넣으세요.')
       await dialog.getByRole('button', { name: '미리보기' }).click()
       for (const state of ['새로', '바뀜', '그대로', '너무 큼']) await expect(dialog.getByText(state, { exact: true }).first()).toBeVisible()
       await expect(dialog.getByTestId('import-removed')).toContainText('저장소에서 사라짐')
@@ -3329,7 +3329,7 @@ test.describe('agent install', () => {
       await page.goto(INSTALL_PATH)
       const p = pane(page)
       await expect(p.getByRole('heading', { name: '에이전트 설치 (SSH)' })).toBeVisible()
-      for (const text of ['설치할 서버', '접속 계정 (모든 서버에 같이 씀)', '비밀번호·키는 이 설치에만 쓰고 저장하지 않습니다']) await expect(p).toContainText(text)
+      for (const text of ['설치할 서버', '접속 계정 (모든 서버에 같이 씀)', '비밀번호·키는 이 설치에만 쓰고 저장하지 않아요']) await expect(p).toContainText(text)
       await expect(p.getByRole('textbox', { name: '1번째 서버: IP 또는 호스트' })).toBeVisible()
       await expect(p.getByRole('radio', { name: '비밀번호' })).toBeChecked()
       await expect(p.getByRole('radio', { name: '개인 키' })).toBeVisible()
@@ -3793,13 +3793,13 @@ test.describe('agent install', () => {
         await expect(p.getByRole('heading', { name: '에이전트 설치 (SSH)' })).toBeVisible()
         await expect(p.getByTestId('install-run-size')).toHaveText('2대 · 한 번에 2대')
         await expect(matrix(page).getByRole('columnheader')).toHaveText(['서버', '접속', '사전 점검', '설치', '등록', '연결 확인'])
-        await expect(wait(page, 's1')).toContainText('web-04에 처음 접속합니다')
+        await expect(wait(page, 's1')).toContainText('web-04에 처음 접속해요')
         await expect(wait(page, 's1').getByRole('button', { name: '맞음, 계속' })).toBeVisible()
         await expect(wait(page, 's1').getByRole('button', { name: '아니요, 중단' })).toBeVisible()
         await expect(p.getByRole('button', { name: '중지', exact: true })).toBeVisible()
 
         await page.goto('/cluster/tasks/runs/i-2')
-        await expect(p.getByTestId('install-credentials')).toContainText('1:05 뒤 지웁니다')
+        await expect(p.getByTestId('install-credentials')).toContainText('1:05 뒤 지워요')
         await expect(server(page, 's2').getByRole('button', { name: '다시 확인' })).toBeVisible()
         await expect(server(page, 's2').getByRole('button', { name: '되돌리기' })).toBeVisible()
         await expect(server(page, 's1').getByRole('button', { name: '서버 열기' })).toBeVisible()

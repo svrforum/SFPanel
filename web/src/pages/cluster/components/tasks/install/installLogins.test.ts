@@ -210,7 +210,7 @@ describe('refusals of a saved login', () => {
       'Another saved login already has this name. Names that differ only in case count as the same.',
     )
     expect(loginNameRefusal(refusal(400, 'AGENT_INSTALL_INVALID', { field: 'name', max: '64' }), lookup(ko))).toBe(
-      '로그인 이름은 1~64자이고 제어 문자를 넣을 수 없습니다.',
+      '로그인 이름은 1~64자이고 제어 문자를 넣을 수 없어요.',
     )
     expect(loginNameRefusal(refusal(400, 'AGENT_INSTALL_INVALID', { field: 'user' }), lookup(en))).toBeNull()
     expect(loginNameRefusal(refusal(409, 'AGENT_INSTALL_LOGIN_LIMIT', { max: '32' }), lookup(en))).toBeNull()

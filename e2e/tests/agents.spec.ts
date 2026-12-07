@@ -208,7 +208,7 @@ test('saving the connection values sends them and keeps them', async ({ page }) 
   await field(page, FIELDS.wazuhGroups).fill('linux')
   await field(page, FIELDS.wazuhVersion).fill('4.14.10')
   await page.getByRole('button', { name: '저장', exact: true }).click()
-  await expect(page.getByText('저장했습니다')).toBeVisible()
+  await expect(page.getByText('저장했어요')).toBeVisible()
 
   const puts = settings.filter((c) => c.method === 'PUT')
   expect(puts).toHaveLength(1)
@@ -228,9 +228,9 @@ test('saving the connection values sends them and keeps them', async ({ page }) 
   await page.getByRole('button', { name: '저장', exact: true }).click()
   const active = field(page, FIELDS.zabbixActive)
   await expect(active).toHaveAttribute('aria-invalid', 'true')
-  await expect(active).toHaveAccessibleDescription(/^연결값이 올바르지 않습니다: Zabbix active 주소 \(호스트\[:포트\]\)\s*port "70000" must be 1-65535$/)
+  await expect(active).toHaveAccessibleDescription(/^연결값이 올바르지 않아요: Zabbix active 주소 \(호스트\[:포트\]\)\s*port "70000" must be 1-65535$/)
   await expect(field(page, FIELDS.zabbixServer)).toHaveAttribute('aria-invalid', 'false')
-  await expect(page.getByText('저장했습니다')).toHaveCount(0)
+  await expect(page.getByText('저장했어요')).toHaveCount(0)
 })
 
 test('deploy opens the group task run with the chosen servers', async ({ page }) => {
@@ -299,7 +299,7 @@ test('values typed and not saved hold deploying and re-applying until they are s
   await expect(page.getByRole('link', { name: 'Wazuh 연결값 다시 적용 (2대)', exact: true })).toBeVisible()
 
   await field(page, FIELDS.wazuhManager).fill('192.0.2.11')
-  const unsaved = '저장하지 않은 변경이 있습니다 — 먼저 저장하세요'
+  const unsaved = '저장하지 않은 변경이 있어요 — 먼저 저장하세요'
   for (const name of ['Zabbix 배포', 'Wazuh 배포', 'Zabbix 연결값 다시 적용 (2대)', 'Wazuh 연결값 다시 적용 (2대)']) {
     const off = page.getByRole('button', { name, exact: true })
     await expect(off, name).toBeDisabled()
@@ -317,7 +317,7 @@ test('values typed and not saved hold deploying and re-applying until they are s
   await field(page, FIELDS.wazuhManager).fill('192.0.2.11')
   await expect(page.getByRole('button', { name: 'Wazuh 배포', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: '저장', exact: true }).click()
-  await expect(page.getByText('저장했습니다')).toBeVisible()
+  await expect(page.getByText('저장했어요')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Wazuh 배포', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Wazuh 연결값 다시 적용 (2대)', exact: true })).toBeVisible()
 })
@@ -335,7 +335,7 @@ test('an answer a refresh could not replace is dimmed, with when it was read', a
 
   await page.getByRole('button', { name: '새로고침', exact: true }).click()
   await expect.poll(() => asked.filter((n) => n === 'm-1').length).toBe(2)
-  await expect(m1).toContainText('읽지 못함: 이 매니저에서는 그 서버에 닿지 않습니다')
+  await expect(m1).toContainText('읽지 못함: 이 매니저에서는 그 서버에 닿지 않아요')
   await expect(m1.getByText(/^.+에 읽은 값$/)).toHaveCount(2)
   for (const pill of await pills.all()) {
     await expect(pill).not.toHaveClass(/text-success/)
@@ -384,7 +384,7 @@ test('the server table is a section with a heading, a select column and one load
   await expect(row(page, 'm-1')).toContainText('연결됨')
   await expect(servers.getByRole('status')).toHaveText('')
   // The group and metadata note sits under the table too: "matches" says nothing of them.
-  await expect(servers).toContainText('그룹·메타데이터는 새로 등록하는 서버에만 적용됩니다')
+  await expect(servers).toContainText('그룹·메타데이터는 새로 등록하는 서버에만 적용돼요')
 })
 
 test('a server list that cannot be read again says what failed', async ({ page }) => {
@@ -392,7 +392,7 @@ test('a server list that cannot be read again says what failed', async ({ page }
   await page.goto('/agents')
   await expect(row(page, 'm-1')).toContainText('연결됨')
   await page.getByRole('button', { name: '새로고침', exact: true }).click()
-  await expect(page.getByRole('alert').filter({ hasText: '서버 목록' })).toHaveText('클러스터의 서버 목록을 다시 불러오지 못했습니다: No cluster leader available')
+  await expect(page.getByRole('alert').filter({ hasText: '서버 목록' })).toHaveText('클러스터의 서버 목록을 다시 불러오지 못했어요: No cluster leader available')
   // The list seen before stays.
   await expect(row(page, 'm-1')).toContainText('연결됨')
 })

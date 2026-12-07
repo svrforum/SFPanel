@@ -24,7 +24,7 @@ describe('ownKeyProblem', () => {
     expect(ownKeyProblem('ls', 'a long label')).toBe('labelLong')
     expect(ownKeyProblem('x'.repeat(65), 'x')).toBe('textLong')
     // Characters are counted, not bytes or UTF-16 units.
-    expect(ownKeyProblem('한글여덟자입니다', '')).toBeNull()
+    expect(ownKeyProblem('한글여덟자예요', '')).toBeNull()
     expect(ownKeyProblem('   ', '')).toBe('needsLabel')
   })
 })

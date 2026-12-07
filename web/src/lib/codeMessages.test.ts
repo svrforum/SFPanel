@@ -166,7 +166,7 @@ describe('apiErrorFrom, on a Korean screen', () => {
     const api = await koreanApi()
     const sent = 'LVM tools are not installed. Install lvm2: apt install lvm2'
     const err = refusal(api, 503, 'TOOL_NOT_INSTALLED', sent)
-    expect(err.message).toBe(`이 작업에 필요한 도구가 이 서버에 설치되어 있지 않습니다. (${sent})`)
+    expect(err.message).toBe(`이 작업에 필요한 도구가 이 서버에 설치되어 있지 않아요. (${sent})`)
     expect(err.serverMessage).toBe(sent)
   })
 
@@ -175,7 +175,7 @@ describe('apiErrorFrom, on a Korean screen', () => {
     const api = await koreanApi()
     const sent = 'pvesh failed: ipcc_send_rec[1] failed: Connection refused'
     const err = refusal(api, 500, 'PVE_GUESTS_ERROR', sent)
-    expect(err.message).toBe(`Proxmox VE에서 이 서버의 가상 머신과 LXC 목록을 읽지 못했습니다. (${sent})`)
+    expect(err.message).toBe(`Proxmox VE에서 이 서버의 가상 머신과 LXC 목록을 읽지 못했어요. (${sent})`)
   })
 
   // The details are the agent's ID and the request's own name for a value:
@@ -185,7 +185,7 @@ describe('apiErrorFrom, on a Korean screen', () => {
     const fail = (code: string, details: Record<string, string>) =>
       api.apiErrorFrom(400, { success: false, error: { code, message: 'sent', details } }).message
     expect(fail('SERVER_AGENT_NOT_CONFIGURED', { agent: 'zabbix' })).toBe('Zabbix 연결값을 먼저 모니터링 에이전트 화면에서 저장하세요')
-    expect(fail('SERVER_AGENT_SETTINGS_INVALID', { field: 'zabbix.server' })).toBe(`연결값이 올바르지 않습니다: ${ko.agents.settings.zabbixServer}`)
+    expect(fail('SERVER_AGENT_SETTINGS_INVALID', { field: 'zabbix.server' })).toBe(`연결값이 올바르지 않아요: ${ko.agents.settings.zabbixServer}`)
     const fields: Record<string, string> = {
       'zabbix.server_active': ko.agents.settings.zabbixActive,
       'zabbix.host_metadata': ko.agents.settings.zabbixMetadata,
@@ -196,7 +196,7 @@ describe('apiErrorFrom, on a Korean screen', () => {
       'wazuh.later': 'wazuh.later',
     }
     for (const [field, name] of Object.entries(fields)) {
-      expect(fail('SERVER_AGENT_SETTINGS_INVALID', { field }), field).toBe(`연결값이 올바르지 않습니다: ${name}`)
+      expect(fail('SERVER_AGENT_SETTINGS_INVALID', { field }), field).toBe(`연결값이 올바르지 않아요: ${name}`)
     }
   })
 
