@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A dialog rises a little as it fades in, as the panel's own do. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="220" android:interpolator="@interpolator/standard">
+    <alpha android:fromAlpha="0" android:toAlpha="1" />
+    <translate android:fromYDelta="6%" android:toYDelta="0" />
+</set>
