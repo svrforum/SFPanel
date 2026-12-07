@@ -6,6 +6,22 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.103.0] – 2026-12-07
+
+A long command can be set aside.
+
+### Added
+
+- **Set aside an install and keep working.** The output window of a package install, a Docker install, a coding-tool install or a Tailscale install held the screen until the command ended. It now has a **Set aside** button (Escape does the same while the command runs): the window goes away, a chip at the foot of the screen says what is running, and pressing it opens the output again — on the page that started the command or on any other. When the command ends the chip says so, and its log is there to read until it is closed.
+
+### Changed
+
+- One such command runs at a time. Starting another while one is still running brings the running one back into view and starts nothing, so two commands never write into one log.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.102.0] – 2026-12-07
 
 Lists that are seen to change.
