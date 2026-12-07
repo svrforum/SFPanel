@@ -1318,7 +1318,11 @@ interface InstalledApp {
 - **(v0.33.0) 로딩/에러/빈 상태 3분기**: 목록 페이지는 Skeleton(첫 로드) / 인라인 빨강 에러 + Retry / empty state를 구분.
 - **(v0.35.0) 반응형 테이블**: 넓은 테이블은 `hidden md:*` 데스크톱 테이블 + `md:hidden` 모바일 카드 목록 폴백.
 - **에러 처리**: try/catch + toast.error, 에러 메시지는 err.message 또는 i18n 번역 키
-- **로딩 상태**: 개별 상태 변수 관리, 버튼에 `disabled={loading}` + 스피너 아이콘
+- **기다리는 화면**: 화면이나 구역의 첫 응답을 기다리는 동안은 `components/LoadingBlock.tsx`를 그린다 — 올 것의 모양을 한 회색 블록(`rows`·`cards`·`form`·`lines`)이고, 알림 영역 하나가 "불러오는 중"을 말한다. 빈 화면 가운데의 돌아가는 원이나 "불러오는 중" 글자를 쓰지 않는다. 표가 자기 알림 영역을 이미 가진 곳(모니터링 에이전트의 서버 표)은 행의 글자를 그대로 둔다
+- **일하는 버튼**: `<Button loading={flag}>`. 원이 라벨 자리에 겹쳐 돌고 라벨은 그 자리에 보이지 않게 남아, 버튼의 폭과 이름이 그대로다(`visibility`가 아니라 색·투명도로 숨긴다 — `visibility: hidden`은 화면 낭독기에서 이름을 지운다). 버튼 안에 `{flag && <Loader2 />}`를 직접 그리지 않는다 — 버튼이 넓어져 옆의 것이 밀린다
+- **빈 목록**: `components/EmptyState.tsx` — 한 문장과, 그 화면에 만들기 동작이 있으면 그 버튼 하나
+- **복사**: 복사한 뒤 체크로 바뀌었다 돌아오는 아이콘은 `components/CopyIcon.tsx`(두 글리프가 겹쳐 있다가 자리를 바꾼다)
+- **값 막대**: 사용률 막대는 폭과 색을 `transition-[width,background-color] duration-500 ease-standard`로 바꾼다. 곁의 숫자는 `tabular-nums`
 - **공유 유틸리티**: `formatBytes()`는 `web/src/lib/utils.ts`에서 공유 (각 페이지에서 중복 정의하지 않음)
 - **Docker 탭 네비게이션**: shadcn/ui Tabs 대신 React Router NavLink + `<Outlet />` 패턴으로 URL 기반 서브라우트
 - **사이드바**: 접기/펼치기 토글 지원, 상태 localStorage 영속화

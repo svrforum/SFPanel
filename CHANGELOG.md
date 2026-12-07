@@ -6,6 +6,25 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.101.0] – 2026-12-07
+
+What the panel does while it works: the shape of a page while it loads, a button that holds still, an empty list with its next step.
+
+### Changed
+
+- **A page that is waiting shows its shape.** Twenty screens and sections showed a spinner or the word "loading" in an empty page while their first answer was on the way. They now show grey blocks in the shape of what is coming — rows, tiles or a form — so the page does not jump when it arrives.
+- **A button that is working keeps its width.** The spinner used to be put in front of the label, so a Save or Add button grew while it worked and pushed the button beside it along. It now turns in place of the label and the button stays the size it was.
+- **An empty list says so beside the button that fills it.** On a phone, the empty Docker volumes, networks and images lists and the empty scheduled-jobs list carry their create button; the other empty lists share one look.
+- The copy icon turns into its tick and back as one icon, and every usage bar changes its width and colour on the same curve.
+
+### Fixed
+
+- Nothing in this release changes what an action does.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.100.0] – 2026-12-07
 
 Inside the screens: text a step larger, on one scale, and Korean in one voice.
