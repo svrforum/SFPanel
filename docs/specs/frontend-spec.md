@@ -1298,7 +1298,7 @@ interface InstalledApp {
 
 - **코드 분할**: 모든 페이지는 `React.lazy()` + `<Suspense>`로 동적 임포트. `PageLoader` 컴포넌트가 로딩 폴백.
 - **면**: 회색 바탕(`--background` `#f2f4f6`) 위에 흰 카드(`--card`)를 놓고, 카드에는 테두리도 그림자도 없다 — 바탕과 카드의 밝기 차이가 경계다. 그림자(`shadow-float`)는 떠 있는 것(대화상자·메뉴·팝오버)에만 쓴다. 중립 채움(`--secondary`·`--muted`·`--accent`)은 불투명한 회색이 아니라 투명도 색이어서 흰 카드 위와 회색 바탕 위에서 모두 보인다(다른 내용 위에 겹치는 요소에는 쓰지 않는다)
-- **카드 스타일**: `bg-card rounded-2xl p-5/p-6 card-shadow` (대부분 직접 Tailwind 클래스). `card-shadow`는 더 이상 그림자를 그리지 않으며, 화면을 `Card` 컴포넌트로 옮길 때까지 클래스 이름만 남아 있다
+- **카드 스타일**: `bg-card rounded-2xl p-5/p-6` (대부분 직접 Tailwind 클래스). 그림자·테두리 클래스를 붙이지 않는다
 - **버튼**: `buttonVariants` — 채움(`default`)·옅은 채움(`weak`)·중립 채움(`secondary`, `outline`도 같은 모양)·글자만(`ghost`). 누르는 동안 0.96으로 줄어든다(동작 줄이기 설정에서는 줄지 않음). 전환은 바뀌는 속성만 지정한다
 - **페이지 머리**: `components/PageHeader.tsx` — 제목(`<h1>`, `text-display` 26px), 그 아래 한 줄(`text-body`), 오른쪽에 그 화면의 동작(자리가 없으면 제목 아래). 화면이 제목을 직접 적지 않는다
 - **탭**: 주소가 탭이면 `SubNavTabs`, 화면 안의 상태면 `ui/tabs`(`Tabs`·`TabsList`·`TabsTrigger`). 둘 다 `ui/tab-strip.ts`의 한 모양을 쓰므로 화면에서 띠의 색·모서리·글자 크기를 덮어쓰지 않는다. 열린 탭의 흰 손잡이는 `hooks/useActiveThumb`가 열린 탭의 상자에서 위치를 읽어 놓는다(탭의 상태 속성·글자·띠 크기가 바뀔 때 다시 읽는다 — Radix처럼 라이브러리가 상태를 가진 탭은 이 컴포넌트가 다시 그려지지 않는다)
@@ -1310,7 +1310,8 @@ interface InstalledApp {
 - **(v0.53.0) 다크모드**: `lib/theme.ts`가 `<html>`의 `.dark` 클래스를 단독 소유 — light/dark/system 선호(localStorage `sfpanel-theme`) + OS 변경 라이브 추종 + `index.html` pre-paint 인라인 스크립트
 - **(v0.53.0) 키보드 접근성**: 전 인터랙티브 표면 focus-visible 링, 아이콘 전용 컨트롤 aria-label(기존 i18n 키 재사용), 클릭 전용 행/셀 keyboard-operable(role/tabIndex/Enter·Space), hover-전용 행 액션은 포커스 시에도 표시
 - **글꼴**: Pretendard Variable을 번들에 넣어 패널이 직접 내준다(`@fontsource-variable/pretendard`의 `dynamic-subset.css`를 `main.tsx`가 가져온다). unicode-range로 나눈 92조각 중 화면의 글자가 쓰는 것만 받으며, 서비스 워커 선캐시에는 넣지 않는다(해시가 붙은 자산이라 HTTP 캐시가 보관). CSP의 `style-src`·`font-src`는 다른 호스트를 허용하지 않는다. `e2e/tests/typeface.spec.ts`가 글꼴과 스타일시트 요청이 패널 밖으로 나가지 않는 것을 확인한다
-- **폰트 크기**: 글자 단계 유틸리티 `text-display`(26px)·`text-title`(22px)·`text-heading`(폰 17px, 768px 이상 16px)·`text-body`(폰 15px, 768px 이상 14px)·`text-caption`(13px)·`text-micro`(12px, 하한). 기존 화면은 아직 12px(보조)·13px(본문)·15px(서브타이틀)·22px(페이지 제목)를 직접 적고 있으며 화면 묶음별로 옮기는 중이다
+- **폰트 크기**: 글자 단계 유틸리티 `text-display`(26px, 페이지 제목)·`text-title`(22px)·`text-heading`(폰 17px, 768px 이상 16px — 카드 제목)·`text-body`(폰 15px, 768px 이상 14px — 본문)·`text-caption`(13px — 보조)·`text-micro`(12px, 하한). 화면은 이 단계만 쓴다(`text-[13px]` 같은 임의 크기와 `text-xs`를 쓰지 않는다). 터미널·로그 뷰어·차트·실행 현황 캔버스는 격자에 맞춘 자기 크기를 쓴다
+- **말투(한국어)**: 문장은 해요체로 끝낸다 — `저장했어요`, `삭제할까요?`, `입력하세요`. 합니다체(`~습니다`, `~하시겠습니까?`)를 섞지 않는다. 버튼·제목·표 머리는 명사형 그대로
 - **다이얼로그 패턴**: 확인 다이얼로그는 항상 취소/확인 버튼, 위험 작업은 `variant="destructive"`
 - **폰의 대화상자는 아래 시트**: `ui/dialog.tsx`의 `DialogContent`는 640px 미만에서 화면 아래 가장자리에 붙는 시트다(위 모서리 24px, 아래에서 올라오고 아래로 나간다). 키보드가 올라오면 그 위에 선다 — `bottom-keyboard`·`max-h-sheet`(`index.css`)가 셸이 visual viewport에서 읽어 두는 `--app-h`를 따른다. 바닥 버튼(`DialogFooter`)은 한 줄에 같은 폭·48px이고, 제 몫보다 긴 버튼은 다음 줄로 내려간다. 640px 이상에서는 가운데 창이고, 폭은 화면에서 양쪽 여백을 뺀 것과 화면이 준 `sm:max-w-*` 중 작은 쪽이다 — 화면이 좁은 창용 폭을 따로 적지 않는다. 끌어서 닫기는 없다(닫기 버튼·바깥 누르기·Esc)
 - **(v0.30.0~v0.36.0) 확인/입력 다이얼로그 통일**: 네이티브 `window.confirm`/`window.prompt`는 앱 루트(`App.tsx`)의 `ConfirmProvider`/`PromptProvider` + `useConfirm()`/`usePrompt()` 훅으로 대체. 데이터 손실 가능 작업(디스크 포맷, 파티션/RAID 삭제, 클러스터 disband)은 `TypeToConfirmDialog`로 정확한 이름 입력 게이트.
