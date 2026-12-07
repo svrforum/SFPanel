@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PortMapRow } from '@/types/api'
-import { canAddRule, filterPortRows } from './portRows'
+import { canAddRule, filterPortRows, portRisk } from './portRows'
 
 const row = (o: Partial<PortMapRow> & { port: number }): PortMapRow => ({ proto: 'tcp', state: 'listening', firewall: null, containers: [], process: null, ...o })
 const ROWS = [
@@ -26,5 +26,18 @@ describe('filterPortRows', () => {
 describe('canAddRule', () => {
   it('offers a rule only where something listens', () => {
     expect(ROWS.map(canAddRule)).toEqual([true, true, false])
+  })
+})
+
+describe('portRisk', () => {
+  const proc = { pid: 9, name: 'cupsd' }
+  it('warns of a host process with no rule over it', () => {
+    expect(portRisk(row({ port: 22, process: proc, addresses: ['0.0.0.0', '::'] }))).toBe('noRule')
+    expect(portRisk(row({ port: 53, process: proc }))).toBe('noRule') // an older node: no addresses
+    expect(portRisk(row({ port: 80, process: proc, addresses: ['127.0.0.1', '192.0.2.7'] }))).toBe('noRule')
+  })
+  it('does not warn of one that listens on loopback alone', () => {
+    expect(portRisk(row({ port: 631, process: proc, addresses: ['127.0.0.1', '::1'] }))).toBeNull()
+    expect(portRisk(row({ port: 53, process: proc, addresses: ['127.0.0.53'] }))).toBeNull()
   })
 })

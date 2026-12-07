@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { ListLoadState } from '@/components/ListLoadState'
 import { api } from '@/lib/api'
 import type { PortMapRow } from '@/types/api'
-import { filterPortRows, type ProtoFilter } from './portRows'
+import { filterPortRows, portRisk, type ProtoFilter } from './portRows'
 import { EmptyState } from '@/components/EmptyState'
 
 // Risk shared by the desktop table and the mobile cards:
@@ -18,12 +18,7 @@ import { EmptyState } from '@/components/EmptyState'
 // noRule = a host process listens with no firewall rule and no container.
 type Risk = 'anywhere' | 'noRule' | null
 
-function rowRisk(r: PortMapRow): Risk {
-  const hasContainer = !!(r.containers && r.containers.length > 0)
-  if (r.firewall && r.firewall.scope === 'Anywhere' && hasContainer) return 'anywhere'
-  if (!r.firewall && !hasContainer && r.process) return 'noRule'
-  return null
-}
+const rowRisk = portRisk
 
 // The left edge only: border-destructive set all four sides' colour and drew
 // a red line under the row on a wide screen.

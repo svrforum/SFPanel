@@ -32,3 +32,20 @@ export function filterPortRows(rows: PortMapRow[], query: string, proto: ProtoFi
 export function canAddRule(row: PortMapRow): boolean {
   return row.state === 'listening'
 }
+
+export type PortRisk = 'anywhere' | 'noRule' | null
+
+const isLoopback = (address: string) => address === '::1' || address === 'localhost' || address.startsWith('127.')
+
+/** What a row warns of. A container the firewall lets anyone reach, or a host
+ * process listening with no rule over it — unless it listens on loopback
+ * alone, which no rule is needed for: nothing off the host can reach it, and
+ * it was marked in red with a rule offered. An older node sends no addresses,
+ * and its rows are judged as before. */
+export function portRisk(r: PortMapRow): PortRisk {
+  const hasContainer = !!(r.containers && r.containers.length > 0)
+  if (r.firewall && r.firewall.scope === 'Anywhere' && hasContainer) return 'anywhere'
+  const localOnly = !!r.addresses && r.addresses.length > 0 && r.addresses.every(isLoopback)
+  if (!r.firewall && !hasContainer && r.process && !localOnly) return 'noRule'
+  return null
+}
