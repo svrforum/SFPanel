@@ -2,7 +2,7 @@ import { test, expect, type BrowserContext } from '@playwright/test'
 
 async function fixture(context: BrowserContext) {
  await context.addInitScript(()=>{sessionStorage.setItem('token','docker-fixture'); localStorage.setItem('sfpanel_language','en')})
- const state={holdAlpha:false,releaseAlpha:null as (() => void) | null,pruned:false,requests:[] as {path:string;method:string;body:string|null}[],errors:[] as string[]};
+ const state={holdUp:false,releaseUp:null as (() => void) | null,holdAlpha:false,releaseAlpha:null as (() => void) | null,pruned:false,requests:[] as {path:string;method:string;body:string|null}[],errors:[] as string[]};
  const projects=['alpha','beta'].map(name=>({name,compose_file:'compose.yaml',path:'/opt/stacks/'+name,has_env:true,service_count:1,running_count:1,real_status:'running'}));
  const cs=[{Id:'bad-api',Names:['/unhealthy-api'],Image:'nginx:latest',State:'running',Status:'Up 1 hour (unhealthy)',Ports:[{PrivatePort:80,PublicPort:8080,Type:'tcp'}],Created:1750000000,Labels:{'com.docker.compose.project':'alpha','com.docker.compose.service':'app'}}, {Id:'stopped-worker',Names:['/stopped-worker'],Image:'alpine:3.20',State:'exited',Status:'Exited (0) 1 hour ago',Ports:[],Created:1750000000,Labels:{}}];
  await context.routeWebSocket(/\/ws\//, ws=>{});
@@ -24,7 +24,7 @@ async function fixture(context: BrowserContext) {
   else if(p.endsWith('/services')) data=[{name:'app',container_id:'bad-api',image:'nginx:latest',state:'running',status:'Up 1 hour (unhealthy)',ports:'8080:80'}];
   else if(p.endsWith('/env')) data={content:'EXAMPLE=true'};
   else if(p.endsWith('/diff')) data={summary:{added:0,modified:0,removed:0},by_category:{}};
-  else if(p.endsWith('/up-stream')) { await route.fulfill({contentType:'text/event-stream',body:'data: {"phase":"complete","line":"Deployed"}\n\n'}); return }
+  else if(p.endsWith('/up-stream')) { if(state.holdUp) await new Promise<void>(r=>state.releaseUp=r); await route.fulfill({contentType:'text/event-stream',body:'data: {"phase":"complete","line":"Deployed"}\n\n'}); return }
   else if(p.endsWith('/validate')) data={valid:!req.postData()?.includes('INVALID'),message:'Invalid editor YAML'};
   else if(p.endsWith('/rollback')) data={has_rollback:false};
   else if(p==='/docker/containers') data=cs;
@@ -199,6 +199,31 @@ test('failed refresh retains the last successful resource list', async ({page,co
  await expect(page.getByRole('button',{name:'Retry',exact:true}).first()).toBeVisible()
 })
 
+
+// A deploy pulls images for minutes. Its output is the shared dialog now: it
+// is set aside, followed to another page, and its marked lines keep their tone.
+test('a stack deploy is set aside, followed from another page, and read when it ends', async ({page,context}) => {
+ const state = await fixture(context)
+ state.holdUp = true
+ await page.goto('/docker/stacks/beta')
+ await page.getByRole('tab',{name:'Editor',exact:true}).click()
+ await expect(page.locator('.view-lines')).toContainText('beta:')
+ await page.getByRole('button',{name:'Deploy',exact:true}).click()
+ await page.getByRole('dialog').getByRole('button',{name:'Save and deploy',exact:true}).click()
+ const dialog = page.getByRole('dialog')
+ await expect(dialog).toContainText('Operation in progress')
+ await expect(dialog).toHaveCount(1)
+ await dialog.getByRole('button',{name:'Set aside'}).click()
+ await expect(dialog).toHaveCount(0)
+ const chip = page.locator('[data-output-tray]')
+ await expect(chip).toContainText('Operation in progress')
+ await page.getByRole('navigation',{name:'Main menu'}).getByRole('link',{name:'Logs'}).click()
+ await expect(page).toHaveURL(/\/logs/)
+ state.releaseUp?.()
+ await expect(chip).toContainText('Operation completed')
+ await chip.click()
+ await expect(dialog.locator('pre span.text-success')).toHaveText('✅ Deployed')
+})
 
 test('deployment previews unchanged configuration, then validates before saving and starting', async ({page,context}) => {
  const state = await fixture(context)

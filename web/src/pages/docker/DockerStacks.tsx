@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { HealthcheckComposerDialog } from '@/components/compose/HealthcheckComposerDialog'
 import { MigrateStackDialog } from '@/pages/docker/components/MigrateStackDialog'
-import { StackProgressDialog, useStackProgress } from '@/pages/docker/components/StackProgressDialog'
+import { useStackProgress } from '@/pages/docker/useStackProgress'
 import { toast } from 'sonner'
 import ResourceStatus from '@/components/ResourceStatus'
 import { Input } from '@/components/ui/input'
@@ -274,7 +274,7 @@ export default function DockerStacks() {
   const [healthcheckTarget, setHealthcheckTarget] = useState<ComposeService | null>(null)
 
   // Deploy/update progress modal (shared stream handler)
-  const { progress, runProgressStream, closeProgress } = useStackProgress()
+  const { progress, runProgressStream } = useStackProgress()
 
   // Service logs/shell dialogs
   const [logService, setLogService] = useState<ComposeService | null>(null)
@@ -1233,8 +1233,6 @@ export default function DockerStacks() {
         </DialogContent>
       </Dialog>
 
-      {/* Deploy/Update progress modal */}
-      <StackProgressDialog progress={progress} onClose={closeProgress} />
 
       {/* Diff preview sheet */}
       {selectedName && diffOpen && (

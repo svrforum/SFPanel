@@ -57,6 +57,35 @@ export function useOutputTask() {
   return { state, hosted }
 }
 
+/**
+ * Starts a task and returns its number, or 0 when one is already running —
+ * that one is brought back into view instead, and the caller sends nothing.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function startOutputTask(title: string): number {
+  if (running()) {
+    setCurrent({ ...current, minimized: false })
+    return 0
+  }
+  owner = ++runs
+  setCurrent({ open: true, title, output: '', done: false })
+  return owner
+}
+
+/** Writes to the task's log; a task that is no longer the current one writes nowhere. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function appendOutputTask(task: number, text: string) {
+  if (task === 0 || task !== owner || !current.open) return
+  setCurrent({ ...current, output: current.output + text })
+}
+
+/** Ends the task. Without `error` the log itself is read for a failure. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function finishOutputTask(task: number, error?: boolean) {
+  if (task === 0 || task !== owner || !current.open) return
+  setCurrent({ ...current, done: true, error: error ?? outputHasError(current.output) })
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
 export function setOutputMinimized(minimized: boolean) {
   if (current.open) setCurrent({ ...current, minimized })
@@ -129,25 +158,15 @@ export function useSSEOutput(): SSEOutput {
   const mine = useRef(0)
 
   const openOutput = useCallback((title: string) => {
-    if (running()) {
-      // One at a time: bring the one that is running back into view.
-      mine.current = 0
-      setCurrent({ ...current, minimized: false })
-      return
-    }
-    owner = ++runs
-    mine.current = owner
-    setCurrent({ open: true, title, output: '', done: false })
+    mine.current = startOutputTask(title)
   }, [])
 
   const appendOutput = useCallback((text: string) => {
-    if (mine.current !== owner || !current.open) return
-    setCurrent({ ...current, output: current.output + text })
+    appendOutputTask(mine.current, text)
   }, [])
 
   const finishOutput = useCallback(() => {
-    if (mine.current !== owner || !current.open) return
-    setCurrent({ ...current, done: true, error: outputHasError(current.output) })
+    finishOutputTask(mine.current)
   }, [])
 
   const closeOutput = useCallback(() => {
@@ -166,7 +185,7 @@ export function useSSEOutput(): SSEOutput {
     async (path: string, opts: { body?: unknown; finishOnDone?: boolean } = {}) => {
       // Refused at openOutput: nothing is sent, and the caller's own error
       // handling says why.
-      if (mine.current !== owner) throw new Error(t('common.output.busy'))
+      if (mine.current === 0 || mine.current !== owner) throw new Error(t('common.output.busy'))
       let buffer = ''
       // Assigned in the chunk callback, which narrowing cannot see.
       let failure = null as string | null
@@ -197,6 +216,16 @@ export function useSSEOutput(): SSEOutput {
   )
 
   return { state, openOutput, appendOutput, finishOutput, closeOutput, runStream }
+}
+
+// A stack's deploy marks its lines: what was pulled, what was recreated, and
+// how each step ended. Other commands' lines carry none of these marks.
+function lineTone(line: string): string | undefined {
+  if (line.startsWith('✅')) return 'text-success'
+  if (line.startsWith('❌')) return 'text-destructive'
+  if (line.startsWith('[pull]')) return 'text-primary'
+  if (line.startsWith('[recreate]')) return 'text-warning'
+  return undefined
 }
 
 export function OutputDialog({ state, onClose, returnFocus, shell = false }: {
@@ -283,7 +312,12 @@ export function OutputDialog({ state, onClose, returnFocus, shell = false }: {
         </DialogHeader>
         <div ref={outputRef} className="dark bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-96 overflow-y-auto">
           <pre className="text-caption font-mono whitespace-pre-wrap break-words">
-            {state.output || t('common.output.waitingForOutput')}
+            {state.output
+              ? state.output.split(/(?<=\n)/).map((line, i) => {
+                  const tone = lineTone(line)
+                  return tone ? <span key={i} className={tone}>{line}</span> : line
+                })
+              : t('common.output.waitingForOutput')}
           </pre>
         </div>
         <DialogFooter>

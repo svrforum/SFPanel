@@ -6,6 +6,19 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.104.0] – 2026-12-07
+
+A stack's deploy can be set aside too.
+
+### Changed
+
+- **Stack deploy and update use the same output window as installs.** Deploying or updating a stack pulls images for minutes, and its progress window held the screen until it ended. It is now the window installs use: **Set aside** puts it away, the chip at the foot of the screen follows you to other pages, and the log is there to read when the deploy ends. Lines that say what was pulled and recreated keep their colours.
+- A stack deploy counts as the one long command that runs at a time: while a deploy or an install is running, starting another brings the running one back into view and starts nothing.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.103.0] – 2026-12-07
 
 A long command can be set aside.
