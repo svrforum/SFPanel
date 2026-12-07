@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
@@ -18,8 +17,8 @@ import (
 )
 
 func init() {
-	// Establish baseline for non-blocking cpu.Percent(0) calls
-	cpu.Percent(0, false)
+	// The first reading only sets the baseline the next one is measured from.
+	_, _ = CPUPercent()
 }
 
 type Metrics struct {
@@ -57,7 +56,7 @@ type HostInfo struct {
 
 // GetMetrics collects a current snapshot of system metrics.
 func GetMetrics() (*Metrics, error) {
-	cpuPercent, err := cpu.Percent(0, false)
+	cpuVal, err := CPUPercent()
 	if err != nil {
 		return nil, err
 	}
@@ -84,11 +83,6 @@ func GetMetrics() (*Metrics, error) {
 
 	bytesSent, bytesRecv := wireBytes(netCounters)
 
-	var cpuVal float64
-	if len(cpuPercent) > 0 {
-		cpuVal = cpuPercent[0]
-	}
-
 	memUsed, memPercent, memARC := memoryUsed(vmem)
 
 	return &Metrics{
@@ -113,7 +107,7 @@ func GetMetrics() (*Metrics, error) {
 // errors that would cause the full GetMetrics to fail. This ensures metrics
 // history collection is not interrupted by transient disk or network errors.
 func GetCoreMetrics() (*Metrics, error) {
-	cpuPercent, err := cpu.Percent(0, false)
+	cpuVal, err := CPUPercent()
 	if err != nil {
 		return nil, err
 	}
@@ -121,11 +115,6 @@ func GetCoreMetrics() (*Metrics, error) {
 	vmem, err := mem.VirtualMemory()
 	if err != nil {
 		return nil, err
-	}
-
-	var cpuVal float64
-	if len(cpuPercent) > 0 {
-		cpuVal = cpuPercent[0]
 	}
 
 	memUsed, memPercent, memARC := memoryUsed(vmem)
