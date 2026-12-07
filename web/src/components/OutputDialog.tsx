@@ -62,14 +62,20 @@ export function useOutputTask() {
  * that one is brought back into view instead, and the caller sends nothing.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function startOutputTask(title: string): number {
+export function startOutputTask(title: string, opts: { minimized?: boolean; output?: string } = {}): number {
   if (running()) {
     setCurrent({ ...current, minimized: false })
     return 0
   }
   owner = ++runs
-  setCurrent({ open: true, title, output: '', done: false })
+  setCurrent({ open: true, title, output: opts.output ?? '', done: false, minimized: opts.minimized })
   return owner
+}
+
+/** Whether a long command is running: one that shows its progress elsewhere asks before it starts. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function outputTaskRunning(): boolean {
+  return running()
 }
 
 /** Writes to the task's log; a task that is no longer the current one writes nowhere. */
@@ -82,8 +88,15 @@ export function appendOutputTask(task: number, text: string) {
 /** Ends the task. Without `error` the log itself is read for a failure. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function finishOutputTask(task: number, error?: boolean) {
-  if (task === 0 || task !== owner || !current.open) return
+  if (task === 0 || task !== owner || !current.open || current.done) return
   setCurrent({ ...current, done: true, error: error ?? outputHasError(current.output) })
+}
+
+/** Forgets the task with nothing left to read: one that ended before it had anything to show. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function discardOutputTask(task: number) {
+  if (task === 0 || task !== owner || !current.open) return
+  setCurrent(CLOSED)
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

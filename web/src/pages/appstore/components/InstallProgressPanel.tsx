@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, CheckCircle2, Circle, ExternalLink, Loader2, RotateCcw, XCircle } from 'lucide-react'
+import { Boxes, CheckCircle2, Circle, ExternalLink, Loader2, RotateCcw, XCircle, Minimize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export interface InstallLogLine {
@@ -26,6 +26,7 @@ export function InstallProgressPanel({
   onManage,
   onBackToForm,
   onClose,
+  onSetAside,
 }: {
   logs: InstallLogLine[]
   done: boolean
@@ -38,6 +39,8 @@ export function InstallProgressPanel({
   /** After a failure: back to the install settings, with what was entered. */
   onBackToForm: () => void
   onClose: () => void
+  /** Leaves the install running and closes the dialog; the shell keeps a chip for it. */
+  onSetAside: () => void
 }) {
   const { t } = useTranslation()
   const logEndRef = useRef<HTMLDivElement>(null)
@@ -130,6 +133,15 @@ export function InstallProgressPanel({
         ) : health === 'starting' ? (
           <p className="text-body text-warning mt-4">{t('appStore.healthStarting')}</p>
         ) : null
+      )}
+
+      {!done && (
+        <div className="mt-4">
+          <Button size="sm" variant="outline" onClick={onSetAside}>
+            <Minimize2 aria-hidden="true" />
+            {t('common.output.minimize')}
+          </Button>
+        </div>
       )}
 
       {done && (

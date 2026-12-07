@@ -141,3 +141,55 @@ for (const [node, overview, path] of [
     await expect(page.getByText(path, { exact: true })).toBeVisible()
   })
 }
+
+// An install pulls images for minutes and the dialog could not be closed until
+// it ended. The server finishes an install whether or not anyone is reading,
+// so the dialog can now be left: the install's lines move to the shell's chip.
+test('an install is set aside: the dialog closes and the chip carries it to its end', async ({ page }) => {
+  await mock(page, { app: app('example'), compose: 'services: {}\n', readme: '', installed: false })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  let installs = 0
+  await page.route('**/api/v1/appstore/apps/example/install', async (route) => {
+    installs += 1
+    await held
+    await route.fulfill({
+      status: 200, contentType: 'text/event-stream',
+      body: 'data: {"stage":"pull","message":"Pulling images...","success":true}\n\ndata: {"stage":"done","message":"Installation complete","success":true,"done":true}\n\n',
+    })
+  })
+  await page.goto('/appstore/example')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Install', exact: true }).click()
+  // The form's own button, below the one that opened it.
+  await dialog.getByRole('button', { name: 'Install', exact: true }).last().click()
+  await expect.poll(() => installs).toBe(1)
+  const chip = page.locator('[data-output-tray]')
+  await expect(chip).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Set aside' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(chip).toContainText('Installing example')
+  await expect(chip).toContainText('Operation in progress')
+
+  release()
+  await expect(chip).toContainText('Operation completed')
+  await chip.click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('✅ Installation complete')
+})
+
+test('an install watched to its end in the dialog leaves no chip behind', async ({ page }) => {
+  await mock(page, { app: app('example'), compose: 'services: {}\n', readme: '', installed: false })
+  await page.route('**/api/v1/appstore/apps/example/install', (route) => route.fulfill({
+    status: 200, contentType: 'text/event-stream',
+    body: 'data: {"stage":"done","message":"Installation complete","success":true,"done":true}\n\n',
+  }))
+  await page.goto('/appstore/example')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Install', exact: true }).click()
+  // The form's own button, below the one that opened it.
+  await dialog.getByRole('button', { name: 'Install', exact: true }).last().click()
+  await expect(dialog.getByText('Installation complete').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('[data-output-tray]')).toHaveCount(0)
+})

@@ -1,3 +1,4 @@
+import { appendOutputTask, discardOutputTask, finishOutputTask, outputTaskRunning, startOutputTask } from '@/components/OutputDialog'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -59,6 +60,15 @@ interface AppStoreDetailModalProps {
   onInstalled: () => void
 }
 
+interface InstallRun {
+  title: string
+  /** Every line so far, for the output task this becomes if the dialog goes. */
+  text: string
+  /** The shared output task once set aside; 0 while the dialog shows the progress itself. */
+  task: number
+  ended: boolean
+}
+
 export default function AppStoreDetailModal({ appId, open, onClose, onInstalled }: AppStoreDetailModalProps) {
   const { t, i18n } = useTranslation()
   const prompt = usePrompt()
@@ -87,7 +97,10 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [uninstalling, setUninstalling] = useState(false)
   const [keepData, setKeepData] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
+  // The install in flight, if any. Its lines are kept here as well as in the
+  // progress panel: when the dialog goes while it runs, they become the shared
+  // output task (components/OutputDialog), which the shell keeps a chip for.
+  const runRef = useRef<InstallRun | null>(null)
 
   const getIconUrl = () => {
     if (!detail) return ''
@@ -209,19 +222,18 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
     }
   }, [open, appId, loadDetail])
 
-  // Abort any in-flight install SSE stream when the modal closes/unmounts.
+  // An install outlives its dialog: the server finishes it whether or not
+  // anyone is reading, so closing the dialog — or leaving the page — sets the
+  // install aside instead of losing sight of it.
   // (Escape handling, backdrop, focus trap and scroll lock come from Radix.)
   useEffect(() => {
-    if (!open && abortRef.current) {
-      abortRef.current.abort()
-      abortRef.current = null
+    const setAside = () => {
+      const run = runRef.current
+      if (!run || run.ended || run.task !== 0) return
+      run.task = startOutputTask(run.title, { minimized: true, output: run.text })
     }
-    return () => {
-      if (abortRef.current) {
-        abortRef.current.abort()
-        abortRef.current = null
-      }
-    }
+    if (!open) setAside()
+    return setAside
   }, [open])
 
   const handleInstall = async () => {
@@ -243,6 +255,22 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
       advancedPassword = entered
     }
 
+    // One long command at a time, and this would be the second.
+    if (outputTaskRunning()) {
+      toast.error(t('common.output.busy'))
+      return
+    }
+    const run: InstallRun = { title: t('appStore.installingApp', { name: detail.app.name }), text: '', task: 0, ended: false }
+    runRef.current = run
+    const write = (line: string) => {
+      run.text += line
+      appendOutputTask(run.task, line)
+    }
+    const end = (failed: boolean) => {
+      run.ended = true
+      finishOutputTask(run.task, failed)
+    }
+
     setInstalling(true)
     setShowProgress(true)
     setProgressLogs([])
@@ -252,8 +280,6 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
     setCurrentStage('')
     setShowInstallForm(false)
 
-    const controller = new AbortController()
-    abortRef.current = controller
     // Flips once the SSE stream delivers events — a throw before that is a
     // pre-flight rejection and should restore the install form.
     let sawEvent = false
@@ -290,6 +316,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             refusal.message = event.message
             return
           }
+          write(`${event.done ? (event.success ? '✅ ' : '❌ ') : ''}${event.message}\n`)
           setCurrentStage(event.stage)
           setProgressLogs(prev => [...prev, {
             stage: event.stage,
@@ -297,6 +324,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             success: event.success,
           }])
           if (event.done) {
+            end(!event.success)
             setProgressDone(true)
             setProgressSuccess(event.success)
             if (event.health) setInstallHealth(event.health)
@@ -308,7 +336,6 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             }
           }
         },
-        controller.signal,
       )
       return refusal.message
     }
@@ -347,6 +374,8 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
           // The acknowledgement did not lift it. Held back like the first
           // refusal, it would leave the progress panel running with nothing
           // to show and no terminal state, so show it as the failure it is.
+          write(`❌ ${refusedAgain}\n`)
+          end(true)
           setProgressLogs(prev => [...prev, {
             stage: 'prepare',
             message: refusedAgain,
@@ -358,10 +387,6 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
         }
       }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        // User closed modal during install — no toast needed
-        return
-      }
       if (!sawEvent) {
         // Pre-flight check failed (JSON error before any SSE) — keep the
         // code-specific toasts, then restore the form.
@@ -381,16 +406,24 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
         return
       }
       toast.error(t('appStore.installFailed'))
+      write(`❌ ${err instanceof Error ? err.message : t('appStore.installFailed')}\n`)
+      end(true)
       setProgressDone(true)
       setProgressSuccess(false)
     } finally {
-      abortRef.current = null
+      // Every way out that never reached an end — a refusal declined, a
+      // pre-flight rejection — had nothing to show, and nothing is kept.
+      if (!run.ended) {
+        run.ended = true
+        discardOutputTask(run.task)
+      }
+      if (runRef.current === run) runRef.current = null
       setInstalling(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o && !installing) onClose() }}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent className="gap-0 p-0 max-sm:p-0 max-sm:pb-[env(safe-area-inset-bottom,0px)] sm:max-w-2xl sm:p-0" aria-describedby={undefined}>
         <DialogTitle className="sr-only">{detail?.app.name ?? t('appStore.title')}</DialogTitle>
 
@@ -817,6 +850,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                 health={installHealth}
                 currentStage={currentStage}
                 accessUrl={accessUrl}
+                onSetAside={onClose}
                 onManage={() => {
                   onClose()
                   navigate(`/docker/stacks/${detail.app.id}`)

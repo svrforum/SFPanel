@@ -4509,6 +4509,7 @@
     "backToStore": "Back to App Store",
     "features": "Key Features",
     "about": "About",
+    "installingApp": "Installing {{name}}",
     "installComplete": "Installation Complete",
     "healthHealthy": "Running and healthy — open it below.",
     "healthStarting": "Still starting up — give it a moment, then open it.",
