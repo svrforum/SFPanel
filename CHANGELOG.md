@@ -6,6 +6,21 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.105.1] – 2026-12-08
+
+Four faults found by reading every page of a running panel.
+
+### Fixed
+
+- **The CPU history was wrong on managers.** Several parts of the panel measured CPU against one shared starting point and each moved it, so a reading taken a few milliseconds after another covered only those milliseconds. The dashboard's history read 0, 66.7 or 100 and little between — a host idling at 10% showed a median of 70% — and the CPU alert was checked against the same readings. The panel now keeps its own starting point, and a reading asked for within half a second of the last one is the last one. History recorded before the update keeps its old values.
+- **The Logs page opened on a different log each visit.** The list of sources was sent in no fixed order and the page opens the first: sometimes that was the firewall log, empty on a host with no firewall. The system log is first now.
+- A container port published on IPv4 and IPv6 was written twice in the containers table.
+- zram, which is compressed memory, was listed on the Disks page as an SSD of unknown model, with a S.M.A.R.T. button, and offered as a disk to partition. It is left out; the Swap page still shows it.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.105.0] – 2026-12-07
 
 An App Store install can be left running.
