@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test'
 // that puts something there. REST is a fixture.
 test.use({ locale: 'en-US' })
 
-async function open(page: Page, path: string, opts: { width?: number; hold?: (p: string) => boolean } = {}) {
+async function open(page: Page, path: string, opts: { width?: number; hold?: (p: string, method: string) => boolean } = {}) {
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })
   await page.setViewportSize({ width: opts.width ?? 1280, height: 900 })
@@ -17,7 +17,7 @@ async function open(page: Page, path: string, opts: { width?: number; hold?: (p:
   })
   await page.route('**/api/v1/**', async (route) => {
     const p = new URL(route.request().url()).pathname.replace('/api/v1', '')
-    if (opts.hold?.(p)) await held
+    if (opts.hold?.(p, route.request().method())) await held
     let data: unknown = {}
     if (p === '/auth/setup-status') data = { setup_required: false }
     else if (p === '/cluster/status') data = { enabled: false }
@@ -51,4 +51,22 @@ test('an empty list on a phone says so beside the button that fills it', async (
   await expect(empty.getByRole('button')).toHaveCount(1)
   await empty.getByRole('button', { name: 'Create Volume' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('a button that is working keeps its width and its name, with a spinner in place of the label', async ({ page }) => {
+  const { release } = await open(page, '/docker/volumes', { hold: (p, method) => p === '/docker/volumes' && method === 'POST' })
+  await page.getByRole('button', { name: 'Create Volume' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').first().fill('data')
+  const create = dialog.getByRole('button', { name: 'Create', exact: true })
+  // Measured once the dialog has stopped opening: it scales as it comes in.
+  await expect.poll(() => dialog.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+  const before = (await create.boundingBox())!.width
+  await create.click()
+  await expect(create).toHaveAttribute('aria-busy', 'true')
+  await expect(create).toBeDisabled()
+  await expect(create.locator('[data-busy]')).toBeVisible()
+  expect((await create.boundingBox())!.width).toBe(before)
+  release()
+  await expect(dialog).toHaveCount(0)
 })

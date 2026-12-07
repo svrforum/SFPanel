@@ -366,8 +366,7 @@ function RerunDialog({ nodes, initial, nodeName, state, busy, onCancel, onRerun 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={busy}>{t('common.cancel')}</Button>
           {/* Run order, whatever order they were ticked in. */}
-          <Button onClick={() => onRerun(nodes.filter((n) => picked.includes(n)))} disabled={busy || picked.length === 0}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button loading={busy} onClick={() => onRerun(nodes.filter((n) => picked.includes(n)))} disabled={busy || picked.length === 0}>
             {t('cluster.tasks.run.rerun')}
           </Button>
         </DialogFooter>

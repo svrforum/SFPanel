@@ -247,11 +247,10 @@ export function AddPeerDialog({
               <Button variant="outline" onClick={handleClose}>
                 {t('common.cancel')}
               </Button>
-              <Button
+              <Button loading={peerCreating}
                 onClick={handleCreatePeer}
                 disabled={peerCreating || genLoading || !keypair}
               >
-                {peerCreating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {peerCreating ? t('network.wireguard.peers.creating') : t('network.wireguard.peers.create')}
               </Button>
             </DialogFooter>

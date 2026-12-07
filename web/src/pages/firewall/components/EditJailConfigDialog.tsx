@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Settings, AlertTriangle } from 'lucide-react'
+import { Settings, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -168,12 +168,11 @@ export function EditJailConfigDialog({
           >
             {t('common.cancel')}
           </Button>
-          <Button
+          <Button loading={loading}
             onClick={handleSave}
             disabled={loading}
            
           >
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('common.save')}
           </Button>
         </DialogFooter>

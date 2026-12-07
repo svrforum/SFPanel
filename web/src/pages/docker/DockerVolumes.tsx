@@ -278,8 +278,8 @@ export default function DockerVolumes() {
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleCreate} disabled={creating || !newName.trim()}>
-              {creating ? t('common.creating') : t('common.create')}
+            <Button loading={creating} onClick={handleCreate} disabled={!newName.trim()}>
+              {t('common.create')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -201,8 +201,7 @@ export function TaskPlanDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t('common.cancel')}</Button>
-          <Button onClick={onRun} disabled={!canRun}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button loading={busy} onClick={onRun} disabled={!canRun}>
             {t('cluster.tasks.plan.runOn', { count: planNodes(plan).length })}
           </Button>
         </DialogFooter>

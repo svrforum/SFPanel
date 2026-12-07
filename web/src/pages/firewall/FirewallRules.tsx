@@ -747,13 +747,12 @@ export default function FirewallRules() {
             <Button variant="outline" onClick={() => setEditTarget(null)} disabled={editing}>
               {t('common.cancel')}
             </Button>
-            <Button
+            <Button loading={editing}
               // Not onClick={handleEditRule}: the click event would arrive as force.
               onClick={handleSaveEdit}
               disabled={editing}
              
             >
-              {editing && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('common.save')}
             </Button>
           </DialogFooter>
@@ -777,12 +776,11 @@ export default function FirewallRules() {
             <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding}>
               {t('common.cancel')}
             </Button>
-            <Button
+            <Button loading={adding}
               onClick={handleAddRule}
               disabled={adding}
              
             >
-              {adding && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('firewall.rules.addRule')}
             </Button>
           </DialogFooter>

@@ -7,7 +7,6 @@ import {
   Cable,
   Link2,
   Unlink,
-  Loader2,
   Shield,
   Globe,
   Router,
@@ -532,8 +531,7 @@ export default function NetworkInterfaces() {
                 <Button variant="outline" size="sm" onClick={() => setDnsEditing(false)}>
                   {t('common.cancel')}
                 </Button>
-                <Button size="sm" onClick={handleSaveDns} disabled={dnsSaving}>
-                  {dnsSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <Button loading={dnsSaving} size="sm" onClick={handleSaveDns} disabled={dnsSaving}>
                   {t('common.save')}
                 </Button>
               </div>
@@ -821,8 +819,7 @@ export default function NetworkInterfaces() {
             <Button variant="outline" onClick={() => setConfigTarget(null)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleSaveConfig} disabled={configSaving}>
-              {configSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <Button loading={configSaving} onClick={handleSaveConfig} disabled={configSaving}>
               {t('common.save')}
             </Button>
           </DialogFooter>
@@ -871,8 +868,7 @@ export default function NetworkInterfaces() {
             <Button variant="outline" onClick={() => setApplyDialogOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleApplyConfig} disabled={applying}>
-              {applying && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <Button loading={applying} onClick={handleApplyConfig} disabled={applying}>
               {t('network.applyConfig')}
             </Button>
           </DialogFooter>

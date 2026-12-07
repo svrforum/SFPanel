@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2, Loader2, ShieldBan, ShieldCheck, AlertTriangle, Container } from 'lucide-react'
+import { Plus, Trash2, ShieldBan, ShieldCheck, AlertTriangle, Container } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type ApiError } from '@/lib/api'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -509,12 +509,11 @@ export default function FirewallDocker() {
             <Button variant="outline" onClick={() => setAddOpen(false)} disabled={adding}>
               {t('common.cancel')}
             </Button>
-            <Button
+            <Button loading={adding}
               onClick={handleAddRule}
               disabled={adding}
              
             >
-              {adding && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('firewall.docker.addRule')}
             </Button>
           </DialogFooter>

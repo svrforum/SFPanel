@@ -1,6 +1,5 @@
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
 import type { ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import {
@@ -67,7 +66,7 @@ export function useLockoutGuard() {
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t('common.cancel')}
           </Button>
-          <Button
+          <Button loading={lockout?.busy}
             variant="destructive"
             disabled={lockout?.busy}
             onClick={async () => {
@@ -81,7 +80,6 @@ export function useLockoutGuard() {
             }}
            
           >
-            {lockout?.busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('firewall.lockout.proceed')}
           </Button>
         </DialogFooter>

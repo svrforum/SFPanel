@@ -315,8 +315,7 @@ export default function DiskNetworkShares() {
                     pkg: isSMB ? tools?.cifs.package : tools?.nfs.package,
                   })}
                 </p>
-                <Button size="sm" variant="outline" onClick={() => void handleInstallTool()} disabled={busy}>
-                  {busy && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+                <Button loading={busy} size="sm" variant="outline" onClick={() => void handleInstallTool()} disabled={busy}>
                   {t('disk.shares.install')}
                 </Button>
               </div>
@@ -432,12 +431,10 @@ export default function DiskNetworkShares() {
           </div>
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => void handleTest()} disabled={testing || busy || !toolReady}>
-              {testing && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+            <Button loading={testing} variant="outline" onClick={() => void handleTest()} disabled={testing || busy || !toolReady}>
               {t('disk.shares.test')}
             </Button>
-            <Button onClick={() => void handleAdd()} disabled={busy || testing || !toolReady}>
-              {busy && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+            <Button loading={busy} onClick={() => void handleAdd()} disabled={busy || testing || !toolReady}>
               {t('disk.shares.connect')}
             </Button>
           </DialogFooter>

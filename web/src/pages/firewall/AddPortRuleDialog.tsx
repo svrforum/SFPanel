@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -152,8 +151,7 @@ export function AddPortRuleDialog({ target, onClose, onAdded }: { target: PortRu
             <Button variant="outline" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleAddClick} disabled={adding}>
-              {adding && <Loader2 className="h-4 w-4 animate-spin" />}
+            <Button loading={adding} onClick={handleAddClick} disabled={adding}>
               {t('firewall.rules.addRule')}
             </Button>
           </DialogFooter>

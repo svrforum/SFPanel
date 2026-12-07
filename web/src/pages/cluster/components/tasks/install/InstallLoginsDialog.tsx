@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { api, type ApiError } from '@/lib/api'
 import { cn, formatDate } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -213,8 +213,7 @@ export function InstallLoginsDialog({ logins, onChange, onClose }: InstallLogins
           {editing ? (
             <>
               <Button variant="outline" onClick={back} disabled={busy}>{t('common.cancel')}</Button>
-              <Button onClick={saveChange} disabled={busy}>
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <Button loading={busy} onClick={saveChange} disabled={busy}>
                 {t('common.save')}
               </Button>
             </>

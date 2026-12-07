@@ -347,8 +347,7 @@ export function MigrateStackDialog({
         <DialogFooter>
           {inForm && (
             <>
-              <Button variant="outline" onClick={runPreflight} disabled={!targetId || checking}>
-                {checking && <Loader2 className="h-4 w-4 animate-spin" />}
+              <Button loading={checking} variant="outline" onClick={runPreflight} disabled={!targetId || checking}>
                 {t('docker.migrate.preflight')}
               </Button>
               <Button onClick={start} disabled={!canStart}>

@@ -563,14 +563,13 @@ export default function NetworkWireGuard() {
                 {t('network.wireguard.peers.autostart')}
               </span>
               <div className="flex items-center gap-1.5">
-                <Button
+                <Button loading={autostartBusy === iface.name}
                   variant="outline"
                   size="sm"
                   className="h-7 text-caption"
                   onClick={() => handleAutostart(iface.name, true)}
                   disabled={autostartBusy === iface.name}
                 >
-                  {autostartBusy === iface.name && <Loader2 className="h-3 w-3 animate-spin" />}
                   {t('network.wireguard.peers.autostartEnable')}
                 </Button>
                 <Button
@@ -664,8 +663,7 @@ export default function NetworkWireGuard() {
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleCreate} disabled={creating}>
-              {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <Button loading={creating} onClick={handleCreate} disabled={creating}>
               {t('common.create')}
             </Button>
           </DialogFooter>
@@ -700,8 +698,7 @@ export default function NetworkWireGuard() {
             <Button variant="outline" onClick={() => setEditTarget(null)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleEditSave} disabled={editSaving || !editContent.trim()}>
-              {editSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <Button loading={editSaving} onClick={handleEditSave} disabled={editSaving || !editContent.trim()}>
               {t('common.save')}
             </Button>
           </DialogFooter>

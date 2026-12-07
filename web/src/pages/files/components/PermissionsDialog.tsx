@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -196,12 +195,11 @@ export function PermissionsDialog({ entry, onOpenChange, onApplied }: {
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button
+          <Button loading={saving}
            
             onClick={handleApply}
             disabled={saving || isLink || (!modeChanged && !ownerChanged)}
           >
-            {saving && <Loader2 className="animate-spin" />}
             {t('common.save')}
           </Button>
         </DialogFooter>

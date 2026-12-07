@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link2, Loader2 } from 'lucide-react'
+import { Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -174,12 +174,11 @@ export function BondCreateDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button
+          <Button loading={bondCreating}
            
             onClick={handleCreateBond}
             disabled={bondCreating || availableSlaves.length === 0}
           >
-            {bondCreating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {t('common.create')}
           </Button>
         </DialogFooter>
