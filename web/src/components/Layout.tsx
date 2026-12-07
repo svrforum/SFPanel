@@ -325,7 +325,8 @@ export default function Layout() {
         {/* The page's own box, which is what moves when a section opens: the
             line above it stays. The terminal fills the view through it. */}
         <div ref={viewRef} data-view className={isTerminal ? 'h-full' : undefined}>
-          <ErrorBoundary key={nodeKey}>
+          {/* And a crash is let go when the address changes: the next page is not the one that crashed. */}
+          <ErrorBoundary key={nodeKey} resetKey={location.pathname}>
             <Outlet context={outletContext} />
           </ErrorBoundary>
         </div>

@@ -144,3 +144,17 @@ test('the dashboard still reuses the shell\'s overview through its tab layout', 
   await page.waitForTimeout(1500)
   expect(asked).toHaveLength(1)
 })
+
+// A page that crashed left its error screen over every page opened after it:
+// the boundary sits around the view and nothing told it the view had changed,
+// so the menu worked and showed nothing until the browser was reloaded.
+test('a page that crashed does not take the next page with it', async ({ page }) => {
+  await mock(page)
+  await page.route('**/api/v1/system/overview', route => route.fulfill({ json: { success: true, data: { host: 'not an object', metrics: 7 } } }))
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page).toHaveTitle('Settings · SFPanel')
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0)
+})
