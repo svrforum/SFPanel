@@ -3290,6 +3290,9 @@ test.describe('agent install', () => {
         await page.goto(INSTALL_PATH)
         await account(page).getByRole('button', { name: 'Manage' }).click()
         const d = page.getByRole('dialog', { name: 'Saved logins' })
+        // On a phone the dialog is a sheet that rises from the bottom edge: measured once it is at rest.
+        const atRest = (el: ReturnType<Page['locator']>) => expect.poll(() => el.evaluate((node) => node.getAnimations().length)).toBe(0)
+        await atRest(d)
         const inView = async (el: ReturnType<Page['locator']>) => {
           const box = await el.boundingBox()
           expect(box && box.x >= 0 && box.x + box.width <= 412 && box.y >= 0 && box.y + box.height <= 860).toBe(true)
@@ -3309,6 +3312,7 @@ test.describe('agent install', () => {
         await d.getByRole('button', { name: 'Edit ops key' }).click()
         const edit = page.getByRole('dialog', { name: 'Edit saved login' })
         await expect(edit.getByRole('textbox', { name: 'Private key' })).toBeVisible()
+        await atRest(edit)
         await inView(edit.getByRole('button', { name: 'Save' }))
         await inView(edit.getByRole('button', { name: 'Cancel' }))
         expect(await edit.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
