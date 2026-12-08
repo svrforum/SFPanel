@@ -281,13 +281,18 @@ func (m *Manager) Fire(_ context.Context, f AlertFire) {
 // in-flight, and history. Runs on a dispatchWorker goroutine.
 func (m *Manager) runFire(f AlertFire) {
 	sentChannelNames := m.deliver(f)
+	tried := m.liveChannels(f)
 
 	key := fireKey{rule: f.RuleID, subject: f.Subject}
 	m.mu.Lock()
 	delete(m.inFlight, key)
-	if len(sentChannelNames) > 0 {
-		// Cooldown starts only after a successful send, so a transient
-		// all-channels-down failure is retried on the next fire.
+	if len(sentChannelNames) > 0 || tried == 0 {
+		// Cooldown starts after a successful send, so a transient
+		// all-channels-down failure is retried on the next fire. It also
+		// starts when there was no channel to try: one the operator switched
+		// off or deleted is not a failure to retry, and without this a muted
+		// channel's rules wrote a history row every minute, about 1,440 a day
+		// each, until the history's cap pushed the real entries out.
 		m.lastSent[key] = time.Now()
 	}
 	m.mu.Unlock()
@@ -312,6 +317,23 @@ func (m *Manager) runFire(f AlertFire) {
 	}
 	logger().Info("triggered", "rule", f.RuleName, "type", f.Type, "severity", f.Severity,
 		"delivered", len(sentChannelNames))
+}
+
+// liveChannels is how many of a fire's channels exist and are switched on:
+// the ones a send is attempted on.
+func (m *Manager) liveChannels(f AlertFire) int {
+	var ids []int
+	if err := json.Unmarshal([]byte(f.ChannelIDs), &ids); err != nil {
+		return 0
+	}
+	n := 0
+	for _, id := range ids {
+		var enabled int
+		if err := m.db.QueryRow("SELECT enabled FROM alert_channels WHERE id=?", id).Scan(&enabled); err == nil && enabled == 1 {
+			n++
+		}
+	}
+	return n
 }
 
 // deliverToChannels routes a fire to its configured channels and returns the

@@ -28,14 +28,14 @@ type DiscordPayload struct {
 // webhook URL pointing at internal metadata endpoints or arbitrary hosts.
 // The official webhook path is https://discord.com/api/webhooks/...; anything
 // else is rejected.
-func isDiscordWebhook(u string) bool {
+func IsDiscordWebhook(u string) bool {
 	u = strings.TrimSpace(u)
 	return strings.HasPrefix(u, "https://discord.com/api/webhooks/") ||
 		strings.HasPrefix(u, "https://discordapp.com/api/webhooks/")
 }
 
 func SendDiscord(webhookURL, title, message, severity string) error {
-	if !isDiscordWebhook(webhookURL) {
+	if !IsDiscordWebhook(webhookURL) {
 		return fmt.Errorf("invalid webhook URL: must point at discord.com/api/webhooks/")
 	}
 	color := 0x3182f6 // blue (info)

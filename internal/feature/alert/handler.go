@@ -249,6 +249,49 @@ func channelConfig(raw json.RawMessage) (config string, ok bool) {
 	return string(text), true
 }
 
+// discordURLRefusal is why a Discord channel's config cannot be saved, or "".
+// Sending refuses any address but Discord's own webhook path, so a channel
+// saved with another one looked fine and never delivered: its test answered
+// "check channel configuration" without saying what to check.
+func discordURLRefusal(channelType, config string) string {
+	if channelType != "discord" || config == "" {
+		return ""
+	}
+	var cfg struct {
+		WebhookURL string `json:"webhook_url"`
+	}
+	if err := json.Unmarshal([]byte(config), &cfg); err != nil {
+		return ""
+	}
+	if !channels.IsDiscordWebhook(cfg.WebhookURL) {
+		return "webhook_url must start with https://discord.com/api/webhooks/"
+	}
+	return ""
+}
+
+// ruleValuesRefusal is why a rule's numbers cannot be saved, or "". A usage
+// rule compares a percentage, so a threshold above 100 made a rule that
+// listed itself as active and could never fire; a negative cooldown is always
+// over, so the rule sent on every check.
+func ruleValuesRefusal(ruleType, condition string, cooldown int) string {
+	if cooldown < 0 {
+		return "cooldown must not be negative"
+	}
+	switch ruleType {
+	case "cpu", "memory", "disk":
+		var cond struct {
+			Threshold *float64 `json:"threshold"`
+		}
+		if err := json.Unmarshal([]byte(condition), &cond); err != nil {
+			return "condition must be a JSON object"
+		}
+		if cond.Threshold != nil && *cond.Threshold > 100 {
+			return "threshold is a percentage and must not be above 100"
+		}
+	}
+	return ""
+}
+
 func (h *Handler) CreateChannel(c echo.Context) error {
 	var req struct {
 		Type    string          `json:"type"`
@@ -268,6 +311,9 @@ func (h *Handler) CreateChannel(c echo.Context) error {
 	config, ok := channelConfig(req.Config)
 	if !ok || config == "" {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidValue, "config must be a JSON object")
+	}
+	if why := discordURLRefusal(req.Type, config); why != "" {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidValue, why)
 	}
 
 	enabled := 1
@@ -305,6 +351,16 @@ func (h *Handler) UpdateChannel(c echo.Context) error {
 	config, ok := channelConfig(req.Config)
 	if !ok {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidValue, "config must be a JSON object")
+	}
+
+	if config != "" {
+		kind := req.Type
+		if kind == "" {
+			_ = h.DB.QueryRow("SELECT type FROM alert_channels WHERE id=?", id).Scan(&kind)
+		}
+		if why := discordURLRefusal(kind, config); why != "" {
+			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidValue, why)
+		}
 	}
 
 	// Omitted keeps the stored value, like every other field here. It used to
@@ -570,6 +626,9 @@ func (h *Handler) CreateRule(c echo.Context) error {
 	if req.Cooldown != nil {
 		cooldown = *req.Cooldown
 	}
+	if why := ruleValuesRefusal(req.Type, req.Condition, cooldown); why != "" {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidValue, why)
+	}
 	if req.NodeScope == "" {
 		req.NodeScope = "all"
 	}
@@ -661,6 +720,11 @@ func (h *Handler) UpdateRule(c echo.Context) error {
 	}
 	if req.NodeIDs != nil {
 		current.NodeIDs = *req.NodeIDs
+	}
+	if req.Condition != nil || req.Cooldown != nil || req.Type != nil {
+		if why := ruleValuesRefusal(current.Type, current.Condition, current.Cooldown); why != "" {
+			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidValue, why)
+		}
 	}
 	// Only when the update sets it: a rule stored with such a scope before
 	// can still be switched off or renamed.
