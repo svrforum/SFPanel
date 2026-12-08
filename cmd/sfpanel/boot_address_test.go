@@ -5,6 +5,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/svrforum/SFPanel/internal/paneltls"
 )
 
 func ipNets(cidrs ...string) []net.Addr {
@@ -81,5 +83,31 @@ func TestWaitForAddressMatchesIPv6InAnySpelling(t *testing.T) {
 	list := func() ([]net.Addr, error) { return ipNets("2001:db8::1/64"), nil }
 	if got := waitForAddress(context.Background(), "2001:0db8:0000:0000:0000:0000:0000:0001", time.Second, time.Millisecond, list); got != addressPresent {
 		t.Fatalf("got %v, want addressPresent", got)
+	}
+}
+
+func TestRefreshLeafAfterBootChecksUntilTheBoundAndThenStops(t *testing.T) {
+	calls := make(chan struct{}, 64)
+	ensure := func() (*paneltls.Result, error) {
+		calls <- struct{}{}
+		return &paneltls.Result{}, nil
+	}
+	done := make(chan struct{})
+	go func() {
+		refreshLeafAfterBoot(context.Background(), ensure, 120*time.Millisecond, 20*time.Millisecond)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("still checking long after the bound")
+	}
+	if len(calls) == 0 {
+		t.Error("never checked the certificate inside the bound")
+	}
+	n := len(calls)
+	time.Sleep(80 * time.Millisecond)
+	if len(calls) != n {
+		t.Error("checked the certificate again after the bound")
 	}
 }

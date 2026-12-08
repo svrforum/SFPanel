@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
+
+	"github.com/labstack/echo/v4"
 
 	"github.com/svrforum/SFPanel/internal/config"
 	"github.com/svrforum/SFPanel/internal/paneltls"
@@ -81,4 +86,62 @@ func prepareTLS(cfg *config.Config) (certFile, keyFile string, err error) {
 	}
 
 	return mgr.ServerCertPath(), mgr.ServerKeyPath(), nil
+}
+
+// managedTLSConfig is what the HTTPS server presents in managed mode: the
+// certificate on disk as it is now, not as it was when the panel started.
+// Operator-supplied certificates return nil and are loaded once, as before.
+func managedTLSConfig(cfg *config.Config) *tls.Config {
+	if !cfg.Server.TLS.Enabled || !cfg.Server.TLS.Managed() {
+		return nil
+	}
+	return &tls.Config{
+		MinVersion:     tls.VersionTLS12,
+		GetCertificate: paneltls.New(cfg.Server.TLS.Dir).GetCertificate(),
+	}
+}
+
+// refreshLeafAfterBoot reissues the panel certificate when the host's
+// addresses change in the first minutes after start.
+//
+// The certificate is issued before the server listens, and at boot that can be
+// before the LAN link is up: the panel then served a certificate naming only
+// loopback and the Docker bridge until its next restart, and every device
+// reaching it by its LAN address got a warning. bound is the same wait the
+// cluster start gives the link.
+func refreshLeafAfterBoot(ctx context.Context, ensure func() (*paneltls.Result, error), bound, poll time.Duration) {
+	deadline := time.NewTimer(bound)
+	defer deadline.Stop()
+	tick := time.NewTicker(poll)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-deadline.C:
+			return
+		case <-tick.C:
+			res, err := ensure()
+			if err != nil {
+				slog.Warn("could not check the panel certificate against the host's addresses", "component", "tls", "error", err)
+				continue
+			}
+			if res.LeafAction == paneltls.ActionIssuedLeaf {
+				slog.Info("issued panel certificate",
+					"component", "tls",
+					"reason", res.LeafReason,
+					"names", res.DNSNames,
+					"addresses", res.IPs)
+			}
+		}
+	}
+}
+
+// serveManagedTLS serves e over HTTPS with tlsCfg. Not Echo's StartTLS: that
+// loads the certificate pair once, and the managed certificate can be
+// reissued while the panel runs (refreshLeafAfterBoot).
+func serveManagedTLS(e *echo.Echo, addr string, tlsCfg *tls.Config) error {
+	tlsCfg.NextProtos = []string{"h2", "http/1.1"}
+	e.TLSServer.Addr, e.TLSServer.TLSConfig = addr, tlsCfg
+	return e.StartServer(e.TLSServer)
 }

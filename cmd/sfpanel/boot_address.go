@@ -13,6 +13,9 @@ import (
 const (
 	bootAddressWait = 3 * time.Minute
 	bootAddressPoll = time.Second
+	// bootLeafPoll is how often the first minutes re-check the panel
+	// certificate against the addresses the host has by then.
+	bootLeafPoll = 5 * time.Second
 )
 
 type addressWait int
