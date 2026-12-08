@@ -148,9 +148,15 @@ export default function DiskFilesystems() {
   const { run: runMount, loading: mounting } = useApiAction(
     api.mountFilesystem.bind(api),
     {
-      successMsg: t('disk.filesystems.mountSuccess'),
       errorMsg: t('disk.filesystems.mountFailed'),
-      onSuccess: () => {
+      onSuccess: (result) => {
+        // Mounted, but the fstab line was refused: that is not the success
+        // the operator asked for, and the server's reason is the useful part.
+        if (mountPersist && result?.persisted === false) {
+          toast.warning(t('disk.filesystems.mountNotKept'), { description: result.message, duration: 12000 })
+        } else {
+          toast.success(t('disk.filesystems.mountSuccess'))
+        }
         setMountOpen(false)
         resetMountForm()
         void fetchFilesystems()
@@ -176,9 +182,13 @@ export default function DiskFilesystems() {
   const { run: runUnmount, loading: unmounting } = useApiAction(
     api.unmountFilesystem.bind(api),
     {
-      successMsg: t('disk.filesystems.unmountSuccess'),
       errorMsg: t('disk.filesystems.unmountFailed'),
-      onSuccess: () => {
+      onSuccess: (result) => {
+        if (unmountForget && result?.forgot === false) {
+          toast.warning(t('disk.filesystems.unmountNotForgotten'), { description: result.message, duration: 12000 })
+        } else {
+          toast.success(t('disk.filesystems.unmountSuccess'))
+        }
         setUnmountTarget(null)
         void fetchFilesystems()
       },

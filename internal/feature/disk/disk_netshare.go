@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -169,7 +170,7 @@ func (h *Handler) ListNetShares(c echo.Context) error {
 			Managed:    l.managed,
 		}
 		if typ == ShareSMB {
-			if _, statErr := os.Stat(credentialsPathFor(mp)); statErr == nil {
+			if _, statErr := os.Stat(credentialsFileOf(l.options, mp)); statErr == nil {
 				s.HasCredentials = true
 			}
 		}
@@ -524,9 +525,13 @@ func (h *Handler) RemoveNetShare(c echo.Context) error {
 			fmt.Sprintf("failed to read %s: %v", fstabPath, err))
 	}
 	lines := parseFstab(string(content))
-	if i := findEntryIndex(lines, mp); i >= 0 && !lines[i].managed {
-		return response.Fail(c, http.StatusForbidden, response.ErrShareNotManaged,
-			fmt.Sprintf("%s was not added by the panel; remove it from %s by hand", mp, fstabPath))
+	credPath := credentialsPathFor(mp)
+	if i := findEntryIndex(lines, mp); i >= 0 {
+		if !lines[i].managed {
+			return response.Fail(c, http.StatusForbidden, response.ErrShareNotManaged,
+				fmt.Sprintf("%s was not added by the panel; remove it from %s by hand", mp, fstabPath))
+		}
+		credPath = credentialsFileOf(lines[i].options, mp)
 	}
 
 	// Unmount first. A lazy unmount is deliberately not used: if something is
@@ -549,7 +554,11 @@ func (h *Handler) RemoveNetShare(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFstabWrite,
 			fmt.Sprintf("failed to update %s: %v", fstabPath, err))
 	}
-	h.cleanupCredentials(credentialsPathFor(mp))
+	// Two shares made before each had a file of its own can still name the
+	// same one; it goes with the last of them.
+	if !credentialsInUse(lines, credPath) {
+		h.cleanupCredentials(credPath)
+	}
 
 	return response.OK(c, map[string]string{"message": mp + " removed"})
 }
@@ -656,6 +665,16 @@ func (h *Handler) bindMountPoint(c echo.Context) (string, error) {
 }
 
 // cleanupCredentials removes a credentials file, ignoring absence.
+// credentialsInUse reports whether an entry of lines names path.
+func credentialsInUse(lines []fstabLine, path string) bool {
+	for _, l := range lines {
+		if l.isEntry && slices.Contains(strings.Split(l.options, ","), "credentials="+path) {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *Handler) cleanupCredentials(path string) {
 	if path == "" {
 		return

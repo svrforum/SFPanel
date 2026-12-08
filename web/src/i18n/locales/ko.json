@@ -3907,6 +3907,8 @@
       "formatting": "포맷 중…",
       "mountTitle": "파일시스템 마운트",
       "mountDescription": "장치를 마운트 포인트에 연결해요.",
+      "mountNotKept": "마운트됐지만 재부팅하면 다시 붙지 않아요",
+      "unmountNotForgotten": "언마운트됐지만 재부팅하면 다시 마운트돼요",
       "mountSuccess": "마운트됐어요",
       "mountFailed": "마운트에 실패했어요",
       "mounting": "마운트 중…",

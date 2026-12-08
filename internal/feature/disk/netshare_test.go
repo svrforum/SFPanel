@@ -383,3 +383,35 @@ func TestSortFilesystemsIsStable(t *testing.T) {
 		}
 	}
 }
+
+// "/" in a mount point became "_" in the file name, so two shares could
+// share one credentials file: the second overwrote the first one's password
+// and removing either deleted it for both.
+func TestTwoMountPointsNeverShareACredentialsFile(t *testing.T) {
+	seen := map[string]string{}
+	for _, mp := range []string{"/mnt/a/b", "/mnt/a_b", "/mnt/a/_b", "/mnt_a/b", "/mnt/a__b"} {
+		got := credentialsPathFor(mp)
+		if other, dup := seen[got]; dup {
+			t.Errorf("%s and %s both keep their password in %s", other, mp, got)
+		}
+		seen[got] = mp
+	}
+	// The common case keeps the name shares already on disk were given.
+	if got, want := credentialsPathFor("/mnt/nas/photos"), smbCredDir+"/mnt_nas_photos.cred"; got != want {
+		t.Errorf("credentialsPathFor = %q, want %q", got, want)
+	}
+}
+
+func TestAShareKeepsTheCredentialsFileItsEntryNames(t *testing.T) {
+	old := smbCredDir + "/mnt_a_b.cred"
+	if got := credentialsFileOf("rw,credentials="+old+",_netdev", "/mnt/a_b"); got != old {
+		t.Errorf("an entry made before = %q, want the file it names, %q", got, old)
+	}
+	if got := credentialsFileOf("rw,credentials=/etc/shadow", "/mnt/x"); got != credentialsPathFor("/mnt/x") {
+		t.Errorf("a file outside the panel's directory was taken: %q", got)
+	}
+	lines := parseFstab("//nas/a /mnt/a/b cifs credentials=" + old + " 0 0\n")
+	if !credentialsInUse(lines, old) || credentialsInUse(lines, smbCredDir+"/other.cred") {
+		t.Error("credentialsInUse disagrees with the entry")
+	}
+}

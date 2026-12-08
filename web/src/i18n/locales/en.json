@@ -3924,6 +3924,8 @@
       "formatting": "Formatting…",
       "mountTitle": "Mount Filesystem",
       "mountDescription": "Attach device to a mount point.",
+      "mountNotKept": "Mounted, but it will not come back after a reboot",
+      "unmountNotForgotten": "Unmounted, but it will be mounted again at the next boot",
       "mountSuccess": "Mounted successfully",
       "mountFailed": "Mount failed",
       "mounting": "Mounting…",

@@ -1,6 +1,8 @@
 package disk
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"path/filepath"
@@ -247,7 +249,30 @@ func credentialsPathFor(mountPoint string) string {
 	if name == "" {
 		name = "root"
 	}
+	// "/" became "_" above, so /mnt/a_b and /mnt/a/b came out as one file:
+	// adding the second share overwrote the first one's password, and
+	// removing either deleted it for both. A mount point that has a "_" of
+	// its own is told apart by a digest of the whole path; one without keeps
+	// the plain name, which every share made before this already uses.
+	if strings.Contains(clean, "_") {
+		sum := sha256.Sum256([]byte(clean))
+		name += "-" + hex.EncodeToString(sum[:4])
+	}
 	return filepath.Join(smbCredDir, name+".cred")
+}
+
+// credentialsFileOf is the credentials file of the share mounted at
+// mountPoint with the fstab options given: the one its entry names, when
+// that is a file of the panel's, and otherwise the one a new share there
+// would get. The entry is the truth — a share made before mount points with
+// a "_" got their own file names still points at the old name.
+func credentialsFileOf(options, mountPoint string) string {
+	for _, opt := range strings.Split(options, ",") {
+		if path, ok := strings.CutPrefix(opt, "credentials="); ok && filepath.Dir(path) == smbCredDir {
+			return path
+		}
+	}
+	return credentialsPathFor(mountPoint)
 }
 
 // ---------- fstab escaping ----------
