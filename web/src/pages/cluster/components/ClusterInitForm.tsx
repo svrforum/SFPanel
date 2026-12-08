@@ -138,7 +138,7 @@ export function ClusterInitForm() {
             placeholder="sfpanel"
             {...invalid('name')}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
           />
           {missingLine('name', 'cluster.init.nameRequired')}
         </div>
@@ -187,7 +187,7 @@ export function ClusterInitForm() {
               placeholder="192.168.1.100"
               aria-describedby={`${ids.addr}-desc`}
               {...noAutoCorrect}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
             />
           )}
           <p id={`${ids.addr}-desc`} className="text-caption text-muted-foreground">
@@ -236,7 +236,7 @@ export function ClusterInitForm() {
             placeholder={t('cluster.join.leaderAddressPlaceholder')}
             {...invalid('leader', `${ids.leader}-desc`)}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
           />
           {missingLine('leader', 'cluster.join.leaderAddressRequired')}
           <p id={`${ids.leader}-desc`} className="text-caption text-muted-foreground">{t('cluster.join.leaderAddressDesc')}</p>
@@ -253,7 +253,7 @@ export function ClusterInitForm() {
             placeholder={t('cluster.join.tokenPlaceholder')}
             {...invalid('token')}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+            className="font-mono"
           />
           {missingLine('token', 'cluster.join.tokenRequired')}
         </div>
@@ -269,7 +269,7 @@ export function ClusterInitForm() {
             placeholder={t('cluster.join.caPinPlaceholder')}
             {...invalid('ca', `${ids.ca}-desc`)}
             {...noAutoCorrect}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+            className="font-mono"
           />
           {missingLine('ca', 'cluster.join.caPinRequired')}
           <p id={`${ids.ca}-desc`} className="text-caption text-muted-foreground">{t('cluster.join.caPinDesc')}</p>

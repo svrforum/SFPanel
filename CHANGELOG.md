@@ -6,6 +6,41 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.106.0] – 2026-12-08
+
+The rest of the panel read through: firewall, network, disks, packages and the App Store, alerts, backup and restore, settings. Each fault below was reproduced before it was changed.
+
+### Fixed
+
+- **Editing a firewall rule could delete it.** An edit adds the new rule and then deletes the old one by its number. ufw does not always add: a rule that differs only in its action or comment is rewritten where it stands, and an identical one is skipped, so the number named the rule just written and the edit removed it. Editing an IPv6 row deleted its neighbour, since the new IPv4 rule moved every IPv6 number up. The old rule is now found again by what it says.
+- **Deleting the IPv4 SSH rule was allowed with only its IPv6 twin left.** The lockout check counted the twin as a way back in. An IPv4 rule is now replaced only by another IPv4 rule.
+- **A fail2ban jail could not be saved.** The ignore list was handed to the editor as fail2ban prints it for a reader, and sent back it failed the field's own check, after the other fields had been applied. The list is parsed, and every field is checked before any is set.
+- A jail that fail2ban refused at creation left its file behind, where it failed every later reload. It is removed.
+- **The open ports table matched firewall rules by port number alone.** A rule for `80,443` or `6000:6010` was not seen, a tcp rule was shown on the udp listener of the same number, an outbound rule was shown as letting connections in, and the IPv6 twin hid the IPv4 rule, so "open to anywhere" never showed.
+- The Docker firewall page marked a port as blocked when one source address was dropped.
+- **A failed App Store reinstall deleted the volumes an earlier uninstall had kept.** The cleanup removed every volume of the project. Volumes that were there before the install are left.
+- An advanced App Store install was refused for the catalog's default port even after the port had been changed in the `.env` text.
+- **A restore refused for its `config.yaml` had already swapped the database.** The running panel kept writing to the old file, and what it saved until the next restart was lost. The config is checked before anything is touched.
+- A backup whose last write failed, on a full disk, was recorded as a good backup.
+- **Configuring a bridge or a VLAN wrote a second definition of it** under `ethernets`, which netplan refuses; the save succeeded and every later Apply failed. That is refused now, as is configuring `docker0` and other virtual links.
+- A bond made from a card netplan had no definition of was refused by netplan. Its members are defined with it.
+- Saving an interface turned IPv6 DHCP off, dropped the name servers of a DHCP interface, and, for a static one, wrote every resolver on the host onto it, a VPN's included.
+- A network share with a space in its name showed its columns shifted by one in the file systems list, and a mount point with a space always read as not responding.
+- A failed or spare RAID member was missing from the array's page, so it could not be removed there.
+- **An alert whose channels were all muted or deleted wrote a history row on every check**, since only a delivery started the cooldown. A threshold above 100% and a negative cooldown were accepted, and so was a Discord channel whose address is not a Discord webhook.
+- A Docker, Node.js or Tailscale install whose connection was cut before it ended was reported as done. An App Store install whose connection was lost left its progress spinning for ever.
+- Saving the backup schedule after it had failed to load replaced it with the form's placeholders. Generating recovery codes when their status could not be read replaced the existing ones without asking.
+- A held package was listed as not installed. The HTTPS page hid "renewal is due" on the day it fell due. The WireGuard peer dialog offered this panel's host as the endpoint of another node's interface.
+
+### Changed
+
+- **On a phone, buttons, fields and selects are at least 44px tall on every page**, not on the Docker pages alone.
+- Form fields in the firewall, network and cluster dialogs are drawn like the fields everywhere else.
+
+### Upgrading
+
+- Update every node; the cluster update takes them one at a time.
+
 ## [0.105.1] – 2026-12-08
 
 Six faults found by reading every page of a running panel and using its write features on throwaway files, containers, stacks, units and scheduled tasks.

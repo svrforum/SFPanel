@@ -120,7 +120,7 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="h-9 rounded-xl border-0 bg-secondary/50 text-base md:text-body"
+         
         />
         {mine && (
           <div id={`${id}-error`} className="space-y-0.5">

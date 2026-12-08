@@ -100,7 +100,7 @@ export function NodeLabelsDialog({
               value={group}
               onChange={(e) => setGroup(e.target.value)}
               aria-describedby={`${groupId}-hint`}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
             />
             <p id={`${groupId}-hint`} className="text-caption text-muted-foreground">{t('cluster.nodes.groupHint')}</p>
           </div>
@@ -139,7 +139,7 @@ export function NodeLabelsDialog({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body flex-1 min-w-0"
+                className="flex-1 min-w-0"
               />
               <Input
                 value={labelValue}
@@ -149,7 +149,7 @@ export function NodeLabelsDialog({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body flex-1 min-w-0"
+                className="flex-1 min-w-0"
                 onKeyDown={(e) => e.key === 'Enter' && handleAddLabel()}
               />
               <Button

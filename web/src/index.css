@@ -332,14 +332,28 @@
     }
 }
 
-/* Docker controls remain easy to hit on touch screens, including portaled dialogs. */
+/* Controls are easy to hit on a touch screen: 44px, on every page and in the
+   dialogs and sheets they open. This was the Docker pages' rule alone, and a
+   phone showed 32px buttons, 36px fields and 24px row icons everywhere else.
+   The terminal keeps its own sizes: its rail and key bar are laid out to the
+   pixel around the keyboard. */
 @media (pointer: coarse), (max-width: 767px) {
-  .docker-workspace [data-slot="button"],
-  body:has(.docker-workspace) [data-slot="dialog-content"] [data-slot="button"] {
+  main:not(:has([data-terminal-session])) [data-slot="button"],
+  [data-slot="dialog-content"] [data-slot="button"],
+  [data-slot="sheet-content"] [data-slot="button"],
+  main:not(:has([data-terminal-session])) [data-slot="input"],
+  [data-slot="dialog-content"] [data-slot="input"],
+  main:not(:has([data-terminal-session])) [data-slot="select-trigger"],
+  [data-slot="dialog-content"] [data-slot="select-trigger"],
+  [data-slot="dialog-close"],
+  [data-slot="sheet-close"] {
     min-height: 44px;
   }
-  .docker-workspace [data-size^="icon"],
-  body:has(.docker-workspace) [data-slot="dialog-content"] [data-size^="icon"] {
+  main:not(:has([data-terminal-session])) [data-size^="icon"],
+  [data-slot="dialog-content"] [data-size^="icon"],
+  [data-slot="sheet-content"] [data-size^="icon"],
+  [data-slot="dialog-close"],
+  [data-slot="sheet-close"] {
     min-width: 44px;
   }
 }

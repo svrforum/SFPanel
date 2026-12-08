@@ -274,7 +274,7 @@ function AddAgentBody({ onJoined, onClose }: { onJoined: () => void; onClose: ()
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
             placeholder="agent-01"
           />
           <p id={`${nameId}-hint`} className={nameOk ? 'text-caption text-muted-foreground' : 'text-caption text-destructive'}>

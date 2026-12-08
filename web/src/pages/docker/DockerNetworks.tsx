@@ -344,7 +344,7 @@ export default function DockerNetworks() {
                 id="network-driver"
                 value={newDriver}
                 onChange={(e) => setNewDriver(e.target.value)}
-                className="flex h-9 w-full rounded-xl border-0 bg-secondary/50 px-3 py-1 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-full rounded-lg border border-input bg-card dark:bg-input/30 px-3 py-1 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {NETWORK_DRIVERS.map((d) => (
                   <option key={d} value={d}>

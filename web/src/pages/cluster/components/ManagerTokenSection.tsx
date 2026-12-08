@@ -48,7 +48,7 @@ export function ManagerTokenSection({ onCreated }: { onCreated: () => void }) {
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-32 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+            className="w-32"
             placeholder="24h"
           />
         </div>

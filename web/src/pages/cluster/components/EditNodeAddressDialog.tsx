@@ -69,7 +69,7 @@ export function EditNodeAddressDialog({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
             />
           </div>
           <div className="space-y-1.5">
@@ -83,7 +83,7 @@ export function EditNodeAddressDialog({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
             />
           </div>
         </div>

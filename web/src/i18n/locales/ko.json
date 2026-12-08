@@ -40,6 +40,7 @@
       "waitingForOutput": "출력 대기 중…",
       "minimize": "접어 두기",
       "show": "보기",
+      "cutOff": "명령이 끝나기 전에 연결이 끊겼어요. 로그를 확인한 뒤 다시 실행해 주세요.",
       "busy": "다른 작업이 아직 진행 중이에요. 끝난 뒤 다시 시도하세요."
     },
     "git": {
@@ -4471,6 +4472,7 @@
     "install": "설치",
     "installing": "설치 중…",
     "installSuccess": "{{name}} 설치가 완료됐어요",
+    "streamLost": "설치 결과를 받기 전에 연결이 끊겼어요. 설치는 계속되고 있을 수 있으니 잠시 뒤 설치된 앱에서 확인해 주세요.",
     "installFailed": "설치에 실패했어요",
     "installTitle": "{{name}} 설치",
     "settings": "설정",

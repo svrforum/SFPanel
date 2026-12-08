@@ -40,6 +40,7 @@
       "waitingForOutput": "Waiting for output…",
       "minimize": "Set aside",
       "show": "Show",
+      "cutOff": "The connection closed before the command finished. Check the log, then run it again.",
       "busy": "Another task is still running. Try again when it finishes."
     },
     "git": {
@@ -4491,6 +4492,7 @@
     "install": "Install",
     "installing": "Installing…",
     "installSuccess": "{{name}} has been installed successfully",
+    "streamLost": "The connection was lost before the install reported its result. It may still be running: check Installed apps in a moment.",
     "installFailed": "Installation failed",
     "installTitle": "Install {{name}}",
     "settings": "Settings",
