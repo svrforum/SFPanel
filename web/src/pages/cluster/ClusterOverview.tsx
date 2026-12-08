@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Server, Boxes, Cpu, MemoryStick, HardDrive, Container, Bell, Power, Download, Pencil, LogOut, AlertTriangle, CircleArrowUp } from 'lucide-react'
 import { api, type ApiError } from '@/lib/api'
-import type { ClusterOverview as ClusterOverviewType, ClusterStatus, ClusterEvent, ClusterNode, ClusterNodeMetrics, ClusterUpdateEvent } from '@/types/api'
+import type { ClusterOverview as ClusterOverviewType, ClusterStatus, ClusterEvent, ClusterNode, ClusterNodeMetrics } from '@/types/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,7 @@ import { warningText, type ApiWarning } from '@/lib/warnings'
 import { toast } from 'sonner'
 import { ClusterInitForm, RestartingCard } from './components/ClusterInitForm'
 import { ClusterUpdateProgress } from './components/ClusterUpdateProgress'
+import { beginClusterUpdateRun, endClusterUpdateRun, markClusterUpdateSeen, pushClusterUpdateEvent, useClusterUpdateRun } from './updateRun'
 import { EditNodeAddressDialog } from './components/EditNodeAddressDialog'
 import { KindBadge } from './components/KindBadge'
 import { NodeStatus } from './components/NodeCard'
@@ -65,8 +66,9 @@ export default function ClusterOverview() {
   const [overview, setOverview] = useState<ClusterOverviewType | null>(null)
   const [events, setEvents] = useState<ClusterEvent[]>([])
   const [loading, setLoading] = useState(true)
-  const [updating, setUpdating] = useState(false)
-  const [updateLog, setUpdateLog] = useState<ClusterUpdateEvent[]>([])
+  // The run outlives this page: see updateRun.
+  const { running: updating, events: updateLog } = useClusterUpdateRun()
+  useEffect(() => { if (!updating) markClusterUpdateSeen() }, [updating, updateLog.length])
   const [waveSize, setWaveSize] = useState('1')
   const [disbandOpen, setDisbandOpen] = useState(false)
   const [disbanding, setDisbanding] = useState(false)
@@ -206,8 +208,7 @@ export default function ClusterOverview() {
       confirmLabel: mode === 'rolling' ? t('cluster.overview.rollingUpdate') : t('cluster.overview.simultaneousUpdate'),
     })
     if (!ok) return
-    setUpdating(true)
-    setUpdateLog([])
+    beginClusterUpdateRun()
     // From a follower the stream is relayed through this node, and this node
     // is one of the ones the update restarts: the view is cut off part way.
     // The update itself carries on at the leader, so that is not a failure.
@@ -221,7 +222,7 @@ export default function ClusterOverview() {
         // The leader updates itself last and restarts: on the leader's own
         // page, wait for it to come back on the new release.
         if (data.overall === 'complete' && data.leader_restarting && !viaFollower) reloadWhenBack()
-        setUpdateLog(prev => [...prev, data])
+        pushClusterUpdateEvent(data)
       }, viaFollower ? status.leader_id : undefined, wave)
       // A relay that closes cleanly mid-update ends the same way as one that
       // breaks: no verdict arrived, and the leader is still working.
@@ -236,7 +237,7 @@ export default function ClusterOverview() {
       else if (viaFollower && received > 0) toast.info(t('cluster.overview.updateContinuesOnLeader'))
       else toast.error(message(err))
     } finally {
-      setUpdating(false)
+      endClusterUpdateRun()
       loadData()
     }
   }

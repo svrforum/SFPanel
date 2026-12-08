@@ -348,3 +348,47 @@ test.describe('on a phone', () => {
     for (const disk of await disks.all()) await expect(disk).toBeInViewport({ ratio: 1 })
   })
 })
+
+// The progress lived in the page: leaving it threw the run's progress away
+// while the update went on at the leader. It is kept for the way back, and a
+// chip says from any other page that an update is under way.
+test('an update is followed from another page and its progress is there on the way back', async ({ page }) => {
+  await mock(page)
+  let release: (() => void) | null = null
+  await page.route('**/api/v1/cluster/update', async (route) => {
+    await new Promise<void>((r) => { release = r })
+    await route.fulfill({
+      status: 200, headers: { 'Content-Type': 'text/event-stream' },
+      body: sse(
+        { overall: 'started', mode: 'rolling', total_nodes: 1, waves: 1, target: 'v0.80.0' },
+        { node_id: 'agent-01', node_name: 'agent-01', step: 'online', message: 'Back on v0.80.0' },
+        { overall: 'complete', updated: 1, failed: 0 },
+      ),
+    })
+  })
+  const go = (path: string) => page.evaluate((p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')) }, path)
+  await page.goto('/cluster/overview')
+  await page.getByRole('button', { name: 'Rolling Panel Update' }).click()
+  await dialog(page).getByRole('button', { name: 'Rolling Panel Update' }).click()
+  const chip = page.locator('[data-cluster-update-chip]')
+  await expect(chip).toHaveCount(0) // the page itself shows the run
+
+  await go('/cluster/nodes')
+  await expect(page).toHaveURL(/\/cluster\/nodes/)
+  await expect(chip).toContainText('Update Progress')
+  await expect.poll(() => release !== null).toBe(true)
+  release!()
+  await expect(chip).toContainText('Update complete')
+
+  await chip.click()
+  await expect(page).toHaveURL(/\/cluster\/overview/)
+  const card = page.getByTestId('update-progress')
+  await expect(card).toContainText('Updating to v0.80.0')
+  await expect(card).toContainText('agent-01')
+  await expect(card.getByTestId('update-count')).toHaveText(/^1 \/ 1/)
+
+  // Seen: the finished run does not follow the operator around afterwards.
+  await go('/cluster/nodes')
+  await expect(page).toHaveURL(/\/cluster\/nodes/)
+  await expect(chip).toHaveCount(0)
+})
