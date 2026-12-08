@@ -436,10 +436,9 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Invalid request body")
 	}
 
-	if readOverride(name)["enabled"] == "false" {
-		return response.Fail(c, http.StatusConflict, response.ErrFail2banConfig,
-			"The jail is disabled. Enable it before changing its settings.")
-	}
+	// A jail the panel keeps disabled is not running, so there is nothing to
+	// `set`: the values go to its file, which enabling it reads.
+	running := readOverride(name)["enabled"] != "false"
 
 	// Every field is checked before any is applied: a refusal on the last one
 	// used to arrive after the first three had already been set.
@@ -460,7 +459,7 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 			"ignoreip contains invalid characters (allowed: IPs, CIDRs, space-separated)")
 	}
 
-	if req.MaxRetry != nil {
+	if running && req.MaxRetry != nil {
 		_, err := h.Cmd.Run("fail2ban-client", "set", name, "maxretry", strconv.Itoa(*req.MaxRetry))
 		if err != nil {
 			return response.Fail(c, http.StatusInternalServerError, response.ErrFail2banConfig,
@@ -469,7 +468,7 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 	}
 
 	// Validate and apply bantime
-	if req.BanTime != nil {
+	if running && req.BanTime != nil {
 		if !validBanTime.MatchString(*req.BanTime) {
 			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidBanTime,
 				"ban_time must be a number (seconds) or a time expression like 10m, 1h, 1d")
@@ -482,7 +481,7 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 	}
 
 	// Validate and apply findtime
-	if req.FindTime != nil {
+	if running && req.FindTime != nil {
 		if !validBanTime.MatchString(*req.FindTime) {
 			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidFindTime,
 				"find_time must be a number (seconds) or a time expression like 10m, 1h, 1d")
@@ -495,7 +494,7 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 	}
 
 	// Validate and apply ignoreip
-	if req.IgnoreIP != nil {
+	if running && req.IgnoreIP != nil {
 		if *req.IgnoreIP != "" && !validIgnoreIP.MatchString(*req.IgnoreIP) {
 			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidIP,
 				"ignoreip contains invalid characters (allowed: IPs, CIDRs, space-separated)")

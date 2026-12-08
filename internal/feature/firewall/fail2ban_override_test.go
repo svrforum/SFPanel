@@ -120,3 +120,29 @@ func decodeInto(t *testing.T, rec interface{ Result() *http.Response }, v any) {
 		t.Fatal(err)
 	}
 }
+
+// A disabled jail is not running, so there is nothing to `set` — but its
+// settings are still the operator's to change. They used to be refused; now
+// they are written where enabling the jail reads them.
+func TestADisabledJailTakesNewSettingsForWhenItIsEnabled(t *testing.T) {
+	h, cmd, dir := jailHandler(t, "")
+	if err := os.WriteFile(filepath.Join(dir, "zz-sfpanel-sshd.local"), []byte("[sshd]\nenabled = false\nmaxretry = 3\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rec := call(t, h.UpdateJailConfig, http.MethodPut, "/fail2ban/jails/sshd/config",
+		`{"max_retry":7,"ban_time":"2h"}`, "name", "sshd")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d %s, want the settings kept for later", rec.Code, rec.Body.String())
+	}
+	got := override(t, dir, "sshd")
+	for _, want := range []string{"enabled = false\n", "maxretry = 7\n", "bantime = 2h\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("override lacks %q:\n%s", want, got)
+		}
+	}
+	for _, c := range cmd.Calls {
+		if c.Name == "fail2ban-client" && len(c.Args) > 0 && c.Args[0] == "set" {
+			t.Errorf("ran %v against a jail that is not running", c.Args)
+		}
+	}
+}
