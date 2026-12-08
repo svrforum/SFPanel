@@ -22,6 +22,9 @@ const CLIUsername = "sfpanel-cli"
 
 type Claims struct {
 	Username string `json:"username"`
+	// CredentialEpoch is the account's credential epoch as the node that
+	// issued the token knew it. See SetCredentialEpoch.
+	CredentialEpoch int64 `json:"cep,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -31,7 +34,8 @@ func GenerateToken(username string, secret string, expiry time.Duration) (string
 	}
 	now := time.Now()
 	claims := Claims{
-		Username: username,
+		Username:        username,
+		CredentialEpoch: epochOf(username),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "sfpanel",
 			Subject:   username,
@@ -48,26 +52,34 @@ func GenerateToken(username string, secret string, expiry time.Duration) (string
 // its account's password or two-factor secret last changed.
 var ErrTokenPredatesCredential = errors.New("token was issued before the account's credentials changed")
 
-// credentialClockAllowance is how far before a credential change a token may
-// have been issued and still pass. The change is stamped by the node that
-// proposed it and the token by the node that issued it; without the allowance
-// the session that just changed its own password could be refused its fresh
-// token by a node whose clock runs a little behind.
-const credentialClockAllowance = 5 * time.Second
-
 var credentialEpoch atomic.Pointer[func(username string) int64]
 
-// SetCredentialEpoch tells ParseToken when an account's credentials last
-// changed, in unix seconds, 0 for never or unknown. A token issued before
-// that moment is refused: a password change is how an operator shuts out a
-// session they no longer trust, and an access token used to outlive it by up
-// to its whole lifetime.
+// SetCredentialEpoch gives the token code an account's credential epoch: a
+// number that only grows, and grows whenever the account's password or
+// two-factor secret changes; 0 for an account that never had a change.
+//
+// A token carries the epoch of the moment it was issued, and one that carries
+// an older epoch than the account has now is refused: a password change is
+// how an operator shuts out a session they no longer trust, and an access
+// token used to outlive it by up to its whole lifetime.
+//
+// The comparison is between two epochs, never between a clock and a token's
+// issue time. Comparing times would need an allowance for clocks that differ
+// between nodes, and a session that refreshes every few seconds always holds
+// a token young enough to fit inside any allowance.
 func SetCredentialEpoch(fn func(username string) int64) {
 	if fn == nil {
 		credentialEpoch.Store(nil)
 		return
 	}
 	credentialEpoch.Store(&fn)
+}
+
+func epochOf(username string) int64 {
+	if fn := credentialEpoch.Load(); fn != nil {
+		return (*fn)(username)
+	}
+	return 0
 }
 
 func ParseToken(tokenString string, secret string) (*Claims, error) {
@@ -87,12 +99,8 @@ func ParseToken(tokenString string, secret string) (*Claims, error) {
 	if !ok || !token.Valid {
 		return nil, fmt.Errorf("invalid token")
 	}
-	if fn := credentialEpoch.Load(); fn != nil {
-		if at := (*fn)(claims.Username); at > 0 {
-			if claims.IssuedAt == nil || claims.IssuedAt.Before(time.Unix(at, 0).Add(-credentialClockAllowance)) {
-				return nil, ErrTokenPredatesCredential
-			}
-		}
+	if claims.CredentialEpoch < epochOf(claims.Username) {
+		return nil, ErrTokenPredatesCredential
 	}
 	return claims, nil
 }

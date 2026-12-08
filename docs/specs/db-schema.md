@@ -44,7 +44,7 @@
 | password | TEXT | O | - | - | bcrypt 해시된 비밀번호 |
 | totp_secret | TEXT | - | NULL | - | TOTP 2FA 시크릿 키 (NULL이면 2FA 미설정) |
 | recovery_codes | TEXT | - | NULL | - | 2FA 복구 코드 해시 JSON 배열(미사용분만; 마이그레이션 35). 클러스터 계정은 동일 목록을 Raft FSM(`RecoveryCodes` 맵)에 저장 |
-| credentials_at | INTEGER | O | 0 | - | 비밀번호·2FA 시크릿이 마지막으로 바뀐 시각(유닉스 초, 마이그레이션 50). 이보다 먼저 발급된 접근 토큰은 거절됨. 클러스터 계정은 Raft FSM의 `credentials_at`도 함께 봄 |
+| credentials_at | INTEGER | O | 0 | - | 자격 증명 세대(마이그레이션 50): 비밀번호·2FA 시크릿이 바뀔 때마다 커지는 수(유닉스 초 기반). 접근 토큰은 발급 당시의 세대를 담고, 현재 세대보다 낮으면 거절됨. 클러스터가 가진 계정은 Raft FSM의 `credentials_at`을 씀 |
 | created_at | DATETIME | - | CURRENT_TIMESTAMP | - | 계정 생성 시각 (UTC) |
 
 **자동 인덱스:**

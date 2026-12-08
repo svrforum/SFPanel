@@ -59,7 +59,7 @@ type Handler struct {
 	// to the cluster. See CredentialChanged.
 	ownCredential sync.Map
 	// localEpoch caches, by username, the admin row's credentials_at: every
-	// authenticated request asks for it. See CredentialEpoch.
+	// token issued or checked asks for it. See CredentialEpoch.
 	localEpoch sync.Map
 	clusterMu  sync.RWMutex
 	ClusterMgr *cluster.Manager // nil when cluster not active
@@ -923,7 +923,8 @@ func (h *Handler) syncAccountToCluster(username string) {
 
 	var passwordHash string
 	var totpSecret sql.NullString
-	err := h.DB.QueryRow("SELECT password, totp_secret FROM admin WHERE username = ?", username).Scan(&passwordHash, &totpSecret)
+	var credentialsAt int64
+	err := h.DB.QueryRow("SELECT password, totp_secret, credentials_at FROM admin WHERE username = ?", username).Scan(&passwordHash, &totpSecret, &credentialsAt)
 	if err != nil {
 		slog.Warn("failed to read account for cluster sync", "username", username, "error", err)
 		return
@@ -938,7 +939,9 @@ func (h *Handler) syncAccountToCluster(username string) {
 	// that made the change. Its own proposal coming back must not end that
 	// one too.
 	h.ownCredential.Store(username, passwordHash+"\x00"+totp)
-	if err := mgr.SyncAccountFromDB(username, passwordHash, totp); err != nil {
+	// The epoch counts for an account the cluster has not seen yet; for one
+	// it has, the FSM works out its own.
+	if err := mgr.SetAccount(cluster.AdminAccount{Username: username, Password: passwordHash, TOTPSecret: totp, CredentialsAt: credentialsAt}); err != nil {
 		slog.Warn("failed to sync account to cluster", "username", username, "error", err)
 	}
 }
@@ -992,7 +995,7 @@ func (h *Handler) persistAdminAccount(username, passwordHash, totpSecret string,
 	if totpSecret != "" {
 		totp = totpSecret
 	}
-	changedAt := time.Now().Unix()
+	changedAt := max(h.localCredentialEpoch(username)+1, time.Now().Unix())
 	if _, err := h.DB.Exec(
 		"UPDATE admin SET password = ?, totp_secret = ?, credentials_at = ? WHERE username = ?",
 		passwordHash, totp, changedAt, username,

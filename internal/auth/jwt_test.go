@@ -41,34 +41,40 @@ func TestJWTRefusesAnEmptyKey(t *testing.T) {
 // trust. The access token of that session used to stay good until it expired.
 func TestATokenIssuedBeforeACredentialChangeIsRefused(t *testing.T) {
 	const key = "k"
-	token, err := GenerateToken("admin", key, time.Hour)
+	epoch := map[string]int64{}
+	SetCredentialEpoch(func(username string) int64 { return epoch[username] })
+	t.Cleanup(func() { SetCredentialEpoch(nil) })
+
+	old, err := GenerateToken("admin", key, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseToken(token, key); err != nil {
-		t.Fatalf("with no credential change recorded: %v", err)
+	if _, err := ParseToken(old, key); err != nil {
+		t.Fatalf("before any change: %v", err)
 	}
-	t.Cleanup(func() { SetCredentialEpoch(nil) })
 
-	changed := time.Now().Add(time.Minute).Unix()
-	SetCredentialEpoch(func(username string) int64 {
-		if username == "admin" {
-			return changed
-		}
-		return 0
-	})
-	if _, err := ParseToken(token, key); !errors.Is(err, ErrTokenPredatesCredential) {
-		t.Errorf("a token issued a minute before the change: err = %v, want ErrTokenPredatesCredential", err)
+	epoch["admin"] = 1765000000 // the password changes
+	if _, err := ParseToken(old, key); !errors.Is(err, ErrTokenPredatesCredential) {
+		t.Errorf("a token from before the change: err = %v, want ErrTokenPredatesCredential", err)
 	}
 	other, _ := GenerateToken("someone-else", key, time.Hour)
 	if _, err := ParseToken(other, key); err != nil {
 		t.Errorf("another account's token was refused for admin's change: %v", err)
 	}
 
-	// The session that made the change refreshes right after it, possibly on
-	// a node whose clock is a second or two behind the one that stamped it.
-	changed = time.Now().Add(2 * time.Second).Unix()
-	if _, err := ParseToken(token, key); err != nil {
-		t.Errorf("a token issued within the clock allowance of the change was refused: %v", err)
+	// Issued a moment later, by any node that has the change: no clock is
+	// compared, so it passes however the nodes' clocks differ.
+	fresh, _ := GenerateToken("admin", key, time.Hour)
+	if _, err := ParseToken(fresh, key); err != nil {
+		t.Errorf("a token issued after the change was refused: %v", err)
+	}
+
+	// A token from a node that already has a later change than this one does
+	// is not from the past.
+	epoch["admin"] = 1765000500
+	ahead, _ := GenerateToken("admin", key, time.Hour)
+	epoch["admin"] = 1765000000
+	if _, err := ParseToken(ahead, key); err != nil {
+		t.Errorf("a token carrying a newer epoch than this node knows was refused: %v", err)
 	}
 }

@@ -2062,15 +2062,18 @@ func (m *Manager) GetAccounts() map[string]*AdminAccount {
 func (m *Manager) SeedAdminFromDB(db *sql.DB) (bool, error) {
 	var username, passwordHash string
 	var totpSecret, recoveryCodes sql.NullString
-	err := db.QueryRow("SELECT username, password, totp_secret, recovery_codes FROM admin ORDER BY id LIMIT 1").
-		Scan(&username, &passwordHash, &totpSecret, &recoveryCodes)
+	var credentialsAt int64
+	err := db.QueryRow("SELECT username, password, totp_secret, recovery_codes, credentials_at FROM admin ORDER BY id LIMIT 1").
+		Scan(&username, &passwordHash, &totpSecret, &recoveryCodes, &credentialsAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("read local admin: %w", err)
 	}
-	if err := m.SyncAccountFromDB(username, passwordHash, totpSecret.String); err != nil {
+	// With its credential epoch: the tokens the standalone panel refused
+	// must not start working again because the account moved here.
+	if err := m.SetAccount(AdminAccount{Username: username, Password: passwordHash, TOTPSecret: totpSecret.String, CredentialsAt: credentialsAt}); err != nil {
 		return false, err
 	}
 	var hashes []string

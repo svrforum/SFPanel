@@ -415,24 +415,27 @@ func (h *Handler) CredentialChanged(acct cluster.AdminAccount) {
 	}
 }
 
-// CredentialEpoch is when username's password or two-factor secret last
-// changed, in unix seconds, 0 for never: the later of what the cluster
-// records and what this node's own row does. auth.ParseToken refuses tokens
-// issued before it.
+// CredentialEpoch is username's credential epoch (auth.SetCredentialEpoch): a
+// number that grows with every change of the password or the two-factor
+// secret. An account the cluster holds takes the cluster's, the same on every
+// node; otherwise it is this node's own row.
 func (h *Handler) CredentialEpoch(username string) int64 {
-	var at int64
 	if acct := h.getClusterAccount(username); acct != nil {
-		at = acct.CredentialsAt
+		return acct.CredentialsAt
 	}
-	local, ok := h.localEpoch.Load(username)
-	if !ok && h.DB != nil {
-		var v int64
-		// A username with no row (the CLI's own) is remembered as 0 too.
-		_ = h.DB.QueryRow("SELECT credentials_at FROM admin WHERE username = ?", username).Scan(&v)
-		local, _ = h.localEpoch.LoadOrStore(username, v)
+	return h.localCredentialEpoch(username)
+}
+
+func (h *Handler) localCredentialEpoch(username string) int64 {
+	if at, ok := h.localEpoch.Load(username); ok {
+		return at.(int64)
 	}
-	if v, _ := local.(int64); v > at {
-		at = v
+	if h.DB == nil {
+		return 0
 	}
-	return at
+	var v int64
+	// A username with no row (the CLI's own) is remembered as 0 too.
+	_ = h.DB.QueryRow("SELECT credentials_at FROM admin WHERE username = ?", username).Scan(&v)
+	at, _ := h.localEpoch.LoadOrStore(username, v)
+	return at.(int64)
 }

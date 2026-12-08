@@ -44,9 +44,11 @@ type AdminAccount struct {
 	Password   string `json:"password"`     // bcrypt hash
 	TOTPSecret string `json:"totp_secret"`  // base32-encoded, empty if not set
 	UpdatedAt  int64  `json:"updated_at"`   // unix timestamp
-	// CredentialsAt is the UpdatedAt of the last change to Password or
-	// TOTPSecret, 0 when the record has had none. The FSM works it out as it
-	// applies; what a proposal carries is ignored.
+	// CredentialsAt is the account's credential epoch (auth.SetCredentialEpoch):
+	// it only grows, and grows when Password or TOTPSecret changes. The FSM
+	// works it out as it applies. What a proposal carries counts only for an
+	// account's first record — a cluster made from a standalone panel brings
+	// that panel's epoch with it — and never lowers it afterwards.
 	CredentialsAt int64 `json:"credentials_at,omitempty"`
 }
 
@@ -225,9 +227,10 @@ func (f *FSM) Apply(l *raft.Log) interface{} {
 		prev := f.state.Accounts[acct.Username]
 		switch {
 		case prev == nil:
-			acct.CredentialsAt = 0
+			// The first record: keep what it brought.
 		case prev.Password != acct.Password || prev.TOTPSecret != acct.TOTPSecret:
-			acct.CredentialsAt = acct.UpdatedAt
+			// The proposer's clock, but never backwards.
+			acct.CredentialsAt = max(prev.CredentialsAt+1, acct.UpdatedAt)
 		default:
 			acct.CredentialsAt = prev.CredentialsAt
 		}

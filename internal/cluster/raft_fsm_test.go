@@ -290,9 +290,9 @@ func TestACredentialChangeFiresOnceAndOnlyLive(t *testing.T) {
 }
 
 // CredentialsAt is what refuses old access tokens, so it moves only when the
-// password or the 2FA secret does — not on the same account proposed again,
-// and never to a value a proposal brought with it.
-func TestTheFSMStampsWhenAnAccountsCredentialsChanged(t *testing.T) {
+// password or the 2FA secret does, only forwards, and takes a proposal's
+// value for an account's first record alone.
+func TestTheFSMKeepsAnAccountsCredentialEpoch(t *testing.T) {
 	fsm := NewFSM()
 	set := func(index uint64, acct AdminAccount) int64 {
 		t.Helper()
@@ -303,19 +303,16 @@ func TestTheFSMStampsWhenAnAccountsCredentialsChanged(t *testing.T) {
 		}
 		return fsm.GetAccount(acct.Username).CredentialsAt
 	}
-	if at := set(1, AdminAccount{Username: "admin", Password: "h1", UpdatedAt: 100, CredentialsAt: 999}); at != 0 {
-		t.Errorf("first record: CredentialsAt = %d, want 0 — nothing changed, and a proposal does not set it", at)
+	if at := set(1, AdminAccount{Username: "admin", Password: "h1", UpdatedAt: 100, CredentialsAt: 90}); at != 90 {
+		t.Errorf("first record: epoch = %d, want the 90 the standalone panel brought", at)
 	}
-	if at := set(2, AdminAccount{Username: "admin", Password: "h1", UpdatedAt: 200}); at != 0 {
-		t.Errorf("same credential proposed again: CredentialsAt = %d, want 0", at)
+	if at := set(2, AdminAccount{Username: "admin", Password: "h1", UpdatedAt: 200, CredentialsAt: 5}); at != 90 {
+		t.Errorf("same credential proposed again: epoch = %d, want it kept at 90", at)
 	}
 	if at := set(3, AdminAccount{Username: "admin", Password: "h2", UpdatedAt: 300}); at != 300 {
-		t.Errorf("password change: CredentialsAt = %d, want 300", at)
+		t.Errorf("password change: epoch = %d, want 300", at)
 	}
-	if at := set(4, AdminAccount{Username: "admin", Password: "h2", UpdatedAt: 400}); at != 300 {
-		t.Errorf("same credential proposed again after a change: CredentialsAt = %d, want it kept at 300", at)
-	}
-	if at := set(5, AdminAccount{Username: "admin", Password: "h2", TOTPSecret: "JBSWY3DP", UpdatedAt: 500}); at != 500 {
-		t.Errorf("2FA change: CredentialsAt = %d, want 500", at)
+	if at := set(4, AdminAccount{Username: "admin", Password: "h2", TOTPSecret: "JBSWY3DP", UpdatedAt: 250}); at != 301 {
+		t.Errorf("2FA change stamped by a clock that is behind: epoch = %d, want 301 — it never goes back", at)
 	}
 }
