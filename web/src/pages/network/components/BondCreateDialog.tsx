@@ -113,7 +113,7 @@ export function BondCreateDialog({
               value={bondName}
               onChange={(e) => setBondName(e.target.value)}
               placeholder="bond0"
-              className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+              className="font-mono"
               aria-invalid={nameMissing || undefined}
               aria-describedby={nameMissing ? 'bond-name-note' : undefined}
             />

@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { api } from '@/lib/api'
 import { useCopyFeedback } from '@/hooks/useCopyFeedback'
 import type { WireGuardInterface } from '@/types/api'
+import { panelHost } from '../reachedOver'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -68,7 +69,11 @@ export function AddPeerDialog({
     setClientConfig(null)
     setTried(false)
     setPeerAddress('')
-    setPeerEndpoint(`${window.location.hostname}:${iface.listen_port || ''}`)
+    // The host the browser reached is this interface's only while the page
+    // shows the panel's own node. For another node it is left for the
+    // operator to fill in: the wrong host went into the client's config.
+    const host = panelHost(api.serverUrl, api.currentNode)
+    setPeerEndpoint(host ? `${host}:${iface.listen_port || ''}` : '')
     setPeerDns(iface.dns || '')
     setPeerKeepalive('25')
     setPeerRoutes(vpnSubnets(iface.address || ''))

@@ -3,6 +3,7 @@ package network
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -416,6 +417,9 @@ func (h *Handler) ConfigureInterface(c echo.Context) error {
 	}
 
 	if err := updateNetplanInterface(name, &req); err != nil {
+		if errors.Is(err, errNotConfigurable) {
+			return response.Fail(c, http.StatusConflict, response.ErrNetworkReadOnly, response.SanitizeOutput(err.Error()))
+		}
 		return response.Fail(c, http.StatusInternalServerError, response.ErrNetplanError, "failed to update netplan config: "+response.SanitizeOutput(err.Error()))
 	}
 
@@ -1457,8 +1461,18 @@ func updateNetplanInterface(name string, req *ConfigureInterfaceRequest) error {
 		}
 	}
 
-	// If not found in any file, add to the first file under ethernets
+	// If not found in any file, add to the first file under ethernets — unless
+	// the name is something other than an ethernet. A bridge or a VLAN that
+	// netplan already defines got a second definition under ethernets, which
+	// netplan refuses ("changes device type"): the save answered 200, and
+	// every later Apply failed until someone repaired the file by hand.
 	if targetFile == "" {
+		if section := netplanSectionOf(files, name); section != "" {
+			return fmt.Errorf("%w: %s is defined under %s", errNotConfigurable, name, section)
+		}
+		if isVirtualLink(name) {
+			return fmt.Errorf("%w: %s is a virtual interface netplan does not manage", errNotConfigurable, name)
+		}
 		targetFile = files[0]
 		np, loadErr := loadNetplanFile(targetFile)
 		if loadErr != nil {
@@ -1489,6 +1503,50 @@ func updateNetplanInterface(name string, req *ConfigureInterfaceRequest) error {
 	}
 
 	return fmt.Errorf("interface %s not found in netplan config after load", name)
+}
+
+// errNotConfigurable is an interface whose addressing this page cannot set.
+var errNotConfigurable = errors.New("interface cannot be configured here")
+
+// netplanSectionOf is the section, other than ethernets and bonds, that
+// defines name in any of the files: bridges, vlans, or one of those the model
+// does not know (wifis, tunnels, …). "" when none does.
+func netplanSectionOf(files []string, name string) string {
+	for _, f := range files {
+		np, err := loadNetplanFile(f)
+		if err != nil || np.Network == nil {
+			continue
+		}
+		if _, ok := np.Network.Bridges[name]; ok {
+			return "bridges"
+		}
+		if _, ok := np.Network.Vlans[name]; ok {
+			return "vlans"
+		}
+		for section, v := range np.Network.Extra {
+			if m, ok := v.(map[string]interface{}); ok {
+				if _, ok := m[name]; ok {
+					return section
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// sysClassNet is a seam for tests.
+var sysClassNet = "/sys/class/net"
+
+// isVirtualLink reports whether name is a live link with no device behind it:
+// docker0, a compose bridge, a veth. A name that is not a live link at all is
+// not virtual — it may be a card that is unplugged for now.
+func isVirtualLink(name string) bool {
+	base := filepath.Join(sysClassNet, name)
+	if _, err := os.Lstat(base); err != nil {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(base, "device"))
+	return err != nil
 }
 
 // netplan deprecated gateway4 and gateway6 for a default route under routes,
@@ -1563,6 +1621,7 @@ func withoutDefaultRoutes(routes []map[string]string) []map[string]string {
 // applyConfigToEthernet applies the request fields to a netplan ethernet block.
 // When DHCP is enabled, static fields (addresses, gateways, DNS) are cleared.
 func applyConfigToEthernet(eth *netplanEthernet, req *ConfigureInterfaceRequest) {
+	wasDHCP := eth.DHCP4 != nil && *eth.DHCP4
 	if req.DHCP4 != nil {
 		eth.DHCP4 = req.DHCP4
 	}
@@ -1576,7 +1635,12 @@ func applyConfigToEthernet(eth *netplanEthernet, req *ConfigureInterfaceRequest)
 		eth.Gateway4 = ""
 		eth.Gateway6 = ""
 		eth.Routes = withoutDefaultRoutes(eth.Routes)
-		eth.Nameservers = nil
+		// Nameservers go with the static setup being left. On an interface
+		// that was on DHCP already they were put there on purpose (the DNS
+		// page writes them), and an MTU change is not a request to drop them.
+		if !wasDHCP {
+			eth.Nameservers = nil
+		}
 	} else {
 		if req.Addresses != nil {
 			eth.Addresses = req.Addresses
@@ -1605,6 +1669,7 @@ func applyConfigToEthernet(eth *netplanEthernet, req *ConfigureInterfaceRequest)
 // applyConfigToBond applies the request fields to a netplan bond block.
 // When DHCP is enabled, static fields are cleared.
 func applyConfigToBond(bond *netplanBond, req *ConfigureInterfaceRequest) {
+	wasDHCP := bond.DHCP4 != nil && *bond.DHCP4
 	if req.DHCP4 != nil {
 		bond.DHCP4 = req.DHCP4
 	}
@@ -1617,7 +1682,12 @@ func applyConfigToBond(bond *netplanBond, req *ConfigureInterfaceRequest) {
 		bond.Gateway4 = ""
 		bond.Gateway6 = ""
 		bond.Routes = withoutDefaultRoutes(bond.Routes)
-		bond.Nameservers = nil
+		// Nameservers go with the static setup being left. On an interface
+		// that was on DHCP already they were put there on purpose (the DNS
+		// page writes them), and an MTU change is not a request to drop them.
+		if !wasDHCP {
+			bond.Nameservers = nil
+		}
 	} else {
 		if req.Addresses != nil {
 			bond.Addresses = req.Addresses
@@ -1692,6 +1762,21 @@ func createNetplanBond(req *CreateBondRequest) error {
 	bond.DHCP4 = &dhcp4
 
 	np.Network.Bonds[req.Name] = bond
+
+	// netplan refuses a bond whose member it has no definition of ("interface
+	// 'eth1' is not defined"), and a card the installer never configured has
+	// none. Each such member gets an empty one.
+	for _, member := range req.Slaves {
+		if netplanDefinesEthernet(files, member) {
+			continue
+		}
+		if np.Network.Ethernets == nil {
+			np.Network.Ethernets = make(map[string]*netplanEthernet)
+		}
+		if _, ok := np.Network.Ethernets[member]; !ok {
+			np.Network.Ethernets[member] = &netplanEthernet{}
+		}
+	}
 
 	return saveNetplanFile(targetFile, np)
 }
@@ -1796,4 +1881,19 @@ func fileExists(path string) bool {
 // isValidInterfaceName checks that a network interface name is safe.
 func isValidInterfaceName(name string) bool {
 	return validInterfaceName.MatchString(name)
+}
+
+// netplanDefinesEthernet reports whether any of the files has name under
+// ethernets.
+func netplanDefinesEthernet(files []string, name string) bool {
+	for _, f := range files {
+		np, err := loadNetplanFile(f)
+		if err != nil || np.Network == nil {
+			continue
+		}
+		if _, ok := np.Network.Ethernets[name]; ok {
+			return true
+		}
+	}
+	return false
 }

@@ -223,7 +223,9 @@ export interface BondInfo {
 
 export interface InterfaceConfig {
   dhcp4: boolean
-  dhcp6: boolean
+  // Left out on the way out: the dialog has no control for it, and sending
+  // false turned IPv6 DHCP off on every save.
+  dhcp6?: boolean
   addresses: string[]
   // Optional on the way out: omitting a gateway leaves the saved one alone,
   // an empty string clears it. Always present on the way in.

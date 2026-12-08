@@ -652,7 +652,7 @@ export default function NetworkWireGuard() {
                 value={createContent}
                 onChange={(e) => setCreateContent(e.target.value)}
                 placeholder={`[Interface]\nPrivateKey = ...\nAddress = 10.0.0.2/24\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = ...\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0`}
-                className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[200px] resize-none"
+                className="flex w-full rounded-lg border border-input bg-card dark:bg-input/30 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[200px] resize-none"
                 rows={10}
               />
               {createContentMissing && <p id="wg-create-content-note" className="text-caption text-destructive">{t('network.required')}</p>}
@@ -688,7 +688,7 @@ export default function NetworkWireGuard() {
               aria-label={t('network.wireguard.configContent')}
               value={editContent}
               onChange={(e) => setEditContent(e.target.value)}
-              className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[250px] resize-none"
+              className="flex w-full rounded-lg border border-input bg-card dark:bg-input/30 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[250px] resize-none"
               rows={12}
             />
             <p className="text-caption text-muted-foreground">{t('network.wireguard.editConfigHint')}</p>

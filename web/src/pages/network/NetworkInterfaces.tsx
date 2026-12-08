@@ -165,7 +165,10 @@ export default function NetworkInterfaces() {
     setConfigAddresses(provisional.addresses.join('\n'))
     setConfigGateway4('')
     setConfigGateway6('')
-    setConfigDns(dnsConfig.servers.join(', '))
+    // Blank until the interface's own saved servers arrive. The host's whole
+    // resolver list used to go here — every link's, a VPN's included — and a
+    // static save wrote all of them onto this card.
+    setConfigDns('')
     setConfigMtu(iface.mtu > 0 ? String(iface.mtu) : '')
 
     // Fill the gateway in from what is actually saved. The dialog opened blank
@@ -183,6 +186,7 @@ export default function NetworkInterfaces() {
         setConfigAddresses(saved.addresses.join('\n'))
         setConfigGateway4(detail.config.gateway4 ?? '')
         setConfigGateway6(detail.config.gateway6 ?? '')
+        setConfigDns((detail.config.dns ?? []).join(', '))
         setGatewayKnown(true)
       })
       .catch(() => {
@@ -197,7 +201,6 @@ export default function NetworkInterfaces() {
     try {
       const config: InterfaceConfig = {
         dhcp4: configMode === 'dhcp',
-        dhcp6: false,
         addresses: configMode === 'static' ? configAddresses.split('\n').map((a) => a.trim()).filter(Boolean) : [],
         // Omitted when we never learned the saved value and the operator has
         // not typed one: the server leaves a missing gateway alone, and a
@@ -523,7 +526,7 @@ export default function NetworkInterfaces() {
                   value={dnsInput}
                   onChange={(e) => setDnsInput(e.target.value)}
                   placeholder="8.8.8.8, 8.8.4.4, 1.1.1.1"
-                  className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+                  className="font-mono"
                 />
                 <p className="text-caption text-muted-foreground">{t('network.dnsHint')}</p>
               </div>
@@ -758,7 +761,7 @@ export default function NetworkInterfaces() {
                     value={configAddresses}
                     onChange={(e) => setConfigAddresses(e.target.value)}
                     placeholder="192.168.1.100/24&#10;10.0.0.1/8"
-                    className="flex w-full rounded-xl border-0 bg-secondary/50 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[72px] resize-none"
+                    className="flex w-full rounded-lg border border-input bg-card dark:bg-input/30 px-3 py-2 text-base md:text-body font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[72px] resize-none"
                     rows={3}
                   />
                   <p className="text-caption text-muted-foreground">{t('network.ipAddressesHint')}</p>
@@ -772,7 +775,7 @@ export default function NetworkInterfaces() {
                       value={configGateway4}
                       onChange={(e) => setConfigGateway4(e.target.value)}
                       placeholder="192.168.1.1"
-                      className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+                      className="font-mono"
                     />
                   </div>
                   <div className="space-y-2">
@@ -782,7 +785,7 @@ export default function NetworkInterfaces() {
                       value={configGateway6}
                       onChange={(e) => setConfigGateway6(e.target.value)}
                       placeholder="fe80::1"
-                      className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+                      className="font-mono"
                     />
                   </div>
                 </div>
@@ -794,7 +797,7 @@ export default function NetworkInterfaces() {
                     value={configDns}
                     onChange={(e) => setConfigDns(e.target.value)}
                     placeholder="8.8.8.8, 1.1.1.1"
-                    className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+                    className="font-mono"
                   />
                 </div>
               </>
@@ -809,7 +812,7 @@ export default function NetworkInterfaces() {
                 onChange={(e) => setConfigMtu(e.target.value)}
                 placeholder="1500"
                 type="number"
-                className="pl-3 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body font-mono"
+                className="font-mono"
               />
               <p className="text-caption text-muted-foreground">{t('network.mtuHint')}</p>
             </div>
