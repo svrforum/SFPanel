@@ -79,6 +79,15 @@ export function HistorySection() {
     await runClearHistory()
   }
 
+  // Rows carry the node's ID; its name is what the operator knows it by.
+  const [nodeNames, setNodeNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    api.getClusterNodes()
+      .then((res) => setNodeNames(Object.fromEntries((res.nodes ?? []).map((n) => [n.id, n.name || n.id]))))
+      .catch(() => setNodeNames({}))
+  }, [])
+  const nodeName = (id: string) => (id ? nodeNames[id] ?? id : '-')
+
   function severityLabel(severity: string) {
     const entry = SEVERITY_OPTIONS.find(s => s.value === severity)
     return entry ? t(entry.i18nKey, { defaultValue: entry.fallback }) : severity
@@ -145,7 +154,7 @@ export function HistorySection() {
                     {/* Wrapped, as on the phone card: cut at 300px with no
                         title, the message could not be read. */}
                     <TableCell className="text-caption max-w-[300px] whitespace-normal break-words">{entry.message}</TableCell>
-                    <TableCell className="text-caption text-muted-foreground">{entry.node_id || '-'}</TableCell>
+                    <TableCell className="text-caption text-muted-foreground">{nodeName(entry.node_id)}</TableCell>
                     <TableCell>
                       {(() => {
                         const chans = parseSentChannels(entry.sent_channels)
@@ -195,7 +204,7 @@ export function HistorySection() {
                   </div>
                   <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.alerts.history.colNode')}</span>
-                    <span className="text-muted-foreground">{entry.node_id || '-'}</span>
+                    <span className="text-muted-foreground">{nodeName(entry.node_id)}</span>
                   </div>
                   <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.alerts.history.colStatus')}</span>

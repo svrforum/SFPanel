@@ -311,8 +311,14 @@ func (m *Manager) runFire(f AlertFire) {
 	}
 
 	sentJSON, _ := json.Marshal(sentChannelNames)
+	// Which node it fired on: the history page has a column for it. Empty on
+	// a panel that is not in a cluster.
+	nodeID := ""
+	if id := m.currentIdentity(); id != nil {
+		nodeID = id.LocalNodeID()
+	}
 	if _, err := m.db.Exec("INSERT INTO alert_history (rule_id, rule_name, type, severity, message, node_id, sent_channels) VALUES (?,?,?,?,?,?,?)",
-		f.RuleID, f.RuleName, f.Type, f.Severity, f.Message, "", string(sentJSON)); err != nil {
+		f.RuleID, f.RuleName, f.Type, f.Severity, f.Message, nodeID, string(sentJSON)); err != nil {
 		logger().Warn("failed to record history", "error", err)
 	}
 	logger().Info("triggered", "rule", f.RuleName, "type", f.Type, "severity", f.Severity,

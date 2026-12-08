@@ -61,3 +61,18 @@ func TestDiscordURLRefusal(t *testing.T) {
 		t.Errorf("a plain webhook was held to Discord's rule: %s", why)
 	}
 }
+
+// The history page has a Node column, and every row left it empty: the
+// insert passed "" whatever node the alert fired on.
+func TestHistoryNamesTheNodeTheAlertFiredOn(t *testing.T) {
+	db := openMigratedDB(t)
+	m := NewManagerWithIdentity(db, fixedIdentity("node-a"))
+	m.runFire(AlertFire{RuleID: 1, RuleName: "cpu high", Type: "cpu", Severity: "warning", Message: "m", ChannelIDs: "[]", Cooldown: 300})
+	var node string
+	if err := db.QueryRow(`SELECT node_id FROM alert_history`).Scan(&node); err != nil {
+		t.Fatal(err)
+	}
+	if node != "node-a" {
+		t.Errorf("node_id = %q, want node-a", node)
+	}
+}
