@@ -7,9 +7,7 @@ import (
 // Aggregate merges UFW firewall info, Docker port bindings, and listener
 // entries into one sorted []PortMapRow keyed by (port, proto).
 //
-// ufwByPort: map from port number → firewall info (caller pre-indexes
-// because UFW rules can match multiple ports via ranges; the caller is
-// responsible for expansion).
+// ufwRules: the inbound ufw rules that name ports, in ufw's order.
 //
 // dnat: Docker port bindings, each carrying its own protocol.
 //
@@ -20,7 +18,7 @@ import (
 //
 // A row's Addresses gather every listener's address and every binding's
 // host IP for that port and protocol.
-func Aggregate(ufwByPort map[int]FirewallInfo, dnat []PortBinding, ss []SsEntry) []PortMapRow {
+func Aggregate(ufwRules []UFWPortRule, dnat []PortBinding, ss []SsEntry) []PortMapRow {
 	rows := map[portKey]*PortMapRow{}
 	addrs := map[portKey]map[string]bool{}
 	addAddr := func(k portKey, addr string) {
@@ -70,17 +68,29 @@ func Aggregate(ufwByPort map[int]FirewallInfo, dnat []PortBinding, ss []SsEntry)
 		addAddr(k, b.HostIP)
 	}
 
-	// UFW → attach to whichever row uses this port. UFW rules without a
-	// matching listener / DNAT are not surfaced (no point showing an
-	// allow rule for a port nothing uses).
-	for port, info := range ufwByPort {
-		copyInfo := info
-		// Apply to both tcp and udp variants if present.
-		for _, proto := range []string{"tcp", "udp"} {
-			k := portKey{Port: port, Proto: proto}
-			if row, ok := rows[k]; ok {
-				row.Firewall = &copyInfo
+	// UFW → attach to each row the rule over its port and protocol. UFW
+	// rules without a matching listener / DNAT are not surfaced (no point
+	// showing an allow rule for a port nothing uses). The first rule in ufw's
+	// order wins, as it does in the firewall, and an IPv4 rule is shown ahead
+	// of its IPv6 twin.
+	for k, row := range rows {
+		var v6 *FirewallInfo
+		for i := range ufwRules {
+			r := ufwRules[i]
+			if !r.covers(k.Port, k.Proto) {
+				continue
 			}
+			info := r.Info
+			if !r.V6 {
+				row.Firewall = &info
+				break
+			}
+			if v6 == nil {
+				v6 = &info
+			}
+		}
+		if row.Firewall == nil && v6 != nil {
+			row.Firewall = v6
 		}
 	}
 

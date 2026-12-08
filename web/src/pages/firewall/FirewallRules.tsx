@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useConfirm } from '@/components/ConfirmDialog'
-import { normalizePort, ruleFormErrors } from './ruleValidation'
+import { normalizePort, ruleFormErrors, ruleToDeleteAfterEdit } from './ruleValidation'
 import { useLockoutGuard } from './useLockoutGuard'
 import { LoadingBlock } from '@/components/LoadingBlock'
 
@@ -131,7 +131,7 @@ function RuleFormFields({
           placeholder="80, 443, 8000:8080"
           aria-invalid={!!errors.port || undefined}
           aria-describedby={errors.port ? 'rule-port-error' : undefined}
-          className={`h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body ${errors.port ? 'ring-1 ring-destructive' : ''}`}
+          className={`${errors.port ? 'ring-1 ring-destructive' : ''}`}
         />
         {errors.port && (
           <p id="rule-port-error" className="text-caption text-destructive">{t(errors.port)}</p>
@@ -171,7 +171,7 @@ function RuleFormFields({
           placeholder={t('firewall.rules.any')}
           aria-invalid={!!errors.from || undefined}
           aria-describedby="rule-from-hint"
-          className={`h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body ${errors.from ? 'ring-1 ring-destructive' : ''}`}
+          className={`${errors.from ? 'ring-1 ring-destructive' : ''}`}
         />
         {errors.from ? (
           <p id="rule-from-hint" className="text-caption text-destructive">{t(errors.from)}</p>
@@ -188,7 +188,7 @@ function RuleFormFields({
           value={form.comment}
           onChange={(e) => setForm({ ...form, comment: e.target.value })}
           placeholder=""
-          className="h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
+
         />
       </div>
     </div>
@@ -411,7 +411,8 @@ export default function FirewallRules() {
     try {
       // Add the replacement FIRST, so a failure leaves the existing rule intact.
       // (Deleting first would leave the firewall with NO rule if the add failed —
-      // a real protection gap.) UFW appends, so the old rule's number is unchanged.
+      // a real protection gap.) The old rule is then found again in the list as
+      // it stands: see ruleToDeleteAfterEdit for why its number cannot be kept.
       await api.addFirewallRule({
         action: editForm.action,
         port: normalizePort(editForm.port),
@@ -420,9 +421,11 @@ export default function FirewallRules() {
         to: '',
         comment: editForm.comment.trim(),
       }, force)
-      // Replacement is active — now remove the old rule.
+      // Replacement is active — now remove the old rule, if it is still there.
       try {
-        await api.deleteFirewallRule(editTarget.number, force)
+        const after = (await api.getFirewallRules()).rules || []
+        const stale = ruleToDeleteAfterEdit(editTarget, rules, after)
+        if (stale !== null) await api.deleteFirewallRule(stale, force)
       } catch (delErr: unknown) {
         // New rule is in place; the old one just couldn't be removed. Surface it
         // so the operator can delete the leftover duplicate manually.

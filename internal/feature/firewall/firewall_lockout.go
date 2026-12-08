@@ -89,6 +89,25 @@ func hasAccessRule(rules []UFWRule, panelPort int) bool {
 	return false
 }
 
+// sameFamilyAs is the rules that can stand in for target once it is gone. ufw
+// writes an "Anywhere" allow as two rules, IPv4 and IPv6, and the IPv6 twin
+// was counted as what remains when the IPv4 one was deleted: an operator who
+// connects over IPv4, which is most of them, lost SSH with no warning. An IPv4
+// rule is replaced only by another IPv4 one. An IPv6 rule keeps the old
+// reading, since its operator is far more likely to be on IPv4 anyway.
+func sameFamilyAs(target UFWRule, rules []UFWRule) []UFWRule {
+	if target.V6 {
+		return rules
+	}
+	out := make([]UFWRule, 0, len(rules))
+	for _, r := range rules {
+		if !r.V6 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // anyRuleAllowsPort reports whether some rule allows port. hasAccessRule
 // takes SSH and the panel's port as two ways in, either of which will do;
 // the Proxmox UI is a further thing to keep, not a way in instead of them.

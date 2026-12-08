@@ -17,7 +17,7 @@ func TestAggregate_AllThreeSources(t *testing.T) {
 	ss := []SsEntry{
 		{Port: 5432, Proto: "tcp", PID: 9912, Name: "docker-proxy"},
 	}
-	got := Aggregate(map[int]FirewallInfo{5432: ufw[0]}, dnat, ss)
+	got := Aggregate([]UFWPortRule{{Lo: 5432, Hi: 5432, Info: ufw[0]}}, dnat, ss)
 	require.Len(t, got, 1)
 	require.Equal(t, 5432, got[0].Port)
 	require.Equal(t, "tcp", got[0].Proto)

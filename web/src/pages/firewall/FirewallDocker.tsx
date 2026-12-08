@@ -109,7 +109,9 @@ export default function FirewallDocker() {
 
   const isPortBlocked = (port: number, protocol: string) => {
     return rules.some(
-      (r) => !r.stale && r.port === port && r.protocol === protocol && r.action === 'drop'
+      // A drop for one source address leaves the port open to every other:
+      // only a rule with no source blocks it.
+      (r) => !r.stale && r.port === port && r.protocol === protocol && r.action === 'drop' && !r.source
     )
   }
 

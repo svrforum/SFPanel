@@ -107,9 +107,10 @@ test('the ports page words the same refusal and can go ahead', async ({ page }) 
 })
 
 // Editing adds the replacement first, so the same refusal comes from the add;
-// it was a toast in the SSH wording with no way to go ahead. Going ahead
-// forces the delete of the old allow too, which the guard refuses for the
-// same port.
+// it was a toast in the SSH wording with no way to go ahead. No delete
+// follows: an allow turned into a deny is rewritten by ufw where it stands,
+// the list is no longer than it was, and the delete this used to send by the
+// old number removed the rule that had just been written.
 test('editing an allowed cluster port into a deny asks the same way', async ({ page }) => {
   const posts = await open(page, '/firewall/rules', true, [
     ...rules,
@@ -123,7 +124,8 @@ test('editing an allowed cluster port into a deny asks the same way', async ({ p
   await expectClusterLockout(page, '3629')
   expect(posts).toEqual(['/firewall/rules'])
   await lockoutDialog(page).getByRole('button', { name: 'Proceed anyway' }).click()
-  await expect.poll(() => posts).toEqual(['/firewall/rules', '/firewall/rules?force=true', 'DELETE /firewall/rules/2?force=true'])
+  await expect.poll(() => posts).toEqual(['/firewall/rules', '/firewall/rules?force=true'])
   await expect(lockoutDialog(page)).toHaveCount(0)
   await expect(edit).toHaveCount(0)
+  expect(posts).toEqual(['/firewall/rules', '/firewall/rules?force=true'])
 })

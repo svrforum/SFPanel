@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -283,7 +284,7 @@ func (h *Handler) parseFail2banJailStatus(output string, jail Fail2banJail) Fail
 	}
 	jail.BanTime = getConfVal(jail.Name, "bantime")
 	jail.FindTime = getConfVal(jail.Name, "findtime")
-	jail.IgnoreIP = getConfVal(jail.Name, "ignoreip")
+	jail.IgnoreIP = strings.Join(parseIgnoreIP(getConfVal(jail.Name, "ignoreip")), " ")
 
 	return jail
 }
@@ -399,12 +400,26 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Invalid request body")
 	}
 
-	// Validate and apply maxretry
+	// Every field is checked before any is applied: a refusal on the last one
+	// used to arrive after the first three had already been set.
+	if req.MaxRetry != nil && (*req.MaxRetry < 1 || *req.MaxRetry > 100) {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidMaxRetry,
+			"max_retry must be between 1 and 100")
+	}
+	if req.BanTime != nil && !validBanTime.MatchString(*req.BanTime) {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidBanTime,
+			"ban_time must be a number (seconds) or a time expression like 10m, 1h, 1d")
+	}
+	if req.FindTime != nil && !validBanTime.MatchString(*req.FindTime) {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidFindTime,
+			"find_time must be a number (seconds) or a time expression like 10m, 1h, 1d")
+	}
+	if req.IgnoreIP != nil && *req.IgnoreIP != "" && !validIgnoreIP.MatchString(*req.IgnoreIP) {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidIP,
+			"ignoreip contains invalid characters (allowed: IPs, CIDRs, space-separated)")
+	}
+
 	if req.MaxRetry != nil {
-		if *req.MaxRetry < 1 || *req.MaxRetry > 100 {
-			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidMaxRetry,
-				"max_retry must be between 1 and 100")
-		}
 		_, err := h.Cmd.Run("fail2ban-client", "set", name, "maxretry", strconv.Itoa(*req.MaxRetry))
 		if err != nil {
 			return response.Fail(c, http.StatusInternalServerError, response.ErrFail2banConfig,
@@ -446,14 +461,8 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 		}
 		// First, remove all existing ignoreip entries
 		existingOutput, _ := h.Cmd.Run("fail2ban-client", "get", name, "ignoreip")
-		existingIgnoreIP := strings.TrimSpace(existingOutput)
-		if existingIgnoreIP != "" {
-			for _, ip := range strings.Fields(existingIgnoreIP) {
-				ip = strings.TrimSpace(ip)
-				if ip != "" {
-					_, _ = h.Cmd.Run("fail2ban-client", "set", name, "delignoreip", ip)
-				}
-			}
+		for _, ip := range parseIgnoreIP(existingOutput) {
+			_, _ = h.Cmd.Run("fail2ban-client", "set", name, "delignoreip", ip)
 		}
 		// Then add the new IPs
 		if *req.IgnoreIP != "" {
@@ -644,6 +653,27 @@ type CreateJailRequest struct {
 var validLogPath = regexp.MustCompile(`^[a-zA-Z0-9/_\-.*]+\.log[a-zA-Z0-9/_\-.*]*$`)
 
 // validIgnoreIP matches space-separated IPs, CIDRs, and common fail2ban ignoreip values.
+// parseIgnoreIP is the addresses in what `fail2ban-client get <jail> ignoreip`
+// prints. That is a list drawn for a reader — "These IP addresses/networks are
+// ignored:" over one "|- addr" line each, the last "`- addr", or "No IP
+// address/network is ignored" — and it was handed to the page as the field's
+// value: the editor sent it back, it failed the field's own check, and no jail
+// could be saved without first emptying the list.
+func parseIgnoreIP(out string) []string {
+	var ips []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		for _, lead := range []string{"|- ", "`- "} {
+			if strings.HasPrefix(line, lead) {
+				if ip := strings.TrimSpace(strings.TrimPrefix(line, lead)); ip != "" {
+					ips = append(ips, ip)
+				}
+			}
+		}
+	}
+	return ips
+}
+
 var validIgnoreIP = regexp.MustCompile(`^[a-fA-F0-9.:/ ]+$`)
 
 // CreateJail creates a new fail2ban jail from a template or custom config.
@@ -787,9 +817,16 @@ findtime = %d
 			"Failed to write jail config: "+response.SanitizeOutput(err.Error()))
 	}
 
-	// Reload fail2ban
+	// Reload fail2ban. A jail it refuses — a log file that is not there, most
+	// often — must not stay on disk: it never becomes a running jail, so the
+	// page cannot list or delete it, and it fails every later reload and the
+	// next start of fail2ban, sshd's jail with it.
 	_, err := h.Cmd.Run("fail2ban-client", "reload")
 	if err != nil {
+		if rmErr := os.Remove(configPath); rmErr != nil && !os.IsNotExist(rmErr) {
+			slog.Warn("could not remove the refused jail's config", "component", "firewall", "path", configPath, "error", rmErr)
+		}
+		_, _ = h.Cmd.Run("fail2ban-client", "reload")
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFail2banReload,
 			"Failed to reload fail2ban: "+response.SanitizeOutput(err.Error()))
 	}

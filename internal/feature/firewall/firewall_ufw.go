@@ -529,7 +529,7 @@ func (h *Handler) DeleteRule(c echo.Context) error {
 			}
 			if target != nil &&
 				(ruleAllowsPort(*target, SSHPort) || ruleAllowsPort(*target, h.PanelPort)) &&
-				!hasAccessRule(remaining, h.PanelPort) {
+				!hasAccessRule(sameFamilyAs(*target, remaining), h.PanelPort) {
 				return response.Fail(c, http.StatusConflict, response.ErrUFWLockout,
 					"Deleting this rule would leave no ALLOW for SSH or the panel port — you'd be locked out. "+
 						"Pass ?force=true to confirm.")

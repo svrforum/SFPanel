@@ -184,6 +184,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('firewall.ports.search')}
+            aria-label={t('firewall.ports.search')}
             className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
           />
         </div>

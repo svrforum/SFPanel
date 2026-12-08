@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizePort, portNeedsProtocol, ruleFormErrors, validateFrom, validatePort } from './ruleValidation'
+import { normalizePort, portNeedsProtocol, ruleFormErrors, validateFrom, validatePort, ruleToDeleteAfterEdit } from './ruleValidation'
 
 // These two functions gate what reaches the UFW rule builder, so the cases
 // below lean on rejecting shell metacharacters and accepting the address
@@ -110,5 +110,26 @@ describe('ruleFormErrors', () => {
 
   it('names a malformed source', () => {
     expect(ruleFormErrors(form({ from: 'example.com' }), false)).toEqual({ from: 'firewall.rules.invalidIP' })
+  })
+})
+
+describe('ruleToDeleteAfterEdit', () => {
+  const r = (number: number, to: string, o: Partial<{ action: string; from: string; comment: string; v6: boolean }> = {}) =>
+    ({ number, to, action: 'ALLOW IN', from: 'Anywhere', comment: '', v6: false, ...o })
+  it('deletes nothing when ufw rewrote the rule in place or skipped it', () => {
+    const before = [r(1, '22/tcp'), r(2, '8080/tcp', { comment: 'a' })]
+    // only the comment changed: same count, the rule at 2 is now the new one
+    expect(ruleToDeleteAfterEdit(before[1], before, [r(1, '22/tcp'), r(2, '8080/tcp', { comment: 'b' })])).toBeNull()
+    // nothing changed: skipped
+    expect(ruleToDeleteAfterEdit(before[1], before, before)).toBeNull()
+  })
+  it('finds an IPv6 rule at the number it moved to', () => {
+    const before = [r(1, '22/tcp'), r(2, '80/tcp'), r(3, '22/tcp (v6)', { from: 'Anywhere (v6)', v6: true }), r(4, '80/tcp (v6)', { from: 'Anywhere (v6)', v6: true })]
+    const after = [r(1, '22/tcp'), r(2, '80/tcp'), r(3, '8080/tcp'), r(4, '22/tcp (v6)', { from: 'Anywhere (v6)', v6: true }), r(5, '80/tcp (v6)', { from: 'Anywhere (v6)', v6: true }), r(6, '8080/tcp (v6)', { from: 'Anywhere (v6)', v6: true })]
+    expect(ruleToDeleteAfterEdit(before[3], before, after)).toBe(5)
+  })
+  it('keeps the old number for an IPv4 rule, which nothing moved', () => {
+    const before = [r(1, '22/tcp'), r(2, '80/tcp')]
+    expect(ruleToDeleteAfterEdit(before[1], before, [...before, r(3, '8080/tcp')])).toBe(2)
   })
 })

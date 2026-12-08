@@ -50,3 +50,24 @@ export function validateFrom(from: string): boolean {
   const v = from.trim()
   return IPV4_CIDR_REGEX.test(v) || IPV6_CIDR_REGEX.test(v)
 }
+
+type ListedRule = { number: number; to: string; action: string; from: string; comment: string; v6: boolean }
+
+/** The number to delete after an edit's replacement was added, or null when
+ * there is nothing to delete.
+ *
+ * ufw does not always append. A replacement that differs from the old rule
+ * only in its action or comment rewrites the old rule where it stands, and an
+ * identical one is skipped: the list is no longer, and the number the edit
+ * started from now names the rule that was just written. Deleting it removed
+ * the rule the operator was editing. And when ufw does append, an IPv4 rule
+ * goes in ahead of every IPv6 one, so an IPv6 row's number has moved up by the
+ * time the delete runs and named its neighbour. So the old rule is found again
+ * by what it says, in the list as it is after the add. */
+export function ruleToDeleteAfterEdit(old: ListedRule, before: ListedRule[], after: ListedRule[]): number | null {
+  if (after.length <= before.length) return null
+  const same = (r: ListedRule) =>
+    r.to === old.to && r.from === old.from && r.action === old.action && r.comment === old.comment && r.v6 === old.v6
+  const found = after.filter(same)
+  return found.length > 0 ? found[0].number : null
+}

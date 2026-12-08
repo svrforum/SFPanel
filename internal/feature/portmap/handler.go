@@ -36,7 +36,7 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 		mu sync.Mutex
 		wg sync.WaitGroup
 
-		ufwByPort = map[int]FirewallInfo{}
+		ufwRules  []UFWPortRule
 		dnat      []PortBinding
 		listeners []SsEntry
 	)
@@ -74,7 +74,7 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 		}
 		parsed := parseUFWForPortMap(out)
 		mu.Lock()
-		ufwByPort = parsed
+		ufwRules = parsed
 		mu.Unlock()
 	}()
 
@@ -100,15 +100,36 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 
 	wg.Wait()
 
-	rows := Aggregate(ufwByPort, dnat, listeners)
+	rows := Aggregate(ufwRules, dnat, listeners)
 	return response.OK(c, rows)
 }
 
-// parseUFWForPortMap is a minimal UFW status numbered parser scoped to the
-// fields portmap needs. Single-port rules ("22/tcp") yield one entry; ranges
-// like "4000:4010/tcp" yield one entry for the range start.
-func parseUFWForPortMap(output string) map[int]FirewallInfo {
-	out := map[int]FirewallInfo{}
+// UFWPortRule is one inbound ufw rule over a span of ports. Proto is "" for a
+// rule that names none, which covers both.
+type UFWPortRule struct {
+	Lo, Hi int
+	Proto  string
+	V6     bool
+	Info   FirewallInfo
+}
+
+// covers reports whether the rule is over this port and protocol.
+func (r UFWPortRule) covers(port int, proto string) bool {
+	return port >= r.Lo && port <= r.Hi && (r.Proto == "" || r.Proto == proto)
+}
+
+// parseUFWForPortMap reads `ufw status numbered` into the inbound rules that
+// name ports. A rule over several ("80,443/tcp") or over a range
+// ("6000:6010/tcp") yields one entry per part, each over its whole span.
+//
+// The rules used to be kept in a map by port alone, and that lost most of
+// what a rule says: the IPv6 twin overwrote its IPv4 rule, so the scope read
+// "Anywhere (v6)" and the open-to-anywhere warning never showed; a list was
+// dropped and a range kept only its first port, so a listener they covered was
+// marked as having no rule; a tcp rule was shown on the udp listener of the
+// same number; and an outbound rule was shown as letting connections in.
+func parseUFWForPortMap(output string) []UFWPortRule {
+	var out []UFWPortRule
 	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, "[") {
@@ -150,34 +171,38 @@ func parseUFWForPortMap(output string) map[int]FirewallInfo {
 		scopeStart := actionIdx + 1
 		if scopeStart < len(fields) {
 			switch fields[scopeStart] {
-			case "IN", "OUT", "FWD":
+			case "OUT", "FWD":
+				// Not a rule about what may connect to this host.
+				continue
+			case "IN":
 				scopeStart++
 			}
 		}
 		if scopeStart < len(fields) {
 			scope = strings.Join(fields[scopeStart:], " ")
 		}
-		port, _ := splitPortProto(toField)
-		if port == 0 {
-			continue
+		v6 := strings.Contains(body, "(v6)")
+		info := FirewallInfo{Action: action, Scope: scope, RuleID: ruleID, Source: "ufw"}
+		spec, proto := toField, ""
+		if slash := strings.Index(spec, "/"); slash >= 0 {
+			spec, proto = spec[:slash], spec[slash+1:]
 		}
-		out[port] = FirewallInfo{Action: action, Scope: scope, RuleID: ruleID, Source: "ufw"}
+		for _, part := range strings.Split(spec, ",") {
+			first, last, isRange := strings.Cut(part, ":")
+			lo, err := strconv.Atoi(first)
+			if err != nil || lo == 0 {
+				continue
+			}
+			hi := lo
+			if isRange {
+				if hi, err = strconv.Atoi(last); err != nil {
+					continue
+				}
+			}
+			out = append(out, UFWPortRule{Lo: lo, Hi: hi, Proto: proto, V6: v6, Info: info})
+		}
 	}
 	return out
-}
-
-// splitPortProto parses "22/tcp" → (22, "tcp"); "22" → (22, ""); "4000:4010/tcp" → (4000, "tcp").
-func splitPortProto(s string) (int, string) {
-	proto := ""
-	if slash := strings.Index(s, "/"); slash >= 0 {
-		proto = s[slash+1:]
-		s = s[:slash]
-	}
-	if colon := strings.Index(s, ":"); colon >= 0 {
-		s = s[:colon] // range start
-	}
-	port, _ := strconv.Atoi(s)
-	return port, proto
 }
 
 // collectDockerBindings flattens container port bindings into PortBinding slice.
