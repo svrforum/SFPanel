@@ -256,8 +256,9 @@ func (h *Handler) Refresh(c echo.Context) error {
 // change), while every other, possibly stolen, chain dies immediately.
 //
 // Three deliberate limitations:
-//   - Access JWTs already issued stay valid until expiry: they are stateless
-//     and there is no server-side revocation list (out of scope).
+//   - Access JWTs already issued are refused from the change on, on every
+//     node (CredentialEpoch). The session that asked gets a new one from its
+//     kept refresh token on its next request.
 //   - In cluster mode refresh tokens are per-node local state, so only this
 //     node's rows are cleared here (when a follower proxied the credential
 //     change to the leader, "this node" is the leader). The other nodes
@@ -412,4 +413,26 @@ func (h *Handler) CredentialChanged(acct cluster.AdminAccount) {
 		slog.Info("revoked refresh sessions after a credential change on another node",
 			"component", "auth", "username", acct.Username, "count", n)
 	}
+}
+
+// CredentialEpoch is when username's password or two-factor secret last
+// changed, in unix seconds, 0 for never: the later of what the cluster
+// records and what this node's own row does. auth.ParseToken refuses tokens
+// issued before it.
+func (h *Handler) CredentialEpoch(username string) int64 {
+	var at int64
+	if acct := h.getClusterAccount(username); acct != nil {
+		at = acct.CredentialsAt
+	}
+	local, ok := h.localEpoch.Load(username)
+	if !ok && h.DB != nil {
+		var v int64
+		// A username with no row (the CLI's own) is remembered as 0 too.
+		_ = h.DB.QueryRow("SELECT credentials_at FROM admin WHERE username = ?", username).Scan(&v)
+		local, _ = h.localEpoch.LoadOrStore(username, v)
+	}
+	if v, _ := local.(int64); v > at {
+		at = v
+	}
+	return at
 }

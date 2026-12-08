@@ -44,6 +44,10 @@ type AdminAccount struct {
 	Password   string `json:"password"`     // bcrypt hash
 	TOTPSecret string `json:"totp_secret"`  // base32-encoded, empty if not set
 	UpdatedAt  int64  `json:"updated_at"`   // unix timestamp
+	// CredentialsAt is the UpdatedAt of the last change to Password or
+	// TOTPSecret, 0 when the record has had none. The FSM works it out as it
+	// applies; what a proposal carries is ignored.
+	CredentialsAt int64 `json:"credentials_at,omitempty"`
 }
 
 // Command is the payload applied to the Raft FSM.
@@ -219,6 +223,14 @@ func (f *FSM) Apply(l *raft.Log) interface{} {
 			f.state.Accounts = make(map[string]*AdminAccount)
 		}
 		prev := f.state.Accounts[acct.Username]
+		switch {
+		case prev == nil:
+			acct.CredentialsAt = 0
+		case prev.Password != acct.Password || prev.TOTPSecret != acct.TOTPSecret:
+			acct.CredentialsAt = acct.UpdatedAt
+		default:
+			acct.CredentialsAt = prev.CredentialsAt
+		}
 		f.state.Accounts[acct.Username] = &acct
 		// Only a change of the credential itself, and only a live one: the
 		// same account proposed again (a boot-time sync) ends nobody's

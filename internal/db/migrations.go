@@ -341,6 +341,9 @@ var migrations = []migration{
 		doc        TEXT NOT NULL,
 		updated_at TEXT NOT NULL
 	)`},
+	// When the account's password or two-factor secret last changed, in unix
+	// seconds. An access token issued before it is refused (auth.ParseToken).
+	{ID: 50, Up: `ALTER TABLE admin ADD COLUMN credentials_at INTEGER NOT NULL DEFAULT 0`},
 }
 
 // RunMigrations applies every registered migration that hasn't already been

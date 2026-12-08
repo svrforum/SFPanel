@@ -188,6 +188,7 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 
 	authHandler := &featureAuth.Handler{DB: database, Config: cfg, ClusterMgr: clusterMgr, AuditWriter: auditWriter}
 	clusterMgr.SetOnCredentialChange(authHandler.CredentialChanged)
+	auth.SetCredentialEpoch(authHandler.CredentialEpoch)
 	dashboardHandler := &featureMonitor.Handler{Version: version, StacksPath: cfg.Server.StacksPath, Cmd: cmd, Platform: platform.Get}
 
 	systemHandler := &featureSystem.Handler{

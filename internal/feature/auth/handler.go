@@ -58,8 +58,11 @@ type Handler struct {
 	// ownCredential is, by username, the credential this node last proposed
 	// to the cluster. See CredentialChanged.
 	ownCredential sync.Map
-	clusterMu     sync.RWMutex
-	ClusterMgr    *cluster.Manager // nil when cluster not active
+	// localEpoch caches, by username, the admin row's credentials_at: every
+	// authenticated request asks for it. See CredentialEpoch.
+	localEpoch sync.Map
+	clusterMu  sync.RWMutex
+	ClusterMgr *cluster.Manager // nil when cluster not active
 	// AuditWriter serializes security-event INSERTs onto the shared
 	// background drain. Nil-safe: insertSecurityAuditRow falls back to a
 	// direct synchronous INSERT (preserving today's behavior) so tests
@@ -989,12 +992,14 @@ func (h *Handler) persistAdminAccount(username, passwordHash, totpSecret string,
 	if totpSecret != "" {
 		totp = totpSecret
 	}
+	changedAt := time.Now().Unix()
 	if _, err := h.DB.Exec(
-		"UPDATE admin SET password = ?, totp_secret = ? WHERE username = ?",
-		passwordHash, totp, username,
+		"UPDATE admin SET password = ?, totp_secret = ?, credentials_at = ? WHERE username = ?",
+		passwordHash, totp, changedAt, username,
 	); err != nil {
 		return err
 	}
+	h.localEpoch.Store(username, changedAt)
 	h.syncAccountToCluster(username)
 	return nil
 }

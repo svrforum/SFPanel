@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -43,6 +44,32 @@ func GenerateToken(username string, secret string, expiry time.Duration) (string
 	return token.SignedString([]byte(secret))
 }
 
+// ErrTokenPredatesCredential is ParseToken's refusal of a token issued before
+// its account's password or two-factor secret last changed.
+var ErrTokenPredatesCredential = errors.New("token was issued before the account's credentials changed")
+
+// credentialClockAllowance is how far before a credential change a token may
+// have been issued and still pass. The change is stamped by the node that
+// proposed it and the token by the node that issued it; without the allowance
+// the session that just changed its own password could be refused its fresh
+// token by a node whose clock runs a little behind.
+const credentialClockAllowance = 5 * time.Second
+
+var credentialEpoch atomic.Pointer[func(username string) int64]
+
+// SetCredentialEpoch tells ParseToken when an account's credentials last
+// changed, in unix seconds, 0 for never or unknown. A token issued before
+// that moment is refused: a password change is how an operator shuts out a
+// session they no longer trust, and an access token used to outlive it by up
+// to its whole lifetime.
+func SetCredentialEpoch(fn func(username string) int64) {
+	if fn == nil {
+		credentialEpoch.Store(nil)
+		return
+	}
+	credentialEpoch.Store(&fn)
+}
+
 func ParseToken(tokenString string, secret string) (*Claims, error) {
 	if secret == "" {
 		return nil, ErrEmptyJWTKey
@@ -59,6 +86,13 @@ func ParseToken(tokenString string, secret string) (*Claims, error) {
 	claims, ok := token.Claims.(*Claims)
 	if !ok || !token.Valid {
 		return nil, fmt.Errorf("invalid token")
+	}
+	if fn := credentialEpoch.Load(); fn != nil {
+		if at := (*fn)(claims.Username); at > 0 {
+			if claims.IssuedAt == nil || claims.IssuedAt.Before(time.Unix(at, 0).Add(-credentialClockAllowance)) {
+				return nil, ErrTokenPredatesCredential
+			}
+		}
 	}
 	return claims, nil
 }
