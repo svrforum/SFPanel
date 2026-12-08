@@ -226,7 +226,11 @@ func (h *Handler) getMdadmDetail(ctx context.Context, name string) (*RAIDArray, 
 		if inDeviceSection && line != "" {
 			// Parse device lines: "   0       8       1        0      active sync   /dev/sda1"
 			fields := strings.Fields(line)
-			if len(fields) >= 7 {
+			// Six fields, not seven: a member with no slot — failed, or a
+			// spare — has "-" for its RaidDevice and one word of state, and
+			// was dropped. The list from here replaces mdstat's, so the
+			// failed disk was neither shown nor removable from the page.
+			if len(fields) >= 6 {
 				idx, _ := strconv.Atoi(fields[0])
 				state := "active"
 				devPath := fields[len(fields)-1]

@@ -98,7 +98,10 @@ var readMountTable = func() ([]mountEntry, error) {
 
 // unescapeMount undoes the octal escapes /proc/mounts uses for whitespace.
 func unescapeMount(s string) string {
-	return strings.NewReplacer(`\\040`, " ", `\\011`, "\t", `\\012`, "\n", `\\134`, `\\`).Replace(s)
+	// One backslash each: these were written with two, matched nothing, and a
+	// mount point with a space was probed under its escaped name, which does
+	// not exist, so it always read as not responding.
+	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
 }
 
 // isRemoteMount reports whether a mount lives on another machine.
@@ -710,6 +713,21 @@ func parseDfOutput(data string) ([]Filesystem, error) {
 		if len(fields) < 7 {
 			continue
 		}
+		// A source can hold spaces too ("//nas/Public Share"), and taking it
+		// as the first field moved every column after it one to the right.
+		// The row is anchored on its numbers instead: the first place three
+		// integers are followed by a percentage (or "-").
+		at := -1
+		for i := 2; i+3 < len(fields); i++ {
+			if isDfNumber(fields[i]) && isDfNumber(fields[i+1]) && isDfNumber(fields[i+2]) &&
+				(strings.HasSuffix(fields[i+3], "%") || fields[i+3] == "-") {
+				at = i
+				break
+			}
+		}
+		if at > 2 {
+			fields = append([]string{strings.Join(fields[:at-1], " ")}, fields[at-1:]...)
+		}
 
 		fs := Filesystem{
 			Source: fields[0],
@@ -1186,4 +1204,14 @@ func findMountPoint(devPath string) (string, error) {
 	}
 
 	return "", nil
+}
+
+// isDfNumber reports whether s is one of df's byte counts, or the "-" it
+// prints for a file system that has none.
+func isDfNumber(s string) bool {
+	if s == "-" {
+		return true
+	}
+	_, err := strconv.ParseInt(s, 10, 64)
+	return err == nil
 }

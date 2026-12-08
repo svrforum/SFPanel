@@ -348,14 +348,14 @@ export default function DiskRAID() {
                         className="flex items-center gap-3 bg-muted/30 rounded-lg px-3 py-2 text-body min-w-0"
                       >
                         <HardDrive className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span className="font-mono font-medium w-28 shrink-0 truncate" title={member.device}>{member.device}</span>
+                        <span className="font-mono font-medium w-28 min-w-0 shrink truncate" title={member.device}>{member.device}</span>
                         <span className={`inline-flex items-center px-1.5 py-0 rounded text-caption font-medium shrink-0 ${memberStateColor(member.state)}`}>
                           {member.state}
                         </span>
                         {member.role && (
                           <span className="text-caption text-muted-foreground truncate min-w-0">{member.role}</span>
                         )}
-                        <div className="ml-auto">
+                        <div className="ml-auto shrink-0">
                           <Button
                             variant="ghost"
                             size="icon-xs"
