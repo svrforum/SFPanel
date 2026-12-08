@@ -648,26 +648,15 @@ func (h *Handler) GetApp(c echo.Context) error {
 	// app declaring a handful of ports on a host where they were taken cost a
 	// dozen forks to open its page. The snapshot helper the installer already
 	// uses answers every port from a single listing.
-	used := h.portsInUseSnapshot()
-	status := func(port int) portStatus {
-		_, inUse := used[port]
-		ps := portStatus{Port: port, InUse: inUse}
-		if inUse {
-			ps.Suggested = h.findFreePortInUsed(port, used)
-		}
-		return ps
-	}
-	ports := make([]portStatus, 0)
-	for _, p := range found.Ports {
-		ports = append(ports, status(p))
-	}
+	declared := append([]int{}, found.Ports...)
 	for _, env := range found.Env {
 		if env.Type == "port" && env.Default != "" {
 			if port := parsePort(env.Default); port > 0 {
-				ports = append(ports, status(port))
+				declared = append(declared, port)
 			}
 		}
 	}
+	ports := portStatuses(declared, h.portsInUseSnapshot())
 
 	installed := h.isInstalled(id)
 	installedAt := ""
@@ -1327,21 +1316,36 @@ func (h *Handler) portsInUseSnapshot() map[int]struct{} {
 	return used
 }
 
-// findFreePortInUsed scans candidates [from+1, from+100] against the
-// pre-built set, returning the first unused port or 0 if every candidate
-// is taken. Splitting the snapshot from the search lets checkPortConflicts
-// reuse it across all of an app's declared ports.
-func (h *Handler) findFreePortInUsed(from int, used map[int]struct{}) int {
-	for i := 1; i <= 100; i++ {
-		candidate := from + i
-		if candidate > 65535 {
-			break
-		}
-		if _, taken := used[candidate]; !taken {
-			return candidate
-		}
+// portStatuses says, for each port an app declares, whether the host already
+// uses it and which free port to use instead. A suggestion is a port nothing
+// else here will take: not one the host uses, not another port the app
+// declares, and not one already suggested — two taken ports next to each
+// other used to be offered the same replacement, and the install then failed
+// on the app colliding with itself.
+func portStatuses(declared []int, used map[int]struct{}) []portStatus {
+	taken := make(map[int]struct{}, len(used)+len(declared))
+	for p := range used {
+		taken[p] = struct{}{}
 	}
-	return 0
+	for _, p := range declared {
+		taken[p] = struct{}{}
+	}
+	out := make([]portStatus, 0, len(declared))
+	for _, port := range declared {
+		_, inUse := used[port]
+		ps := portStatus{Port: port, InUse: inUse}
+		if inUse {
+			for candidate := port + 1; candidate <= port+100 && candidate <= 65535; candidate++ {
+				if _, no := taken[candidate]; !no {
+					ps.Suggested = candidate
+					taken[candidate] = struct{}{}
+					break
+				}
+			}
+		}
+		out = append(out, ps)
+	}
+	return out
 }
 
 func (h *Handler) checkContainerNameConflicts(composeData []byte) []string {

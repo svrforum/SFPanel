@@ -365,6 +365,8 @@ export function TerminalSession({
     let stableTimer = 0
     let attempts = 0
     const maxReconnectAttempts = 6
+    // Set once a socket has opened: the next one to open is a reconnect.
+    let opened = false
 
     // Copy/paste.
     //
@@ -571,6 +573,12 @@ export function TerminalSession({
       }
 
       ws.onopen = () => {
+        // The server sends a reconnecting socket what the session has printed
+        // (a shell's scrollback, or tmux drawing its screen again). This
+        // terminal still holds all of that, so it starts from empty or the
+        // output is there twice.
+        if (opened) term.reset()
+        opened = true
         if (focusesUnasked()) term.focus()
         const { cols, rows } = term
         send(ws, JSON.stringify({ type: 'resize', cols, rows }))

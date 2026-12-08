@@ -350,3 +350,32 @@ test.describe('a connection that does not come back', () => {
     await expect(lost).toBeHidden()
   })
 })
+
+// The server replays what the session printed to a socket that reconnects.
+// The terminal still had all of it, so every reconnect showed the session's
+// output a second time under the first.
+test.describe('a connection that comes back', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  test('shows what the session printed once, not once per reconnect', async ({ page }) => {
+    await page.clock.install()
+    let sockets = 0
+    await openTerminal(page, '/terminal', socket => {
+      sockets += 1
+      socket.send('printed-by-the-session\r\n')
+      if (sockets === 1) setTimeout(() => socket.close(), 300)
+    })
+    await expect.poll(async () => {
+      await page.clock.fastForward(1500)
+      return sockets
+    }, { timeout: 20000, intervals: [300] }).toBeGreaterThanOrEqual(2)
+    const count = () => page.locator('[data-terminal-session="active"]').evaluate(el => {
+      const term = (el as HTMLElement & { __termRef: { current: { buffer: { active: { length: number; getLine: (i: number) => { translateToString: (trim: boolean) => string } | undefined } } } } }).__termRef.current
+      let n = 0
+      for (let i = 0; i < term.buffer.active.length; i++) {
+        if (term.buffer.active.getLine(i)?.translateToString(true).includes('printed-by-the-session')) n += 1
+      }
+      return n
+    })
+    await expect.poll(count).toBe(1)
+  })
+})
