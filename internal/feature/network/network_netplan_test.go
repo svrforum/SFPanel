@@ -29,7 +29,12 @@ func withNetplanDir(t *testing.T) string {
 	if err := os.WriteFile(bootIDPath, []byte("boot-1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { netplanDir, netplanBaselinePath, bootIDPath = prev, prevBaseline, prevBootID })
+	// The names these tests use are checked against the machine's own links:
+	// in a container eth0 is a veth, a virtual link, and the same test that
+	// passes on a host was refused there. No test reads the real /sys.
+	prevSys := sysClassNet
+	sysClassNet = t.TempDir()
+	t.Cleanup(func() { netplanDir, netplanBaselinePath, bootIDPath, sysClassNet = prev, prevBaseline, prevBootID, prevSys })
 	platform.SetForTest(t, netplanHost)
 	return dir
 }
