@@ -51,6 +51,7 @@ export default function Security() {
 
   // Recovery codes state
   const [recoveryGenerated, setRecoveryGenerated] = useState(false)
+  const [recoveryKnown, setRecoveryKnown] = useState(false)
   const [recoveryRemaining, setRecoveryRemaining] = useState(0)
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
   const [recoveryLoading, setRecoveryLoading] = useState(false)
@@ -71,8 +72,9 @@ export default function Security() {
       .then((data) => {
         setRecoveryGenerated(data.generated)
         setRecoveryRemaining(data.remaining)
+        setRecoveryKnown(true)
       })
-      .catch(() => { /* ignore */ })
+      .catch(() => setRecoveryKnown(false))
   }
 
   useEffect(() => {
@@ -186,8 +188,10 @@ export default function Security() {
   }
 
   async function handleGenerateRecoveryCodes() {
-    // Regenerating invalidates any previous set — confirm when codes exist.
-    if (recoveryGenerated) {
+    // Regenerating invalidates any previous set — confirm when codes exist,
+    // and when the read that says whether they do has failed: "unknown" was
+    // taken as "none", and the existing codes were replaced without a word.
+    if (recoveryGenerated || !recoveryKnown) {
       if (!(await confirm({
         title: t('settings.recoveryCodes.regenerateConfirm'),
         description: t('settings.recoveryCodes.regenerateConfirmDesc'),

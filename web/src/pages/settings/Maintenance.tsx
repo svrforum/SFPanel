@@ -262,6 +262,10 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   }
 
   async function handleSaveSchedule() {
+    // Nothing to save over until the saved schedule has been read: the form
+    // then still holds its placeholders (off, 24 hours, keep 7), and saving
+    // them replaced a schedule the page had merely failed to load.
+    if (!schedule) return
     const hours = Number(intervalHours)
     const keep = Number(retention)
     const failure = !Number.isInteger(hours) || hours < 1 || hours > 168
@@ -546,7 +550,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
         )}
 
         <div className="flex flex-wrap gap-3 mb-6">
-          <Button onClick={handleSaveSchedule} disabled={savingSchedule}>
+          <Button onClick={handleSaveSchedule} disabled={savingSchedule || !schedule}>
             {savingSchedule ? t('settings.backupSchedule.saving') : t('settings.backupSchedule.save')}
           </Button>
           <Button onClick={handleRunNow} disabled={runningNow} variant="outline">

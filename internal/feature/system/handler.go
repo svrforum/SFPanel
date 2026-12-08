@@ -919,11 +919,20 @@ func snapshotDBForBackup(db *sql.DB, dbPath string) (string, func(), error) {
 // so both produce byte-identical archives. dbPath is the consistent snapshot
 // from snapshotDBForBackup — it is archived under the canonical name
 // "sfpanel.db" regardless of the on-disk temp name.
-func writeBackupArchive(w io.Writer, dbPath, configPath, composePath string) error {
+func writeBackupArchive(w io.Writer, dbPath, configPath, composePath string) (err error) {
 	gw := gzip.NewWriter(w)
-	defer gw.Close()
 	tw := tar.NewWriter(gw)
-	defer tw.Close()
+	// The closes write the archive's last blocks, for a small one nearly all
+	// of it. Their errors were dropped, so a disk that filled at the end left
+	// a cut-off file recorded as a good backup.
+	defer func() {
+		if cerr := tw.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+		if cerr := gw.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 
 	if err := addFileToTar(tw, dbPath, "sfpanel.db"); err != nil {
 		return err
@@ -1197,6 +1206,31 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		}
 	}
 
+	// The archive's config.yaml is merged and checked here, before any live
+	// file is touched. Both steps used to run after the database had been
+	// swapped in, with a rollback that copied the old bytes over the new file:
+	// the running panel kept writing to the old, now unlinked, database, so a
+	// restore that was refused still cost everything saved until the next
+	// restart.
+	if cfgEntry, ok := stagedByName["config.yaml"]; ok {
+		// An agent keeps its own cluster block and JWT key; merged before the
+		// check below, so what is checked is what gets installed.
+		if h.AgentMode {
+			if err := keepLiveClusterBlockAt(cfgEntry.path, h.ConfigPath); err != nil {
+				return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed,
+					"Refusing to restore: this agent's cluster settings cannot be kept — "+err.Error())
+			}
+		}
+		// Read it before trusting it. This file decides the port the panel
+		// listens on, the secret it signs tokens with and where its database
+		// lives — an archive carrying a corrupt or foreign config.yaml took the
+		// panel down on the restart that follows, with no way back in.
+		if err := validateStagedConfig(cfgEntry.path); err != nil {
+			return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed,
+				"Refusing to restore: the archive's config.yaml is not usable — "+err.Error())
+		}
+	}
+
 	// Create backups of current files (copy via ReadFile is fine — these are
 	// small; the staged uploads above are what we worry about for RAM).
 	if data, readErr := os.ReadFile(h.DBPath); readErr == nil {
@@ -1242,30 +1276,6 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 	}
 
 	if cfgEntry, ok := stagedByName["config.yaml"]; ok {
-		// An agent keeps its own cluster block and JWT key; merged before the
-		// check below, so what is checked is what gets installed.
-		if h.AgentMode {
-			if err := keepLiveClusterBlockAt(cfgEntry.path, h.ConfigPath); err != nil {
-				if bakData, bakErr := os.ReadFile(h.DBPath + ".bak"); bakErr == nil {
-					_ = os.WriteFile(h.DBPath, bakData, 0o600)
-				}
-				return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed,
-					"Refusing to restore: this agent's cluster settings cannot be kept — "+err.Error())
-			}
-		}
-		// Read it before trusting it. This file decides the port the panel
-		// listens on, the secret it signs tokens with and where its database
-		// lives, and it was moved into place with nothing but a Chmod — so an
-		// archive carrying a corrupt or foreign config.yaml took the panel
-		// down on the restart that follows, with no way back in. The sibling
-		// update path validates its payload; this one did not.
-		if err := validateStagedConfig(cfgEntry.path); err != nil {
-			if bakData, bakErr := os.ReadFile(h.DBPath + ".bak"); bakErr == nil {
-				_ = os.WriteFile(h.DBPath, bakData, 0o600)
-			}
-			return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed,
-				"Refusing to restore: the archive's config.yaml is not usable — "+err.Error())
-		}
 		cfgNewPath := h.ConfigPath + ".new"
 		if err := os.Rename(cfgEntry.path, cfgNewPath); err != nil {
 			// Rollback DB to the .bak we made above.

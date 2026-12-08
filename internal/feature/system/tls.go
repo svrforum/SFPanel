@@ -16,14 +16,16 @@ type TLSStatus struct {
 	Enabled bool `json:"enabled"`
 	// Managed is false when the operator supplied their own certificate, in
 	// which case the panel neither renews it nor offers a CA to download.
-	Managed        bool      `json:"managed"`
-	CANotAfter     time.Time `json:"ca_not_after,omitempty"`
-	CAFingerprint  string    `json:"ca_fingerprint,omitempty"`
-	CASubject      string    `json:"ca_subject,omitempty"`
-	NotAfter       time.Time `json:"not_after,omitempty"`
-	DNSNames       []string  `json:"dns_names,omitempty"`
-	IPAddresses    []string  `json:"ip_addresses,omitempty"`
-	DaysUntilRenew int       `json:"days_until_renew,omitempty"`
+	Managed       bool      `json:"managed"`
+	CANotAfter    time.Time `json:"ca_not_after,omitempty"`
+	CAFingerprint string    `json:"ca_fingerprint,omitempty"`
+	CASubject     string    `json:"ca_subject,omitempty"`
+	NotAfter      time.Time `json:"not_after,omitempty"`
+	DNSNames      []string  `json:"dns_names,omitempty"`
+	IPAddresses   []string  `json:"ip_addresses,omitempty"`
+	// No omitempty: 0 is the day renewal falls due, and leaving it out made
+	// the page read "not due" for exactly that day.
+	DaysUntilRenew int `json:"days_until_renew"`
 }
 
 // GetTLSStatus reports the panel's certificate state.
