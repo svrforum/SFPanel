@@ -1,4 +1,4 @@
-.PHONY: build dev dev-api dev-web lint lint-errcheck clean ci appstore-catalog test test-coverage stub-dist third-party-licenses
+.PHONY: build dev dev-api dev-web lint lint-errcheck clean ci appstore-catalog test test-coverage bench stub-dist third-party-licenses
 
 # Version metadata is injected via ldflags so `make build` matches the artifact
 # that goreleaser ships in CI. Without this the local binary always reported
@@ -64,6 +64,11 @@ appstore-catalog:
 	go run ./cmd/appstore-catalog
 
 # 테스트 커버리지
+# Handlers against the real ufw, fail2ban and netplan, in a throwaway
+# container (needs docker). Not part of `make test`.
+bench: stub-dist
+	./scripts/bench.sh
+
 test-coverage: stub-dist
 	go test ./cmd/... ./internal/... -coverprofile=coverage.out -timeout 30m
 	go tool cover -func=coverage.out | tail -1

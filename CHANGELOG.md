@@ -6,6 +6,26 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.107.0] – 2026-12-08
+
+### Added
+
+- **An image pull can be set aside.** The pull dialog closes as soon as the pull starts, and the pull runs as the one long task the shell shows: put it away, use any page, and read its log when it ends. The log keeps one line per step a layer reaches instead of every progress report.
+- **A cluster update is followed from any page.** Its progress used to belong to the overview page and was gone on leaving it, while the update went on. The progress is kept for the way back, and a chip says from every other page that an update is under way and how far it is.
+
+### Fixed
+
+- **An access token survived a password change.** A password or 2FA change ended the other sessions' refresh tokens, and their access tokens went on working until they expired — a day by default. A token issued before the change is now refused, on every manager. The session that made the change gets a new one on its next request.
+- **A panel that started before its network did kept a certificate without its LAN address.** The managed certificate was issued once, before the server listened, and a host whose link came up later served one naming only loopback until the next restart. For the first three minutes after start the certificate is checked against the host's addresses and reissued when they change, and the server presents the reissued one without a restart.
+- **A disabled fail2ban jail refused new settings.** They are kept in its file and apply when the jail is enabled.
+
+### Upgrading
+
+- A password or 2FA change now signs out every other session at once, not when its token expires. Changing it from a manager that is not the leader also signs out the browser that made the change; sign in again with the new password.
+- Desktop app: `cookie` 0.18.3.
+
+---
+
 ## [0.106.1] – 2026-12-08
 
 What the last read-through left open. Each fault was reproduced before it was changed.
