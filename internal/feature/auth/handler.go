@@ -54,9 +54,12 @@ type Handler struct {
 	// spurious 500. The rotation is a sub-millisecond, low-frequency path, so
 	// a process-wide mutex serializes it cleanly: the loser then observes the
 	// tombstone and takes the normal token-reuse path instead of deadlocking.
-	refreshMu  sync.Mutex
-	clusterMu  sync.RWMutex
-	ClusterMgr *cluster.Manager // nil when cluster not active
+	refreshMu sync.Mutex
+	// ownCredential is, by username, the credential this node last proposed
+	// to the cluster. See CredentialChanged.
+	ownCredential sync.Map
+	clusterMu     sync.RWMutex
+	ClusterMgr    *cluster.Manager // nil when cluster not active
 	// AuditWriter serializes security-event INSERTs onto the shared
 	// background drain. Nil-safe: insertSecurityAuditRow falls back to a
 	// direct synchronous INSERT (preserving today's behavior) so tests
@@ -76,6 +79,7 @@ func (h *Handler) SetClusterMgr(m *cluster.Manager) {
 	h.clusterMu.Lock()
 	defer h.clusterMu.Unlock()
 	h.ClusterMgr = m
+	m.SetOnCredentialChange(h.CredentialChanged)
 }
 
 func (h *Handler) getClusterMgr() *cluster.Manager {
@@ -927,6 +931,10 @@ func (h *Handler) syncAccountToCluster(username string) {
 		totp = totpSecret.String
 	}
 
+	// This node has already ended the sessions it should: it kept the one
+	// that made the change. Its own proposal coming back must not end that
+	// one too.
+	h.ownCredential.Store(username, passwordHash+"\x00"+totp)
 	if err := mgr.SyncAccountFromDB(username, passwordHash, totp); err != nil {
 		slog.Warn("failed to sync account to cluster", "username", username, "error", err)
 	}

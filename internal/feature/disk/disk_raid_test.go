@@ -1,8 +1,15 @@
 package disk
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/labstack/echo/v4"
+
+	"github.com/svrforum/SFPanel/internal/common/exec"
 )
 
 // /proc/mdstat fixtures.
@@ -148,5 +155,48 @@ func TestMergeMdadmDetail_KeepsReadOnly(t *testing.T) {
 		if a[0].Level != "raid1" || a[0].Total != 2 {
 			t.Errorf("%q: detail not laid over: %+v", tc.mdstat, a[0])
 		}
+	}
+}
+
+// mdadm asks before it makes any RAID 1, and with nobody to answer it aborts.
+func TestRAIDCreateDoesNotWaitForAnAnswer(t *testing.T) {
+	got := raidCreateArgs("/dev/md0", "1", []string{"/dev/sdb", "/dev/sdc"})
+	want := []string{"--create", "/dev/md0", "--run", "--level=1", "--raid-devices=2", "/dev/sdb", "/dev/sdc"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("args = %v, want %v", got, want)
+	}
+}
+
+// A stopped array is still written on its disks, and the next boot puts it
+// back together. Deleting it has to clear them.
+func TestDeletingAnArrayClearsItsMembers(t *testing.T) {
+	cmd := exec.NewMockCommander()
+	cmd.SetOutput("exists:mdadm", "", nil)
+	cmd.SetOutput("mdadm", `/dev/md0:
+     Raid Level : raid1
+    Number   Major   Minor   RaidDevice State
+       0       8       17        0      active sync   /dev/sdb1
+       1       8       33        1      active sync   /dev/sdc1
+`, nil)
+	req := httptest.NewRequest(http.MethodDelete, "/disks/raid/md0", nil)
+	rec := httptest.NewRecorder()
+	c := echo.New().NewContext(req, rec)
+	c.SetParamNames("name")
+	c.SetParamValues("md0")
+	if err := (&Handler{Cmd: cmd}).DeleteRAID(c); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+	var order []string
+	for _, call := range cmd.Calls {
+		if call.Name == "mdadm" {
+			order = append(order, strings.Join(call.Args, " "))
+		}
+	}
+	want := []string{"--detail /dev/md0", "--stop /dev/md0", "--remove /dev/md0", "--zero-superblock /dev/sdb1 /dev/sdc1"}
+	if !reflect.DeepEqual(order, want) {
+		t.Errorf("mdadm calls = %q, want %q", order, want)
 	}
 }

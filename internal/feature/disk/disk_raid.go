@@ -325,16 +325,7 @@ func (h *Handler) CreateRAID(c echo.Context) error {
 	}
 
 	raidDev := "/dev/" + req.Name
-	raidCount := strconv.Itoa(len(devPaths))
-
-	args := []string{
-		"--create", raidDev,
-		"--level=" + req.Level,
-		"--raid-devices=" + raidCount,
-	}
-	args = append(args, devPaths...)
-
-	out, err := h.Cmd.RunCtx(c.Request().Context(), "mdadm", args...)
+	out, err := h.Cmd.RunCtx(c.Request().Context(), "mdadm", raidCreateArgs(raidDev, req.Level, devPaths)...)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrRAIDError,
 			fmt.Sprintf("mdadm --create failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
@@ -343,6 +334,21 @@ func (h *Handler) CreateRAID(c echo.Context) error {
 	return response.OK(c, map[string]string{
 		"message": fmt.Sprintf("RAID array %s created (level %s, %d devices)", req.Name, req.Level, len(devPaths)),
 	})
+}
+
+// raidCreateArgs is the mdadm command that makes the array. --run is what
+// makes it work from here at all: mdadm asks "Continue creating array?" for
+// every RAID 1 (its metadata note about /boot) and for any member that has
+// held data before, the panel gives it no terminal to ask on, and the
+// unanswered question aborts the create. The operator has already confirmed
+// on the page.
+func raidCreateArgs(raidDev, level string, devPaths []string) []string {
+	args := []string{
+		"--create", raidDev, "--run",
+		"--level=" + level,
+		"--raid-devices=" + strconv.Itoa(len(devPaths)),
+	}
+	return append(args, devPaths...)
 }
 
 // DeleteRAID stops and removes a RAID array.
@@ -359,6 +365,22 @@ func (h *Handler) DeleteRAID(c echo.Context) error {
 
 	devPath := "/dev/" + name
 
+	// Its members, while it can still say: stopping the array leaves each
+	// one's md superblock, and the next boot assembles the array again from
+	// them — the array that was just deleted.
+	var members []string
+	if detail, dErr := h.getMdadmDetail(c.Request().Context(), name); dErr == nil {
+		for _, d := range detail.Devices {
+			dev := d.Device
+			if !strings.HasPrefix(dev, "/dev/") {
+				dev = "/dev/" + dev
+			}
+			if validateDeviceName(strings.TrimPrefix(dev, "/dev/")) == nil {
+				members = append(members, dev)
+			}
+		}
+	}
+
 	// Stop the array
 	stopOut, err := h.Cmd.RunCtx(c.Request().Context(), "mdadm", "--stop", devPath)
 	if err != nil {
@@ -371,6 +393,15 @@ func (h *Handler) DeleteRAID(c echo.Context) error {
 	if err != nil {
 		// --remove may fail if already stopped/removed; this is not fatal
 		_ = removeOut
+	}
+
+	if len(members) > 0 {
+		wipeOut, wErr := h.Cmd.RunCtx(c.Request().Context(), "mdadm", append([]string{"--zero-superblock"}, members...)...)
+		if wErr != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrRAIDError,
+				fmt.Sprintf("RAID array %s is stopped, but its disks still carry it and the next boot will assemble it again: %s",
+					name, response.SanitizeOutput(strings.TrimSpace(wipeOut))))
+		}
 	}
 
 	return response.OK(c, map[string]string{

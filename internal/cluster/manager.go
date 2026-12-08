@@ -1982,6 +1982,15 @@ func (m *Manager) SetOnDisband(cb func(fromNodeID string)) {
 	m.raft.GetFSM().SetOnDisband(cb)
 }
 
+// SetOnCredentialChange wires a callback that fires on every node when an
+// account's password or 2FA secret changes in the FSM.
+func (m *Manager) SetOnCredentialChange(cb func(acct AdminAccount)) {
+	if m == nil || m.raft == nil {
+		return
+	}
+	m.raft.GetFSM().SetOnCredentialChange(cb)
+}
+
 // SetAccount proposes an account upsert to the Raft cluster.
 // Only the leader can apply this; returns ErrNotLeader on followers.
 func (m *Manager) SetAccount(acct AdminAccount) error {

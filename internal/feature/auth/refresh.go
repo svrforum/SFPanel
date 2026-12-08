@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"github.com/svrforum/SFPanel/internal/cluster"
 	"log/slog"
 	"net/http"
 	"time"
@@ -258,8 +259,9 @@ func (h *Handler) Refresh(c echo.Context) error {
 //   - Access JWTs already issued stay valid until expiry: they are stateless
 //     and there is no server-side revocation list (out of scope).
 //   - In cluster mode refresh tokens are per-node local state, so only this
-//     node's rows are cleared (when a follower proxied the credential change
-//     to the leader, "this node" is the leader).
+//     node's rows are cleared here (when a follower proxied the credential
+//     change to the leader, "this node" is the leader). The other nodes
+//     clear theirs when the change reaches them: see CredentialChanged.
 //   - The Tauri desktop client authenticates Bearer-only with no cookies
 //     (its webview can't read the API-origin cookie), so it hits the
 //     fail-secure branch below and ALL of its sessions — including the
@@ -376,5 +378,38 @@ func pruneRefreshTokens(db *sql.DB) {
 		cutoff.Add(-24*time.Hour).Format(time.RFC3339),
 	); err != nil {
 		slog.Warn("refresh token retention prune failed", "error", err)
+	}
+}
+
+// CredentialChanged ends username's sessions on this node when the account's
+// password or 2FA secret was changed through another node. Refresh tokens are
+// rows in each node's own database: the node that served the change revoked
+// its own, and without this a session held on any other manager — a stolen
+// one included, which is why the password was changed — went on refreshing
+// for as long as its token lived.
+//
+// The node that served the change gets its own proposal back as well. It has
+// already revoked, keeping the session that asked, so that one is skipped.
+// A browser signed in on a node other than the one that served the change
+// loses its session here and signs in again: this node cannot tell it from
+// any other.
+func (h *Handler) CredentialChanged(acct cluster.AdminAccount) {
+	if own, ok := h.ownCredential.Load(acct.Username); ok && own == acct.Password+"\x00"+acct.TOTPSecret {
+		return
+	}
+	if h.DB == nil {
+		return
+	}
+	h.refreshMu.Lock()
+	defer h.refreshMu.Unlock()
+	res, err := h.DB.Exec(`DELETE FROM refresh_tokens WHERE username = ?`, acct.Username)
+	if err != nil {
+		slog.Error("refresh session revocation after a credential change on another node failed",
+			"component", "auth", "username", acct.Username, "error", err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		slog.Info("revoked refresh sessions after a credential change on another node",
+			"component", "auth", "username", acct.Username, "count", n)
 	}
 }

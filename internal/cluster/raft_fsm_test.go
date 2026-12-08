@@ -241,3 +241,50 @@ func TestReachCount(t *testing.T) {
 		t.Errorf("ReachCount(self) with a stale probe = %d, want -1", got)
 	}
 }
+
+// Refresh tokens are each node's own rows, so a password change has to reach
+// every node as an event. It must fire for a changed credential applied live
+// and for nothing else: not for the same account proposed again, and not for
+// the log replayed at startup, which would sign everyone out on every boot.
+func TestACredentialChangeFiresOnceAndOnlyLive(t *testing.T) {
+	fsm := NewFSM()
+	fired := make(chan AdminAccount, 4)
+	fsm.SetOnCredentialChange(func(a AdminAccount) { fired <- a })
+	fsm.SetReplayThreshold(100)
+	set := func(index uint64, password, totp string) {
+		t.Helper()
+		v, _ := json.Marshal(AdminAccount{Username: "admin", Password: password, TOTPSecret: totp})
+		data, _ := json.Marshal(Command{Type: CmdSetAccount, Key: "admin", Value: v})
+		if res := fsm.Apply(&raft.Log{Index: index, Data: data}); res != nil {
+			t.Fatalf("apply: %v", res)
+		}
+	}
+	quiet := func(why string) {
+		t.Helper()
+		select {
+		case a := <-fired:
+			t.Fatalf("%s fired for %+v", why, a)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	set(99, "hash-1", "")
+	set(100, "hash-2", "")
+	quiet("the replayed log")
+	set(101, "hash-2", "")
+	quiet("the same credential proposed again")
+	set(102, "hash-3", "")
+	select {
+	case a := <-fired:
+		if a.Username != "admin" || a.Password != "hash-3" {
+			t.Fatalf("fired with %+v", a)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a live password change did not fire")
+	}
+	set(103, "hash-3", "JBSWY3DP")
+	select {
+	case <-fired:
+	case <-time.After(time.Second):
+		t.Fatal("a live 2FA change did not fire")
+	}
+}

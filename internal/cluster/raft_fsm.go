@@ -66,6 +66,13 @@ type FSM struct {
 	// deleted, with the key, and after a snapshot is restored, with "".
 	onConfigChange func(key string)
 
+	// onCredentialChange is invoked (in a goroutine) on every node when a
+	// live CmdSetAccount changes an account's password or 2FA secret, with
+	// the account as it now is. Refresh tokens are each node's own rows, so
+	// this is how the nodes that did not serve the change end that user's
+	// sessions.
+	onCredentialChange func(acct AdminAccount)
+
 	// replayUpTo is the highest Raft log index that already existed when this
 	// process started. CmdDisband entries at or below it are being REPLAYED
 	// from the persisted log (not freshly applied), so their teardown side
@@ -92,6 +99,14 @@ func NewFSM() *FSM {
 func (f *FSM) SetOnDisband(cb func(fromNodeID string)) {
 	f.mu.Lock()
 	f.onDisband = cb
+	f.mu.Unlock()
+}
+
+// SetOnCredentialChange registers the callback invoked when an account's
+// password or 2FA secret changes.
+func (f *FSM) SetOnCredentialChange(cb func(acct AdminAccount)) {
+	f.mu.Lock()
+	f.onCredentialChange = cb
 	f.mu.Unlock()
 }
 
@@ -203,7 +218,17 @@ func (f *FSM) Apply(l *raft.Log) interface{} {
 		if f.state.Accounts == nil {
 			f.state.Accounts = make(map[string]*AdminAccount)
 		}
+		prev := f.state.Accounts[acct.Username]
 		f.state.Accounts[acct.Username] = &acct
+		// Only a change of the credential itself, and only a live one: the
+		// same account proposed again (a boot-time sync) ends nobody's
+		// session, and neither does the log replayed at startup, which would
+		// otherwise sign everyone out on every restart.
+		changed := prev != nil && (prev.Password != acct.Password || prev.TOTPSecret != acct.TOTPSecret)
+		replayed := f.replayUpTo > 0 && l.Index <= f.replayUpTo
+		if cb := f.onCredentialChange; cb != nil && changed && !replayed {
+			go cb(acct)
+		}
 		return nil
 
 	case CmdDeleteAccount:
