@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Loader2, OctagonX, RotateCcw, Square } from 'lucide-react'
+import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { hrefWithNode } from '@/lib/serverScope'
 import { taskErrorMessage } from '@/lib/taskErrors'
@@ -18,6 +19,7 @@ import { runStatusText, runStatusTone } from './taskRunStatus'
 import {
   CELL_ORDER, cellText, cellTone, focusStep, nodeStatusText, nodeStatusTone, runActions, runReasonText, runStepCount, stepHeader, unsuccessfulNodes,
 } from './taskRunViewModel'
+import { leftReasonText } from './taskPlan'
 import { useTaskRun } from './useTaskRun'
 import { useMounted } from './useMounted'
 import { TaskRunMatrix, type ChosenCell } from './TaskRunMatrix'
@@ -261,7 +263,13 @@ function RunActions({ run, state, nodeName, onHead }: RunActionsProps) {
     setBusy(true)
     setError(null)
     try {
-      const { run_id } = await api.rerunTaskRun(run.id, which)
+      const { run_id, left } = await api.rerunTaskRun(run.id, which)
+      if (left?.length) {
+        toast.warning(t('cluster.tasks.run.rerunLeft', { count: left.length }), {
+          description: left.map((n) => `${n.name} (${leftReasonText(n.reason, t)})`).join(', '),
+          duration: 10000,
+        })
+      }
       if (mounted.current) navigate(`/cluster/tasks/runs/${encodeURIComponent(run_id)}`)
     } catch (err) {
       setError(taskErrorMessage(err, t))

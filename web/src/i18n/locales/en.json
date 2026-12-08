@@ -1664,6 +1664,8 @@
         "forceStopDescription": "No new step starts, and force stop cancels the command and reboot jobs under way. Package, service, file and stack steps still run to their end.",
         "rerun": "Rerun",
         "rerunFailed": "Rerun nodes that did not succeed",
+        "rerunLeft_one": "Rerun started without {{count}} node",
+        "rerunLeft_other": "Rerun started without {{count}} nodes",
         "rerunFailedTitle": "Rerun the nodes that did not succeed?",
         "rerunFailedDescription_one": "{{count}} node runs again from its first step that did not succeed, with this run's inputs and confirmations.",
         "rerunFailedDescription_other": "{{count}} nodes run again from their first step that did not succeed, with this run's inputs and confirmations.",

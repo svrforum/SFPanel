@@ -1657,6 +1657,8 @@
         "forceStopDescription": "새 단계는 시작하지 않고, 진행 중인 명령·재부팅 잡을 취소해요. 패키지·서비스·파일·스택 단계는 그래도 끝까지 돌아요.",
         "rerun": "다시 실행",
         "rerunFailed": "성공하지 못한 서버 다시 실행",
+        "rerunLeft_one": "서버 {{count}}대는 빼고 다시 실행했어요",
+        "rerunLeft_other": "서버 {{count}}대는 빼고 다시 실행했어요",
         "rerunFailedTitle": "성공하지 못한 서버를 다시 실행할까요?",
         "rerunFailedDescription": "서버 {{count}}대가 성공하지 못한 첫 단계부터, 이 실행의 입력값과 확인 그대로 다시 돌아요.",
         "rerunChosen": "서버 골라 다시 실행",

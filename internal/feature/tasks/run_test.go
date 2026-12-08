@@ -489,3 +489,22 @@ func TestAForcedCancelCarriesTheOperatorWhoStopped(t *testing.T) {
 		})
 	}
 }
+
+// A leader that skipped a manager for quorum writes that node's record and
+// then the run's end; losing leadership between the two leaves a run still
+// "running" with the skip recorded. The next leader must end it as the first
+// would have, not count the skipped manager as done and reboot the rest.
+func TestANewLeaderEndsARunAFormerLeaderSkippedAManagerIn(t *testing.T) {
+	e := newFakeEnv(t, "m1", manager("m1", "leader"), manager("m2", "mgr-2"), manager("m3", "mgr-3"), manager("m4", "mgr-4"))
+	run := newRun(t, e, steps(true, `reboot: { only_if_required: false }`), [][]string{{"m2"}, {"m4"}, {"m1"}})
+	if err := e.store.PutRunNode(testRunID, "m2", cluster.RunNodeRecord{
+		Status: cluster.RunNodeSkipped, Reason: reasonQuorum,
+		Steps: []cluster.RunStepRecord{{Status: cluster.RunStepSkipped, Summary: reasonQuorum}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, e, run)
+	wantStarted(t, e)
+	wantNode(t, e, "m4", cluster.RunNodeStopped, reasonQuorum)
+	wantHead(t, e, cluster.RunStopped, "quorum: rebooting mgr-2")
+}

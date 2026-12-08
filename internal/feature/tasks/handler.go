@@ -1258,7 +1258,16 @@ func (h *Handler) RerunRun(c echo.Context) error {
 		return fail(c, err)
 	}
 	h.begin(run)
-	return response.Accepted(c, map[string]string{"run_id": run.ID})
+	// The nodes the plan left out are not in the run; without them in the
+	// answer a rerun of three nodes that took two reads as a rerun of all.
+	return response.Accepted(c, rerunAnswer{RunID: run.ID, Left: plan.Left})
+}
+
+// rerunAnswer is what a rerun that started answers: the new run, and the
+// nodes asked for that it does not take.
+type rerunAnswer struct {
+	RunID string     `json:"run_id"`
+	Left  []PlanNode `json:"left,omitempty"`
 }
 
 // StepOutput answers GET /cluster/task-runs/:id/nodes/:node/steps/:n/output

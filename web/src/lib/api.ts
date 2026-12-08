@@ -2922,8 +2922,10 @@ class ApiClient {
   // Every node that did not succeed, or the nodes named. 202 with the new run.
   rerunTaskRun(id: string, which: { onlyFailed: true } | { nodes: string[] }) {
     const path = `/cluster/task-runs/${encodeURIComponent(id)}/rerun`
-    if ('onlyFailed' in which) return this.request<{ run_id: string }>(`${path}?only=failed`, { method: 'POST' })
-    return this.request<{ run_id: string }>(path, { method: 'POST', body: JSON.stringify({ nodes: which.nodes }) })
+    // left: nodes asked for that the new run does not take (offline, busy…).
+    type Answer = { run_id: string; left?: TaskPlan['left'] }
+    if ('onlyFailed' in which) return this.request<Answer>(`${path}?only=failed`, { method: 'POST' })
+    return this.request<Answer>(path, { method: 'POST', body: JSON.stringify({ nodes: which.nodes }) })
   }
 
   // skip is the next_skip of the previous answer (0 at first), never a count

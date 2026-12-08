@@ -1330,6 +1330,18 @@ test.describe('run progress', () => {
       expect(reruns).toEqual([{ method: 'POST', path: `${RUN_PATH}/rerun?only=failed`, body: null }])
     })
 
+    test('a rerun says which nodes it left out', async ({ page }) => {
+      const fx = fixture()
+      fx.replies![`POST ${RUN_PATH}/rerun`] = { status: 202, body: { success: true, data: { run_id: NEW_RUN, left: [{ id: 'm-1', name: 'manager-01', reason: 'offline' }] } } }
+      await mock(page, fx)
+      await page.goto(`/cluster/tasks/runs/${RUN_ID}`)
+      await runPane(page).getByRole('button', { name: 'Rerun nodes that did not succeed' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Rerun', exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(`/cluster/tasks/runs/${NEW_RUN}$`))
+      const notice = page.locator('[data-sonner-toast]').filter({ hasText: 'Rerun started without 1 node' })
+      await expect(notice).toContainText('manager-01 (Offline)')
+    })
+
     test('reruns the nodes chosen', async ({ page }) => {
       const { calls } = await mock(page, fixture())
       await page.goto(`/cluster/tasks/runs/${RUN_ID}`)

@@ -1859,3 +1859,30 @@ func TestInstallFieldsCarryNoSecret(t *testing.T) {
 		}
 	}
 }
+
+// A rerun orders its nodes over the cluster as it is now, so a node that
+// went offline since is left out. The answer has to say so: the run it
+// starts no longer lists that node at all.
+func TestARerunNamesTheNodesItLeavesOut(t *testing.T) {
+	f := newAPI(t)
+	f.runOf(srcRun, cluster.RunFailed, map[string]cluster.RunNodeRecord{
+		"a1": {Status: cluster.RunNodeFailed}, "a2": {Status: cluster.RunNodeFailed},
+	}, "a1", "a2")
+	f.env.health["a2"] = cluster.StatusOffline
+
+	a := f.do("POST", "/api/v1/cluster/task-runs/"+srcRun+"/rerun?only=failed", nil)
+	if a.Status != http.StatusAccepted {
+		t.Fatalf("rerun = %d %+v, want 202", a.Status, a.Error)
+	}
+	var d struct {
+		RunID string     `json:"run_id"`
+		Left  []PlanNode `json:"left"`
+	}
+	a.data(t, &d)
+	if h := f.env.store.head(d.RunID); !slices.Equal(h.Nodes, []string{"a1"}) {
+		t.Fatalf("rerun nodes = %v, want a1 alone", h.Nodes)
+	}
+	if len(d.Left) != 1 || d.Left[0].ID != "a2" || d.Left[0].Reason != LeftOffline {
+		t.Errorf("left = %+v, want a2 as offline", d.Left)
+	}
+}

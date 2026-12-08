@@ -158,7 +158,12 @@ func runTask(ctx context.Context, env runEnv, run *cluster.RunRecord) error {
 			switch r.record(id).Status {
 			case cluster.RunNodeFailed, cluster.RunNodeUnknown:
 				failed = true
-			case cluster.RunNodeSucceeded, cluster.RunNodeSkipped, cluster.RunNodeStopped:
+			case cluster.RunNodeSkipped:
+				// Only a quorum refusal skips a node, and it ends the run. The
+				// record is written before the run's end, so a leader that
+				// takes over between the two finds the skip and no end.
+				return r.finish(cluster.RunStopped, quorumStop(r.name(id)))
+			case cluster.RunNodeSucceeded, cluster.RunNodeStopped:
 			default:
 				todo = append(todo, id)
 			}
@@ -193,7 +198,7 @@ func runTask(ctx context.Context, env runEnv, run *cluster.RunRecord) error {
 			}
 		}
 		if quorum != "" {
-			return r.finish(cluster.RunStopped, fmt.Sprintf("%s: rebooting %s would leave the managers without a quorum", reasonQuorum, r.name(quorum)))
+			return r.finish(cluster.RunStopped, quorumStop(r.name(quorum)))
 		}
 	}
 	if head, err := r.readHead(true); err == nil && head.Status == cluster.RunStopping {
@@ -203,6 +208,11 @@ func runTask(ctx context.Context, env runEnv, run *cluster.RunRecord) error {
 		return r.finish(cluster.RunFailed, "")
 	}
 	return r.finish(cluster.RunSucceeded, "")
+}
+
+// quorumStop is why a run ended on a manager it could not reboot.
+func quorumStop(name string) string {
+	return fmt.Sprintf("%s: rebooting %s would leave the managers without a quorum", reasonQuorum, name)
 }
 
 // runNodes runs the nodes ids at once and returns how each ended.
