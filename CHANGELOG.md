@@ -6,6 +6,32 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.106.1] – 2026-12-08
+
+What the last read-through left open. Each fault was reproduced before it was changed.
+
+### Fixed
+
+- **A group task that stopped for quorum could carry on under a new leader.** The leader records the manager it would not reboot and then ends the run. A leader that took over between the two found the manager marked skipped, counted it as done, rebooted the managers after it and called the run a success. A recorded skip now ends the run.
+- **Rerunning a task dropped offline and busy nodes without a word.** The new run simply did not list them. The run page now says which nodes were left out and why.
+- **Fail2ban settings saved from the panel lasted until the next reload**, and the panel reloads fail2ban whenever a jail is added or removed. They are now also written to `jail.d/zz-sfpanel-<jail>.local`, which fail2ban reads last.
+- **A disabled jail left the page and came back on the next reload.** It now stays disabled, stays listed, and can be enabled from its row. Its settings cannot be edited while it is disabled.
+- **A mount whose fstab line could not be written was reported as mounted**, and the disk was gone after the next boot. The page now warns and gives the reason. The same for an unmount whose line could not be removed.
+- **Two network shares could share one credentials file.** `/mnt/a/b` and `/mnt/a_b` both used `mnt_a_b.cred`: adding the second replaced the first one's password, and removing either deleted it for both. A mount point with a `_` in it now gets a file of its own. Shares already on disk keep the file their fstab line names.
+- **A RAID 1 array could not be created.** mdadm asks before it makes one, the panel gave it nobody to ask, and the create was aborted. The same for any disk that had held data before.
+- **A deleted RAID array came back at the next boot.** Stopping an array leaves it written on its disks. Deleting it now clears them.
+- **Changing the password on one manager left the sessions on the others alive.** Each node deleted only its own refresh tokens. A password or 2FA change now ends that user's sessions on every manager.
+- A terminal that reconnected showed everything the session had printed a second time.
+- The App Store could suggest the same free port for two taken ports, or one the app uses itself.
+- The Node column of the alert history was always empty. A row now records the node the alert fired on, and the page shows its name.
+
+### Upgrading
+
+- After a password or 2FA change, a browser signed in on a manager other than the one that served the change is signed out and signs in again.
+- Fail2ban settings saved from the panel before this release are still only in the running server. Save them once more to keep them.
+
+---
+
 ## [0.106.0] – 2026-12-08
 
 The rest of the panel read through: firewall, network, disks, packages and the App Store, alerts, backup and restore, settings. Each fault below was reproduced before it was changed.
