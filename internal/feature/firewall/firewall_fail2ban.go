@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -162,6 +163,14 @@ func (h *Handler) ListJails(c echo.Context) error {
 	}
 	wg.Wait()
 
+	// A jail the panel disabled is not running, so the list above lacks it;
+	// without it here the page had no row to enable it from.
+	for _, name := range disabledJails() {
+		if !slices.Contains(jailNames, name) {
+			jails = append(jails, Fail2banJail{Name: name, BannedIPs: []string{}})
+		}
+	}
+
 	return response.OK(c, map[string]interface{}{
 		"jails": jails,
 		"total": len(jails),
@@ -304,6 +313,16 @@ func (h *Handler) GetJailDetail(c echo.Context) error {
 		return err
 	}
 
+	// A jail the panel keeps disabled is not running: the server has nothing
+	// to say about it, and what is known is what the panel kept.
+	if kept := readOverride(name); kept["enabled"] == "false" {
+		maxRetry, _ := strconv.Atoi(kept["maxretry"])
+		return response.OK(c, Fail2banJail{
+			Name: name, MaxRetry: maxRetry, BanTime: kept["bantime"], FindTime: kept["findtime"],
+			IgnoreIP: kept["ignoreip"], BannedIPs: []string{},
+		})
+	}
+
 	output, err := h.Cmd.Run("fail2ban-client", "status", name)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFail2banJail,
@@ -335,7 +354,19 @@ func (h *Handler) EnableJail(c echo.Context) error {
 		return err
 	}
 
-	output, err := h.Cmd.Run("fail2ban-client", "start", name)
+	// A jail the panel disabled is disabled on disk, so the server no longer
+	// has it to start: clear that and have the server read it again.
+	var output string
+	var err error
+	if readOverride(name)["enabled"] == "false" {
+		if err := changeOverride(name, func(s map[string]string) { delete(s, "enabled") }); err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrFileWriteError,
+				"Failed to enable jail: "+response.SanitizeOutput(err.Error()))
+		}
+		output, err = h.Cmd.Run("fail2ban-client", "reload")
+	} else {
+		output, err = h.Cmd.Run("fail2ban-client", "start", name)
+	}
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFail2banEnable,
 			"Failed to enable jail: "+response.SanitizeOutput(err.Error()))
@@ -366,6 +397,11 @@ func (h *Handler) DisableJail(c echo.Context) error {
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFail2banDisable,
 			"Failed to disable jail: "+response.SanitizeOutput(err.Error()))
+	}
+	// Stopped, it would be back on the next reload.
+	if err := changeOverride(name, func(s map[string]string) { s["enabled"] = "false" }); err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrFileWriteError,
+			"Jail stopped, but it could not be kept disabled: "+response.SanitizeOutput(err.Error()))
 	}
 
 	return response.OK(c, map[string]interface{}{
@@ -398,6 +434,11 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 	}
 	if err := c.Bind(&req); err != nil {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Invalid request body")
+	}
+
+	if readOverride(name)["enabled"] == "false" {
+		return response.Fail(c, http.StatusConflict, response.ErrFail2banConfig,
+			"The jail is disabled. Enable it before changing its settings.")
 	}
 
 	// Every field is checked before any is applied: a refusal on the last one
@@ -477,6 +518,25 @@ func (h *Handler) UpdateJailConfig(c echo.Context) error {
 				}
 			}
 		}
+	}
+
+	// The running jail has the values; a reload would read the old ones back.
+	if err := changeOverride(name, func(s map[string]string) {
+		if req.MaxRetry != nil {
+			s["maxretry"] = strconv.Itoa(*req.MaxRetry)
+		}
+		if req.BanTime != nil {
+			s["bantime"] = *req.BanTime
+		}
+		if req.FindTime != nil {
+			s["findtime"] = *req.FindTime
+		}
+		if req.IgnoreIP != nil {
+			s["ignoreip"] = strings.Join(strings.Fields(*req.IgnoreIP), " ")
+		}
+	}); err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrFileWriteError,
+			"The jail has the new values, but they could not be saved and will be lost on the next reload: "+response.SanitizeOutput(err.Error()))
 	}
 
 	return response.OK(c, map[string]interface{}{
@@ -869,6 +929,12 @@ enabled = false
 			return response.Fail(c, http.StatusInternalServerError, response.ErrFileDeleteError,
 				"Failed to remove jail config: "+response.SanitizeOutput(err.Error()))
 		}
+	}
+
+	// What the panel kept for it goes with it, or a jail made again under
+	// the name would start with the old one's values, or disabled.
+	if err := writeOverride(name, nil); err != nil {
+		slog.Warn("could not remove the jail's kept settings", "component", "firewall", "jail", name, "error", err)
 	}
 
 	// Reload fail2ban
