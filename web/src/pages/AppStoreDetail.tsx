@@ -295,6 +295,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
       // Per attempt: a retry that is rejected before its first event is a
       // pre-flight rejection too, and should restore the form like the first.
       sawEvent = false
+      let sawDone = false
       // The retry re-runs the install from its first stage, so the panel
       // starts empty too — otherwise the operator reads "Creating directory"
       // and "docker-compose.yml written" twice for one install.
@@ -312,6 +313,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
           : { env: envValues },
         (event) => {
           sawEvent = true
+          if (event.done) sawDone = true
           if (event.done && !event.success && event.code === 'COMPOSE_RISKY') {
             refusal.message = event.message
             return
@@ -337,6 +339,10 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
           }
         },
       )
+      // The stream ended with no verdict: the connection was lost. The
+      // install goes on at the server, so this is not a failure of it — but
+      // the panel showed its spinner for ever, and a set-aside chip vanished.
+      if (sawEvent && !sawDone) throw new Error(t('appStore.streamLost'))
       return refusal.message
     }
 

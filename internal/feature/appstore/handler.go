@@ -799,7 +799,15 @@ func (h *Handler) InstallApp(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrAppStoreError, "Failed to ensure compose dir: "+err.Error())
 	}
 
-	conflicts := h.checkPortConflicts(found, req.Env)
+	// An advanced install carries its values in the .env text, not in the
+	// form's map: checked against the empty map, every port read as the
+	// catalog's default and the install was refused for a port the operator
+	// had already moved off.
+	portEnv := req.Env
+	if req.Advanced {
+		portEnv = envFromText(req.EnvRaw)
+	}
+	conflicts := h.checkPortConflicts(found, portEnv)
 	if len(conflicts) > 0 {
 		return response.Fail(c, http.StatusConflict, response.ErrPortConflict, "Port conflict: "+strings.Join(conflicts, ", "))
 	}
@@ -849,9 +857,16 @@ func (h *Handler) InstallApp(c echo.Context) error {
 		return nil
 	}
 
+	// Volumes this project already has were kept by an earlier uninstall
+	// ("Keep data volumes"). A failed install must not take them: its cleanup
+	// ran `down -v`, which removes every named volume of the project, so a
+	// reinstall that failed at the image pull deleted the data the operator
+	// had asked to keep.
+	keptVolumes := h.projectHasVolumes(filepath.Base(stackDir))
 	cleanup := func() {
 		composePath := filepath.Join(stackDir, "docker-compose.yml")
-		_, _ = h.Cmd.Run("docker", "compose", "-f", composePath, "down", "-v", "--remove-orphans")
+		args := cleanupDownArgs(composePath, keptVolumes)
+		_, _ = h.Cmd.Run("docker", args...)
 		_ = os.RemoveAll(stackDir)
 	}
 
@@ -1424,4 +1439,47 @@ func (h *Handler) RefreshCache(c echo.Context) error {
 		Apps:       appCount,
 		Categories: catCount,
 	})
+}
+
+// projectHasVolumes reports whether Docker holds a volume of this compose
+// project. An error counts as yes: when it cannot be told, nothing is removed.
+func (h *Handler) projectHasVolumes(project string) bool {
+	out, err := h.Cmd.Run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project)
+	if err != nil {
+		return true
+	}
+	return strings.TrimSpace(out) != ""
+}
+
+// cleanupDownArgs is the `docker compose down` a failed install cleans up
+// with. Volumes go only when the project had none before the install began.
+func cleanupDownArgs(composePath string, keepVolumes bool) []string {
+	args := []string{"compose", "-f", composePath, "down"}
+	if !keepVolumes {
+		args = append(args, "-v")
+	}
+	return append(args, "--remove-orphans")
+}
+
+// envFromText reads KEY=VALUE lines of a .env file: blank lines and comments
+// skipped, an optional "export", and one pair of matching quotes removed.
+func envFromText(text string) map[string]string {
+	env := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+			value = value[1 : len(value)-1]
+		}
+		env[strings.TrimSpace(key)] = value
+	}
+	return env
 }

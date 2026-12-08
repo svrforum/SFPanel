@@ -202,6 +202,7 @@ export function useSSEOutput(): SSEOutput {
       let buffer = ''
       // Assigned in the chunk callback, which narrowing cannot see.
       let failure = null as string | null
+      let sawDone = false
       await api.postTextStream(
         path,
         (chunk) => {
@@ -212,6 +213,7 @@ export function useSSEOutput(): SSEOutput {
             if (!line.startsWith('data: ')) continue
             const data = line.slice(6)
             if (data === '[DONE]') {
+              sawDone = true
               if (opts.finishOnDone !== false) finishOutput()
             } else {
               if (failure === null && ERROR_MARKER.test(data)) failure = data
@@ -224,6 +226,11 @@ export function useSSEOutput(): SSEOutput {
           : {}
       )
       if (failure !== null) throw new StreamReportedError(failure.trim().replace(/^ERROR:\s*/, ''))
+      // Every one of these streams ends with [DONE]. One that stops without it
+      // was cut — a proxy timeout, a panel restart — and the server ends the
+      // command with the request, so it did not finish. Callers announced
+      // success for it.
+      if (!sawDone) throw new Error(t('common.output.cutOff'))
     },
     [appendOutput, finishOutput, t]
   )

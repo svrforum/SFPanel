@@ -586,7 +586,10 @@ func (h *Handler) getInstalledPackages(packages []PackageInfo) map[string]bool {
 			continue
 		}
 		parts := strings.SplitN(line, "\t", 2)
-		if len(parts) == 2 && strings.HasPrefix(parts[1], "ii") {
+		// The second letter is the state: "ii" installed, and "hi" installed
+		// and held (apt-mark hold), which was read as not installed and
+		// offered for install.
+		if len(parts) == 2 && len(parts[1]) >= 2 && parts[1][1] == 'i' {
 			installed[parts[0]] = true
 		}
 	}
