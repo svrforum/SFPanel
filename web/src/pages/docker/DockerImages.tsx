@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { appendOutputTask, finishOutputTask, startOutputTask } from '@/components/OutputDialog'
 import { Trans, useTranslation } from 'react-i18next'
 import { Trash2, RefreshCw, Download, Sparkles, Check, Loader2, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
@@ -48,35 +49,42 @@ export default function DockerImages() {
   const [sort, setSort] = useState('name')
   const [pullDialogOpen, setPullDialogOpen] = useState(false)
   const [pullImage, setPullImage] = useState('nginx:latest')
-  const [pulling, setPulling] = useState(false)
-  const [pullProgress, setPullProgress] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<DockerImage | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [pruning, setPruning] = useState(false)
   const [updateResults, setUpdateResults] = useState<ImageUpdateStatus[]>([])
   const [checkingUpdates, setCheckingUpdates] = useState(false)
 
+  // A pull can take minutes. It runs as the shell's one long task, so the
+  // dialog closes at once and the pull can be set aside like an install.
   const handlePull = async () => {
-    if (!pullImage.trim()) return
-    setPulling(true)
-    setPullProgress('')
+    const image = pullImage.trim()
+    if (!image) return
+    const task = startOutputTask(t('docker.images.pullTitle', { name: image }))
+    if (task === 0) return
+    setPullDialogOpen(false)
+    setPullImage('nginx:latest')
+    // Docker reports a layer's progress many times a second. The log keeps
+    // one line per step a layer reaches, not one per report.
+    const reached = new Map<string, string>()
     try {
-      await api.pullImageStream(pullImage.trim(), (event) => {
-        const progress = event.id
-          ? `[${event.id}] ${event.status}${event.progress ? ' ' + event.progress : ''}`
-          : event.status + (event.progress ? ' ' + event.progress : '')
-        setPullProgress(previous => (previous + '\n' + progress).split('\n').slice(-100).join('\n'))
+      await api.pullImageStream(image, (event) => {
+        if (event.id) {
+          if (reached.get(event.id) === event.status) return
+          reached.set(event.id, event.status)
+          appendOutputTask(task, `[${event.id}] ${event.status}\n`)
+        } else {
+          appendOutputTask(task, event.status + '\n')
+        }
       })
-      toast.success(t('docker.images.pullSuccess', { name: pullImage }))
-      setPullDialogOpen(false)
-      setPullImage('nginx:latest')
-      setPullProgress('')
+      finishOutputTask(task, false)
+      toast.success(t('docker.images.pullSuccess', { name: image }))
       await fetchImages()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('docker.images.pullFailed')
+      appendOutputTask(task, message + '\n')
+      finishOutputTask(task, true)
       toast.error(message)
-    } finally {
-      setPulling(false)
     }
   }
 
@@ -310,7 +318,7 @@ export default function DockerImages() {
       </div>
 
       {/* Pull image dialog */}
-      <Dialog open={pullDialogOpen} onOpenChange={open => { if (!pulling) setPullDialogOpen(open) }}>
+      <Dialog open={pullDialogOpen} onOpenChange={setPullDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('docker.images.pullImage')}</DialogTitle>
@@ -327,18 +335,13 @@ export default function DockerImages() {
               onChange={setPullImage}
               placeholder="e.g., nginx:latest"
             />
-            {pulling && pullProgress && (
-              <div className="mt-2 px-3 py-2 rounded-xl bg-secondary/50 text-caption font-mono text-muted-foreground whitespace-pre-wrap break-all max-h-48 overflow-auto">
-                {pullProgress}
-              </div>
-            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" disabled={pulling} onClick={() => setPullDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setPullDialogOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handlePull} disabled={pulling || !pullImage.trim()}>
-              {pulling ? t('docker.images.pulling') : t('docker.images.pull')}
+            <Button onClick={handlePull} disabled={!pullImage.trim()}>
+              {t('docker.images.pull')}
             </Button>
           </DialogFooter>
         </DialogContent>

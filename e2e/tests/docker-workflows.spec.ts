@@ -260,3 +260,41 @@ for (const [node, overview, hint] of [
     await expect(dialog.locator('#project-name-hint')).toContainText(hint)
   })
 }
+
+// A pull used to hold its dialog open — it could not even be closed — for as
+// long as the registry took. It is the shell's one long task now.
+test('an image pull closes its dialog, is set aside, and logs one line per step a layer reaches', async ({page,context}) => {
+ await fixture(context)
+ let release: (() => void) | null = null
+ await page.route('**/api/v1/docker/images/pull', async route => {
+  await new Promise<void>(r => { release = r })
+  const ev = (o: object) => 'data: ' + JSON.stringify(o) + '\n\n'
+  await route.fulfill({contentType:'text/event-stream', body:
+   ev({status:'Pulling from library/redis'}) +
+   ev({id:'abc123',status:'Downloading',progress:'[=>   ] 1MB/9MB'}) +
+   ev({id:'abc123',status:'Downloading',progress:'[===> ] 6MB/9MB'}) +
+   ev({id:'abc123',status:'Pull complete'}) +
+   ev({status:'Status: Downloaded newer image for redis:7'})})
+ })
+ await page.goto('/docker/images')
+ await page.getByRole('button',{name:'Pull Image',exact:true}).first().click()
+ const form = page.getByRole('dialog')
+ await form.getByRole('combobox').or(form.getByRole('textbox')).first().fill('redis:7')
+ await form.getByRole('button',{name:'Pull',exact:true}).click()
+ const dialog = page.getByRole('dialog')
+ await expect(dialog).toContainText('Pull image: redis:7')
+ await expect(dialog).toContainText('Operation in progress')
+ await dialog.getByRole('button',{name:'Set aside'}).click()
+ await expect(dialog).toHaveCount(0)
+ const chip = page.locator('[data-output-tray]')
+ await expect(chip).toContainText('Pull image: redis:7')
+ await page.getByRole('navigation',{name:'Main menu'}).getByRole('link',{name:'Logs'}).click()
+ await expect(page).toHaveURL(/\/logs/)
+ await expect.poll(() => release !== null).toBe(true)
+ release!()
+ await expect(chip).toContainText('Operation completed')
+ await chip.click()
+ const log = dialog.locator('pre')
+ await expect(log).toContainText('[abc123] Pull complete')
+ expect(((await log.textContent()) ?? '').match(/\[abc123\] Downloading/g)).toHaveLength(1)
+})
