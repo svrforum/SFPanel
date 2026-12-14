@@ -585,7 +585,7 @@ func TerminalWS(jwtSecret func() string, auditWriter *sfdb.AsyncWriter, localNod
 			ptmx, err := pty.Start(cmd)
 			if err != nil {
 				sessionsMu.Unlock()
-				ws.WriteMessage(websocket.TextMessage, []byte("Failed to start shell: "+err.Error()))
+				ws.WriteMessage(websocket.TextMessage, []byte("Failed to start shell: "+response.SanitizeOutput(err.Error())))
 				return nil
 			}
 
