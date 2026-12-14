@@ -6,6 +6,16 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.107.1] – 2026-12-14
+
+### Fixed
+
+- **Keys typed into a scrolled-back terminal were not what reached the program.** A mouse wheel or a finger scrolling a tmux session back puts the pane in tmux's copy mode, where keys are that mode's commands: the first few typed there were taken by it, and the rest went to the shell once the mode let go — `cd /tmp/build && rm -rf *` arrived as `/tmp/build && rm -rf *`. The first key, paste or key-row key after a scroll now takes the pane back to its live screen before it is sent. Shift, shortcuts, Escape and Page Up/Down still belong to the scrolled-back view.
+- **The terminal's text touched its frame on a desktop.** It now sits a little inside it; a phone keeps every column. The session list wraps a long folder path after a slash instead of inside a name.
+- A shell that fails to start is reported through the same output sanitizer as the rest of the terminal.
+
+---
+
 ## [0.107.0] – 2026-12-08
 
 ### Added
