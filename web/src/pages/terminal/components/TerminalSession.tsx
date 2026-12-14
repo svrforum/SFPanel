@@ -86,6 +86,16 @@ function currentTermTheme() {
   return document.documentElement.classList.contains('dark') ? DARK_THEME : LIGHT_THEME
 }
 
+// The theme, and the frame around the text in its colour: xterm's viewport
+// spans the padding (the container's sm:px-3) in its stylesheet's black, and
+// xterm paints only the grid's own box.
+function applyTermTheme(term: XTerm) {
+  const theme = currentTermTheme()
+  term.options.theme = theme
+  const viewport = term.element?.querySelector<HTMLElement>('.xterm-viewport')
+  if (viewport) viewport.style.backgroundColor = theme.background
+}
+
 // Each TerminalSession imperatively attaches its xterm instance, websocket
 // ref, and search addon to its DOM container so the parent (which renders
 // many sessions and reaches into the active one for search/clear/key
@@ -307,6 +317,7 @@ export function TerminalSession({
     term.loadAddon(unicode11Addon)
     term.unicode.activeVersion = '11'
     term.open(containerRef.current)
+    applyTermTheme(term)
     fitAddon.fit() // immediate baseline
     const announceGrid = () => {
       if (activeRef.current) window.dispatchEvent(new CustomEvent(GRID_EVENT, { detail: { cols: term.cols, rows: term.rows } }))
@@ -1106,7 +1117,7 @@ export function TerminalSession({
   // and keeps this working if that ever changes.
   useEffect(() => {
     const applyTheme = () => {
-      if (termRef.current) termRef.current.options.theme = currentTermTheme()
+      if (termRef.current) applyTermTheme(termRef.current)
     }
     applyTheme()
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -1188,6 +1199,9 @@ export function TerminalSession({
           // drive scrollback from a touch-drag handler (see the effect above) —
           // disable the browser's own touch gestures here so they can't preempt it.
           'relative w-full h-full touch-none',
+          // Room between the text and the frame where there is room for it; a
+          // phone keeps every column (80 across, upright). The fit counts it.
+          'sm:[&>.xterm]:px-3 sm:[&>.xterm]:pt-2',
           active ? 'block' : 'hidden'
         )}
       />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronsLeft, ChevronsRight, HelpCircle, History, LayoutDashboard, Menu, Plus, ShieldAlert, Wrench } from 'lucide-react'
@@ -95,7 +95,12 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
               ) : (
                 <>
                   <div className="text-[13px] font-semibold truncate">{g.label}</div>
-                  {g.path && <div className="text-[12px] font-mono text-console-muted break-all">{g.path}</div>}
+                  {/* Wrapped after a slash, not inside a folder's name. */}
+                  {g.path && (
+                    <div className="text-[12px] font-mono text-console-muted [overflow-wrap:anywhere]">
+                      {g.path.split('/').map((part, i) => <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>)}
+                    </div>
+                  )}
                   {g.temporary && <div className="text-[12px] text-console-muted">{t('terminal.rail.temporaryHint')}</div>}
                 </>
               )}
