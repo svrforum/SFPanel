@@ -133,6 +133,13 @@ function cellAt(term: XTerm, grid: Grid, x: number, y: number, clamp = false): C
 // A copied text as a toast names it.
 const clip = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text)
 
+// A key that is input for the program, not one the operator presses while
+// reading a scrolled-back pane: a modifier alone (Shift, to start selecting),
+// a shortcut (⌘ on a Mac, Ctrl+Shift for copy, paste and search), and the keys
+// tmux's copy mode is left or paged with stay with that mode.
+const READING_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'OS', 'CapsLock', 'Escape', 'PageUp', 'PageDown'])
+const typesInput = (e: KeyboardEvent) => !READING_KEYS.has(e.key) && !e.metaKey && !(e.ctrlKey && e.shiftKey)
+
 // A long-press selection: its two ends in either order (a handle dragged past
 // the other simply swaps sides), the word the press chose — holding on and
 // dragging extends from it — and the line it is on.
@@ -383,6 +390,8 @@ export function TerminalSession({
     // DOM selection exists for the browser to copy. Plain Ctrl+C must stay
     // SIGINT, hence the Shift variant every terminal emulator uses.
     term.attachCustomKeyEventHandler((e) => {
+      // Before xterm turns the key into input (see leaveScrollback).
+      if (e.type === 'keydown' && typesInput(e)) leaveScrollback()
       const key = e.key.toLowerCase()
       // The page's search (Terminal.tsx hears it on the window): Ctrl+Shift+F
       // as in a terminal emulator, ⌘F on a Mac. xterm must not take the key,
@@ -493,6 +502,23 @@ export function TerminalSession({
     const sendDirect = new WeakMap<WebSocket, WebSocket['send']>()
     const send = (sock: WebSocket, data: Parameters<WebSocket['send']>[0]) => (sendDirect.get(sock) ?? sock.send.bind(sock))(data)
 
+    // A pane scrolled back through tmux — by a wheel, or a finger — may be in
+    // copy mode, where keys are that mode's own: the first few typed there
+    // were taken as its commands, the rest reached the program once the mode
+    // let go, and what ran was not what was typed. So input leaves the mode
+    // first, as any terminal goes back to its latest output on a key: the
+    // keyboard, a paste, a key of the row. Once per scroll — the frame is
+    // nothing to a pane on its live screen — and the server acts on it before
+    // it reads the input behind it.
+    let scrolledBack = false
+    const leaveScrollback = () => {
+      if (!scrolledBack) return
+      scrolledBack = false
+      const sock = wsRef.current
+      if (tmux && attachLatestRef.current && sock && sock.readyState === WebSocket.OPEN) send(sock, JSON.stringify({ type: 'latest' }))
+      setPaneCopyMode(false)
+    }
+
     // A character still being composed in the terminal's own field has not
     // been sent: xterm sends it when the composition ends, and under an
     // on-screen keyboard a Hangul syllable is composed until the next one
@@ -568,7 +594,10 @@ export function TerminalSession({
       ws.send = (data) => {
         closeView()
         // Input is binary; a control frame is not typed after anything.
-        if (typeof data !== 'string') settleTyping()
+        if (typeof data !== 'string') {
+          leaveScrollback()
+          settleTyping()
+        }
         direct(data)
       }
 
@@ -709,6 +738,7 @@ export function TerminalSession({
       : undefined
     const scrollLines = (lines: number, at?: Point) => {
       if (lines) dismissSelection()
+      if (lines < 0) scrolledBack = true
       scrollTerminalLines(term, container?.querySelector('.xterm-screen') ?? null, lines, at, tmuxTouch)
     }
     const routeLines = (lines: number, at?: Point) => {
@@ -954,6 +984,7 @@ export function TerminalSession({
     // attach_latest); an older one would type it into the session.
     const toLatest = () => {
       closeView()
+      scrolledBack = false
       const sock = wsRef.current
       if (tmux && attachLatestRef.current && sock && sock.readyState === WebSocket.OPEN) send(sock, JSON.stringify({ type: 'latest' }))
       setPaneCopyMode(false)
@@ -977,9 +1008,18 @@ export function TerminalSession({
     const pasteDirect = term.paste.bind(term)
     term.paste = (data: string) => {
       closeView()
+      leaveScrollback()
       settleTyping()
       pasteDirect(data)
     }
+    // A mouse wheel up may take tmux into copy mode; xterm reports it to tmux
+    // on its own. A browser paste and a composition reach xterm's field below
+    // this capture, so they are heard first here.
+    const onWheelUp = (e: WheelEvent) => { if (e.deltaY < 0) scrolledBack = true }
+    const beforeInput = () => leaveScrollback()
+    container?.addEventListener('wheel', onWheelUp, { capture: true, passive: true })
+    container?.addEventListener('paste', beforeInput, true)
+    container?.addEventListener('compositionstart', beforeInput, true)
 
     // A right click opens the terminal's own menu. The button itself is kept
     // from xterm: with tmux's mouse on it would be reported, and tmux answers a
@@ -1042,6 +1082,9 @@ export function TerminalSession({
       container?.removeEventListener('contextmenu', onContextMenu)
       container?.removeEventListener('copy', onCopyEvent, true)
       container?.removeEventListener('focusin', onFocusIn)
+      container?.removeEventListener('wheel', onWheelUp, true)
+      container?.removeEventListener('paste', beforeInput, true)
+      container?.removeEventListener('compositionstart', beforeInput, true)
       wsCleanup?.()
       term.dispose()
       termRef.current = null

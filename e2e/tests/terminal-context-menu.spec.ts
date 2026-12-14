@@ -13,7 +13,7 @@ const HISTORY = 'history 1\nhistory 2'
 
 interface Fake { sent: string[]; send: (s: string) => void; connected: () => boolean }
 
-async function mock(page: Page, { tmux = true } = {}): Promise<Fake> {
+async function mock(page: Page, { tmux = true, latest = false } = {}): Promise<Fake> {
   await page.addInitScript(() => {
     sessionStorage.setItem('token', 'menu-test-token')
     localStorage.setItem('i18nextLng', 'en')
@@ -26,7 +26,7 @@ async function mock(page: Page, { tmux = true } = {}): Promise<Fake> {
     else if (path.endsWith('/cluster/status')) data = { enabled: false }
     else if (path.endsWith('/ai/sessions/abcdef123456/text')) data = { text: HISTORY }
     else if (path.endsWith('/ai/sessions')) data = tmux ? [{ id: 'abcdef123456', title: 'Shell', tool: 'shell', run_as: 'tester', cwd: '/tmp', state: 'working', persistence: 'service', attached: true, created_at: '2026-09-15T00:00:00Z' }] : []
-    else if (path.endsWith('/ai/tools')) data = { tmux: tmux ? { installed: true, supported: true, version: '3.4', min_version: '3.2' } : { installed: false, supported: false, version: '', min_version: '3.2' }, systemd_run: true, accounts: ['tester'], panel_account: 'tester', account: 'tester', tools: {} }
+    else if (path.endsWith('/ai/tools')) data = { tmux: tmux ? { installed: true, supported: true, version: '3.4', min_version: '3.2' } : { installed: false, supported: false, version: '', min_version: '3.2' }, systemd_run: true, accounts: ['tester'], panel_account: 'tester', account: 'tester', tools: {}, ...(latest ? { attach_latest: true } : {}) }
     else if (path.endsWith('/terminal/sessions')) data = { sessions: [] }
     else if (path.endsWith('/terminal/info')) data = { shell_user: 'tester', hostname: 'fixture', home: '/home/tester', shell: '/bin/bash', is_root: false }
     await route.fulfill({ json: { success: true, data } })
@@ -201,4 +201,30 @@ test('Select text in the menu opens the whole output as text', async ({ page }) 
   await page.mouse.click(x, y, { button: 'right' })
   await page.getByRole('menuitem', { name: 'Select text' }).click()
   await expect(page.getByRole('dialog', { name: 'Select text' }).locator('pre')).toContainText('history 2')
+})
+
+// A wheel up takes tmux into copy mode, where keys are that mode's: the first
+// few typed after scrolling back were taken as its commands and the rest ran
+// in the shell — `cd /tmp/build && rm -rf *` reached it as `/tmp/build && rm
+// -rf *`. The first key after a scroll leaves the mode first; a key pressed to
+// read on (Shift, to select) does not.
+test('the first key after a wheel scroll leaves tmux copy mode before it is sent', async ({ page }) => {
+  const fake = await mock(page, { latest: true })
+  const terminal = await openTerminal(page, fake)
+  // tmux's mouse is on: it asks for the wheel.
+  await serve(terminal, fake, '\x1b[?1000h\x1b[?1006h', 'ready')
+  const { x, y } = await centre(terminal)
+  await page.mouse.move(x, y)
+  await page.mouse.wheel(0, -400)
+  await expect.poll(() => fake.sent.some(s => s.startsWith('\x1b[<64;'))).toBe(true)
+  await terminal.locator('textarea').focus()
+  const typed = () => fake.sent.filter(s => !s.startsWith('\x1b[<') && !s.includes('"resize"'))
+  await page.keyboard.press('Shift')
+  await page.waitForTimeout(150)
+  expect(typed()).toEqual([])
+  await page.keyboard.type('ls')
+  await expect.poll(typed).toEqual(['{"type":"latest"}', 'l', 's'])
+  // Once: the pane is on its live screen now.
+  await page.keyboard.type('x')
+  await expect.poll(typed).toEqual(['{"type":"latest"}', 'l', 's', 'x'])
 })
