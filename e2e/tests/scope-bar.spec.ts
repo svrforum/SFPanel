@@ -124,6 +124,15 @@ test('settings say where they are saved', async ({ page }) => {
   await expect(bar(page)).toContainText('Saved on agent-1 only')
 })
 
+test('the first screen has no bar: its own first line says how the servers are', async ({ page }) => {
+  await mock(page)
+  await page.goto('/home')
+  // The node list has come, which the bar of a page about all servers counts from.
+  await expect(page.locator('aside').getByRole('button', { name: /^Choose a server: m-1/ })).toContainText('Manager')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(bar(page)).toHaveCount(0)
+})
+
 test('the terminal has no bar', async ({ page }) => {
   await mock(page)
   await page.goto('/terminal')

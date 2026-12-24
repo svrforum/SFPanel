@@ -36,6 +36,11 @@ describe('readShortcuts', () => {
       expect(readShortcuts(store({ [SHORTCUTS_KEY]: '["/tuning"]' }), cluster)).toEqual(['/tuning'])
   })
 
+  it('offers neither the first screen nor the dashboard itself', () => {
+    for (const cluster of [true, false])
+      expect(readShortcuts(store({ [SHORTCUTS_KEY]: '["/home","/dashboard","/logs"]' }), cluster)).toEqual(['/logs'])
+  })
+
   it('offers the cluster-only pages only in a cluster', () => {
     expect(readShortcuts(store({ [SHORTCUTS_KEY]: '["/cluster/tasks"]' }), true)).toEqual(['/cluster/tasks'])
     expect(readShortcuts(store({ [SHORTCUTS_KEY]: '["/cluster/tasks"]' }), false)).toEqual(DEFAULT_SHORTCUTS)

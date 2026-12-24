@@ -6,6 +6,7 @@ import { ServerSwitcher } from '@/components/server/ServerSwitcher'
 import { serverRole } from '@/components/server/serverRole'
 import { useServerScope } from '@/hooks/useServerScope'
 import { isSilent } from '@/lib/clusterNodes'
+import { HOME } from '@/lib/landing'
 import { isTerminalRoute } from '@/lib/navigation'
 import { scopeKind } from '@/lib/serverScope'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,8 @@ import { cn } from '@/lib/utils'
  * a setting is saved. A server the address or the store named that the
  * cluster does not have is said to be unknown, so the server shown in its
  * place never changes without a word. Drawn in the Android app too. Not on
- * the terminal, whose rows it would take, nor on a single server, which has
+ * the terminal, whose rows it would take, nor on the first screen, whose own
+ * first line says how the servers are, nor on a single server, which has
  * nothing to tell apart. Sticky only where a window has the room.
  */
 export function ScopeBar() {
@@ -25,7 +27,7 @@ export function ScopeBar() {
   const { pathname, search } = useLocation()
   const { clusterEnabled, nodes, selected, current, currentName, missing } = useServerScope()
   const kind = scopeKind(pathname, search)
-  if (clusterEnabled !== true || isTerminalRoute(pathname) || kind === null) return null
+  if (clusterEnabled !== true || isTerminalRoute(pathname) || pathname === HOME || kind === null) return null
 
   let scope: ReactNode
   if (kind === 'server') {

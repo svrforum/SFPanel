@@ -41,8 +41,15 @@ test('each page names itself in the title, and an unknown address says so inside
   await expect(page).toHaveTitle('Page not found · SFPanel')
   // The menu is still there, and so is the way back.
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Go to the dashboard' }).click()
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await page.getByRole('link', { name: 'Go to Home' }).click()
+  await expect(page).toHaveURL(/\/home$/)
+  await expect(page).toHaveTitle('Home · SFPanel')
+  // So does the logo, from any page, and an address that names none.
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.locator('aside a[aria-label="SFPanel"]').first().click()
+  await expect(page).toHaveURL(/\/home$/)
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/home$/)
 })
 
 test('the first Tab reaches a link past the menu to the view', async ({ page }) => {

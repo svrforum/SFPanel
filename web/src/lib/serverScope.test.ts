@@ -65,6 +65,8 @@ it('says which screens carry the server', () => {
   expect(scopeKind('/processes', '')).toBe('server'); expect(scopeKind('/terminal', '')).toBe('server')
   expect(scopeKind('/cluster/running', '')).toBe('fleet'); expect(scopeKind('/cluster/nodes', '')).toBe('fleet')
   expect(scopeKind('/no-such-page', '')).toBeNull()
+  // The first screen is every server's: an address with one in it would switch to that one.
+  expect([scopeKind('/home', ''), carriesNode('/home', ''), menuHref('/home', true, 'm-1')]).toEqual(['fleet', false, '/home'])
   expect([carriesNode('/logs', ''), carriesNode('/settings', '?scope=node'), carriesNode('/settings', ''), carriesNode('/cluster/overview', '')])
     .toEqual([true, true, false, false])
 })

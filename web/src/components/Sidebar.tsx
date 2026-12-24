@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { Fragment, useId, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpCircle, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
@@ -10,7 +10,8 @@ import { serverRole } from '@/components/server/serverRole'
 import { useActiveThumb } from '@/hooks/useActiveThumb'
 import { useServerScope } from '@/hooks/useServerScope'
 import { serversOff } from '@/lib/clusterNodes'
-import { navFor, navOwner, type NavEntry } from '@/lib/navigation'
+import { HOME } from '@/lib/landing'
+import { GROUP_ORDER, navFor, navOwner, type NavEntry, type NavGroup } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
 export interface SidebarProps {
@@ -25,15 +26,19 @@ export interface SidebarProps {
   onLogout: () => void
 }
 
+/** Opaque: the entries pass behind it. The list's scroll-pt keeps one reached by keyboard from stopping there. */
+const HEAD = 'sticky top-0 z-10 bg-card py-2'
+
 /** A name's first two characters, by code point: a Korean or emoji name is not cut in half. */
 const initials = (name: string) => Array.from(name).slice(0, 2).join('')
 
 const iconButton = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 /**
- * The server the pages act on, at the top of the menu. In a cluster it is the
- * button that picks another; a single server has nothing to pick and shows
- * its name. Collapsed, the state and the name's first two letters stay.
+ * The server the pages under it act on. In a cluster it is the button that
+ * picks another; a single server has nothing to pick and shows its name.
+ * Collapsed, the state and the name's first two letters stay. The menu
+ * scrolls under it where a window is too low for all of it.
  */
 function ServerHead({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation()
@@ -43,7 +48,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
   if (clusterEnabled !== true) {
     // The line is held while the name is on its way, so the menu does not move.
     return (
-      <p title={currentName || undefined} className={cn('h-5 truncate text-sm leading-5 font-bold text-foreground', collapsed ? 'px-2 text-center' : 'px-4')}>
+      <p title={currentName || undefined} className={cn(HEAD, 'h-9 truncate text-sm leading-5 font-bold text-foreground', collapsed ? 'text-center' : 'px-3')}>
         {collapsed ? initials(currentName) : currentName}
       </p>
     )
@@ -59,7 +64,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
   const description = [detail, offlineText].filter(Boolean).join(' · ')
 
   return (
-    <div className={collapsed ? 'px-2' : 'px-3'}>
+    <div className={HEAD}>
       <ServerSwitcher align="start">
         <button
           type="button"
@@ -100,9 +105,11 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
 }
 
 /**
- * The one menu, the same in both modes: the chosen server's pages, then the
- * pages about all servers, then settings — in registry order. In a cluster a
- * server page's link names the server shown (useServerScope's href).
+ * The one menu, the same in both modes: the first screen, the chosen server's
+ * pages under its name, the pages about all servers, then settings — in
+ * registry order. What stands under the server acts on that server; what
+ * stands above it or under all servers does not. In a cluster a server page's
+ * link names the server shown (useServerScope's href).
  */
 export default function Sidebar({ collapsed, onToggleCollapsed, version, update, versionTo, onLogout }: SidebarProps) {
   const { t } = useTranslation()
@@ -116,7 +123,6 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
   // stylesheet's (the menu's own is in motion while it collapses).
   const { list: nav, thumb: pill } = useActiveThumb<HTMLElement>('a[aria-current="page"]', 'y')
   const items = navFor(cluster)
-  const byGroup = (group: NavEntry['group']) => items.filter((e) => e.group === group)
 
   const link = (item: NavEntry) => {
     // The entry a page belongs to, tabs included: /processes lights System.
@@ -132,8 +138,8 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
         className={cn(
           // The tint is the pill's, drawn once behind the list. The open entry
           // is told apart by weight as well as colour: a heavier label and stroke.
-          // 36px a row: a cluster's fifteen entries fit a 768px window with none scrolled out of sight.
-          'relative flex h-9 items-center rounded-xl text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          // 32px a row: a cluster's sixteen entries fit a 768px window with none scrolled out of sight.
+          'relative flex h-8 items-center rounded-xl text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
           collapsed ? 'justify-center px-0' : 'gap-3 px-3',
           active ? 'font-bold text-primary' : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
         )}
@@ -144,6 +150,20 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
     )
   }
   const rule = <hr className="mx-1 my-2 border-border" />
+  // What stands over each group's entries.
+  const lead: Record<NavGroup, ReactNode> = {
+    home: null,
+    server: <ServerHead collapsed={collapsed} />,
+    fleet: !cluster ? rule : collapsed ? (
+      <>
+        {rule}
+        <span className="sr-only">{t('layout.groups.fleet')}</span>
+      </>
+    ) : (
+      <p className="px-3 pt-3 pb-1 text-caption font-semibold text-muted-foreground">{t('layout.groups.fleet')}</p>
+    ),
+    tail: rule,
+  }
 
   const versionText = version ? `v${version}` : ''
   // The count rides in the name too: collapsed, it is an arrow.
@@ -155,16 +175,12 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
       collapsed ? 'w-[68px]' : 'w-60',
     )}>
       <div className={cn('flex shrink-0 items-center', collapsed ? 'justify-center px-3 pt-5 pb-3' : 'px-4 pt-4 pb-3')}>
-        <Link to={href('/dashboard')} aria-label="SFPanel" className={cn('rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring', !collapsed && 'block w-full')}>
+        <Link to={HOME} aria-label="SFPanel" className={cn('rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring', !collapsed && 'block w-full')}>
           {collapsed ? <LogoMark className="h-8 w-8" /> : <Logo />}
         </Link>
       </div>
 
-      <div className="shrink-0 pb-2">
-        <ServerHead collapsed={collapsed} />
-      </div>
-
-      <nav ref={nav} aria-label={t('layout.mainMenu')} className={cn('relative min-h-0 flex-1 space-y-0.5 overflow-y-auto no-scrollbar pb-2', collapsed ? 'px-2' : 'px-3')}>
+      <nav ref={nav} aria-label={t('layout.mainMenu')} className={cn('relative min-h-0 flex-1 space-y-0.5 overflow-y-auto no-scrollbar scroll-pt-18 pb-2', collapsed ? 'px-2' : 'px-3')}>
         {/* The transparent border is the edge forced colours draw, where a tint is not painted. */}
         <span
           ref={pill}
@@ -175,20 +191,12 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
             collapsed ? 'inset-x-2' : 'inset-x-3',
           )}
         />
-        {byGroup('server').map(link)}
-        {cluster ? (
-          collapsed ? (
-            <>
-              {rule}
-              <span className="sr-only">{t('layout.groups.fleet')}</span>
-            </>
-          ) : (
-            <p className="px-3 pt-3 pb-1 text-caption font-semibold text-muted-foreground">{t('layout.groups.fleet')}</p>
-          )
-        ) : rule}
-        {byGroup('fleet').map(link)}
-        {rule}
-        {byGroup('tail').map(link)}
+        {GROUP_ORDER.map((group) => (
+          <Fragment key={group}>
+            {lead[group]}
+            {items.filter((e) => e.group === group).map(link)}
+          </Fragment>
+        ))}
       </nav>
 
       {collapsed ? (

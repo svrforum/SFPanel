@@ -58,6 +58,7 @@
     "brand": "SFPanel",
     "tagline": "Server Management",
     "nav": {
+      "home": "Home",
       "dashboard": "Dashboard",
       "running": "Running",
       "map": "Network Map",
@@ -121,7 +122,6 @@
       "nodeCount": "{{count}} nodes"
     },
     "mobileNav": {
-      "dashboard": "Dashboard",
       "docker": "Docker",
       "terminal": "Terminal",
       "processes": "Processes",
@@ -132,8 +132,8 @@
     "skipToContent": "Skip to content",
     "notFound": {
       "title": "Page not found",
-      "body": "This address is not a page of the panel. Pick one from the menu, or go to the dashboard.",
-      "action": "Go to the dashboard"
+      "body": "This address is not a page of the panel. Pick one from the menu, or go to Home.",
+      "action": "Go to Home"
     }
   },
   "login": {

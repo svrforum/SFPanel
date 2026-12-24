@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
+import { HOME } from '@/lib/landing'
 import { hrefWithNode } from '@/lib/serverScope'
 import Layout from '@/components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -12,6 +13,7 @@ import { PromptProvider } from '@/components/PromptDialog'
 // Lazy-loaded pages for code splitting
 const Login = lazy(() => import('@/pages/Login'))
 const Setup = lazy(() => import('@/pages/Setup'))
+const Home = lazy(() => import('@/pages/Home'))
 const DashboardTabs = lazy(() => import('@/pages/DashboardTabs'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Running = lazy(() => import('@/pages/Running'))
@@ -88,7 +90,7 @@ function NotFound() {
       <h1 className="text-display font-bold tracking-tight text-balance">{t('layout.notFound.title')}</h1>
       <p className="text-body text-muted-foreground">{t('layout.notFound.body')}</p>
       <Link
-        to="/dashboard"
+        to={HOME}
         className="inline-flex min-h-11 items-center rounded-xl px-4 text-body font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         {t('layout.notFound.action')}
@@ -207,7 +209,8 @@ export default function App() {
                   <Layout />
                 </ProtectedRoute>
               }>
-                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route index element={<Navigate to={HOME} replace />} />
+                <Route path="home" element={<Home />} />
                 {/* Tab layouts without a path of their own: each page keeps its address. */}
                 <Route element={<DashboardTabs />}>
                   <Route path="dashboard" element={<Dashboard />} />

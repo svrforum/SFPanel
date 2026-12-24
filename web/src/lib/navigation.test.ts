@@ -1,21 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import ko from '../i18n/locales/ko.json'
 import en from '../i18n/locales/en.json'
-import { BOTTOM_NAV_ITEMS, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenuGroups, navFor, navOwner, navTabs, pageTitleKey } from './navigation'
+import { BOTTOM_NAV_ITEMS, GROUP_ORDER, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenuGroups, navFor, navOwner, navTabs, pageTitleKey } from './navigation'
 
 const at = (tree: unknown, key: string): unknown =>
   key.split('.').reduce<unknown>((n, p) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[p] : undefined), tree)
 
-const CLUSTER = ['/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings']
+const CLUSTER = ['/home', '/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings']
 
 describe('the menu', () => {
-  it('lists 15 entries in a cluster and 12 on a single server, in sidebar order', () => {
+  it('lists 16 entries in a cluster and 13 on a single server, in sidebar order', () => {
     expect(navFor(true).map((e) => e.to)).toEqual(CLUSTER)
     expect(navFor(false).map((e) => e.to)).toEqual(CLUSTER.filter((to) => to !== '/cluster/running' && to !== '/cluster/tasks' && to !== '/agents'))
   })
 
-  it('groups nine server entries, then five for all servers, then settings', () => {
-    expect(navFor(true).map((e) => e.group)).toEqual([...Array(9).fill('server'), 'fleet', 'fleet', 'fleet', 'fleet', 'fleet', 'tail'])
+  it('groups the first screen by itself, nine server entries, then five for all servers, then settings', () => {
+    expect(navFor(true).map((e) => e.group)).toEqual(['home', ...Array(9).fill('server'), 'fleet', 'fleet', 'fleet', 'fleet', 'fleet', 'tail'])
+  })
+
+  // The sidebar, the More drawer and the app draw group by group: an entry
+  // listed among another group's would be drawn elsewhere than it is listed.
+  it('lists its entries group by group, in the order the groups are drawn', () => {
+    const order = NAV_ITEMS.map((e) => GROUP_ORDER.indexOf(e.group))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(new Set(order).size).toBe(GROUP_ORDER.length)
+  })
+
+  // About every server: in the server's own group it would stand under one
+  // server's name, and its address would carry that server.
+  it('opens on a page about every server, in both modes', () => {
+    for (const cluster of [true, false]) expect(navFor(cluster)[0]).toMatchObject({ to: '/home', labelKey: 'layout.nav.home', group: 'home', scope: 'fleet' })
+    expect(pageTitleKey('/home')).toBe('layout.nav.home')
   })
 
   it('gives the map its devices and rack tabs, owned by the map', () => {
@@ -26,7 +41,7 @@ describe('the menu', () => {
   })
 
   it('keeps the bottom bar and its order', () => {
-    expect(BOTTOM_NAV_ITEMS.map((e) => e.to)).toEqual(['/dashboard', '/docker', '/terminal', '/logs'])
+    expect(BOTTOM_NAV_ITEMS.map((e) => e.to)).toEqual(['/home', '/docker', '/terminal', '/logs'])
   })
 
   it('gives system five tabs ending in performance tuning, the cluster three, the dashboard two, Docker six ending in the app store', () => {
@@ -86,12 +101,12 @@ describe('moreMenuGroups', () => {
 
   it('groups what the bottom bar does not carry: the server pages, all servers, then settings', () => {
     expect(view(true)).toEqual([
-      ['server', ['/files', '/services', '/network', '/firewall', '/disk']],
+      ['server', ['/dashboard', '/files', '/services', '/network', '/firewall', '/disk']],
       ['fleet', ['/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster']],
       ['tail', ['/settings']],
     ])
     expect(view(false)).toEqual([
-      ['server', ['/files', '/services', '/network', '/firewall', '/disk']],
+      ['server', ['/dashboard', '/files', '/services', '/network', '/firewall', '/disk']],
       ['fleet', ['/map', '/cluster']],
       ['tail', ['/settings']],
     ])

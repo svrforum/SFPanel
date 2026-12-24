@@ -624,7 +624,7 @@ export default function TerminalPage() {
         <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
           <SheetContent side="left" className="w-[85vw] max-w-sm p-0 gap-0 bg-console text-console-foreground border-console-border" showCloseButton={false}>
             <SheetTitle className="sr-only">{t('terminal.rail.sessions')}</SheetTitle>
-            <SessionRail {...railProps} collapsed={false} dashboardLink
+            <SessionRail {...railProps} collapsed={false} homeLink
               onOpenMenu={openMore ? () => { setDrawerOpen(false); openMore({ fromTerminal: true }) } : undefined} />
           </SheetContent>
         </Sheet>

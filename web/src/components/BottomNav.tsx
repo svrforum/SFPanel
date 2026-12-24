@@ -24,7 +24,7 @@ export default function BottomNav({ onMorePress }: BottomNavProps) {
   if (isTerminalRoute(location.pathname)) return null
 
   // The entry a page belongs to, tabs at their own addresses included:
-  // /running lights the dashboard, /appstore Docker — as in the sidebar and More.
+  // /appstore lights Docker — as in the sidebar and More.
   const owner = navOwner(location.pathname)
   const slots = BOTTOM_NAV_ITEMS.length + 1
   const open = BOTTOM_NAV_ITEMS.findIndex((entry) => owner?.entry === entry)

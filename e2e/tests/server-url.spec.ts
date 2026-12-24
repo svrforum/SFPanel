@@ -519,18 +519,22 @@ test.describe('phone', () => {
     await expect(drawer.getByRole('heading', { name: 'm-2' })).toBeVisible()
   })
 
-  test("the bottom bar's open tab, tapped again, adds no history; More names the server", async ({ page }) => {
+  test("the bottom bar's open tab, tapped again, adds no history; the bar and More name the server", async ({ page }) => {
     await mock(page, { storage: CLUSTER })
-    await page.goto('/dashboard?node=m-1')
+    await page.goto('/home')
     const bar = page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'More' }) })
-    const dashboard = bar.getByRole('link', { name: 'Dashboard' })
-    await expect(dashboard).toHaveAttribute('href', '/dashboard?node=m-1')
+    await expect(bar.getByRole('link', { name: 'Docker' })).toHaveAttribute('href', '/docker?node=m-1')
+    // About every server: its address names none, before a tap or after.
+    const home = bar.getByRole('link', { name: 'Home' })
+    await expect(home).toHaveAttribute('href', '/home')
     const before = await page.evaluate(() => history.length)
-    await dashboard.tap()
-    await dashboard.tap()
+    await home.tap()
+    await home.tap()
+    await expect(page).toHaveURL(/\/home$/)
     expect(await page.evaluate(() => history.length)).toBe(before)
     await page.getByRole('button', { name: 'More' }).tap()
     const drawer = page.getByRole('dialog')
+    await expect(drawer.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard?node=m-1')
     await expect(drawer.getByRole('link', { name: 'Files' })).toHaveAttribute('href', '/files?node=m-1')
     await expect(drawer.getByRole('link', { name: 'Cluster' })).toHaveAttribute('href', '/cluster')
   })

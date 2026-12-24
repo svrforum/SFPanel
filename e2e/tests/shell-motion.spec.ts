@@ -128,7 +128,7 @@ test.describe('on a phone', () => {
 
   test('one bar sits over the open tab, and a page of no tab has none', async ({ page }) => {
     await mock(page)
-    await page.goto('/dashboard')
+    await page.goto('/home')
     const more = page.getByRole('button', { name: 'More' })
     await expect(more).toBeVisible()
     const bar = page.getByRole('navigation').filter({ has: more })
@@ -139,7 +139,7 @@ test.describe('on a phone', () => {
       return Math.round(r.x + r.width / 2)
     })
     const open = bar.locator('a[aria-current="page"]')
-    await expect(open).toHaveText('Dashboard')
+    await expect(open).toHaveText('Home')
     await expect.poll(async () => centre(mark)).toBe(await centre(open))
 
     await bar.getByRole('link', { name: 'Logs' }).click()

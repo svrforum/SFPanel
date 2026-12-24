@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test'
 import { PW_USER, PW_PASS } from './helpers'
 
-// Covers the sidebar brand: it links to /dashboard so clicking it always
-// returns home, and it renders the mark plus — when expanded — the wordmark.
+// Covers the sidebar brand: it links to /home so clicking it always
+// returns there, and it renders the mark plus — when expanded — the wordmark.
 //
 // The brand is now an inline <svg> from components/Logo with live text beside
 // it, not a <img src="banner.png">, so these assert on the svg and on the
@@ -41,7 +41,7 @@ test.describe('Sidebar brand', () => {
     await expect(brand).toContainText('SFPanel', { timeout: 5000 })
   })
 
-  test('clicking banner navigates to /dashboard', async ({ page }) => {
+  test('clicking banner navigates to /home', async ({ page }) => {
     await maybeLogin(page)
     await page.evaluate(() => localStorage.setItem('sfpanel-sidebar-collapsed', 'false'))
     await page.goto('/settings')
@@ -49,11 +49,11 @@ test.describe('Sidebar brand', () => {
 
     // Click the sidebar banner link (aria-label="SFPanel").
     await page.locator('aside a[aria-label="SFPanel"]').first().click()
-    await page.waitForURL('**/dashboard', { timeout: 5000 })
-    expect(page.url()).toContain('/dashboard')
+    await page.waitForURL('**/home', { timeout: 5000 })
+    expect(page.url()).toContain('/home')
   })
 
-  test('collapsed sidebar shows the mark only, still links to /dashboard', async ({ page }) => {
+  test('collapsed sidebar shows the mark only, still links to /home', async ({ page }) => {
     await maybeLogin(page)
     await page.evaluate(() => localStorage.setItem('sfpanel-sidebar-collapsed', 'true'))
     await page.goto('/settings')
@@ -65,7 +65,7 @@ test.describe('Sidebar brand', () => {
     await expect(brand).toHaveText('', { timeout: 5000 })
 
     await brand.click()
-    await page.waitForURL('**/dashboard', { timeout: 5000 })
-    expect(page.url()).toContain('/dashboard')
+    await page.waitForURL('**/home', { timeout: 5000 })
+    expect(page.url()).toContain('/home')
   })
 })

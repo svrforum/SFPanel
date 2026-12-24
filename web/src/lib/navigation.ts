@@ -13,6 +13,7 @@ import {
   Gauge,
   Globe,
   HardDrive,
+  House,
   Image,
   Layers,
   LayoutDashboard,
@@ -35,8 +36,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-/** Where an entry sits in the menu: the chosen server's pages, the pages about all servers, then settings. */
-export type NavGroup = 'server' | 'fleet' | 'tail'
+/**
+ * Where an entry sits in the menu, in the order every surface draws the
+ * groups: the first screen, the chosen server's pages, the pages about all
+ * servers, then settings. The first and the last have no heading.
+ */
+export const GROUP_ORDER = ['home', 'server', 'fleet', 'tail'] as const
+export type NavGroup = (typeof GROUP_ORDER)[number]
 /** What an entry acts on: one server, all of them, or both (settings holds account and server settings). */
 export type NavScope = 'server' | 'fleet' | 'mixed'
 
@@ -79,9 +85,11 @@ export interface NavEntry {
  * page title) derives from this list, in this order.
  */
 export const NAV_ITEMS: NavEntry[] = [
+  // About every server, and in a group of its own: in the server's it would stand under one server's name.
+  { to: '/home', labelKey: 'layout.nav.home', icon: House, group: 'home', scope: 'fleet', bottomNav: true },
   { to: '/terminal', labelKey: 'layout.nav.terminal', icon: Terminal, group: 'server', scope: 'server', bottomNav: true, mobileLabelKey: 'layout.mobileNav.terminal' },
   {
-    to: '/dashboard', labelKey: 'layout.nav.dashboard', icon: LayoutDashboard, group: 'server', scope: 'server', bottomNav: true, mobileLabelKey: 'layout.mobileNav.dashboard',
+    to: '/dashboard', labelKey: 'layout.nav.dashboard', icon: LayoutDashboard, group: 'server', scope: 'server',
     tabs: [
       { to: '/dashboard', labelKey: 'layout.tabs.summary', icon: LayoutDashboard },
       { to: '/running', labelKey: 'layout.tabs.runningHere', icon: Boxes, ownTitle: true },
@@ -225,7 +233,7 @@ export function isTerminalRoute(pathname: string): boolean {
 }
 
 /** The four mobile bottom-bar tabs — explicit order (terminal before logs). */
-const BOTTOM_NAV_ORDER = ['/dashboard', '/docker', '/terminal', '/logs']
+const BOTTOM_NAV_ORDER = ['/home', '/docker', '/terminal', '/logs']
 export const BOTTOM_NAV_ITEMS = BOTTOM_NAV_ORDER.map(
   (to) => NAV_ITEMS.find((i) => i.to === to)!
 )
@@ -241,12 +249,13 @@ export interface NavShortcut {
  * every tab that is a screen of its own — services, processes, scheduled tasks
  * and packages were menu entries before they were tabs, and a shortcut saved
  * to one of them must still open it. An entry whose address is its own tab's
- * is listed once; the dashboard does not link to itself.
+ * is listed once; the dashboard does not link to itself, nor to the first
+ * screen, which is always one press away.
  */
 export function shortcutCandidates(cluster: boolean): NavShortcut[] {
   return navFor(cluster).flatMap((entry) => {
     const own = (entry.tabs ?? []).filter((tab) => tab.ownTitle)
-    const self = entry.to !== '/dashboard' && !own.some((tab) => tab.to === entry.to) ? [entry] : []
+    const self = !['/dashboard', '/home'].includes(entry.to) && !own.some((tab) => tab.to === entry.to) ? [entry] : []
     return [...self, ...own].map(({ to, labelKey, icon }) => ({ to, labelKey, icon }))
   })
 }
@@ -259,7 +268,7 @@ export interface MoreGroup {
 /** The More drawer: everything the bottom bar does not carry, by group, without empty groups. */
 export function moreMenuGroups(cluster: boolean): MoreGroup[] {
   const rest = navFor(cluster).filter((e) => !e.bottomNav)
-  return (['server', 'fleet', 'tail'] as const)
+  return GROUP_ORDER
     .map((group) => ({ group, items: rest.filter((e) => e.group === group) }))
     .filter((g) => g.items.length > 0)
 }
