@@ -80,6 +80,7 @@ type Handler struct {
 
 	memoMu     sync.Mutex
 	toolMemo   map[string]toolMemoEntry   // "<account>\x00<tool>"
+	probing    map[string]bool            // the keys of toolMemo that are being looked up: see knownVersion
 	latestMemo map[string]latestMemoEntry // "<tool>"
 	tmuxVer    string                     // `tmux -V` minus its prefix
 	tmuxVerAt  time.Time                  // when tmuxVer was probed; zero = never

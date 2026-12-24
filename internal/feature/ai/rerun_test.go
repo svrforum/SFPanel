@@ -134,6 +134,25 @@ func TestRerun_AskedForAgainTypesOnce(t *testing.T) {
 	waitFor(t, func() bool { return rerun().Code == http.StatusOK }, "the tool has ended, and the session cannot be run again")
 }
 
+// Until its shell has started the tool, a pane that was typed into looks like one
+// whose tool has ended before it said anything. The list is read in that moment
+// too, and must not take what the panel has just written there for left over.
+func TestRerun_WhatItWroteIsKeptUntilTheToolIsThere(t *testing.T) {
+	h, window, shell, prompts := rerunHost(t)
+	close(shell.answer)
+	if rec := call(t, h.RerunSession, http.MethodPost, "", rerunID, ""); rec.Code != http.StatusOK {
+		t.Fatalf("rerun: %d %s", rec.Code, rec.Body.String())
+	}
+	listSessions(t, h)
+	if w := window(rerunID); !w.atShell() {
+		t.Fatalf("fixture: %q runs already, and the list was to be read before", w.Command)
+	}
+	prompts()
+	if s := listSessions(t, h)[rerunID]; !s.Reports {
+		t.Errorf("run again with the hooks, it is listed as %+v, want that it reports", s)
+	}
+}
+
 // Finding the version takes seconds, and the pane is the operator's meanwhile:
 // it is looked at when that is done, not before. A tool started by hand in
 // between is sent nothing, and keeps what it said of itself.

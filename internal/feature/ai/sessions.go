@@ -48,8 +48,11 @@ type Session struct {
 	// Seen: somebody has looked at the session since then. Reports: the tool
 	// tells the panel its state, which is a guess otherwise. Both always there,
 	// so that a page can tell "no" from a panel that does not say.
-	Seen           bool   `json:"seen"`
-	Reports        bool   `json:"reports"`
+	Seen    bool `json:"seen"`
+	Reports bool `json:"reports"`
+	// WouldReport: it would tell its state if it were started again now. Of a
+	// tool that is running; at a shell there is nothing to end first.
+	WouldReport    bool   `json:"would_report,omitempty"`
 	Persistence    string `json:"persistence"` // "service" | "process"
 	Attached       bool   `json:"attached"`
 	Unknown        bool   `json:"unknown,omitempty"` // live on the socket, no row
@@ -603,8 +606,8 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	// no-whitespace, no-metacharacter token rule is for. The spawn path never
 	// does (sessionCommands passes the words through the wrapper's "$@"). The
 	// panel's own words, a path among them, are quoted where they need it.
-	words := []string{row.Tool}
-	for _, arg := range h.reportArgv(acct, row.Tool, launch) {
+	words, hooks := []string{row.Tool}, h.reportArgv(acct, row.Tool, launch)
+	for _, arg := range hooks {
 		words = append(words, typedWord(arg))
 	}
 	line := strings.Join(append(words, launchArgv...), " ")
@@ -621,7 +624,7 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	}
 	// A call of its own, and no reason to give up: a pane that keeps the last
 	// run's marks is only wrong about its state until the tool says otherwise.
-	if out, err := h.tmux(acct, freshMarks(row.ID)...); err != nil {
+	if out, err := h.tmux(acct, freshMarks(row.ID, len(hooks) > 0, h.now())...); err != nil {
 		slog.Warn("ai could not clear a session's marks before its rerun", "component", "ai", "id", row.ID, "err", err, "out", response.SanitizeOutput(out))
 	}
 	if out, err := h.tmux(acct, "send-keys", "-t", row.ID, line, "Enter"); err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strconv"
@@ -26,7 +27,7 @@ import (
 // at belongs to the session.
 const (
 	// MarkState is "<word> <epoch>", from Claude Code's hooks (ClaudeEvents). The
-	// panel writes it in one case: markKilled.
+	// panel writes it in two cases: markKilled, and saidStarted.
 	MarkState = "@sfpanel_state"
 	// MarkTurn is when the work the state belongs to began.
 	MarkTurn = "@sfpanel_turn"
@@ -63,6 +64,9 @@ const (
 	// SaidShells is the turn being over with nothing left running but shells: a
 	// build that somebody waits for, or a dev server that runs all day.
 	SaidShells = "shells"
+	// saidStarted is no state either: 다시 실행 has typed a Claude Code there that
+	// has the hooks, and it has not said anything yet.
+	saidStarted = "started"
 )
 
 const (
@@ -245,13 +249,20 @@ func between(from, to time.Time) time.Duration {
 }
 
 // reports is whether the tool in the window tells its state, rather than the
-// panel guessing it: Claude Code once a hook has written one, Codex when it was
-// started with codexBells, or run again with them.
-func (w liveWindow) reports(tool string, now time.Time) bool {
+// panel guessing it: it has told one, or it was started with what it takes and
+// has had nothing to tell yet. What somebody starts by hand once that tool has
+// ended was not.
+func (w liveWindow) reports(tool string, launch LaunchOptions, now time.Time) bool {
+	if w.atShell() {
+		return false
+	}
 	if _, _, ok := w.said(now); ok {
 		return true
 	}
-	return w.Rings || tool == ToolCodex && w.BellKept
+	if w.Writer == writerThere && (w.Hooked || strings.HasPrefix(w.Mark, saidStarted+" ")) {
+		return true
+	}
+	return (w.Rings || tool == ToolCodex && w.BellKept) && !silencesBells(launch)
 }
 
 // stateOf is what a live session is doing, by what tmux says and by what this
@@ -265,19 +276,23 @@ func (h *Handler) stateOf(id string, w liveWindow, now time.Time) sessionState {
 func (h *Handler) showLive(s *Session, acct Account, w liveWindow, now time.Time) {
 	st := h.stateOf(s.ID, w, now)
 	h.keepLook(acct, s.ID, st, now)
-	h.putRight(acct, s.ID, w, st)
+	h.putRight(acct, s.ID, s.Tool, w, st)
 	s.State, s.Reason, s.Trailing, s.Attached = st.State, st.Reason, st.Trailing, w.Attached
 	if !st.Since.IsZero() {
 		s.Since = st.Since.UTC().Format(time.RFC3339)
 	}
 	s.Seen = st.seen(h.viewedAt(s.ID, w.Seen, now))
-	// A tool that has gone back to its shell has nothing left to tell.
-	s.Reports = !w.atShell() && w.reports(s.Tool, now)
+	var launch LaunchOptions
+	if s.Launch != nil {
+		launch = *s.Launch
+	}
+	s.Reports = w.reports(s.Tool, launch, now)
+	s.WouldReport = !w.atShell() && h.wouldReport(acct, s.Tool, launch, !s.Reports)
 }
 
 // AttentionSessions is what this server's sessions have to say to an operator
 // who is elsewhere: the waiting ones nobody has looked at since, longest
-// waiting first, and how many are at work.
+// waiting first, how many are at work, and how many are only guessed at.
 //
 // It is asked for ever and by nobody in particular — Home, and the leader's
 // round — so it differs from the list in three things: tmux has attentionLimit
@@ -328,11 +343,19 @@ func (h *Handler) AttentionSessions(ctx context.Context) (notify.SessionsSeen, e
 			}
 			st := h.stateOf(id, w, now)
 			h.keepLook(acct, id, st, now)
-			h.putRight(acct, id, w, st)
+			h.putRight(acct, id, row.Tool, w, st)
+			launch, err := decodeLaunch(row.Launch)
+			if err != nil {
+				slog.Debug("ai stored launch options unreadable", "component", "ai", "id", id, "err", err)
+			}
+			reports := w.reports(row.Tool, launch, now)
+			if !w.atShell() && !reports && h.wouldReport(acct, row.Tool, launch, true) {
+				saw.Guessing++
+			}
 			if st.State == StateWorking {
 				// Anything that keeps drawing looks like work to the guess: top
 				// in a shell session would be at it for ever.
-				if slices.Contains(cliTools, row.Tool) || w.reports(row.Tool, now) {
+				if slices.Contains(cliTools, row.Tool) || reports {
 					saw.Working++
 				}
 				continue

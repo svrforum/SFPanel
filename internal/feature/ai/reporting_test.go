@@ -536,23 +536,126 @@ func TestTheBellIsRecordedAttachedAndDetached(t *testing.T) {
 	ring(t, h, window, id, "attached")
 }
 
+// Whether a session tells its state is about what runs on its pane now: Claude
+// Code that was handed the hooks does before its first event, a Codex that
+// rings does, and so does one that 다시 실행 has typed there — not what somebody
+// starts by hand when that has ended, whatever the pane was started with and
+// whatever has rung there.
+func TestReports_IsAboutWhatRunsThereNow(t *testing.T) {
+	h, window := realTmux(t)
+	h.now, h.DB, h.exe = time.Now, openTestDB(t), "/bin/sh"
+	h.toolMemo[h.panel.Name+"\x00"+ToolClaude] = toolMemoEntry{installed: true, version: "2.1.358 (Claude Code)", at: time.Now()}
+	if err := h.ensureSocketDir(h.panel); err != nil {
+		t.Fatal(err)
+	}
+	row := func(id, tool string, launch LaunchOptions) {
+		t.Helper()
+		l, err := launch.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := insertSession(h.DB, sessionRow{ID: id, Tool: tool, Title: id, RunAs: "root", CWD: "/", Launch: l}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reports := func(when, id string, want bool) {
+		t.Helper()
+		if s := listSessions(t, h)[id]; s.Reports != want {
+			t.Errorf("%s: %+v, want reports %v", when, s, want)
+		}
+	}
+	comesTo := func(id, command string) {
+		t.Helper()
+		waitFor(t, func() bool { return window(id).Command == command }, id+": the pane does not come to "+command)
+	}
+	types := func(id, command string, keys ...string) {
+		t.Helper()
+		mustTmux(t, h, append([]string{"send-keys", "-t", id}, keys...)...)
+		comesTo(id, command)
+	}
+	const claude, codex, old, quiet = "aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc", "dddddddddddd"
+
+	row(claude, ToolClaude, LaunchOptions{})
+	startTool(t, h, claude, ToolClaude, "exec sed -u d", "--settings", hooksPath(h))
+	comesTo(claude, "sed")
+	reports("Claude Code before its first event", claude, true)
+	types(claude, "bash", "C-d")
+	reports("ended", claude, false)
+	types(claude, "cat", "cat", "Enter")
+	reports("the next one, by hand", claude, false)
+	types(claude, "bash", "C-c")
+	if rec := call(t, h.RerunSession, http.MethodPost, "", claude, ""); rec.Code != http.StatusOK {
+		t.Fatalf("rerun: %s", rec.Body.String())
+	}
+	comesTo(claude, "sed")
+	reports("run again, before its first event", claude, true)
+	if s := listSessions(t, h)[claude]; s.State != StateWorking || s.Reason != "" {
+		t.Errorf("run again, before its first event: %+v, want the guess for its state", s)
+	}
+	types(claude, "bash", "C-d") // before it has said a word
+	h.held.Delete(claude)        // the seconds that 다시 실행 leaves the shell to start it are over
+	waitFor(t, func() bool { listSessions(t, h); return window(claude).Mark == "" }, "the pane still says that the tool there has the hooks")
+	types(claude, "cat", "cat", "Enter")
+	reports("the next one after that, by hand", claude, false)
+
+	row(codex, ToolCodex, LaunchOptions{})
+	startTool(t, h, codex, ToolCodex, ringer, codexRoot...)
+	comesTo(codex, "sed")
+	reports("Codex before it rings", codex, true)
+	ring(t, h, window, codex, "Codex")
+	reports("Codex that has rung", codex, true)
+	types(codex, "bash", "C-d")
+	reports("ended", codex, false)
+	waitFor(t, func() bool { return !window(codex).BellKept }, "the bell of the one that has ended is still written there")
+	types(codex, "cat", "cat", "Enter")
+	reports("the next one, by hand", codex, false)
+
+	// Started by an older panel, without the words.
+	row(old, ToolCodex, LaunchOptions{})
+	startTool(t, h, old, ToolCodex, ringer, codexInline...)
+	comesTo(old, "sed")
+	reports("a Codex that was not told to ring", old, false)
+
+	// The operator's own words come last and win.
+	own := LaunchOptions{Extra: []string{"-c", "tui.notification_method=osc9"}}
+	row(quiet, ToolCodex, own)
+	words, err := toolArgv(ToolCodex, own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startTool(t, h, quiet, ToolCodex, ringer, words...)
+	comesTo(quiet, "sed")
+	reports("a Codex whose operator has it do something else", quiet, false)
+}
+
+// Which words of a row's take the bell from Codex: any of the three keys, however
+// the option is written.
+func TestSilencesBells(t *testing.T) {
+	for want, rows := range map[bool][][]string{
+		true: {{"-c", "tui.notifications=false"}, {"-c", "tui.notification_method=osc9"}, {"-c", "tui.notification_condition=unfocused"},
+			{"--config=tui.notification_method=auto"}, {"--config", "tui.notifications=false"}, {"-m", "x", "-ctui.notifications=false"}},
+		false: {nil, {"-c", "tui.alternate_screen=always"}, {"--search"}, {"-c", "model=x"}},
+	} {
+		for _, extra := range rows {
+			if got := silencesBells(LaunchOptions{Extra: extra}); got != want {
+				t.Errorf("%q: %v, want %v", extra, got, want)
+			}
+		}
+	}
+}
+
 // What a rerun tells tmux first, on a server an older panel started: no bell
 // hook, and the marks and the flag of the run before. A tmux that refused one
-// command of the chain would leave all of them. And the Codex that rings is
-// told from the one that does not by the command its pane was started with.
+// command of the chain would leave all of them.
 func TestFreshMarks_PutAnOlderServerRight(t *testing.T) {
 	h, window := realTmux(t)
-	const id, old = "aaaaaaaaaaaa", "bbbbbbbbbbbb"
-	mustTmux(t, h, append([]string{"set", "-g", "monitor-bell", "on", ";", "set", "-g", "bell-action", "any", ";",
-		"new-session", "-d", "-s", id, "--", "sh", "-c", ringer, ToolCodex}, codexRoot...)...)
-	mustTmux(t, h, "new-session", "-d", "-s", old, "--", "sh", "-c", ringer, ToolCodex, "-c", "tui.alternate_screen=never")
-	if !window(id).Rings || window(old).Rings {
-		t.Errorf("started with the bell words: %v and %v, want the first alone", window(id).Rings, window(old).Rings)
-	}
+	const old = "bbbbbbbbbbbb"
+	mustTmux(t, h, "set", "-g", "monitor-bell", "on", ";", "set", "-g", "bell-action", "any", ";",
+		"new-session", "-d", "-s", old, "--", "sh", "-c", ringer, ToolCodex, "-c", "tui.alternate_screen=never")
 
 	mustTmux(t, h, "send-keys", "-t", old, "x", "Enter")
 	waitFor(t, func() bool { return window(old).Bell }, "tmux never raised its flag")
-	if w := window(old); w.BellKept || deriveState(w, time.Now()).Reason != ReasonAttention || w.reports(ToolCodex, time.Now()) {
+	if w := window(old); w.BellKept || deriveState(w, time.Now()).Reason != ReasonAttention || w.reports(ToolCodex, LaunchOptions{}, time.Now()) {
 		t.Errorf("before: %+v, want a bell known by the flag alone", w)
 	}
 	for _, option := range []string{MarkState, MarkTurn} {
@@ -564,16 +667,16 @@ func TestFreshMarks_PutAnOlderServerRight(t *testing.T) {
 	}
 	mustTmux(t, h, "set-option", "-t", old, MarkSeen, "1789348400")
 
-	mustTmux(t, h, freshMarks(old)...)
+	mustTmux(t, h, freshMarks(old, false, time.Now())...)
 	w := window(old)
 	if w.Mark != "" || w.Writer != writerThere || !w.Turn.IsZero() || !w.Seen.IsZero() || !w.BellAt.IsZero() || !w.BellKept {
 		t.Errorf("after: %+v, want no marks, and a bell field that is kept", w)
 	}
-	if st := deriveState(w, time.Now()); st.Reason == ReasonAttention || !w.reports(ToolCodex, time.Now()) {
+	if st := deriveState(w, time.Now()); st.Reason == ReasonAttention || !w.reports(ToolCodex, LaunchOptions{}, time.Now()) {
 		t.Errorf("after: %+v, want the old run's bell forgotten and the new run known to ring", st)
 	}
 	ring(t, h, window, old, "after")
 	// And again, on a server that has the hook by now: twice is once.
-	mustTmux(t, h, freshMarks(old)...)
+	mustTmux(t, h, freshMarks(old, false, time.Now())...)
 	ring(t, h, window, old, "after a second time")
 }

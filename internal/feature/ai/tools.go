@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/svrforum/SFPanel/internal/api/response"
+	"github.com/svrforum/SFPanel/internal/common/safe"
 )
 
 var versionRe = regexp.MustCompile(`\d+\.\d+\.\d+`)
@@ -157,6 +158,33 @@ func (h *Handler) toolProbe(acct Account, tool string) toolMemoEntry {
 	h.toolMemo[key] = e
 	h.memoMu.Unlock()
 	return e
+}
+
+// knownVersion is the tool's version as it was last found, however long ago, ""
+// where nobody has looked yet. It does not wait. With lookUp it has one that is
+// missing, or older than toolTTL, looked up in the background: once in that time,
+// also where the login shell finds nothing.
+func (h *Handler) knownVersion(acct Account, tool string, lookUp bool) string {
+	key := acct.Name + "\x00" + tool
+	h.memoMu.Lock()
+	defer h.memoMu.Unlock()
+	e, known := h.toolMemo[key]
+	fresh := known && h.now().Sub(e.at) < toolTTL
+	if lookUp && !fresh && !h.probing[key] {
+		if h.probing == nil {
+			h.probing = map[string]bool{}
+		}
+		h.probing[key] = true
+		safe.Go("ai-version", func() {
+			defer func() {
+				h.memoMu.Lock()
+				defer h.memoMu.Unlock()
+				delete(h.probing, key)
+			}()
+			h.toolProbe(acct, tool)
+		})
+	}
+	return e.version
 }
 
 func (h *Handler) toolStatus(acct Account, tool string) ToolStatus {

@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/svrforum/SFPanel/internal/tasks"
 )
@@ -92,29 +94,66 @@ func (h *Handler) reportArgv(acct Account, tool string, launch LaunchOptions) []
 // claudeHooks is the hook file for a session of the account's, written and
 // ready. The error says why the session has to start without one.
 func (h *Handler) claudeHooks(acct Account, launch LaunchOptions) (string, error) {
-	for _, arg := range launch.Extra {
-		if arg == "--settings" || strings.HasPrefix(arg, "--settings=") {
-			return "", errors.New("the launch options bring a --settings of their own")
-		}
+	if err := h.mayHook(acct, launch); err != nil {
+		return "", err
 	}
-	if h.exe == "" {
-		return "", errors.New("the panel does not know its own path")
-	}
-	if acct.Name != h.panel.Name && !openToEveryone(h.exe) {
-		return "", fmt.Errorf("%s may not run %s", acct.Name, h.exe)
-	}
-	version := versionNumber(h.toolProbe(acct, ToolClaude).version)
-	if version == "" {
-		return "", errors.New("the version of claude is unknown")
-	}
-	if compareVersions(version, claudeHooksSince) < 0 {
-		return "", fmt.Errorf("claude %s is older than %s", version, claudeHooksSince)
+	if err := knowsHooks(h.toolProbe(acct, ToolClaude).version); err != nil {
+		return "", err
 	}
 	path := filepath.Join(h.socketRoot, hooksFile)
 	if err := h.writeHooks(path, claudeSettings(h.exe)); err != nil {
 		return "", fmt.Errorf("the hook file could not be written: %w", err)
 	}
 	return path, nil
+}
+
+// mayHook says why a session of the account's cannot have the hooks, whatever
+// its Claude Code is.
+func (h *Handler) mayHook(acct Account, launch LaunchOptions) error {
+	for _, arg := range launch.Extra {
+		if arg == "--settings" || strings.HasPrefix(arg, "--settings=") {
+			return errors.New("the launch options bring a --settings of their own")
+		}
+	}
+	if h.exe == "" {
+		return errors.New("the panel does not know its own path")
+	}
+	if acct.Name != h.panel.Name && !openToEveryone(h.exe) {
+		return fmt.Errorf("%s may not run %s", acct.Name, h.exe)
+	}
+	return nil
+}
+
+// knowsHooks says why a Claude Code of that version cannot have them.
+func knowsHooks(version string) error {
+	number := versionNumber(version)
+	if number == "" {
+		return errors.New("the version of claude is unknown")
+	}
+	if compareVersions(number, claudeHooksSince) < 0 {
+		return fmt.Errorf("claude %s is older than %s", number, claudeHooksSince)
+	}
+	return nil
+}
+
+// wouldReport is whether the tool would tell its state if it were started again
+// now. Nobody waits for that: the version of the account's Claude Code is looked
+// up in the background where the answer is needed, and until it is known the
+// answer is no.
+func (h *Handler) wouldReport(acct Account, tool string, launch LaunchOptions, needed bool) bool {
+	switch tool {
+	case ToolCodex:
+		return !silencesBells(launch)
+	case ToolClaude:
+		return h.mayHook(acct, launch) == nil && knowsHooks(h.knownVersion(acct, tool, needed)) == nil
+	}
+	return false
+}
+
+// silencesBells is whether the operator's own options set one of the keys that
+// codexBells does. They come later on Codex's command line, and win.
+func silencesBells(launch LaunchOptions) bool {
+	return slices.ContainsFunc(launch.Extra, func(arg string) bool { return strings.Contains(arg, "tui.notification") })
 }
 
 // claudeSettings is the settings file Claude Code is handed: a hook on each of
@@ -228,8 +267,12 @@ var recordBells = []string{"set-hook", "-g", "alert-bell", "set-option -pF " + M
 // the 0 says so while none has rung: that tmux's flag may still be up from the
 // run before counts for nothing, and that a Codex in it rings — the start
 // command, which says so otherwise, is the first run's (liveWindow.reports).
-func freshMarks(id string) []string {
+// saidStarted says the same of a Claude Code that is handed the hooks.
+func freshMarks(id string, hooked bool, now time.Time) []string {
 	argv := append(ClearMarks(id), ";", "set-option", "-p", "-t", id, MarkBell, "0", ";")
+	if hooked {
+		argv = append(argv, "set-option", "-p", "-t", id, MarkState, saidStarted+" "+unix(now), ";")
+	}
 	return append(argv, recordBells...)
 }
 

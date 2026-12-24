@@ -61,6 +61,19 @@ func readProcess(pid int) (process, error) {
 	return process{parent: parent, start: f[19], job: terminal && group == strconv.Itoa(pid), aside: terminal && group != front}, nil
 }
 
+// stillRuns is whether the process still has the word on its command line. That
+// of a pane is the tool's wrapper until the tool has ended, and then, under the
+// same number, a plain shell (toolWrapper). One that cannot be looked at is taken
+// for what it was.
+func stillRuns(number, word string) bool {
+	pid, err := strconv.Atoi(number)
+	if err != nil || pid <= 0 {
+		return true
+	}
+	line, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+	return err != nil || bytes.Contains(line, []byte(word))
+}
+
 // ToolPID is the tool this process is a hook of, as MarkPID has it: "<number>
 // <start>", or "" where none is found. Claude Code runs a hook by a shell, in a
 // session of its own without a terminal. So the tool is the nearest of the
@@ -112,18 +125,22 @@ func writerOf(mark string) writer {
 // putRight has tmux correct the marks of a tool that is not there any more. The
 // state the pane was just read in is right already; this is for the next time,
 // when somebody has typed at the shell or started something else there.
-func (h *Handler) putRight(acct Account, id string, w liveWindow, st sessionState) {
-	if w.Writer != writerGone || w.Mark == "" {
-		return
-	}
+func (h *Handler) putRight(acct Account, id, tool string, w liveWindow, st sessionState) {
 	var argv []string
-	switch {
-	case !w.atShell():
+	word, stamp, _ := strings.Cut(w.Mark, " ")
+	switch killed := w.Writer == writerGone && w.Mark != ""; {
+	case killed && !w.atShell():
 		argv = takeOffKilled(id, w.PID)
-	case st.Reason == ReasonError && !strings.HasPrefix(w.Mark, ReasonError+" "):
+	case killed && st.Reason == ReasonError && word != ReasonError:
 		argv = markKilled(id, w.PID, st.Since)
-	default:
-		return
+	case !w.atShell():
+	case word == saidStarted:
+		argv = takeOffEnded(id, MarkState, word+" "+unix(epoch(stamp)))
+	case tool == ToolCodex && w.BellKept:
+		argv = takeOffEnded(id, MarkBell, unix(w.BellAt))
+	}
+	if _, held := h.held.Load(id); held || argv == nil {
+		return // held: 다시 실행 has typed the next tool there, and the shell has not started it yet
 	}
 	if _, at := h.righting.LoadOrStore(id, true); at {
 		return
@@ -156,4 +173,12 @@ func markKilled(id, pid string, at time.Time) []string {
 func takeOffKilled(id, pid string) []string {
 	return []string{"if-shell", "-F", "-t", id, "#{?" + atShellNow + ",0,#{==:#{" + MarkPID + "}," + pid + "}}",
 		"set-option -p -u -t " + id + " " + MarkState + " ; set-option -p -u -t " + id + " " + MarkTurn + " ; set-option -p -u -t " + id + " " + MarkPID}
+}
+
+// takeOffEnded takes off the pane what said that the tool there tells its state
+// (liveWindow.reports), once that has ended: what somebody starts there next, by
+// hand, does not.
+func takeOffEnded(id, mark, value string) []string {
+	return []string{"if-shell", "-F", "-t", id, "#{&&:" + atShellNow + ",#{==:#{" + mark + "}," + value + "}}",
+		"set-option -p -u -t " + id + " " + mark}
 }

@@ -8,9 +8,12 @@ import (
 	"net/http"
 	"os"
 	osExec "os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -155,23 +158,23 @@ func TestDeriveState(t *testing.T) {
 // account's to write: whatever one holds, it moves no other session's fields
 // and no field tmux itself fills in. An older fixture has none of them.
 func TestParseListWindows_ReadsTheMarks(t *testing.T) {
-	line := strings.Join([]string{"aaaaaaaaaaaa", "1", "codex", "1", "1789348400", "1", "1", "1789348390", "1789348300", "1789348000", "1789348350", aProcess(t), "done 1789348380"}, "\t")
+	line := strings.Join([]string{"aaaaaaaaaaaa", "1", "codex", "1", "1789348400", "1", "1", "0", "", "1789348390", "1789348300", "1789348000", "1789348350", aProcess(t), "done 1789348380"}, "\t")
 	w := parseListWindows(line)["aaaaaaaaaaaa"]
-	if w.Command != "codex" || !w.Attached || !w.Bell || w.Activity.Unix() != 1789348400 || !w.Rings ||
+	if w.Command != "codex" || !w.Attached || !w.Bell || w.Activity.Unix() != 1789348400 || !w.Rings || w.Hooked ||
 		w.Seen.Unix() != 1789348390 || w.Typed.Unix() != 1789348300 || w.Turn.Unix() != 1789348000 || w.BellAt.Unix() != 1789348350 || !w.BellKept || w.Writer != writerThere || w.Mark != "done 1789348380" {
 		t.Errorf("window = %+v", w)
 	}
 
 	w = parseListWindows("aaaaaaaaaaaa\t1\tclaude\t0\t1789348400\t0")["aaaaaaaaaaaa"]
-	if w.Command != "claude" || !w.Typed.IsZero() || !w.Seen.IsZero() || !w.Turn.IsZero() || !w.BellAt.IsZero() || w.BellKept || w.Rings || w.Writer != writerThere || w.Mark != "" {
+	if w.Command != "claude" || !w.Typed.IsZero() || !w.Seen.IsZero() || !w.Turn.IsZero() || !w.BellAt.IsZero() || w.BellKept || w.Rings || w.Hooked || w.Writer != writerThere || w.Mark != "" {
 		t.Errorf("a line with tmux's own six fields = %+v, want no marks", w)
 	}
 
 	// A tab in the state, the last field, goes nowhere; one in an earlier mark
 	// spoils the marks after it and nothing before.
 	for _, marks := range []string{"\t\t\t\t\tdone 5\tbbbb\t1\t2\t3", "x\ty\tz\t\t\tw\tdone 5"} {
-		w = parseListWindows("aaaaaaaaaaaa\t1\tclaude\t0\t1789348400\t0\t1\t" + marks)["aaaaaaaaaaaa"]
-		if w.Command != "claude" || w.Activity.Unix() != 1789348400 || !w.Rings {
+		w = parseListWindows("aaaaaaaaaaaa\t1\tclaude\t0\t1789348400\t0\t0\t1\t\t" + marks)["aaaaaaaaaaaa"]
+		if w.Command != "claude" || w.Activity.Unix() != 1789348400 || w.Rings || !w.Hooked {
 			t.Errorf("%q moved tmux's own fields: %+v", marks, w)
 		}
 		if st := deriveState(w, time.Unix(1789348401, 0)); st.State != StateWorking || st.Reason != "" {
@@ -179,7 +182,7 @@ func TestParseListWindows_ReadsTheMarks(t *testing.T) {
 		}
 	}
 	// "0" is a bell field that is kept and has nothing in it yet (rerun).
-	w = parseListWindows("aaaaaaaaaaaa\t1\tcodex\t0\t1789348400\t0\t0\t\t\t\t0\t\t")["aaaaaaaaaaaa"]
+	w = parseListWindows("aaaaaaaaaaaa\t1\tcodex\t0\t1789348400\t0\t0\t0\t\t\t\t\t0\t\t")["aaaaaaaaaaaa"]
 	if !w.BellKept || !w.BellAt.IsZero() {
 		t.Errorf("a bell field of 0 = %+v, want kept and no bell", w)
 	}
@@ -203,7 +206,7 @@ func listSessions(t *testing.T, h *Handler) map[string]Session {
 
 // markedLine is a list-windows line for a pane carrying marks; testNow's clock.
 func markedLine(id, command string, activity, typed time.Duration, rings, seen, turn, bell, state string) string {
-	return strings.Join([]string{id, "1", command, "0", epochAgo(activity), "0", rings, seen, epochAgo(typed), turn, bell, "", state}, "\t")
+	return strings.Join([]string{id, "1", command, "0", epochAgo(activity), "0", rings, "0", "", seen, epochAgo(typed), turn, bell, "", state}, "\t")
 }
 
 // saidBy is the line with whose word the state is (MarkPID).
@@ -409,6 +412,191 @@ func TestAttentionSessions(t *testing.T) {
 	if r, _, _ := getSessionRow(h.DB, "c00000000000"); r.EndedAt.Valid {
 		t.Error("a row was stamped as ended")
 	}
+}
+
+// probing answers the login shells of attentionHost's accounts with the version
+// of Claude Code each finds, and counts who was asked.
+func probing(m *argvCommander, versions map[string]string) (asked func(account string) int) {
+	var mu sync.Mutex
+	times := map[string]int{}
+	answer := m.answer
+	m.answer = func(name string, args []string) *exec.MockResult {
+		if !slices.Contains(args, probeScript) {
+			return answer(name, args)
+		}
+		account := "root"
+		if i := slices.Index(args, "-u"); i >= 0 {
+			account = args[i+1]
+		}
+		mu.Lock()
+		times[account]++
+		mu.Unlock()
+		if v, ok := versions[account]; ok {
+			return &exec.MockResult{Output: "SFP\t/usr/bin/claude\t" + v + "\n"}
+		}
+		return &exec.MockResult{Err: errTest}
+	}
+	return func(account string) int { mu.Lock(); defer mu.Unlock(); return times[account] }
+}
+
+// How many sessions the panel only guesses at, and would not if their tool were
+// started again: that is what the operator is told to do about it. One that it
+// would not help is not counted, and neither is one that has no tool running.
+func TestGuessing_CountsWhatStartingAgainWouldHelp(t *testing.T) {
+	const m = time.Minute
+	extra := func(words ...string) string {
+		l, err := LaunchOptions{Extra: words}.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	windows, rows := map[string]string{}, []sessionRow{}
+	want := map[string]bool{}
+	add := func(id, account, tool, launch, line string, counted bool) {
+		windows[account] += line + "\n"
+		rows = append(rows, sessionRow{ID: id, Tool: tool, Title: id, RunAs: account, CWD: "/", Launch: launch})
+		want[id] = counted
+	}
+	add("a00000000000", "alice", ToolClaude, "", markedLine("a00000000000", "claude", m, m, "0", "", "", "", ""), true)
+	add("a00000000001", "alice", ToolClaude, extra("--settings", "/etc/mine.json"), markedLine("a00000000001", "claude", m, m, "0", "", "", "", ""), false)
+	add("a00000000002", "alice", ToolClaude, "", markedLine("a00000000002", "claude", m, m, "0", "", "", "", "done "+epochAgo(m)), false) // it says so itself
+	add("a00000000003", "alice", ToolClaude, "", markedLine("a00000000003", "bash", m, m, "0", "", "", "", ""), false)                    // ended
+	add("a00000000004", "alice", ToolClaude, "", saidBy(markedLine("a00000000004", "bash", m, m, "0", "", "", "", "working "+epochAgo(m)), anotherProcess()), false)
+	add("a00000000005", "alice", ToolCodex, "", markedLine("a00000000005", "codex", m, m, "0", "", "", "", ""), true)
+	add("a00000000006", "alice", ToolCodex, extra("-c", "tui.notifications=false"), markedLine("a00000000006", "codex", m, m, "1", "", "", "", ""), false)
+	add("a00000000007", "alice", ToolCodex, "", markedLine("a00000000007", "codex", m, m, "1", "", "", "", ""), false) // rings
+	add("a00000000008", "alice", ToolGemini, "", markedLine("a00000000008", "node", m, m, "0", "", "", "", ""), false)
+	add("a00000000009", "alice", ToolShell, "", markedLine("a00000000009", "top", 0, m, "0", "", "", "", ""), false)
+	add("b00000000000", "dave", ToolClaude, "", markedLine("b00000000000", "claude", m, m, "0", "", "", "", ""), false) // too old
+	windows["alice"] += markedLine("c00000000000", "claude", m, m, "0", "", "", "", "")                                 // no row: nothing says what it is
+	h, cmd := attentionHost(t, windows)
+	h.exe = "/bin/sh"
+	for _, r := range rows {
+		if err := insertSession(h.DB, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asked := probing(cmd, map[string]string{"alice": "2.1.335 (Claude Code)", "dave": "2.1.334 (Claude Code)"})
+	guessing := func() int {
+		t.Helper()
+		saw, err := h.AttentionSessions(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saw.Guessing
+	}
+	// The version is not known yet, and nobody waits for a login shell to say it:
+	// Codex needs none.
+	if got := guessing(); got != 1 {
+		t.Errorf("%d guessed at before any version is known, want the Codex alone", got)
+	}
+	waitFor(t, func() bool { return guessing() == 2 }, "the session was not counted once the version was known")
+
+	for id, s := range listSessions(t, h) {
+		if got := s.WouldReport && !s.Reports; got != want[id] {
+			t.Errorf("%s = %+v: starting it again would help: %v, want %v", id, s, got, want[id])
+		}
+	}
+	if got := guessing(); got != 2 {
+		t.Errorf("%d guessed at, want 2: %v", got, want)
+	}
+	// A panel whose binary the account may not run has no hooks for it.
+	h.exe = filepath.Join(t.TempDir(), "sfpanel")
+	if err := os.WriteFile(h.exe, nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := guessing(); got != 1 {
+		t.Errorf("%d guessed at with a binary the account may not run, want the Codex alone", got)
+	}
+	h.exe = "/bin/sh"
+	if a, d := asked("alice"), asked("dave"); a != 1 || d != 1 {
+		t.Errorf("the login shells were asked %d and %d times, want once each", a, d)
+	}
+
+	// It is asked again after ten minutes, and counted by what was known until
+	// the new answer is there.
+	now := testNow.Add(toolTTL)
+	h.now = func() time.Time { return now }
+	if got := guessing(); got != 2 {
+		t.Errorf("%d guessed at while the version is looked up again, want 2 all the same", got)
+	}
+	waitFor(t, func() bool { return asked("alice") == 2 }, "the version was never looked up again")
+}
+
+// A session that tells its state needs no version, and its account's login shell
+// is not started every ten minutes for one.
+func TestGuessing_LooksUpNothingForWhatReports(t *testing.T) {
+	h, cmd := attentionHost(t, map[string]string{"alice": markedLine("a00000000000", "claude", time.Minute, time.Minute, "0", "", "", "", "done "+epochAgo(time.Minute))})
+	h.exe = "/bin/sh"
+	if err := insertSession(h.DB, sessionRow{ID: "a00000000000", Tool: ToolClaude, Title: "a", RunAs: "alice", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	asked := probing(cmd, map[string]string{"alice": "2.1.358 (Claude Code)"})
+	if _, err := h.AttentionSessions(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if s := listSessions(t, h)["a00000000000"]; !s.Reports || s.WouldReport {
+		t.Errorf("listed as %+v, want that it reports, and nothing about a version nobody looked up", s)
+	}
+	time.Sleep(200 * time.Millisecond) // it would be looked up in the background
+	if n := asked("alice"); n != 0 {
+		t.Errorf("the login shell was asked %d times", n)
+	}
+}
+
+// A login shell that finds nothing, or hangs, is asked once in ten minutes and
+// not by everybody who reads the sessions meanwhile, and none of those waits.
+func TestGuessing_AsksForAVersionOnceInTenMinutes(t *testing.T) {
+	h, cmd := attentionHost(t, map[string]string{"alice": markedLine("a00000000000", "claude", time.Minute, time.Minute, "0", "", "", "", "")})
+	h.exe = "/bin/sh"
+	if err := insertSession(h.DB, sessionRow{ID: "a00000000000", Tool: ToolClaude, Title: "a", RunAs: "alice", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	var now atomic.Int64
+	now.Store(testNow.UnixNano())
+	h.now = func() time.Time { return time.Unix(0, now.Load()).UTC() }
+	asked := probing(cmd, nil)
+	answer, hang := cmd.answer, make(chan struct{})
+	cmd.answer = func(name string, args []string) *exec.MockResult {
+		r := answer(name, args)
+		if slices.Contains(args, probeScript) {
+			<-hang
+		}
+		return r
+	}
+	read := func() {
+		t.Helper()
+		done := make(chan int, 1)
+		go func() { saw, _ := h.AttentionSessions(context.Background()); listSessions(t, h); done <- saw.Guessing }()
+		select {
+		case n := <-done:
+			if n != 0 {
+				t.Errorf("%d guessed at, want none while the version is unknown", n)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the read waits for the login shell")
+		}
+	}
+	for i := 0; i < 5; i++ {
+		read()
+	}
+	waitFor(t, func() bool { return asked("alice") == 1 }, "the login shell was never asked")
+	close(hang)
+	waitFor(t, func() bool {
+		h.memoMu.Lock()
+		defer h.memoMu.Unlock()
+		_, known := h.toolMemo["alice\x00"+ToolClaude]
+		return known
+	}, "the answer was not kept")
+	now.Add(int64(toolTTL - time.Second))
+	read()
+	if n := asked("alice"); n != 1 {
+		t.Errorf("asked %d times in ten minutes, want once", n)
+	}
+	now.Add(int64(2 * time.Second))
+	read()
+	waitFor(t, func() bool { return asked("alice") == 2 }, "not asked again after ten minutes")
 }
 
 // The order is the same on every read, whatever order the servers answer in.

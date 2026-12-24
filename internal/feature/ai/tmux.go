@@ -481,7 +481,8 @@ type liveWindow struct {
 	Attached bool
 	Activity time.Time // the last output
 	Bell     bool      // tmux's own flag: a bell while nobody was attached
-	Rings    bool      // the pane was started with codexBells
+	Rings    bool      // the pane was started with codexBells, and that Codex still has it
+	Hooked   bool      // the same for a Claude Code that was handed the hooks
 	Seen     time.Time // MarkSeen
 	Typed    time.Time // MarkKey
 	Turn     time.Time // MarkTurn
@@ -504,14 +505,14 @@ func (w liveWindow) atShell() bool { return shellNames[w.Command] }
 // Not session_activity, though it is when somebody last touched the session:
 // to tmux an attach is a touch, and so is a mouse passing over the page.
 const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
-	"\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}" +
+	"\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}\t#{m:*" + hooksFile + "*,#{pane_start_command}}\t#{pane_pid}" +
 	"\t#{" + MarkSeen + "}\t#{" + MarkKey + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkPID + "}\t#{" + MarkState + "}"
 
 // parseListWindows keeps the current window of each session (an operator can
 // open more from the shell; the state of the one they would see is what
 // matters). A line needs tmux's first six fields; the rest reads as not set.
 func parseListWindows(out string) map[string]liveWindow {
-	const known, all = 6, 13
+	const known, all = 6, 15
 	live := map[string]liveWindow{}
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.SplitN(line, "\t", all)
@@ -521,8 +522,9 @@ func parseListWindows(out string) map[string]liveWindow {
 		f = append(f, make([]string, all-len(f))...)
 		attached, _ := strconv.Atoi(f[3])
 		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
-			Rings: f[6] == "1", Seen: epoch(f[7]), Typed: epoch(f[8]), Turn: epoch(f[9]),
-			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), PID: f[11], Writer: writerOf(f[11]), Mark: f[12]}
+			Rings: f[6] == "1" && stillRuns(f[8], codexBellMethod), Hooked: f[7] == "1" && stillRuns(f[8], hooksFile),
+			Seen: epoch(f[9]), Typed: epoch(f[10]), Turn: epoch(f[11]), BellAt: epoch(f[12]), BellKept: f[12] == "0" || !epoch(f[12]).IsZero(),
+			PID: f[13], Writer: writerOf(f[13]), Mark: f[14]}
 	}
 	return live
 }
