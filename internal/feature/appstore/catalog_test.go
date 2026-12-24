@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -115,6 +117,7 @@ func TestCatalogValid(t *testing.T) {
 			}
 		}
 
+		asked := map[string]bool{}
 		for _, env := range meta.Env {
 			switch env.Type {
 			case "", "text", "port", "password", "select", "path":
@@ -123,8 +126,31 @@ func TestCatalogValid(t *testing.T) {
 			default:
 				t.Errorf("app %q: env %q has invalid type %q (want port|password|select|text|path)", id, env.Key, env.Type)
 			}
+			// The install form draws these. Four database apps had none, and
+			// pressing Install put the error screen in place of the page.
+			if env.Label["ko"] == "" || env.Label["en"] == "" {
+				t.Errorf("app %q: env %q needs a label in ko and en", id, env.Key)
+			}
 			if env.Type == "select" && len(env.Options) == 0 {
 				t.Errorf("app %q: env %q is type select but has no options", id, env.Key)
+			}
+			asked[env.Key] = true
+		}
+		// A ${VAR} without a default that the form never asks for comes up
+		// empty: Ghost's database had no password at all.
+		compose, err := os.ReadFile(filepath.Join(catalogDir, "apps", id, "docker-compose.yml"))
+		if err != nil {
+			t.Errorf("app %q: %v", id, err)
+			continue
+		}
+		for _, line := range strings.Split(string(compose), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "#") {
+				continue
+			}
+			for _, m := range bareVariable.FindAllStringSubmatch(line, -1) {
+				if m[1] != "$" && !asked[m[2]] {
+					t.Errorf("app %q: ${%s} has no default and the form does not ask for it", id, m[2])
+				}
 			}
 		}
 	}
@@ -164,5 +190,21 @@ func TestCatalogBundleUpToDate(t *testing.T) {
 	}
 	if !bytes.Equal(got, want) {
 		t.Fatal("appstore/catalog.json is stale — run `make appstore-catalog` and commit the result")
+	}
+}
+
+// bareVariable matches ${NAME}, and in its first group the $ that escapes one.
+var bareVariable = regexp.MustCompile(`(^|.)\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+
+func TestQuoteEnvValueReadsBackAsTyped(t *testing.T) {
+	for in, want := range map[string]string{
+		"plain-Value_1.2/x": "plain-Value_1.2/x",
+		"":                  "",
+		"S3cret$abc#1 x":    `'S3cret$abc#1 x'`,
+		`it's "q" $a \ z`:   `"it's \"q\" \$a \\ z"`,
+	} {
+		if got := quoteEnvValue(in); got != want {
+			t.Errorf("quoteEnvValue(%q) = %s, want %s", in, got, want)
+		}
 	}
 }

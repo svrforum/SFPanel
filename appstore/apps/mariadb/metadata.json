@@ -18,9 +18,9 @@
     { "title": { "ko": "동적 컬럼", "en": "Dynamic Columns" }, "description": { "ko": "스키마리스 데이터 저장 지원", "en": "Schema-less data storage support" }, "icon": "📦" }
   ],
   "env": [
-    { "key": "MARIADB_ROOT_PASSWORD", "description": { "ko": "루트 비밀번호", "en": "Root password" }, "default": "changeme", "required": true },
-    { "key": "MARIADB_DATABASE", "description": { "ko": "기본 데이터베이스명", "en": "Default database name" }, "default": "mydb", "required": false },
-    { "key": "MARIADB_USER", "description": { "ko": "사용자명", "en": "Username" }, "default": "user", "required": false },
-    { "key": "MARIADB_PASSWORD", "description": { "ko": "사용자 비밀번호", "en": "User password" }, "default": "changeme", "required": false }
+    { "key": "MARIADB_ROOT_PASSWORD", "label": {"ko": "루트 비밀번호", "en": "Root password"}, "type": "password", "required": true, "generate": true },
+    { "key": "MARIADB_DATABASE", "label": {"ko": "기본 데이터베이스명", "en": "Default database name"}, "type": "text", "default": "mydb" },
+    { "key": "MARIADB_USER", "label": {"ko": "사용자명", "en": "Username"}, "type": "text", "default": "user" },
+    { "key": "MARIADB_PASSWORD", "label": {"ko": "사용자 비밀번호", "en": "User password"}, "type": "password", "required": true, "generate": true }
   ]
 }

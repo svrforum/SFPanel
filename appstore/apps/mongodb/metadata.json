@@ -18,7 +18,7 @@
     { "title": { "ko": "샤딩", "en": "Sharding" }, "description": { "ko": "수평 확장을 위한 자동 샤딩", "en": "Automatic sharding for horizontal scaling" }, "icon": "🔀" }
   ],
   "env": [
-    { "key": "MONGO_INITDB_ROOT_USERNAME", "description": { "ko": "관리자 사용자명", "en": "Admin username" }, "default": "admin", "required": true },
-    { "key": "MONGO_INITDB_ROOT_PASSWORD", "description": { "ko": "관리자 비밀번호", "en": "Admin password" }, "default": "changeme", "required": true }
+    { "key": "MONGO_INITDB_ROOT_USERNAME", "label": {"ko": "관리자 사용자명", "en": "Admin username"}, "type": "text", "default": "admin", "required": true },
+    { "key": "MONGO_INITDB_ROOT_PASSWORD", "label": {"ko": "관리자 비밀번호", "en": "Admin password"}, "type": "password", "required": true, "generate": true }
   ]
 }

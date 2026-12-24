@@ -99,6 +99,9 @@ type appStoreAppDetail struct {
 	Installed     bool         `json:"installed"`
 	InstalledAt   string       `json:"installed_at,omitempty"`
 	PortStatus    []portStatus `json:"port_status,omitempty"`
+	// KeptData is set when an earlier uninstall left this app's volumes: a
+	// database in them still has the password it was made with.
+	KeptData bool `json:"kept_data,omitempty"`
 }
 
 type appStoreInstallRecord struct {
@@ -127,6 +130,8 @@ type refreshResult struct {
 	Message    string `json:"message"`
 	Apps       int    `json:"apps"`
 	Categories int    `json:"categories"`
+	// Stale: the catalogue could not be fetched and the kept one is served.
+	Stale bool `json:"stale"`
 }
 
 type installedAppResponse struct {
@@ -670,7 +675,13 @@ func (h *Handler) GetApp(c echo.Context) error {
 		}
 	}
 
+	keptData := false
+	if !installed {
+		keptData, _ = h.volumesOf(id)
+	}
+
 	detail := appStoreAppDetail{
+		KeptData:      keptData,
 		App:           *found,
 		Compose:       string(composeResult.data),
 		Readme:        readmeResult.content,
@@ -938,7 +949,7 @@ func (h *Handler) InstallApp(c echo.Context) error {
 			} else if envDef.Default != "" {
 				value = envDef.Default
 			}
-			envLines = append(envLines, envDef.Key+"="+value)
+			envLines = append(envLines, envDef.Key+"="+quoteEnvValue(value))
 		}
 
 		if len(envLines) > 0 {
@@ -1436,23 +1447,45 @@ func (h *Handler) RefreshCache(c echo.Context) error {
 	h.mu.RLock()
 	appCount := len(h.apps)
 	catCount := len(h.categories)
+	stale := h.stale
 	h.mu.RUnlock()
 
 	return response.OK(c, refreshResult{
 		Message:    "Cache refreshed",
 		Apps:       appCount,
 		Categories: catCount,
+		Stale:      stale,
 	})
+}
+
+var plainEnvValue = regexp.MustCompile(`^[A-Za-z0-9_./:@%+,=-]*$`)
+
+// quoteEnvValue writes a value so that compose reads it back as it was typed.
+// Bare, a password lost what followed a "$" (read as a variable) or a " #" (a
+// comment), and the app came up with another one than its operator had chosen.
+func quoteEnvValue(v string) string {
+	if plainEnvValue.MatchString(v) {
+		return v
+	}
+	if !strings.ContainsAny(v, `'\`) {
+		return "'" + v + "'"
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`).Replace(v) + `"`
 }
 
 // projectHasVolumes reports whether Docker holds a volume of this compose
 // project. An error counts as yes: when it cannot be told, nothing is removed.
 func (h *Handler) projectHasVolumes(project string) bool {
+	has, err := h.volumesOf(project)
+	return has || err != nil
+}
+
+func (h *Handler) volumesOf(project string) (bool, error) {
 	out, err := h.Cmd.Run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project)
 	if err != nil {
-		return true
+		return false, err
 	}
-	return strings.TrimSpace(out) != ""
+	return strings.TrimSpace(out) != "", nil
 }
 
 // cleanupDownArgs is the `docker compose down` a failed install cleans up

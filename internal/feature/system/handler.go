@@ -945,7 +945,8 @@ func writeBackupArchive(w io.Writer, dbPath, configPath, composePath string) (er
 	if composePath != "" {
 		entries, err := os.ReadDir(composePath)
 		if err == nil {
-			composeFiles := []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", ".env"}
+			composeFiles := []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", ".env",
+				"compose.override.yml", "compose.override.yaml", "docker-compose.override.yml", "docker-compose.override.yaml"}
 			for _, entry := range entries {
 				if !entry.IsDir() {
 					continue

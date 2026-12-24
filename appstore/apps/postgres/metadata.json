@@ -18,8 +18,8 @@
     { "title": { "ko": "확장 시스템", "en": "Extensions" }, "description": { "ko": "PostGIS 등 다양한 확장 지원", "en": "Support PostGIS and many extensions" }, "icon": "🧩" }
   ],
   "env": [
-    { "key": "POSTGRES_USER", "description": { "ko": "관리자 사용자명", "en": "Admin username" }, "default": "postgres", "required": true },
-    { "key": "POSTGRES_PASSWORD", "description": { "ko": "관리자 비밀번호", "en": "Admin password" }, "default": "changeme", "required": true },
-    { "key": "POSTGRES_DB", "description": { "ko": "기본 데이터베이스명", "en": "Default database name" }, "default": "postgres", "required": false }
+    { "key": "POSTGRES_USER", "label": {"ko": "관리자 사용자명", "en": "Admin username"}, "type": "text", "default": "postgres", "required": true },
+    { "key": "POSTGRES_PASSWORD", "label": {"ko": "관리자 비밀번호", "en": "Admin password"}, "type": "password", "required": true, "generate": true },
+    { "key": "POSTGRES_DB", "label": {"ko": "기본 데이터베이스명", "en": "Default database name"}, "type": "text", "default": "postgres" }
   ]
 }

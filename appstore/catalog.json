@@ -1895,6 +1895,16 @@
           },
           "type": "text",
           "default": "http://localhost:2368"
+        },
+        {
+          "key": "MYSQL_PASSWORD",
+          "label": {
+            "ko": "DB 비밀번호",
+            "en": "DB Password"
+          },
+          "type": "password",
+          "required": true,
+          "generate": true
         }
       ]
     },
@@ -3249,39 +3259,41 @@
       "env": [
         {
           "key": "MARIADB_ROOT_PASSWORD",
-          "description": {
+          "label": {
             "ko": "루트 비밀번호",
             "en": "Root password"
           },
-          "default": "changeme",
-          "required": true
+          "type": "password",
+          "required": true,
+          "generate": true
         },
         {
           "key": "MARIADB_DATABASE",
-          "description": {
+          "label": {
             "ko": "기본 데이터베이스명",
             "en": "Default database name"
           },
-          "default": "mydb",
-          "required": false
+          "type": "text",
+          "default": "mydb"
         },
         {
           "key": "MARIADB_USER",
-          "description": {
+          "label": {
             "ko": "사용자명",
             "en": "Username"
           },
-          "default": "user",
-          "required": false
+          "type": "text",
+          "default": "user"
         },
         {
           "key": "MARIADB_PASSWORD",
-          "description": {
+          "label": {
             "ko": "사용자 비밀번호",
             "en": "User password"
           },
-          "default": "changeme",
-          "required": false
+          "type": "password",
+          "required": true,
+          "generate": true
         }
       ]
     },
@@ -3731,21 +3743,23 @@
       "env": [
         {
           "key": "MONGO_INITDB_ROOT_USERNAME",
-          "description": {
+          "label": {
             "ko": "관리자 사용자명",
             "en": "Admin username"
           },
+          "type": "text",
           "default": "admin",
           "required": true
         },
         {
           "key": "MONGO_INITDB_ROOT_PASSWORD",
-          "description": {
+          "label": {
             "ko": "관리자 비밀번호",
             "en": "Admin password"
           },
-          "default": "changeme",
-          "required": true
+          "type": "password",
+          "required": true,
+          "generate": true
         }
       ]
     },
@@ -5091,30 +5105,32 @@
       "env": [
         {
           "key": "POSTGRES_USER",
-          "description": {
+          "label": {
             "ko": "관리자 사용자명",
             "en": "Admin username"
           },
+          "type": "text",
           "default": "postgres",
           "required": true
         },
         {
           "key": "POSTGRES_PASSWORD",
-          "description": {
+          "label": {
             "ko": "관리자 비밀번호",
             "en": "Admin password"
           },
-          "default": "changeme",
-          "required": true
+          "type": "password",
+          "required": true,
+          "generate": true
         },
         {
           "key": "POSTGRES_DB",
-          "description": {
+          "label": {
             "ko": "기본 데이터베이스명",
             "en": "Default database name"
           },
-          "default": "postgres",
-          "required": false
+          "type": "text",
+          "default": "postgres"
         }
       ]
     },
@@ -5441,12 +5457,13 @@
       "env": [
         {
           "key": "REDIS_PASSWORD",
-          "description": {
+          "label": {
             "ko": "Redis 비밀번호",
             "en": "Redis password"
           },
-          "default": "changeme",
-          "required": true
+          "type": "password",
+          "required": true,
+          "generate": true
         }
       ]
     },
