@@ -25,7 +25,8 @@ import (
 // open more panes beside the one it runs in; when the session was last looked
 // at belongs to the session.
 const (
-	// MarkState is "<word> <epoch>", from Claude Code's hooks (ClaudeEvents).
+	// MarkState is "<word> <epoch>", from Claude Code's hooks (ClaudeEvents). The
+	// panel writes it in one case: markKilled.
 	MarkState = "@sfpanel_state"
 	// MarkTurn is when the work the state belongs to began.
 	MarkTurn = "@sfpanel_turn"
@@ -48,7 +49,7 @@ const (
 const (
 	ReasonPermission = "permission" // asks for an approval
 	ReasonQuestion   = "question"   // asked something
-	ReasonError      = "error"      // the turn ended in an API error
+	ReasonError      = "error"      // the turn ended in an API error, or the tool was killed at work
 	ReasonBackground = "background" // the turn is over, something it started still runs
 	ReasonDone       = "done"       // the turn is over
 	ReasonAttention  = "attention"  // rang the bell, which says no more than that
@@ -98,12 +99,10 @@ func (s sessionState) seen(viewed time.Time) bool {
 // deriveState reads the rules in this order: the shell, then what the tool
 // said, then the bell, then the guess.
 func deriveState(w liveWindow, now time.Time) sessionState {
-	// First, whatever else is on the pane: the marks outlive a tool that was
-	// killed, and 다시 실행 is offered for this state only.
-	if shellNames[w.Command] {
-		return sessionState{State: StateShell}
-	}
 	drawn, typed := notAfter(w.Activity, now), notAfter(w.Typed, now)
+	if w.atShell() {
+		return shellState(w, drawn, now)
+	}
 	if word, at, ok := w.said(now); ok {
 		return saidState(word, at, notAfter(w.Turn, now), drawn, typed, now)
 	}
@@ -121,6 +120,24 @@ func deriveState(w liveWindow, now time.Time) sessionState {
 		return sessionState{State: StateWorking}
 	}
 	return sessionState{State: StateWaiting, Reason: ReasonQuiet, Since: drawn}
+}
+
+// shellState is the state of a pane that is at a shell: its tool has ended, or
+// is suspended, and there is nothing to wait for. Unless the tool was killed at
+// work. One that ends takes its marks away, so marks whose tool is no more are
+// of one that could not. When it was killed is not known better than from the
+// shell, which has drawn its prompt since; markKilled keeps that time.
+func shellState(w liveWindow, drawn, now time.Time) sessionState {
+	if word, at, ok := readState(w.Mark, now); ok && w.Writer == writerGone {
+		switch word {
+		case SaidWorking, SaidShells, ReasonBackground, ReasonPermission, ReasonQuestion:
+			at = latest(at, drawn)
+			fallthrough
+		case ReasonError:
+			return sessionState{State: StateWaiting, Reason: ReasonError, Since: at, Worked: between(notAfter(w.Turn, now), at)}
+		}
+	}
+	return sessionState{State: StateShell}
 }
 
 // saidState is the state for a word the tool wrote, corrected where time or
@@ -248,13 +265,14 @@ func (h *Handler) stateOf(id string, w liveWindow, now time.Time) sessionState {
 func (h *Handler) showLive(s *Session, acct Account, w liveWindow, now time.Time) {
 	st := h.stateOf(s.ID, w, now)
 	h.keepLook(acct, s.ID, st, now)
+	h.putRight(acct, s.ID, w, st)
 	s.State, s.Reason, s.Trailing, s.Attached = st.State, st.Reason, st.Trailing, w.Attached
 	if !st.Since.IsZero() {
 		s.Since = st.Since.UTC().Format(time.RFC3339)
 	}
 	s.Seen = st.seen(h.viewedAt(s.ID, w.Seen, now))
 	// A tool that has gone back to its shell has nothing left to tell.
-	s.Reports = st.State != StateShell && w.reports(s.Tool, now)
+	s.Reports = !w.atShell() && w.reports(s.Tool, now)
 }
 
 // AttentionSessions is what this server's sessions have to say to an operator
@@ -310,6 +328,7 @@ func (h *Handler) AttentionSessions(ctx context.Context) (notify.SessionsSeen, e
 			}
 			st := h.stateOf(id, w, now)
 			h.keepLook(acct, id, st, now)
+			h.putRight(acct, id, w, st)
 			if st.State == StateWorking {
 				// Anything that keeps drawing looks like work to the guess: top
 				// in a shell session would be at it for ever.

@@ -4,16 +4,24 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
+
+	"github.com/svrforum/SFPanel/internal/common/safe"
 )
 
 // A tool that is killed takes no mark off its pane, and the next one started
 // there by hand has no hooks that would write over them. So the tool's process
 // is written down beside what it says (MarkPID), and what it said is read only
-// while it is the one the pane shows.
+// while it is the one the pane shows. Where a shell is all that is left of it,
+// what it said last is that it was killed (shellState).
 
 // writer is what has become of the tool that wrote a pane's marks.
 type writer int
@@ -71,13 +79,20 @@ func ToolPID() string {
 	return ""
 }
 
+// pidMark is a MarkPID as a hook writes it. The account can write anything else
+// there, and what passes here goes into a command that tmux parses.
+var pidMark = regexp.MustCompile(`^[1-9][0-9]* [0-9]+$`)
+
 // writerOf is what has become of the tool that a MarkPID names. A mark that
 // names none, or a process that cannot be looked at, leaves what it says to be
 // read as if nobody had asked.
 func writerOf(mark string) writer {
+	if !pidMark.MatchString(mark) {
+		return writerThere
+	}
 	number, start, _ := strings.Cut(mark, " ")
 	pid, err := strconv.Atoi(number)
-	if err != nil || pid <= 0 {
+	if err != nil {
 		return writerThere
 	}
 	p, err := readProcess(pid)
@@ -92,4 +107,53 @@ func writerOf(mark string) writer {
 		return writerAside
 	}
 	return writerThere
+}
+
+// putRight has tmux correct the marks of a tool that is not there any more. The
+// state the pane was just read in is right already; this is for the next time,
+// when somebody has typed at the shell or started something else there.
+func (h *Handler) putRight(acct Account, id string, w liveWindow, st sessionState) {
+	if w.Writer != writerGone || w.Mark == "" {
+		return
+	}
+	var argv []string
+	switch {
+	case !w.atShell():
+		argv = takeOffKilled(id, w.PID)
+	case st.Reason == ReasonError && !strings.HasPrefix(w.Mark, ReasonError+" "):
+		argv = markKilled(id, w.PID, st.Since)
+	default:
+		return
+	}
+	if _, at := h.righting.LoadOrStore(id, true); at {
+		return
+	}
+	safe.Go("ai-marks", func() {
+		defer h.righting.Delete(id)
+		if _, err := h.tmux(acct, argv...); err != nil {
+			slog.Debug("tmux put a pane's marks right", "component", "ai", "session", id, "err", err)
+		}
+	})
+}
+
+// atShellNow is atShell as a tmux condition.
+var atShellNow = "#{m/r:^(" + strings.Join(slices.Sorted(maps.Keys(shellNames)), "|") + ")$,#{pane_current_command}}"
+
+// markKilled writes down when a tool was found to have been killed, in the place
+// of what it was at. That time would otherwise be the last thing the shell has
+// drawn, and move with every prompt.
+func markKilled(id, pid string, at time.Time) []string {
+	return []string{"if-shell", "-F", "-t", id, "#{==:#{" + MarkPID + "}," + pid + "}",
+		"set-option -p -t " + id + " " + MarkState + " '" + ReasonError + " " + unix(at) + "'"}
+}
+
+// takeOffKilled takes the marks of a tool that was killed off its pane, once
+// something else runs there: the shell that is there after that is no longer the
+// one the kill has left. Between the list that was read and this the pane goes
+// on, so tmux looks again. Another tool may have written its own marks; and with
+// a shell in front it was only now that the tool was killed, which the next list
+// is to find.
+func takeOffKilled(id, pid string) []string {
+	return []string{"if-shell", "-F", "-t", id, "#{?" + atShellNow + ",0,#{==:#{" + MarkPID + "}," + pid + "}}",
+		"set-option -p -u -t " + id + " " + MarkState + " ; set-option -p -u -t " + id + " " + MarkTurn + " ; set-option -p -u -t " + id + " " + MarkPID}
 }

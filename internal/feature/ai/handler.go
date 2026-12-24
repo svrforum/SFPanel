@@ -96,6 +96,8 @@ type Handler struct {
 	viewMu sync.Mutex
 	views  map[string]*view // by session id: see look and typedInto
 
+	righting sync.Map // ids of the sessions whose marks are being corrected: see putRight
+
 	now func() time.Time
 }
 

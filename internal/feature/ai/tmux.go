@@ -487,9 +487,14 @@ type liveWindow struct {
 	Turn     time.Time // MarkTurn
 	BellAt   time.Time // MarkBell
 	BellKept bool      // MarkBell holds a time, or the 0 that waits for one
-	Writer   writer    // what has become of whoever wrote Mark and Turn (MarkPID)
+	PID      string    // MarkPID
+	Writer   writer    // what has become of whoever wrote Mark and Turn, by PID
 	Mark     string    // MarkState, unread: said judges it
 }
+
+// atShell is whether the pane is at a shell: its tool has ended, or somebody
+// has put it aside.
+func (w liveWindow) atShell() bool { return shellNames[w.Command] }
 
 // listWindowsFormat is what tmux knows first, then the marks. The marks are
 // options, which the account can set to anything: a tab in one moves only the
@@ -517,7 +522,7 @@ func parseListWindows(out string) map[string]liveWindow {
 		attached, _ := strconv.Atoi(f[3])
 		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
 			Rings: f[6] == "1", Seen: epoch(f[7]), Typed: epoch(f[8]), Turn: epoch(f[9]),
-			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Writer: writerOf(f[11]), Mark: f[12]}
+			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), PID: f[11], Writer: writerOf(f[11]), Mark: f[12]}
 	}
 	return live
 }

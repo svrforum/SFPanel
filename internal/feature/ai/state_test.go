@@ -73,8 +73,19 @@ func TestDeriveState(t *testing.T) {
 		{"a question of one that was killed", liveWindow{Command: "claude", Mark: mark("question", m), Turn: ago(4 * m), Writer: writerGone, Activity: ago(6 * s)}, StateWaiting, ReasonQuiet, 6 * s, 0},
 		{"a finished turn of one that was killed", liveWindow{Command: "claude", Mark: mark("done", m), Turn: ago(4 * m), Writer: writerGone, Activity: ago(s)}, StateWorking, "", -1, 0},
 		{"a question of one that is suspended", liveWindow{Command: "claude", Mark: mark("question", m), Writer: writerAside, Activity: ago(6 * s)}, StateWaiting, ReasonQuiet, 6 * s, 0},
-		{"the shell that a killed one left behind", liveWindow{Command: "bash", Mark: mark("working", m), Writer: writerGone, Activity: ago(m)}, StateShell, "", -1, 0},
-		{"the shell in front of a suspended one", liveWindow{Command: "bash", Mark: mark("working", m), Writer: writerAside, Activity: ago(m)}, StateShell, "", -1, 0},
+
+		// A tool that ends takes its marks away, so what is left at a shell is of
+		// one that was killed at what it did: since the shell has said so.
+		{"a shell where the tool was killed at work", liveWindow{Command: "bash", Mark: mark("working", 5*m), Turn: ago(6 * m), Writer: writerGone, Activity: ago(m)}, StateWaiting, ReasonError, m, 5 * m},
+		{"with work in the background", liveWindow{Command: "bash", Mark: mark("background", 5*m), Turn: ago(6 * m), Writer: writerGone, Activity: ago(m)}, StateWaiting, ReasonError, m, 5 * m},
+		{"with a shell behind it", liveWindow{Command: "zsh", Mark: mark("shells", 50*m), Turn: ago(60 * m), Writer: writerGone, Activity: ago(m)}, StateWaiting, ReasonError, m, 59 * m},
+		{"waiting for an approval", liveWindow{Command: "bash", Mark: mark("permission", 5*m), Writer: writerGone, Activity: ago(m)}, StateWaiting, ReasonError, m, 0},
+		{"waiting for an answer", liveWindow{Command: "bash", Mark: mark("question", 5*m), Writer: writerGone, Activity: ago(m)}, StateWaiting, ReasonError, m, 0},
+		{"and since then, once that is written down", liveWindow{Command: "bash", Mark: mark("error", 5*m), Turn: ago(6 * m), Writer: writerGone, Activity: ago(s)}, StateWaiting, ReasonError, 5 * m, m},
+		{"killed when its turn was over", liveWindow{Command: "bash", Mark: mark("done", 5*m), Writer: writerGone, Activity: ago(m)}, StateShell, "", -1, 0},
+		{"killed before it was asked anything", liveWindow{Command: "bash", Mark: mark("ready", 5*m), Writer: writerGone, Activity: ago(m)}, StateShell, "", -1, 0},
+		{"the shell in front of one that is suspended", liveWindow{Command: "bash", Mark: mark("working", m), Writer: writerAside, Activity: ago(m)}, StateShell, "", -1, 0},
+		{"a shell in front of a word that is nobody's", liveWindow{Command: "bash", Mark: mark("working", m), Activity: ago(m)}, StateShell, "", -1, 0},
 
 		// A pane has one clock for all it draws: a subagent's approval is asked
 		// while other work goes on drawing. Only a key can have answered it.

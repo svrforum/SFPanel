@@ -610,8 +610,13 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	line := strings.Join(append(words, launchArgv...), " ")
 	// Only now, with nothing left to wait for before the typing: the line above
 	// may have taken seconds, and a tool the operator has started by hand in the
-	// meantime would take it for a prompt.
-	if st := h.rowState(row, acct); st != StateShell {
+	// meantime would take it for a prompt. The shell, not the state: one whose
+	// tool was killed is an error, and this is what to do about it.
+	if w, live := h.liveWindows(acct)[row.ID]; !live || !w.atShell() {
+		st := StateEnded
+		if live {
+			st = h.stateOf(row.ID, w, h.now()).State
+		}
 		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; rerun needs the shell state")
 	}
 	// A call of its own, and no reason to give up: a pane that keeps the last
