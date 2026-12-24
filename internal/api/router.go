@@ -41,7 +41,6 @@ import (
 	featureNetwork "github.com/svrforum/SFPanel/internal/feature/network"
 	featurePackages "github.com/svrforum/SFPanel/internal/feature/packages"
 	"github.com/svrforum/SFPanel/internal/feature/portmap"
-	"github.com/svrforum/SFPanel/internal/notify"
 	featureProcess "github.com/svrforum/SFPanel/internal/feature/process"
 	featureServerAgents "github.com/svrforum/SFPanel/internal/feature/serveragents"
 	featureServices "github.com/svrforum/SFPanel/internal/feature/services"
@@ -51,6 +50,7 @@ import (
 	featureTasks "github.com/svrforum/SFPanel/internal/feature/tasks"
 	featureTerminal "github.com/svrforum/SFPanel/internal/feature/terminal"
 	featureWS "github.com/svrforum/SFPanel/internal/feature/websocket"
+	"github.com/svrforum/SFPanel/internal/notify"
 	"github.com/svrforum/SFPanel/internal/paneltls"
 	"github.com/svrforum/SFPanel/internal/tasks"
 )

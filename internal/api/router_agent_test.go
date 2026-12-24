@@ -35,6 +35,12 @@ var managersNet = func() *net.IPNet {
 
 func buildRouter(t *testing.T, role string) *echo.Echo {
 	t.Helper()
+	e, _ := buildRouterAndAlerts(t, role)
+	return e
+}
+
+func buildRouterAndAlerts(t *testing.T, role string) (*echo.Echo, *featureAlert.Manager) {
+	t.Helper()
 	dir := t.TempDir()
 	database, err := sfdb.Open(filepath.Join(dir, "t.db"))
 	if err != nil {
@@ -55,9 +61,10 @@ func buildRouter(t *testing.T, role string) *echo.Echo {
 	if role == config.ClusterRoleAgent {
 		sources = func(ip net.IP) bool { return managersNet.Contains(ip) }
 	}
-	e, cleanup := NewRouter(database, sfdb.NewAsyncWriter(ctx, database, "audit", 16), featureAlert.NewManager(database), nil, cfg, embed.FS{}, "test", nil, filepath.Join(dir, "config.yaml"), nil, docker.NewLazy("unix:///nonexistent.sock"), sources, nil)
+	alerts := featureAlert.NewManager(database)
+	e, cleanup := NewRouter(database, sfdb.NewAsyncWriter(ctx, database, "audit", 16), alerts, nil, cfg, embed.FS{}, "test", nil, filepath.Join(dir, "config.yaml"), nil, docker.NewLazy("unix:///nonexistent.sock"), sources, nil)
 	t.Cleanup(cleanup)
-	return e
+	return e, alerts
 }
 
 // routeSet is every route the router registered, as "METHOD /path". Group.Use
@@ -212,6 +219,16 @@ func serve(e *echo.Echo, addr string, r *http.Request) *httptest.ResponseRecorde
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, r)
 	return rec
+}
+
+// The panel's own alerts are watched where the connection is, and an agent has
+// neither: its managers watch it, and it must not send beside them.
+func TestTheAlertsAreWatchedByManagersOnly(t *testing.T) {
+	for role, watched := range map[string]bool{config.ClusterRoleManager: true, "": true, config.ClusterRoleAgent: false} {
+		if _, alerts := buildRouterAndAlerts(t, role); (alerts.Watch() != nil) != watched {
+			t.Errorf("role %q: watched %v, want %v", role, !watched, watched)
+		}
+	}
 }
 
 // Agent routes are the manager's minus exactly the list in this task, plus
