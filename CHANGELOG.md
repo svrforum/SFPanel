@@ -18,6 +18,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 - **Saving a file gave it to root,** took group write off it and wrote over a `.bak` the operator had made. The owner and the mode are kept, and the copy is called `<name>.sfpanel.bak`.
 - A text file whose first 8 KB were UTF-8 and the rest was not opened in the editor, and saving it destroyed that rest.
 - **Moving a stack to another server and deleting the source lost what was not copied.** Data in a volume without a name was neither copied nor mentioned. The check before a move now names it, and the files of the stack's folder that stay behind, and refuses to delete the source while there is such data. An override file moves with the stack, and the deleted folder goes to the trash.
+- **A stack sharing its folder with another compose project was stopped, deployed and edited as the wrong one.** With a test file beside the stack's own, the panel took both for one stack and ran its commands with the file of whichever container was newest: stopping the stack stopped the test and left the stack running. The stack is now the project run from the folder's own file, or the one named after the folder; the other is shown by itself, the editor opens the file that is run, and deleting a stack is refused while another project was started from its folder, whose files would have gone to the trash with it.
 - An archive cut short by a full disk was reported as created, files of one name from several folders became one entry, and links an extraction refuses were counted as extracted.
 - Changing permissions cleared the setgid and sticky bits, and the dialog showed 644 for every folder that had one.
 
@@ -38,6 +39,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 ### Fixed — stacks, containers and apps
 
 - **`docker-compose.override.yml` was ignored** by every action of the panel, which recreated containers without its ports, volumes and environment. If a stack has one, its next deploy from the panel applies it, as `docker compose up` does.
+- **A deploy or an update was killed when the page went away.** Locking the phone while a stack was updating left it with its old containers removed and the new ones not started. It carries on now, for up to thirty minutes.
 - **Stop, down, delete, restart and rollback were killed after thirty seconds,** with half the stack still up. They are waited for, and finish even when the page is closed.
 - Deleting a stack left the containers of services taken out of its file, and the folder itself when the trash is on another disk.
 - PostgreSQL, MariaDB, MongoDB and Redis could not be installed from the app store: the form crashed. Their passwords are generated now, and Ghost asks for its database's. A password with a `$` or a `#` in it reached the app cut short.

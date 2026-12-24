@@ -578,11 +578,10 @@ func (h *Handler) localMigrationFacts(ctx context.Context, project string) (Pref
 // do: a VOLUME of the image itself, which the file need not mention.
 func (h *Handler) unnamedVolumes(ctx context.Context, project string, facts stackConfigFacts) []string {
 	found := slices.Clone(facts.UnnamedVolumes)
-	dc := h.Compose.DockerClient()
-	if dc == nil {
+	if h.Compose.DockerClient() == nil {
 		return found
 	}
-	containers, err := dc.ListContainers(ctx)
+	containers, err := h.Compose.StackContainers(ctx, project)
 	if err != nil {
 		slog.Warn("preflight: containers' volumes could not be read", "component", "compose", "error", err)
 		return found
@@ -591,11 +590,7 @@ func (h *Handler) unnamedVolumes(ctx context.Context, project string, facts stac
 	for _, v := range facts.Volumes {
 		named[v.Docker] = true
 	}
-	dir := filepath.Join(h.ComposePath, project)
 	for _, ct := range containers {
-		if at := ct.Labels["com.docker.compose.project.working_dir"]; at != dir && !strings.HasPrefix(at, dir+string(filepath.Separator)) {
-			continue
-		}
 		for _, m := range ct.Mounts {
 			if m.Type != "volume" || named[m.Name] {
 				continue
@@ -1018,7 +1013,7 @@ func (h *Handler) migrateFinalize(ctx context.Context, project string, d Disposi
 		}
 		// To the trash, as deleting a stack does: what the bundle did not
 		// carry (leftFiles) is in there.
-		return h.Compose.RemoveProjectFiles(project)
+		return h.Compose.RemoveProjectFiles(ctx, project)
 	case DispositionClone:
 		_, err := h.Compose.Start(ctx, project)
 		return err

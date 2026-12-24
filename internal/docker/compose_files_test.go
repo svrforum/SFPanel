@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -188,10 +189,112 @@ func TestAFolderTheTrashCannotTakeIsRemoved(t *testing.T) {
 	dir := stackDir(t, base, "app", "docker-compose.yml")
 	m := NewComposeManager(base, nil)
 	m.SetTrash(func(string) (bool, error) { return false, nil })
-	if err := m.RemoveProjectFiles("app"); err != nil {
+	if err := m.RemoveProjectFiles(context.Background(), "app"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("the folder is still there (%v)", err)
+	}
+}
+
+// The case table the web's stackMembers is held to as well.
+func TestStackContainersPicksTheStackOutOfASharedFolder(t *testing.T) {
+	raw, err := os.ReadFile("testdata/stack_projects.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name        string `json:"name"`
+		Folder      string `json:"folder"`
+		ComposeFile string `json:"compose_file"`
+		Containers  []struct {
+			Project string `json:"project"`
+			Dir     string `json:"dir"`
+			Files   string `json:"files"`
+			Created int64  `json:"created"`
+		} `json:"containers"`
+		Stack  string   `json:"stack"`
+		Others []string `json:"others"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("%d cases, %v", len(cases), err)
+	}
+	for _, c := range cases {
+		var all []container.Summary
+		want := 0
+		for _, in := range c.Containers {
+			ct := composeContainer(in.Project, in.Dir, in.Files, "running")
+			ct.Created = in.Created
+			all = append(all, ct)
+			if in.Project == c.Stack {
+				want++
+			}
+		}
+		mine, others := stackContainers(all, c.Folder, c.ComposeFile)
+		if len(mine) != want || !slices.Equal(others, c.Others) && len(c.Others)+len(others) > 0 {
+			t.Errorf("%s: %d containers and %v, want %d of %q and %v", c.Name, len(mine), others, want, c.Stack, c.Others)
+		}
+		for _, ct := range mine {
+			if got := ct.Labels[labelProject]; got != c.Stack {
+				t.Errorf("%s: took a container of %q", c.Name, got)
+			}
+		}
+	}
+}
+
+// Docker lists the newest container first. Stopping the stack ran the command
+// with the file of a test project started later from the same folder.
+func TestAStackSharingItsFolderIsTheOneActedOn(t *testing.T) {
+	base := t.TempDir()
+	dir := stackDir(t, base, "demo", "docker-compose.yml", "docker-compose.dev.yml", "docker-compose.test.yml")
+	dev, test := filepath.Join(dir, "docker-compose.dev.yml"), filepath.Join(dir, "docker-compose.test.yml")
+	if err := os.WriteFile(dev, []byte("services: {dev: {}}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stack, other := composeContainer("demo", dir, dev, "running"), composeContainer("demo-test", dir, test, "exited")
+	stack.Created, other.Created = 100, 900
+	ctx := context.Background()
+	calls := recordingDocker(t)
+	m := NewComposeManager(base, engine(t, []container.Summary{other, other, stack}, false))
+
+	if _, err := m.Stop(ctx, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); got[len(got)-1] != "compose -f "+dev+" stop" {
+		t.Errorf("stopped with %q", got[len(got)-1])
+	}
+	if services, err := m.GetProjectServices(ctx, "demo"); err != nil || len(services) != 1 {
+		t.Errorf("services: %+v (%v)", services, err)
+	}
+	list, err := m.ListProjectsWithStatus(ctx)
+	if err != nil || list[0].ServiceCount != 1 || list[0].RealStatus != "running" || list[0].ComposeFile != "docker-compose.dev.yml" {
+		t.Errorf("list: %+v (%v)", list, err)
+	}
+
+	// The editor opens and saves what is run.
+	if yaml, file, err := m.GetProjectYAML(ctx, "demo"); err != nil || file != "docker-compose.dev.yml" || !strings.Contains(yaml, "dev") {
+		t.Errorf("editor: %q %q (%v)", yaml, file, err)
+	}
+	if err := m.UpdateProject(ctx, "demo", "services: {new: {}}\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dev); !strings.Contains(string(got), "new") {
+		t.Errorf("saved elsewhere; the file run holds %q", got)
+	}
+
+	// Its folder is the other project's too: nothing is torn down.
+	before := len(calls())
+	var shared *FolderSharedError
+	if err := m.DeleteProject(ctx, "demo", false, false); !errors.As(err, &shared) || !slices.Equal(shared.Projects, []string{"demo-test"}) {
+		t.Errorf("deleting: %v", err)
+	}
+	if err := m.RemoveProjectFiles(ctx, "demo"); !errors.As(err, &shared) {
+		t.Errorf("removing the files: %v", err)
+	}
+	if got := calls(); len(got) != before {
+		t.Errorf("ran %v before refusing", got[before:])
+	}
+	if _, err := os.Stat(dev); err != nil {
+		t.Errorf("the folder is gone: %v", err)
 	}
 }

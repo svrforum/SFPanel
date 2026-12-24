@@ -1,0 +1,68 @@
+[
+  {
+    "name": "one project, whatever its file and name",
+    "folder": "/opt/stacks/scraper",
+    "compose_file": "docker-compose.yml",
+    "containers": [
+      { "project": "app", "dir": "/opt/stacks/scraper/app", "files": "/opt/stacks/scraper/app/docker-compose.yml", "created": 100 }
+    ],
+    "stack": "app",
+    "others": []
+  },
+  {
+    "name": "a test project beside the stack's own file, newer and listed first",
+    "folder": "/opt/stacks/demo",
+    "compose_file": "docker-compose.yml",
+    "containers": [
+      { "project": "demo-test", "dir": "/opt/stacks/demo", "files": "/opt/stacks/demo/docker-compose.test.yml", "created": 900 },
+      { "project": "demo-test", "dir": "/opt/stacks/demo", "files": "/opt/stacks/demo/docker-compose.test.yml", "created": 901 },
+      { "project": "shop", "dir": "/opt/stacks/demo", "files": "/opt/stacks/demo/docker-compose.yml,/opt/stacks/demo/docker-compose.override.yml", "created": 100 }
+    ],
+    "stack": "shop",
+    "others": ["demo-test"]
+  },
+  {
+    "name": "neither runs from the folder's own file: the one named as compose names the folder",
+    "folder": "/opt/stacks/My.Proxy",
+    "compose_file": "docker-compose.yml",
+    "containers": [
+      { "project": "e2e", "dir": "/opt/stacks/My.Proxy", "files": "/opt/stacks/My.Proxy/docker-compose.e2e.yml", "created": 50 },
+      { "project": "myproxy", "dir": "/opt/stacks/My.Proxy", "files": "/opt/stacks/My.Proxy/docker-compose.dev.yml", "created": 100 }
+    ],
+    "stack": "myproxy",
+    "others": ["e2e"]
+  },
+  {
+    "name": "nothing tells them apart but age: the one that has been there longest",
+    "folder": "/opt/stacks/api",
+    "compose_file": "docker-compose.yml",
+    "containers": [
+      { "project": "blue", "dir": "/opt/stacks/api", "files": "/opt/stacks/api/blue.yml", "created": 200 },
+      { "project": "green", "dir": "/opt/stacks/api", "files": "/opt/stacks/api/green.yml", "created": 100 },
+      { "project": "green", "dir": "/opt/stacks/api", "files": "/opt/stacks/api/green.yml", "created": 300 }
+    ],
+    "stack": "green",
+    "others": ["blue"]
+  },
+  {
+    "name": "the same file started twice, once under another name",
+    "folder": "/opt/stacks/blog",
+    "compose_file": "compose.yaml",
+    "containers": [
+      { "project": "blog-copy", "dir": "/opt/stacks/blog", "files": "/opt/stacks/blog/compose.yaml", "created": 10 },
+      { "project": "blog", "dir": "/opt/stacks/blog", "files": "/opt/stacks/blog/compose.yaml", "created": 100 }
+    ],
+    "stack": "blog",
+    "others": ["blog-copy"]
+  },
+  {
+    "name": "a neighbour whose folder only starts the same is no part of it",
+    "folder": "/opt/stacks/app",
+    "compose_file": "docker-compose.yml",
+    "containers": [
+      { "project": "app-two", "dir": "/opt/stacks/app-two", "files": "/opt/stacks/app-two/docker-compose.yml", "created": 1 }
+    ],
+    "stack": "",
+    "others": []
+  }
+]

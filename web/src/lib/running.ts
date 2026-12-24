@@ -254,6 +254,41 @@ export const PROJECT_DIR_LABEL = 'com.docker.compose.project.working_dir'
 const inDirectory = (dir: string | undefined, root: string) =>
   !!dir && !!root && (dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`))
 
+/** The compose files a container was started from, the main one first. */
+export const CONFIG_FILES_LABEL = 'com.docker.compose.project.config_files'
+
+/** The name compose gives a project in a directory of this name when nothing else names it. */
+const composeProjectName = (dir: string) => dir.toLowerCase().replace(/[^a-z0-9_-]/g, '').replace(/^[_-]+/, '')
+
+/**
+ * The containers that are the stack, out of those started from its directory;
+ * the rest belong to other projects that share it (a test file beside the
+ * stack's own). The stack is the project run from the directory's own compose
+ * file, else the one compose would name after the directory, else the one that
+ * has been there longest. The Go twin is stackContainers in
+ * internal/docker/compose.go; both are held to testdata/stack_projects.json.
+ */
+export function stackMembers(started: Container[], stack: { path: string; compose_file: string }): { mine: Container[]; others: Container[] } {
+  const label = (c: Container) => c.Labels?.[PROJECT_LABEL] ?? ''
+  const own = `${stack.path}/${stack.compose_file}`
+  const named = composeProjectName(stack.path.slice(stack.path.lastIndexOf('/') + 1))
+  const rank = (project: string) => {
+    const members = started.filter((c) => label(c) === project)
+    return {
+      project,
+      own: members.some((c) => (c.Labels?.[CONFIG_FILES_LABEL] ?? '').split(',')[0] === own) ? 0 : 1,
+      named: project === named ? 0 : 1,
+      created: Math.min(...members.map((c) => c.Created)),
+    }
+  }
+  const [first] = [...new Set(started.map(label))].map(rank)
+    .sort((a, b) => a.own - b.own || a.named - b.named || a.created - b.created || (a.project < b.project ? -1 : 1))
+  return {
+    mine: started.filter((c) => label(c) === first?.project),
+    others: started.filter((c) => label(c) !== first?.project),
+  }
+}
+
 /**
  * What runs on one node. Every stack the panel manages gets a tile, with the
  * containers compose started from its directory (or one below it): the
@@ -287,8 +322,10 @@ export function nodeContents(projects: ComposeProjectWithStatus[], containers: C
     else byLabel.set(label, [c])
   }
   const stacks: RunningStack[] = []
+  const strays: Container[] = []
   for (const p of projects) {
-    const mine = members.get(p)!
+    const { mine, others } = stackMembers(members.get(p)!, p)
+    strays.push(...others)
     // By name only for a stack nothing was found in the directory of: once
     // it has its own, a project of the same name is one run from elsewhere.
     if (mine.length === 0) {
@@ -299,6 +336,12 @@ export function nodeContents(projects: ComposeProjectWithStatus[], containers: C
       }
     }
     stacks.push(stackOf(p.name, true, mine, host))
+  }
+  // Another project run from a stack's directory is a tile of its own. Added
+  // after the loop, so that no stack of the same name takes it for itself.
+  for (const c of strays) {
+    const label = c.Labels[PROJECT_LABEL]
+    byLabel.set(label, [...(byLabel.get(label) ?? []), c])
   }
   for (const [label, list] of byLabel) stacks.push(stackOf(label, false, list, host))
   return {

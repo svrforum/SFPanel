@@ -65,6 +65,7 @@ const (
 	ErrComposeError        = "COMPOSE_ERROR"
 	ErrComposeRisky        = "COMPOSE_RISKY"
 	ErrComposeForbidden    = "COMPOSE_FORBIDDEN"
+	ErrComposeFolderShared = "COMPOSE_FOLDER_SHARED"
 	ErrInvalidYAML         = "INVALID_YAML"
 	ErrGitAuthFailed       = "GIT_AUTH_FAILED"
 	ErrGitRepoNotFound     = "GIT_REPO_NOT_FOUND"

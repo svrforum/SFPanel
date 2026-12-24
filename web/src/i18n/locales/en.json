@@ -457,7 +457,7 @@
     }
   },
   "docker": {
-    "streamCut": "The connection was lost, so whether this finished is not known. Refresh to see the state.",
+    "streamCut": "The connection was lost before the result came. It may still be running on the server: check the state in a moment.",
     "migrate": {
       "action": "Migrate to node",
       "title": "Migrate \"{{stack}}\" to another node",
@@ -895,6 +895,7 @@
       "upFailed": "Failed to start the stack",
       "downFailed": "Failed to stop the stack",
       "deleteFailed": "Failed to delete the stack",
+      "folderShared": "Another compose project was started from this folder: {{projects}}. Remove its containers first, its files would go with the folder.",
       "fetchFailed": "Failed to fetch the stacks",
       "path": "Path"
     },

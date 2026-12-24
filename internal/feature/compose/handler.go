@@ -292,6 +292,10 @@ func (h *Handler) DeleteProject(c echo.Context) error {
 	removeVolumes := c.QueryParam("removeVolumes") == "true"
 
 	if err := h.Compose.DeleteProject(ctx, name, removeImages, removeVolumes); err != nil {
+		var shared *docker.FolderSharedError
+		if errors.As(err, &shared) {
+			return response.FailWith(c, http.StatusConflict, response.ErrComposeFolderShared, err.Error(), map[string]string{"projects": strings.Join(shared.Projects, ", ")})
+		}
 		return response.Fail(c, http.StatusInternalServerError, response.ErrComposeError, response.SanitizeOutput(err.Error()))
 	}
 
@@ -463,7 +467,9 @@ func failureText(output string, err error) string {
 
 // finish is the context of a command that has to see itself through once
 // begun. Tied to the request, a stop or a down that outlived the browser's
-// patience (or its tab) was killed with half the stack still up.
+// patience (or its tab) was killed with half the stack still up; and a deploy
+// or an update followed on a phone was killed when the phone locked, after it
+// had removed the old containers and before it had started the new ones.
 func finish(c echo.Context) context.Context {
 	return context.WithoutCancel(c.Request().Context())
 }
@@ -514,7 +520,7 @@ func (h *Handler) HasRollback(c echo.Context) error {
 // ProjectUpStream starts a compose project with SSE streaming output.
 func (h *Handler) ProjectUpStream(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	c.Response().Header().Set("Content-Type", "text/event-stream")
 	c.Response().Header().Set("Cache-Control", "no-cache")
@@ -546,7 +552,7 @@ func (h *Handler) ProjectUpStream(c echo.Context) error {
 // UpdateStackStream pulls latest images and recreates containers with SSE streaming.
 func (h *Handler) UpdateStackStream(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	c.Response().Header().Set("Content-Type", "text/event-stream")
 	c.Response().Header().Set("Cache-Control", "no-cache")

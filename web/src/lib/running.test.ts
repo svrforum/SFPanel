@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ComposeProjectWithStatus, Container, ContainerPort, PortMapRow, PveGuest } from '@/types/api'
+import stackProjects from '../../../internal/docker/testdata/stack_projects.json'
 import { containerNeedsAttention } from './containerState'
 import {
   attention,
+  CONFIG_FILES_LABEL,
   containerProblem,
   exitedAgo,
   filterContents,
@@ -19,6 +21,7 @@ import {
   runningGuests,
   serviceName,
   stackInPart,
+  stackMembers,
   stackState,
   totals,
   type BoardNode,
@@ -80,6 +83,27 @@ describe('nodeContents grouping', () => {
     it('does not take a neighbour whose directory only starts the same', () => {
       const { stacks } = nodeContents([managed('app')], [inDir('app-two-web-1', 'app-two', '/opt/stacks/app-two')], null)
       expect(stacks.map((s) => [s.name, s.managed, s.total])).toEqual([['app', true, 0], ['app-two', false, 1]])
+    })
+
+    // One table for both languages: the server stops and deploys by this rule,
+    // and the board shows by it.
+    it.each(stackProjects)('picks the stack out of a shared directory: $name', ({ folder, compose_file, containers, stack, others }) => {
+      const all = containers.map((c, i) => ctr(`c${i}`, 'running', 'Up 1 hour', {
+        Created: c.created, Labels: { [PROJECT]: c.project, [DIR]: c.dir, [CONFIG_FILES_LABEL]: c.files },
+      }))
+      const inside = all.filter((c) => c.Labels[DIR] === folder || c.Labels[DIR].startsWith(`${folder}/`))
+      const got = stackMembers(inside, { path: folder, compose_file })
+      expect([...new Set(got.mine.map((c) => c.Labels[PROJECT]))]).toEqual(stack ? [stack] : [])
+      expect(got.mine).toHaveLength(containers.filter((c) => c.project === stack).length)
+      expect([...new Set(got.others.map((c) => c.Labels[PROJECT]))].sort()).toEqual(others)
+    })
+
+    it('gives another project run from the stack\'s directory a tile of its own', () => {
+      const { stacks } = nodeContents([managed('demo'), managed('demo-test')], [
+        inDir('demo-test-web-1', 'demo-test', '/opt/stacks/demo', 'exited'), inDir('demo-web-1', 'demo', '/opt/stacks/demo'), inDir('demo-db-1', 'demo', '/opt/stacks/demo'),
+      ], null)
+      // Not to the stack that happens to be called demo-test, either.
+      expect(stacks.map((s) => [s.name, s.managed, s.running, s.total])).toEqual([['demo', true, 2, 2], ['demo-test', true, 0, 0], ['demo-test', false, 0, 1]])
     })
 
     it('keeps a project of the same name run from somewhere else apart', () => {

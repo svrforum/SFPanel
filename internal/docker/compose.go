@@ -3,12 +3,14 @@ package docker
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -122,8 +124,11 @@ func (m *ComposeManager) removeProjectDir(dir string) error {
 
 // RemoveProjectFiles deletes a project's directory as DeleteProject does, for a
 // caller that has taken its containers down itself.
-func (m *ComposeManager) RemoveProjectFiles(name string) error {
+func (m *ComposeManager) RemoveProjectFiles(ctx context.Context, name string) error {
 	if err := m.validateProjectName(name); err != nil {
+		return err
+	}
+	if err := m.folderShared(ctx, name); err != nil {
 		return err
 	}
 	return m.removeProjectDir(filepath.Join(m.baseDir, name))
@@ -288,6 +293,128 @@ func composeCommand(files []string, args ...string) []string {
 	return append(out, args...)
 }
 
+// What compose writes on a container it starts.
+const (
+	labelProject     = "com.docker.compose.project"
+	labelWorkingDir  = "com.docker.compose.project.working_dir"
+	labelConfigFiles = "com.docker.compose.project.config_files"
+)
+
+// stackContainers picks out of all containers the ones that are the stack in
+// dir, whose own compose file is ownFile, and names the other compose projects
+// started from the same folder.
+//
+// A folder can hold more than one project: a test or staging file beside the
+// stack's own, under a name of its own. Taken together they were one stack,
+// counted as one, and stopped, updated and deployed with the file of whichever
+// container Docker lists first, which is the newest: stopping the stack
+// stopped the test and left the stack running. The stack is the project run
+// from the folder's own compose file, else the one compose would name after
+// the folder, else the one that has been there longest. The web's twin is
+// stackMembers in lib/running.ts; both are held to testdata/stack_projects.json.
+func stackContainers(all []container.Summary, dir, ownFile string) (mine []container.Summary, others []string) {
+	type group struct {
+		project    string
+		own, named bool
+		created    int64
+		containers []container.Summary
+	}
+	byProject := map[string]*group{}
+	for _, c := range all {
+		if at := c.Labels[labelWorkingDir]; at != dir && !strings.HasPrefix(at, dir+string(filepath.Separator)) {
+			continue
+		}
+		project := c.Labels[labelProject]
+		g := byProject[project]
+		if g == nil {
+			g = &group{project: project, named: project == composeProjectName(filepath.Base(dir)), created: c.Created}
+			byProject[project] = g
+		}
+		main, _, _ := strings.Cut(c.Labels[labelConfigFiles], ",")
+		g.own = g.own || ownFile != "" && main == filepath.Join(dir, ownFile)
+		g.created = min(g.created, c.Created)
+		g.containers = append(g.containers, c)
+	}
+	if len(byProject) == 0 {
+		return nil, nil
+	}
+	first := func(yes bool) int {
+		if yes {
+			return 0
+		}
+		return 1
+	}
+	groups := slices.SortedFunc(maps.Values(byProject), func(a, b *group) int {
+		return cmp.Or(
+			cmp.Compare(first(a.own), first(b.own)),
+			cmp.Compare(first(a.named), first(b.named)),
+			cmp.Compare(a.created, b.created),
+			cmp.Compare(a.project, b.project),
+		)
+	})
+	for _, g := range groups[1:] {
+		others = append(others, g.project)
+	}
+	return groups[0].containers, others
+}
+
+// composeProjectName is the name compose gives a project in a folder called
+// name when nothing else names it.
+func composeProjectName(name string) string {
+	kept := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, strings.ToLower(name))
+	return strings.TrimLeft(kept, "_-")
+}
+
+// stackIn is stackContainers for the stack called name.
+func (m *ComposeManager) stackIn(all []container.Summary, name string) (mine []container.Summary, others []string) {
+	dir := filepath.Join(m.baseDir, name)
+	return stackContainers(all, dir, findComposeFile(dir))
+}
+
+// StackContainers lists the containers that are the stack called name.
+func (m *ComposeManager) StackContainers(ctx context.Context, name string) ([]container.Summary, error) {
+	c := m.DockerClient()
+	if c == nil {
+		return nil, fmt.Errorf("docker client not available")
+	}
+	all, err := c.ListContainers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	mine, _ := m.stackIn(all, name)
+	return mine, nil
+}
+
+// FolderSharedError refuses to remove a stack's folder: other compose projects
+// were started from it, and their files would go with it.
+type FolderSharedError struct{ Projects []string }
+
+func (e *FolderSharedError) Error() string {
+	return fmt.Sprintf("another compose project was started from this folder: %s. Remove its containers first, its files would go with the folder", strings.Join(e.Projects, ", "))
+}
+
+// folderShared is a FolderSharedError when other projects have containers from
+// the stack's folder.
+func (m *ComposeManager) folderShared(ctx context.Context, name string) error {
+	c := m.DockerClient()
+	if c == nil {
+		return nil
+	}
+	all, err := c.ListContainers(ctx)
+	if err != nil {
+		return nil // the teardown fails on the same Docker, and keeps the folder
+	}
+	if _, others := m.stackIn(all, name); len(others) > 0 {
+		return &FolderSharedError{Projects: others}
+	}
+	return nil
+}
+
 // resolveComposeFiles returns every compose file of a project, the main one
 // first, and the directory they are in.
 func (m *ComposeManager) resolveComposeFiles(ctx context.Context, name string) (files []string, dir string) {
@@ -298,15 +425,11 @@ func (m *ComposeManager) resolveComposeFiles(ctx context.Context, name string) (
 
 	// Try to find the actual config file from running containers
 	if m.DockerClient() != nil {
-		dirPrefix := projectDir + string(filepath.Separator)
 		allContainers, err := m.DockerClient().ListContainersCached(ctx)
 		if err == nil {
-			for _, c := range allContainers {
-				workingDir := c.Labels["com.docker.compose.project.working_dir"]
-				if workingDir != projectDir && !strings.HasPrefix(workingDir, dirPrefix) {
-					continue
-				}
-				configFiles := c.Labels["com.docker.compose.project.config_files"]
+			mine, _ := m.stackIn(allContainers, name)
+			for _, c := range mine {
+				configFiles := c.Labels[labelConfigFiles]
 				if configFiles == "" {
 					continue
 				}
@@ -418,22 +541,24 @@ func (m *ComposeManager) GetProject(_ context.Context, name string) (*ComposePro
 	}, nil
 }
 
-// GetProjectYAML reads the compose file content for a project.
-func (m *ComposeManager) GetProjectYAML(_ context.Context, name string) (string, string, error) {
+// GetProjectYAML reads the compose file content for a project: the file its
+// commands run. A stack started from docker-compose.dev.yml opened
+// docker-compose.yml here, and saving and deploying changed one and ran the
+// other.
+func (m *ComposeManager) GetProjectYAML(ctx context.Context, name string) (string, string, error) {
 	if err := m.validateProjectName(name); err != nil {
 		return "", "", err
 	}
-	dir := filepath.Join(m.baseDir, name)
-	composeFile := findComposeFile(dir)
-	if composeFile == "" {
+	path, _ := m.resolveComposeFilePath(ctx, name)
+	if path == "" {
 		return "", "", fmt.Errorf("no compose file found in %q", name)
 	}
 
-	content, err := os.ReadFile(filepath.Join(dir, composeFile))
+	content, err := os.ReadFile(path)
 	if err != nil {
 		return "", "", fmt.Errorf("read compose file: %w", err)
 	}
-	return string(content), composeFile, nil
+	return string(content), filepath.Base(path), nil
 }
 
 // GetProjectEnv reads the .env file content for a project. Returns empty string if no .env exists.
@@ -498,17 +623,17 @@ func (m *ComposeManager) CreateProject(_ context.Context, name, yamlContent stri
 	}, nil
 }
 
-// UpdateProject updates the compose file content of an existing project.
-func (m *ComposeManager) UpdateProject(_ context.Context, name, yamlContent string) error {
+// UpdateProject updates the compose file of an existing project, the one
+// GetProjectYAML reads.
+func (m *ComposeManager) UpdateProject(ctx context.Context, name, yamlContent string) error {
 	if err := m.validateProjectName(name); err != nil {
 		return err
 	}
-	dir := filepath.Join(m.baseDir, name)
-	composeFile := findComposeFile(dir)
-	if composeFile == "" {
+	path, _ := m.resolveComposeFilePath(ctx, name)
+	if path == "" {
 		return fmt.Errorf("no compose file found in %q", name)
 	}
-	return writeFileAtomic(filepath.Join(dir, composeFile), []byte(yamlContent), 0600)
+	return writeFileAtomic(path, []byte(yamlContent), 0600)
 }
 
 // DeleteProject tears down a compose project and removes its directory.
@@ -516,6 +641,10 @@ func (m *ComposeManager) UpdateProject(_ context.Context, name, yamlContent stri
 // If removeVolumes is true, also removes named volumes.
 func (m *ComposeManager) DeleteProject(ctx context.Context, name string, removeImages, removeVolumes bool) error {
 	if err := m.validateProjectName(name); err != nil {
+		return err
+	}
+
+	if err := m.folderShared(ctx, name); err != nil {
 		return err
 	}
 
@@ -562,19 +691,15 @@ func (m *ComposeManager) orphanFlag(ctx context.Context, name string) []string {
 	if err != nil {
 		return nil
 	}
-	dir := filepath.Join(m.baseDir, name)
-	ours := func(c container.Summary) bool {
-		at := c.Labels["com.docker.compose.project.working_dir"]
-		return at == dir || strings.HasPrefix(at, dir+string(filepath.Separator))
-	}
-	projects := map[string]bool{}
-	for _, c := range containers {
-		if ours(c) {
-			projects[c.Labels["com.docker.compose.project"]] = true
+	mine, _ := m.stackIn(containers, name)
+	if len(mine) > 0 {
+		project, named := mine[0].Labels[labelProject], 0
+		for _, c := range containers {
+			if c.Labels[labelProject] == project {
+				named++
+			}
 		}
-	}
-	for _, c := range containers {
-		if projects[c.Labels["com.docker.compose.project"]] && !ours(c) {
+		if named > len(mine) {
 			return nil
 		}
 	}
@@ -795,10 +920,9 @@ func (m *ComposeManager) runComposeStream(ctx context.Context, name string, onLi
 		return err
 	}
 
-	// Hard cap at 30 minutes so a hung `docker compose pull` (registry outage,
-	// stalled mirror) can't outlive its client indefinitely. The request context
-	// is still honoured for earlier cancellation; this is a fallback for
-	// reverse-proxy setups that buffer the SSE stream and delay ctx cancel.
+	// Hard cap at 30 minutes, so a hung `docker compose pull` (registry outage,
+	// stalled mirror) ends some time: the handlers do not end the command with
+	// the request that started it.
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
 
@@ -913,24 +1037,11 @@ func (m *ComposeManager) GetProjectServices(ctx context.Context, name string) ([
 		return nil, fmt.Errorf("docker client not available")
 	}
 
-	// Match containers to this project by checking working_dir label
-	dir := filepath.Join(m.baseDir, name)
-	dirPrefix := dir + string(filepath.Separator)
-
-	// Get all compose containers and filter by working_dir prefix
-	// (working_dir may point to a subdirectory, e.g. /opt/stacks/scraper/app)
 	allContainers, err := m.DockerClient().ListContainersCached(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list containers: %w", err)
 	}
-
-	var containers []container.Summary
-	for _, c := range allContainers {
-		workingDir := c.Labels["com.docker.compose.project.working_dir"]
-		if workingDir == dir || strings.HasPrefix(workingDir, dirPrefix) {
-			containers = append(containers, c)
-		}
-	}
+	containers, _ := m.stackIn(allContainers, name)
 
 	// Fallback: match by project name (for containers without working_dir label)
 	if len(containers) == 0 {
@@ -1018,15 +1129,10 @@ func (m *ComposeManager) ListProjectsWithStatus(ctx context.Context) ([]ComposeP
 		return nil, err
 	}
 
-	// Build per-project container stats from a single API call
-	type projectStats struct {
-		serviceCount int
-		runningCount int
-	}
-	// Key by working_dir path for reliable matching
-	byPath := make(map[string]*projectStats)
-	// Fallback: key by project name (lowercase)
-	byName := make(map[string]*projectStats)
+	// Containers of a project started outside the stacks directory, by its
+	// name: a stack none was started from takes the ones named after it.
+	byName := make(map[string][]container.Summary)
+	var all []container.Summary
 
 	// Not "stopped 0/0": what is running is not known.
 	unread := m.DockerClient() == nil
@@ -1036,44 +1142,11 @@ func (m *ComposeManager) ListProjectsWithStatus(ctx context.Context) ([]ComposeP
 			unread = true
 			slog.Warn("stack list: containers could not be read", "component", "docker", "error", cErr)
 		} else {
+			all = containers
 			for _, c := range containers {
-				proj := c.Labels["com.docker.compose.project"]
-				if proj == "" {
-					continue
-				}
-				workingDir := c.Labels["com.docker.compose.project.working_dir"]
-				matched := false
-
-				if workingDir != "" && strings.HasPrefix(workingDir, m.baseDir+string(filepath.Separator)) {
-					// Normalize working_dir to project root directory
-					// e.g., /opt/stacks/scraper/app → /opt/stacks/scraper
-					rel, _ := filepath.Rel(m.baseDir, workingDir)
-					parts := strings.SplitN(rel, string(filepath.Separator), 2)
-					projectPath := filepath.Join(m.baseDir, parts[0])
-
-					ps, ok := byPath[projectPath]
-					if !ok {
-						ps = &projectStats{}
-						byPath[projectPath] = ps
-					}
-					ps.serviceCount++
-					if c.State == "running" {
-						ps.runningCount++
-					}
-					matched = true
-				}
-
-				// Only populate byName when path-based matching didn't work
-				if !matched {
-					ps, ok := byName[proj]
-					if !ok {
-						ps = &projectStats{}
-						byName[proj] = ps
-					}
-					ps.serviceCount++
-					if c.State == "running" {
-						ps.runningCount++
-					}
+				project := c.Labels[labelProject]
+				if project != "" && !strings.HasPrefix(c.Labels[labelWorkingDir], m.baseDir+string(filepath.Separator)) {
+					byName[project] = append(byName[project], c)
 				}
 			}
 		}
@@ -1084,13 +1157,21 @@ func (m *ComposeManager) ListProjectsWithStatus(ctx context.Context) ([]ComposeP
 		pwStatus := ComposeProjectWithStatus{
 			ComposeProject: p,
 		}
-		// Try path-based matching first, then fallback to name-based
-		if ps, ok := byPath[p.Path]; ok {
-			pwStatus.ServiceCount = ps.serviceCount
-			pwStatus.RunningCount = ps.runningCount
-		} else if ps, ok := byName[strings.ToLower(p.Name)]; ok {
-			pwStatus.ServiceCount = ps.serviceCount
-			pwStatus.RunningCount = ps.runningCount
+		mine, _ := stackContainers(all, p.Path, p.ComposeFile)
+		if len(mine) == 0 {
+			mine = byName[strings.ToLower(p.Name)]
+		}
+		pwStatus.ServiceCount = len(mine)
+		for _, c := range mine {
+			if c.State == "running" {
+				pwStatus.RunningCount++
+			}
+		}
+		// The file it runs from, which is the one the editor opens.
+		if files, _ := m.resolveComposeFiles(ctx, p.Name); len(files) > 0 {
+			if rel, err := filepath.Rel(p.Path, files[0]); err == nil {
+				pwStatus.ComposeFile = rel
+			}
 		}
 
 		if unread {
