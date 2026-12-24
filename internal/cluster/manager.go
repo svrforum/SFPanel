@@ -89,6 +89,10 @@ type Manager struct {
 	// every tick.
 	addressCertWaiting atomic.Bool
 
+	// updatingTo is the release a cluster update led from here is at: see
+	// SetUpdating.
+	updatingTo atomic.Value
+
 	// Internal proxy secrets as last applied (ApplyProxySecrets) — the
 	// replicated one among them, if any, and the floor file's contents — and
 	// which replicated secret this node, as leader, first saw and when
@@ -1521,7 +1525,17 @@ func (m *Manager) GetOverview() *ClusterOverview {
 		LeaderID:  m.raft.LeaderID(),
 		Nodes:     nodes,
 		Metrics:   m.heartbeat.GetAllMetrics(),
+		Updating:  m.updating(),
 	}
+}
+
+// SetUpdating says which release this manager is bringing the cluster to, ""
+// once it has ended. The overview carries it to every page.
+func (m *Manager) SetUpdating(version string) { m.updatingTo.Store(version) }
+
+func (m *Manager) updating() string {
+	v, _ := m.updatingTo.Load().(string)
+	return v
 }
 
 // GetLeaderGRPCAddress returns the gRPC address of the current Raft leader.

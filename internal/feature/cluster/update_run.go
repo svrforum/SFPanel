@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,25 +63,45 @@ func firstSSEError(body []byte) string {
 	return ""
 }
 
-// updateFailure says why an answer to an update request is a failure, or ""
+// updateFailed is why a node was not updated. The page has words for the code;
+// msg is for one that has none for it, for older pages and for the log.
+type updateFailed struct{ code, detail, msg string }
+
+const (
+	failUnreachable = "unreachable" // the request did not get through
+	failRefused     = "refused"     // detail: the HTTP status
+	failTooOld      = "too_old"     // it has to be updated by hand, on the server
+	failInstall     = "install"     // detail: what its own update said
+	failUnread      = "unread"      // it says it is up to date and does not say on what
+	failNotBack     = "not_back"    // it went to restart and has not answered since
+	failRolledBack  = "rolled_back" // detail: the version it is on
+)
+
+func (f *updateFailed) Error() string { return f.msg }
+
+// updateFailure says why an answer to an update request is a failure, or nil
 // when it is not.
-func updateFailure(status int, body []byte, err error) string {
+func updateFailure(status int, body []byte, err error) *updateFailed {
 	switch {
 	case err != nil:
-		return "request failed: " + err.Error()
+		return &updateFailed{code: failUnreachable, msg: "request failed: " + err.Error()}
 	case status >= 400:
-		msg := fmt.Sprintf("HTTP %d", status)
+		f := &updateFailed{code: failRefused, detail: strconv.Itoa(status), msg: fmt.Sprintf("HTTP %d", status)}
 		if detail := response.SanitizeOutput(strings.TrimSpace(string(body))); detail != "" {
-			msg += ": " + detail
+			f.msg += ": " + detail
 		}
 		// The leader sends no credential; the target signs its own loopback
 		// hop, and one too old to do that answers 401/403.
 		if status == http.StatusUnauthorized || status == http.StatusForbidden {
-			msg += " — the target node is likely too old to authenticate the update relay; update it locally (SSH + install.sh) for large version jumps, then it can re-join cluster updates"
+			f.code, f.detail = failTooOld, ""
+			f.msg += " — the target node is likely too old to authenticate the update relay; update it locally (SSH + install.sh) for large version jumps, then it can re-join cluster updates"
 		}
-		return msg
+		return f
 	}
-	return firstSSEError(body)
+	if said := firstSSEError(body); said != "" {
+		return &updateFailed{code: failInstall, detail: said, msg: said}
+	}
+	return nil
 }
 
 func upToDate(body []byte) bool { return bytes.Contains(body, []byte(`"up_to_date"`)) }
@@ -91,13 +112,16 @@ func updateOne(env updateEnv, n updateNode, body []byte, target string, emit fun
 	say := func(step, msg string) {
 		emit(map[string]interface{}{"node_id": n.ID, "node_name": n.Name, "step": step, "message": msg})
 	}
+	fail := func(f *updateFailed) error {
+		emit(failedEvent(n, f))
+		return f
+	}
 	say("updating", "Starting update...")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	status, resp, err := env.Trigger(ctx, n.ID, body)
 	cancel()
-	if msg := updateFailure(status, resp, err); msg != "" {
-		say("error", "Update failed: "+msg)
-		return errors.New(msg)
+	if f := updateFailure(status, resp, err); f != nil {
+		return fail(f)
 	}
 	if upToDate(resp) {
 		// A node from before pinned releases looks the release up itself,
@@ -107,16 +131,14 @@ func updateOne(env updateEnv, n updateNode, body []byte, target string, emit fun
 			vctx, vcancel := context.WithTimeout(context.Background(), 10*time.Second)
 			v, verr := env.Version(vctx, n.ID)
 			vcancel()
-			if verr != nil || !sameVersion(v, target) {
-				msg := fmt.Sprintf("answered up to date but runs v%s: it does not take the release this update pins; update it locally (SSH + install.sh)", strings.TrimPrefix(v, "v"))
-				if verr != nil {
-					msg = "answered up to date, and its version could not be read: " + verr.Error()
-				}
-				say("error", "Update failed: "+msg)
-				return errors.New(msg)
+			if verr != nil {
+				return fail(&updateFailed{code: failUnread, msg: "answered up to date, and its version could not be read: " + verr.Error()})
+			}
+			if !sameVersion(v, target) {
+				return fail(&updateFailed{code: failTooOld, msg: fmt.Sprintf("answered up to date but runs v%s: it does not take the release this update pins; update it locally (SSH + install.sh)", strings.TrimPrefix(v, "v"))})
 			}
 		}
-		say("online", "Already up to date")
+		emit(currentEvent(n, "Already up to date"))
 		return nil
 	}
 	say("waiting", "Waiting for the node to restart on v"+strings.TrimPrefix(target, "v")+"...")
@@ -139,13 +161,34 @@ func updateOne(env updateEnv, n updateNode, body []byte, target string, emit fun
 			return nil
 		}
 	}
-	msg := fmt.Sprintf("did not answer on v%s within %v", strings.TrimPrefix(target, "v"), updateBackTimeout)
+	f := &updateFailed{code: failNotBack, msg: fmt.Sprintf("did not answer on v%s within %v", strings.TrimPrefix(target, "v"), updateBackTimeout)}
 	if last != "" {
-		msg += fmt.Sprintf("; it answers on v%s: the update was rolled back, or the node never restarted", strings.TrimPrefix(last, "v"))
+		f.code, f.detail = failRolledBack, strings.TrimPrefix(last, "v")
+		f.msg += fmt.Sprintf("; it answers on v%s: the update was rolled back, or the node never restarted", f.detail)
 	}
-	say("error", "Update failed: "+msg)
-	return errors.New(msg)
+	return fail(f)
 }
+
+func failedEvent(n updateNode, f *updateFailed) map[string]interface{} {
+	return map[string]interface{}{"node_id": n.ID, "node_name": n.Name, "step": "error", "code": f.code, "detail": f.detail, "message": "Update failed: " + f.msg}
+}
+
+// currentEvent is a node that needed nothing. Its step is that of one that has
+// come back, as older pages know no other; the code tells them apart.
+func currentEvent(n updateNode, msg string) map[string]interface{} {
+	return map[string]interface{}{"node_id": n.ID, "node_name": n.Name, "step": "online", "code": "current", "message": msg}
+}
+
+// Why a run ended before every node was done. The page has words for these; the
+// message beside each is for older pages and for the log.
+const (
+	stopLookup      = "lookup"       // the latest release could not be looked up
+	stopLeaderMoved = "leader_moved" // another manager leads now
+	stopWave        = "wave"         // nodes: the agents that failed; no manager was touched
+	stopManager     = "manager"      // nodes: the manager that failed
+	stopHandover    = "handover"     // no manager took the leadership, so the leader was left as it is
+	stopLeader      = "leader"       // the leader's own update failed
+)
 
 const leadershipMoved = "Leadership moved during the update: run it again on the new leader to finish"
 
@@ -170,16 +213,20 @@ func runUpdatePlan(env updateEnv, plan updatePlan, rel *release.Release, mode st
 		emit(map[string]interface{}{"node_id": n.ID, "node_name": n.Name, "step": "skipped", "message": "Node is offline"})
 	}
 	for _, n := range plan.Current {
-		emit(map[string]interface{}{"node_id": n.ID, "node_name": n.Name, "step": "online", "message": "Already on " + target})
+		emit(currentEvent(n, "Already on "+target))
 	}
-	stop := func(msg string) (int, int) {
-		emit(map[string]interface{}{"overall": "error", "message": msg, "updated": updated, "failed": failed})
+	stop := func(code, msg string, nodes ...string) (int, int) {
+		ev := map[string]interface{}{"overall": "error", "code": code, "message": msg, "updated": updated, "failed": failed}
+		if len(nodes) > 0 {
+			ev["nodes"] = nodes
+		}
+		emit(ev)
 		return updated, failed
 	}
 
 	for i, wave := range plan.Waves {
 		if !env.IsLeader() {
-			return stop(leadershipMoved)
+			return stop(stopLeaderMoved, leadershipMoved)
 		}
 		names := make([]string, len(wave))
 		for j, n := range wave {
@@ -206,16 +253,16 @@ func runUpdatePlan(env updateEnv, plan updatePlan, rel *release.Release, mode st
 			}
 		}
 		if len(bad) > 0 {
-			return stop(fmt.Sprintf("Wave %d of %d failed (%s): the update stopped, and no manager was updated", i+1, len(plan.Waves), strings.Join(bad, ", ")))
+			return stop(stopWave, fmt.Sprintf("Wave %d of %d failed (%s): the update stopped, and no manager was updated", i+1, len(plan.Waves), strings.Join(bad, ", ")), bad...)
 		}
 	}
 	for _, n := range plan.Managers {
 		if !env.IsLeader() {
-			return stop(leadershipMoved)
+			return stop(stopLeaderMoved, leadershipMoved)
 		}
 		if err := updateOne(env, n, body, target, emit); err != nil {
 			failed++
-			return stop("Rolling update stopped: " + n.Name + " failed")
+			return stop(stopManager, "Rolling update stopped: "+n.Name+" failed", n.Name)
 		}
 		updated++
 	}
@@ -226,7 +273,7 @@ func runUpdatePlan(env updateEnv, plan updatePlan, rel *release.Release, mode st
 	}
 	leader := *plan.Leader
 	if !env.IsLeader() {
-		return stop(leadershipMoved)
+		return stop(stopLeaderMoved, leadershipMoved)
 	}
 	// Any other manager voter can take over: one this run updated, and one
 	// on the target already — after a run that stopped because the handover
@@ -271,16 +318,16 @@ func runUpdatePlan(env updateEnv, plan updatePlan, rel *release.Release, mode st
 			break
 		}
 		if !handed {
-			return stop("Leadership could not be handed over (" + strings.Join(reasons, "; ") + "): the leader was not updated")
+			return stop(stopHandover, "Leadership could not be handed over ("+strings.Join(reasons, "; ")+"): the leader was not updated")
 		}
 		env.Sleep(2 * time.Second)
 	}
 	emit(map[string]interface{}{"node_id": leader.ID, "node_name": leader.Name, "step": "updating", "message": "Updating this node..."})
 	status, resp, err := env.SelfUpdate(body)
-	if msg := updateFailure(status, resp, err); msg != "" {
+	if f := updateFailure(status, resp, err); f != nil {
 		failed++
-		emit(map[string]interface{}{"node_id": leader.ID, "node_name": leader.Name, "step": "error", "message": "Update failed: " + msg})
-		return stop("The leader's own update failed: " + msg)
+		emit(failedEvent(leader, f))
+		return stop(stopLeader, "The leader's own update failed: "+f.msg, leader.Name)
 	}
 	updated++
 	restarting := !upToDate(resp)

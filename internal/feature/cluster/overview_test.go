@@ -42,3 +42,20 @@ func TestTheLeadersOverviewCarriesTheLatestRelease(t *testing.T) {
 		t.Fatalf("latest_version = %v, want 0.80.0", v)
 	}
 }
+
+// An update runs for minutes, whoever watches. Every page learns of it from the
+// overview, one that was opened meanwhile and one whose stream was cut included.
+func TestTheLeadersOverviewSaysThatItIsUpdating(t *testing.T) {
+	h := &Handler{Manager: tokenLeader(t)}
+	if v, ok := getOverview(t, h)["updating"]; ok {
+		t.Fatalf("with no update under way the overview carries updating %v", v)
+	}
+	h.Manager.SetUpdating("0.109.0")
+	if v := getOverview(t, h)["updating"]; v != "0.109.0" {
+		t.Fatalf("updating = %v, want 0.109.0", v)
+	}
+	h.Manager.SetUpdating("")
+	if v, ok := getOverview(t, h)["updating"]; ok {
+		t.Fatalf("after the update the overview still carries updating %v", v)
+	}
+}

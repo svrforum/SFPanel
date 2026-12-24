@@ -83,7 +83,7 @@ func buildClusterSnapshot(mgr *cluster.Manager) map[string]interface{} {
 	if !isLeader {
 		if lo, err := leaderOverview(mgr); err == nil {
 			snap["stale"] = false
-			for _, k := range []string{"name", "node_count", "leader_id", "nodes", "metrics", "stale", "latest_version"} {
+			for _, k := range []string{"name", "node_count", "leader_id", "nodes", "metrics", "stale", "latest_version", "updating"} {
 				if v, ok := lo[k]; ok {
 					snap[k] = v
 				}
@@ -97,6 +97,9 @@ func buildClusterSnapshot(mgr *cluster.Manager) map[string]interface{} {
 		snap["leader_id"] = overview.LeaderID
 		snap["nodes"] = overview.Nodes
 		snap["metrics"] = overview.Metrics
+		if overview.Updating != "" {
+			snap["updating"] = overview.Updating
+		}
 	}
 	// The page takes each push for its whole state, so the leader's carries
 	// what its GET /cluster/overview does. A follower's own stale view has

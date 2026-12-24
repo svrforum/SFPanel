@@ -25,7 +25,7 @@ func standInLeader(t *testing.T, answer map[string]interface{}, err error) {
 // heartbeats, so a follower pushes the leader's overview.
 func TestAFollowersSnapshotIsTheLeadersOverview(t *testing.T) {
 	standInLeader(t, map[string]interface{}{
-		"name": "lab", "node_count": 2, "leader_id": "node-l", "stale": false, "latest_version": "0.80.0",
+		"name": "lab", "node_count": 2, "leader_id": "node-l", "stale": false, "latest_version": "0.80.0", "updating": "0.81.0",
 		"nodes":   []interface{}{map[string]interface{}{"id": "node-l", "status": "online"}, map[string]interface{}{"id": "node-f", "status": "online"}},
 		"metrics": []interface{}{map[string]interface{}{"node_id": "node-l"}, map[string]interface{}{"node_id": "node-f"}},
 	}, nil)
@@ -44,6 +44,9 @@ func TestAFollowersSnapshotIsTheLeadersOverview(t *testing.T) {
 	}
 	if snap["latest_version"] != "0.80.0" {
 		t.Fatalf("the snapshot lacks the leader's latest release: %v", snap["latest_version"])
+	}
+	if snap["updating"] != "0.81.0" {
+		t.Fatalf("the snapshot does not say that the leader is updating the cluster: %v", snap["updating"])
 	}
 	if snap["local_id"] != "node-f" || snap["is_leader"] != false {
 		t.Fatalf("the snapshot must still name this node as the follower it is: %v", snap)
@@ -79,6 +82,14 @@ func TestTheLeadersSnapshotCarriesTheLatestRelease(t *testing.T) {
 	latestRelease = func() string { return "0.80.0" }
 	if snap := buildClusterSnapshot(leader); snap["is_leader"] != true || snap["latest_version"] != "0.80.0" {
 		t.Fatalf("the leader's snapshot: is_leader %v latest_version %v, want true 0.80.0", snap["is_leader"], snap["latest_version"])
+	}
+
+	if v, ok := buildClusterSnapshot(leader)["updating"]; ok {
+		t.Fatalf("with no update under way the leader's snapshot carries updating %v", v)
+	}
+	leader.SetUpdating("0.81.0")
+	if v := buildClusterSnapshot(leader)["updating"]; v != "0.81.0" {
+		t.Fatalf("updating = %v in the leader's snapshot, want 0.81.0", v)
 	}
 }
 

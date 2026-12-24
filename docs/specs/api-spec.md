@@ -5064,12 +5064,13 @@ data: {"phase":"ready","session":"5f0c…e9a1","sha256":"9b2d…","bytes":214748
 
 - **인증 필요**: 예
 
-**Response (200):** `data`에 `{ name, node_count, leader_id, nodes[], metrics[], stale, latest_version? }`. (실시간 갱신은 `/ws/cluster/overview` WebSocket 사용 — v0.31.0+.)
+**Response (200):** `data`에 `{ name, node_count, leader_id, nodes[], metrics[], stale, latest_version?, updating? }`. (실시간 갱신은 `/ws/cluster/overview` WebSocket 사용 — v0.31.0+.)
 
 | 필드 | 설명 |
 |------|------|
 | `nodes[].addresses` | 그 노드에 닿을 수 있는 IP 전부(LAN·Tailscale): 등록 주소(gRPC 주소의 호스트)가 먼저, 예 `["192.0.2.10", "100.64.0.10"]`. 에이전트와 Tailscale 주소가 없는 매니저는 등록 주소 하나입니다. 리더가 15초 틱마다 매니저들이 알린 주소로 맞추고, 노드당 1분에 한 번까지 바꿉니다 — 모든 매니저가 온라인이고 이 목록을 아는 버전일 때만 씁니다. 호스트 이름으로 등록된 매니저는 그 이름 하나입니다. `GET /cluster/nodes`의 노드도 같습니다. `docs/specs/cluster-ops.md`의 "Managers on more than one network" |
 | `latest_version` | 리더의 업데이트 확인기가 마지막으로 본 릴리스(앞 `v` 없음, 예: `"0.80.0"`). 업데이트 확인은 리더만 하므로 GitHub를 따로 부르지 않고 이 값과 노드 버전을 비교합니다. 확인기가 아직 릴리스를 보지 못했으면 필드가 없습니다. 이 필드를 모르는 예전 리더도 보내지 않습니다. 팔로워는 리더의 개요를 그대로 돌려주므로 같은 값이 옵니다 |
+| `updating` | 클러스터 업데이트가 진행 중일 때만: 리더가 올리고 있는 버전(앞 `v` 없음). `POST /cluster/update` 참조 |
 
 ---
 
@@ -5748,10 +5749,14 @@ data: {"overall":"complete","updated":4,"failed":0,"leader_restarting":true}
 | `overall` | 실행 상태: 처음 `started`, 끝은 `complete` 또는 `error`. 릴리스 조회가 실패하면 `error` 하나만 옵니다 |
 | `mode`, `total_nodes`, `waves`, `target` | `started`에만. `total_nodes`는 업데이트를 요청할 노드 수(물결의 에이전트 + 다른 매니저 + 리더 — 건너뛴 노드와 이미 그 릴리스인 노드는 빠짐), `waves`는 에이전트 물결 수, `target`은 리더가 조회한 릴리스 태그 |
 | `wave`, `nodes` | 물결이 시작될 때(`waves`와 함께): 몇 번째 물결인지와 그 물결의 노드 이름 |
-| `node_id`, `node_name`, `step`, `message` | 노드 이벤트. `step`: `skipped`(오프라인), `updating`, `waiting`(새 버전으로 답하기를 기다림), `online`(새 버전으로 돌아옴, 또는 이미 그 버전), `transfer`(리더가 리더십을 넘기는 중), `error`(그 노드의 실패, `message`에 이유) |
+| `node_id`, `node_name`, `step`, `message` | 노드 이벤트. `step`: `skipped`(오프라인), `updating`, `waiting`(새 버전으로 답하기를 기다림), `online`(새 버전으로 돌아옴. `code`가 `current`면 처음부터 그 버전이라 건드리지 않음), `transfer`(리더가 리더십을 넘기는 중), `error`(그 노드의 실패) |
+| `code`, `detail` | `step`이 `error`인 노드 이벤트에 실패의 이유: `unreachable`(요청이 닿지 않음), `refused`(`detail`: HTTP 상태), `too_old`(그 서버에서 직접 업데이트해야 함), `install`(`detail`: 그 노드의 업데이트가 낸 말, 영어), `unread`(최신이라고 답했지만 버전을 읽지 못함), `not_back`(4분 안에 돌아오지 않음), `rolled_back`(`detail`: 되돌아간 버전). `message`는 같은 이유의 영어 문장(옛 화면과 로그용) |
 | `updated`, `failed` | `complete`와 `error`에(릴리스 조회 실패는 제외): 업데이트된 노드 수와 실패한 노드 수 |
 | `leader_restarting` | `complete`에만: 리더가 자신을 업데이트해 지금 재시작하는지. `false`면 리더는 이미 그 릴리스여서 그대로입니다 |
 | `message` | `error`에: 멈춘 이유 — `Wave 1 of 2 failed (agent-01): the update stopped, and no manager was updated`, `Rolling update stopped: manager-02 failed`, `Leadership could not be handed over (…): the leader was not updated`, `Leadership moved during the update: run it again on the new leader to finish`, `The leader's own update failed: …`, `Could not look up the latest release: …` |
+| `code`, `nodes` | `overall`이 `error`일 때 멈춘 이유: `lookup`(최신 릴리스를 찾지 못함), `wave`(`nodes`: 실패한 에이전트 — 매니저는 건드리지 않음), `manager`(`nodes`: 실패한 매니저), `handover`(리더십을 받을 매니저가 없어 리더는 그대로 둠), `leader`(리더 자신의 업데이트 실패), `leader_moved`(그새 다른 매니저가 리더가 됨) |
+
+진행 중인 동안 리더의 `GET /cluster/overview`와 `/ws/cluster/overview`의 스냅숏에 `updating`(올리는 버전, 예: `"1.2.3"`)이 있습니다. 시작하지 않은 화면과 스트림이 끊긴 화면도 이것으로 압니다. 리더가 리더십을 넘기고 자신을 업데이트하는 마지막 1분 남짓에는 새 리더가 이를 모르므로 없습니다.
 
 **에러 응답 (스트림 시작 전):**
 | 코드 | HTTP 상태 | 조건 |
