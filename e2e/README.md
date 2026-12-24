@@ -50,6 +50,7 @@ PLAYWRIGHT_BASE_URL=http://localhost:13628 npx playwright test \
 | `PW_BASE_URL` | — | 2-node specs (leader URL, absolute) |
 | `PW_FOLLOWER_URL` | — | cluster-password-replication (direct follower URL) |
 | `PW_REMOTE_NODE_ID` / `PW_REMOTE_HOST` | — | cluster-remote-node |
+| `PW_PATIENCE` | `1` | config — how many times as long every spec waits, for a busy machine |
 | `PLAYWRIGHT_CLUSTER_DISRUPTIVE` | unset | opt-in for the init→disband test (process self-exits) |
 
 ## Constraints

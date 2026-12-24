@@ -1,5 +1,10 @@
 import { defineConfig } from '@playwright/test'
 
+// On a machine busy with other work a page can take longer to draw than a spec
+// waits for it, and fails for no fault of its own: PW_PATIENCE=4 waits four
+// times as long.
+const patience = Number(process.env.PW_PATIENCE) || 1
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
@@ -7,7 +12,8 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: 'list',
-  timeout: 30000,
+  timeout: 30_000 * patience,
+  expect: { timeout: 5_000 * patience },
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3628',
     trace: 'on-first-retry',
