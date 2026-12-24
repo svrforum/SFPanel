@@ -53,6 +53,20 @@ var claudePermissionModes = []string{"auto", "manual", "plan", "acceptEdits", "d
 // 추가 인자 comes later and wins.
 var codexInline = []string{"-c", "tui.alternate_screen=never"}
 
+// codexBells has Codex ring the terminal's bell at the end of a turn and when
+// it waits for an approval: every time, not only while it takes its terminal
+// for out of sight, and as a bell, the one form of notification tmux can write
+// down (recordBells). It is all Codex says about its state, and it does not say
+// which of the two it was.
+//
+// Root options like codexInline, for the same reasons, and unquoted: 다시 실행
+// types them into a shell, and Codex takes a value that is no TOML for a string.
+var codexBells = []string{"-c", "tui.notifications=true", "-c", codexBellMethod, "-c", "tui.notification_condition=always"}
+
+// codexBellMethod is how the list knows a Codex that rings (liveWindow.Rings):
+// it is in the command its pane was started with.
+const codexBellMethod = "tui.notification_method=bel"
+
 // codexApprovalPolicies and codexSandboxModes are `codex --help`'s own lists
 // for -a/--ask-for-approval and -s/--sandbox, read from the installed CLI
 // (Codex 0.154.0). Codex's bypass flag has no account rule of its own.
@@ -249,8 +263,9 @@ func toolArgv(tool string, o LaunchOptions) ([]string, error) {
 			argv = append(argv, "--model", o.Model)
 		}
 	case ToolCodex:
-		// Inline (codexInline) as a root option, before any subcommand.
-		argv = append(argv, codexInline...)
+		// Inline and heard (codexInline, codexBells): root options, before any
+		// subcommand.
+		argv = append(append(argv, codexInline...), codexBells...)
 		// `resume` is a SUBCOMMAND, not a flag, so it comes ahead of every
 		// option of its own: `codex --continue` does not exist, and codex
 		// reads the subcommand before the flags that qualify it.

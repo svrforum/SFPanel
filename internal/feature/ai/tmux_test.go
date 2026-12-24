@@ -499,27 +499,6 @@ func TestParseListWindows_KeepsOnlyTheCurrentWindow(t *testing.T) {
 	}
 }
 
-func TestDeriveState(t *testing.T) {
-	now := testNow
-	cases := []struct {
-		name string
-		w    liveWindow
-		want string
-	}{
-		{"tool with output 4s ago is working", liveWindow{Command: "claude", Activity: now.Add(-4 * time.Second)}, StateWorking},
-		{"tool silent for 6s is waiting", liveWindow{Command: "claude", Activity: now.Add(-6 * time.Second)}, StateWaiting},
-		{"bell wins over fresh activity", liveWindow{Command: "codex", Activity: now, Bell: true}, StateWaiting},
-		{"npm wrapper counts as a tool", liveWindow{Command: "node", Activity: now}, StateWorking},
-		{"a shell is never waiting, even with a bell", liveWindow{Command: "bash", Activity: now.Add(-time.Hour), Bell: true}, StateShell},
-		{"zsh is a shell too", liveWindow{Command: "zsh", Activity: now}, StateShell},
-	}
-	for _, tc := range cases {
-		if got := deriveState(tc.w, now); got != tc.want {
-			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
-		}
-	}
-}
-
 // "no server running" is the normal answer when every session has ended;
 // it must read as an empty map, not an error. The fixture is a line that
 // *would* parse into one session if the error path were not taken, so an

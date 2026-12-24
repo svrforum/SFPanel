@@ -33,7 +33,8 @@ func validTool(t string) bool {
 	return false
 }
 
-// Session states derived from tmux (spec §1).
+// Session states, derived from tmux (deriveState). Why a session is in one is
+// its reason (state.go).
 const (
 	StateWorking = "working"
 	StateWaiting = "waiting"

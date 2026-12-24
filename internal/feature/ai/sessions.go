@@ -35,14 +35,25 @@ type Session struct {
 	// started bare, which is every session created before this feature: a
 	// session with no options carries nothing new in the JSON, so the tab has
 	// nothing to mark and the info action nothing to list (spec §6).
-	Launch         *LaunchOptions `json:"launch,omitempty"`
-	State          string         `json:"state"`
-	Persistence    string         `json:"persistence"` // "service" | "process"
-	Attached       bool           `json:"attached"`
-	Unknown        bool           `json:"unknown,omitempty"` // live on the socket, no row
-	CreatedAt      string         `json:"created_at"`
-	LastAttachedAt string         `json:"last_attached_at,omitempty"`
-	EndedAt        string         `json:"ended_at,omitempty"`
+	Launch *LaunchOptions `json:"launch,omitempty"`
+	// State is one of four words, the ones it has always been: a page from
+	// before Reason still reads it. Reason says why a session waits, or that a
+	// working one works in the background; a plain "working", a shell and an
+	// ended session have none. Since is when it got there, where that is known.
+	State  string `json:"state"`
+	Reason string `json:"reason,omitempty"`
+	Since  string `json:"since,omitempty"`
+	// Seen: somebody has looked at the session since then. Reports: the tool
+	// tells the panel its state, which is a guess otherwise. Both always there,
+	// so that a page can tell "no" from a panel that does not say.
+	Seen           bool   `json:"seen"`
+	Reports        bool   `json:"reports"`
+	Persistence    string `json:"persistence"` // "service" | "process"
+	Attached       bool   `json:"attached"`
+	Unknown        bool   `json:"unknown,omitempty"` // live on the socket, no row
+	CreatedAt      string `json:"created_at"`
+	LastAttachedAt string `json:"last_attached_at,omitempty"`
+	EndedAt        string `json:"ended_at,omitempty"`
 }
 
 // launchPtr is Session.Launch: nil for the zero value, so "no options" is one
@@ -162,8 +173,7 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 			s.Launch = launchPtr(o)
 		}
 		if w, alive := lookup(r.RunAs)[r.ID]; alive {
-			s.State = deriveState(w, now)
-			s.Attached = w.Attached
+			showLive(&s, w, now)
 			if r.EndedAt.Valid { // came back (restart raced the poll)
 				_ = setSessionEnded(h.DB, r.ID, false)
 				s.EndedAt = ""
@@ -187,8 +197,9 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 			if seen[id] || !validSessionID(id) {
 				continue
 			}
-			out = append(out, Session{ID: id, Tool: ToolShell, Title: id, RunAs: acct, State: deriveState(w, now),
-				Attached: w.Attached, Persistence: persistence, Unknown: true})
+			s := Session{ID: id, Tool: ToolShell, Title: id, RunAs: acct, Persistence: persistence, Unknown: true}
+			showLive(&s, w, now)
+			out = append(out, s)
 		}
 	}
 	// Creation order, and total: an unknown session has no row and therefore no
@@ -486,7 +497,7 @@ func (h *Handler) lookupRow(c echo.Context) (sessionRow, Account, bool) {
 // rowState is the live state of one row, StateEnded when tmux has no session.
 func (h *Handler) rowState(row sessionRow, acct Account) string {
 	if w, ok := h.liveWindows(acct)[row.ID]; ok {
-		return deriveState(w, h.now())
+		return deriveState(w, h.now()).State
 	}
 	return StateEnded
 }

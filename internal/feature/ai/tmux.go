@@ -40,7 +40,8 @@ const (
 
 	historyLines = 2000
 	// waitingAfter: a tool that has printed nothing for this long is at a
-	// prompt — every one of these CLIs animates a spinner while it works.
+	// prompt — every one of these CLIs animates a spinner while it works. The
+	// guess, for a tool that does not say (deriveState).
 	waitingAfter = 5 * time.Second
 	tmuxTimeout  = 15 * time.Second
 )
@@ -176,7 +177,8 @@ func (h *Handler) tmux(acct Account, args ...string) (string, error) {
 // set-clipboard external is tmux's default, pinned because the browser now
 // trusts it: a mouse copy reaches the page as OSC 52 and lands in the
 // operator's clipboard, and external is what keeps a program in the pane from
-// sending one of its own — with `on`, any output could set the clipboard.
+// sending one of its own — with `on`, any output could set the clipboard. What
+// the alert-bell hook is for, recordBells says.
 func tmuxOptions(defaultTerminal string) [][]string {
 	return [][]string{
 		{"set", "-g", "prefix", "None"},
@@ -192,6 +194,7 @@ func tmuxOptions(defaultTerminal string) [][]string {
 		{"set", "-g", "monitor-bell", "on"},
 		{"set", "-g", "bell-action", "any"},
 		{"set", "-g", "visual-bell", "off"},
+		recordBells,
 		{"set", "-g", "remain-on-exit", "off"},
 		{"set", "-g", "exit-empty", "on"},
 	}
@@ -440,45 +443,51 @@ func (h *Handler) spawnArgv(id, cwd, tool, profile string, acct Account, form sp
 }
 
 // liveWindow is one line of listWindowsFormat for a session's current window.
+// A time tmux does not have, or a mark nobody set, is zero.
 type liveWindow struct {
 	Session  string
 	Command  string
 	Attached bool
-	Activity time.Time
-	Bell     bool
+	Activity time.Time // the last output
+	Bell     bool      // tmux's own flag: a bell while nobody was attached
+	Touched  time.Time // the last key, click or attach (session_activity)
+	Rings    bool      // the pane was started with codexBells
+	Seen     time.Time // MarkSeen
+	Turn     time.Time // MarkTurn
+	BellAt   time.Time // MarkBell
+	BellKept bool      // MarkBell holds a time, or the 0 that waits for one
+	Mark     string    // MarkState, unread: readState judges it
 }
 
-const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}"
+// listWindowsFormat is what tmux knows first, then the marks. The marks are
+// options, which the account can set to anything: a tab in one moves only the
+// marks behind it, never a field of tmux's own, and MarkState is last, where
+// the parser takes the rest of the line for it.
+const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
+	"\t#{session_activity}\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}" +
+	"\t#{" + MarkSeen + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkState + "}"
 
 // parseListWindows keeps the current window of each session (an operator can
 // open more from the shell; the state of the one they would see is what
-// matters). Lines that do not have exactly six fields are ignored.
+// matters). A line needs tmux's first six fields; the rest reads as not set.
 func parseListWindows(out string) map[string]liveWindow {
+	const known, all = 6, 12
 	live := map[string]liveWindow{}
 	for _, line := range strings.Split(out, "\n") {
-		f := strings.Split(line, "\t")
-		if len(f) != 6 || f[1] != "1" {
+		f := strings.SplitN(line, "\t", all)
+		if len(f) < known || f[1] != "1" {
 			continue
 		}
-		act, _ := strconv.ParseInt(f[4], 10, 64)
+		f = append(f, make([]string, all-len(f))...)
 		attached, _ := strconv.Atoi(f[3])
-		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: time.Unix(act, 0), Bell: f[5] == "1"}
+		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
+			Touched: epoch(f[6]), Rings: f[7] == "1", Seen: epoch(f[8]), Turn: epoch(f[9]),
+			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Mark: f[11]}
 	}
 	return live
 }
 
 var shellNames = map[string]bool{"bash": true, "sh": true, "zsh": true, "fish": true, "dash": true}
-
-// deriveState is the state table of spec §1 for a live session.
-func deriveState(w liveWindow, now time.Time) string {
-	if shellNames[w.Command] {
-		return StateShell
-	}
-	if w.Bell || now.Sub(w.Activity) >= waitingAfter {
-		return StateWaiting
-	}
-	return StateWorking
-}
 
 // liveWindows lists the account's sessions on the panel socket. A non-zero
 // exit is the normal "no server running" answer once every session has
