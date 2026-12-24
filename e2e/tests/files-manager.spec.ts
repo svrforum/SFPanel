@@ -18,6 +18,7 @@ const LISTINGS: Record<string, unknown[]> = {
   ],
   '/srv/data': [entry('/srv/data', 'inside.txt')],
   '/srv/web': [entry('/srv/web', 'compose.yml')],
+  '/srv/pack': [entry('/srv/pack', 'app.tar.gz', { kind: 'archive' })],
 }
 
 /** `slow` holds the listings that answer late, with the delay in ms. */
@@ -194,4 +195,33 @@ test('at a laptop width the toolbar wraps instead of covering the search box', a
       .map((el) => el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName)
   })
   expect(covered).toEqual([])
+})
+
+test('extracting over files that are there asks first, by name, and writes nothing until told', async ({ page }) => {
+  await openFiles(page, '/srv/pack')
+  const asked: Record<string, unknown>[] = []
+  await page.route('**/api/v1/files/extract*', async route => {
+    const body = route.request().postDataJSON() as Record<string, unknown>
+    asked.push(body)
+    await route.fulfill(body.overwrite
+      ? { json: { success: true, data: { dest: '/srv/pack/app', entries: 12, skipped: 0 } } }
+      : { status: 409, json: { success: false, error: { code: 'DESTINATION_EXISTS', message: '5 files of the archive are already in /srv/pack/app', details: { count: '5', names: 'compose.yml\n.env\nconf/app.conf' } } } })
+  })
+  const extract = async () => {
+    await page.locator('[data-row-index="0"]').getByRole('button', { name: /more|actions/i }).click()
+    await page.getByRole('menuitem', { name: 'Extract archive' }).click()
+    await page.getByRole('dialog', { name: 'Extract archive' }).getByRole('button', { name: 'Extract', exact: true }).click()
+  }
+  const question = page.getByRole('alertdialog', { name: 'Replace 5 files?' }).or(page.getByRole('dialog', { name: 'Replace 5 files?' }))
+
+  await extract()
+  await expect(question).toContainText('compose.yml, .env, conf/app.conf and 2 more')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toBeHidden()
+  expect(asked).toEqual([{ path: '/srv/pack/app.tar.gz', dest: '/srv/pack/app' }])
+
+  await extract()
+  await question.getByRole('button', { name: 'Replace' }).click()
+  await expect(page.getByText('Extracted 12 entries')).toBeVisible()
+  expect(asked[2]).toEqual({ path: '/srv/pack/app.tar.gz', dest: '/srv/pack/app', overwrite: true })
 })

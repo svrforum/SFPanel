@@ -48,15 +48,25 @@ func replaceFile(path string, content io.Reader, was os.FileInfo) (int64, error)
 	return written, os.Rename(tmp.Name(), path)
 }
 
-// keepBackup copies the file about to be replaced to <name>.sfpanel.bak. The
-// name is the panel's own: <name>.bak is what people call the copy they made
-// themselves, and one save used to write over it. Best effort: a backup that
-// cannot be written does not stop the save.
+// backupName is where a save keeps what the file held: .<name>.sfpanel.bak
+// beside it. A name of the panel's own, because <name>.bak is what people call
+// the copy they made themselves, and one save used to write over it. Hidden,
+// because programs that read every file of a folder (interfaces.d, dnsmasq.d,
+// nginx's sites-enabled) read a copy with an ordinary name as well, and the
+// address or the server block that was just changed counted again.
+func backupName(path string) string {
+	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".sfpanel.bak")
+}
+
+// keepBackup copies the file about to be replaced to its backupName. Best
+// effort: a backup that cannot be written does not stop the save.
 func keepBackup(path string, was os.FileInfo) {
 	src, err := os.Open(path)
 	if err != nil {
 		return
 	}
 	defer src.Close()
-	_, _ = replaceFile(path+".sfpanel.bak", src, was)
+	if _, err := replaceFile(backupName(path), src, was); err == nil {
+		_ = os.Remove(path + ".sfpanel.bak") // where 0.108.0 kept it
+	}
 }

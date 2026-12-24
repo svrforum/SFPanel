@@ -383,16 +383,37 @@ export default function Files() {
     const trimmed = dest?.trim()
     if (!trimmed) return
     const pathAtStart = currentPathRef.current
-    const busy = toast.loading(t('files.extracting'))
+    const extract = async (overwrite: boolean) => {
+      const busy = toast.loading(t('files.extracting'))
+      try {
+        return await api.extractArchive(entryPath(entry), trimmed, { overwrite })
+      } finally {
+        toast.dismiss(busy)
+      }
+    }
+    // The server has written nothing yet: it names what extracting would replace.
+    const mayReplace = (details: Record<string, string> = {}) => {
+      const named = (details.names ?? '').split('\n')
+      const count = Number(details.count) || named.length
+      const names = named.join(', ')
+      return confirm({
+        title: t('files.extractExistsTitle', { count }),
+        description: t('files.extractExists', { names: count > named.length ? t('files.extractExistsMore', { names, count: count - named.length }) : names }),
+        confirmLabel: t('files.replace', { defaultValue: 'Replace' }),
+        danger: true,
+      })
+    }
     try {
-      const result = await api.extractArchive(entryPath(entry), trimmed)
+      const result = await extract(false).catch(async (err: ApiError) => {
+        if (err.code !== 'DESTINATION_EXISTS') throw err
+        return (await mayReplace(err.details)) ? extract(true) : null
+      })
+      if (!result) return
       toast.success(t('files.extracted', { count: result.entries, defaultValue: 'Extracted {{count}} entries' }))
       if (result.skipped) toast.warning(t('files.extractedSkipped', { count: result.skipped }))
       if (currentPathRef.current === pathAtStart) await fetchFiles()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t('files.extractFailed', { defaultValue: 'Could not extract the archive' }))
-    } finally {
-      toast.dismiss(busy)
     }
   }
 

@@ -51,7 +51,8 @@ func TestASaveKeepsTheOwnerModeAndTheirOwnBackup(t *testing.T) {
 	if err := os.WriteFile(path, []byte("one\n"), 0o664); err != nil {
 		t.Fatal(err)
 	}
-	if err := errors.Join(os.Chown(path, -1, gid), os.Chmod(path, 0o664), os.WriteFile(path+".bak", []byte("mine\n"), 0o600)); err != nil {
+	if err := errors.Join(os.Chown(path, -1, gid), os.Chmod(path, 0o664), os.WriteFile(path+".bak", []byte("mine\n"), 0o600),
+		os.WriteFile(path+".sfpanel.bak", []byte("zero\n"), 0o600)); err != nil { // the copy 0.108.0 left
 		t.Fatal(err)
 	}
 
@@ -62,10 +63,15 @@ func TestASaveKeepsTheOwnerModeAndTheirOwnBackup(t *testing.T) {
 	if g, m := ownership(t, path); g != gid || m != 0o664 {
 		t.Errorf("after the save: group %d mode %o, want %d 664", g, m, gid)
 	}
-	for name, want := range map[string]string{path: "two\n", path + ".bak": "mine\n", path + ".sfpanel.bak": "one\n"} {
+	hidden := filepath.Join(filepath.Dir(path), ".app.conf.sfpanel.bak")
+	for name, want := range map[string]string{path: "two\n", path + ".bak": "mine\n", hidden: "one\n"} {
 		if got, _ := os.ReadFile(name); string(got) != want {
 			t.Errorf("%s holds %q, want %q", filepath.Base(name), got, want)
 		}
+	}
+	// What a program that reads the whole folder is given: * and *.conf alike.
+	if got, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "[^.]*")); len(got) != 2 {
+		t.Errorf("the folder shows %q, want the file and their own backup", got)
 	}
 }
 

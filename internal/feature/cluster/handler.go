@@ -717,6 +717,9 @@ func (h *Handler) GetOverview(c echo.Context) error {
 	if v := latestRelease(); v != "" {
 		data["latest_version"] = v
 	}
+	if overview.Updating != "" {
+		data["updating"] = overview.Updating
+	}
 	return response.OK(c, data)
 }
 
@@ -1888,9 +1891,13 @@ func (h *Handler) runClusterUpdate(mgr *cluster.Manager, mode string, waveSize i
 	rel, err := release.FetchLatest(context.Background())
 	if err != nil {
 		slog.Warn("cluster update: could not look up the latest release", "component", "cluster", "error", err)
-		emit(map[string]interface{}{"overall": "error", "message": "Could not look up the latest release: " + err.Error()})
+		emit(map[string]interface{}{"overall": "error", "code": stopLookup, "message": "Could not look up the latest release: " + err.Error()})
 		return
 	}
+	// For every page that did not start it, and for the one that did once its
+	// stream is cut, which the restart of the manager it is open on does.
+	mgr.SetUpdating(strings.TrimPrefix(rel.TagName, "v"))
+	defer mgr.SetUpdating("")
 	state := mgr.GetRaft().GetFSM().GetState()
 	versions := map[string]string{}
 	for _, m := range mgr.GetHeartbeat().GetAllMetrics() {

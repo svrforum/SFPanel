@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -355,8 +356,8 @@ func TestASelfUpdateStreamThatBreaksOffIsAFailure(t *testing.T) {
 	defer srv.Close()
 	env := clusterUpdateEnv{self: paneltls.Self{Port: srv.Listener.Addr().(*net.TCPAddr).Port}}
 	status, body, err := env.SelfUpdate([]byte(`{}`))
-	if msg := updateFailure(status, body, err); !strings.Contains(msg, "broke off") {
-		t.Fatalf("a stream cut off mid-download read as %q (status %d, err %v)", msg, status, err)
+	if f := updateFailure(status, body, err); f == nil || !strings.Contains(f.msg, "broke off") {
+		t.Fatalf("a stream cut off mid-download read as %v (status %d, err %v)", f, status, err)
 	}
 }
 
@@ -404,5 +405,90 @@ func TestAnUpToDateAnswerOnTheTargetIsOnline(t *testing.T) {
 	runUpdatePlan(env, testPlan(), testRelease, "rolling", ev.emit)
 	if o := ev.overall(); o["overall"] != "complete" {
 		t.Fatalf("final event %v", o)
+	}
+}
+
+// The page words a failure by its code: the sentence beside it is English, and
+// for older pages. What the page cannot know comes with it.
+func TestWhyAnUpdateFailedOrStoppedIsACode(t *testing.T) {
+	fails := func(id string, set func(*fakeUpdateEnv)) (node, end map[string]interface{}) {
+		t.Helper()
+		env := &fakeUpdateEnv{leaderFor: -1, trigger: map[string]string{}, versions: map[string]string{}}
+		set(env)
+		var ev events
+		runUpdatePlan(env, testPlan(), testRelease, "rolling", ev.emit)
+		for _, e := range ev.all {
+			if e["node_id"] == id && e["step"] == "error" {
+				node = e
+			}
+		}
+		return node, ev.overall()
+	}
+	for _, tc := range []struct {
+		name, node             string
+		set                    func(*fakeUpdateEnv)
+		code, detail, stopCode string
+		stopNodes              []string
+	}{
+		{"its own update said so", "a2", func(e *fakeUpdateEnv) {
+			e.trigger["a2"] = "data: {\"step\":\"error\",\"message\":\"Checksum mismatch\"}\n\n"
+		}, "install", "Checksum mismatch", "wave", []string{"web-2"}},
+		{"it came back as it was", "a1", func(e *fakeUpdateEnv) { e.versions["a1"] = "0.80.0" }, "rolled_back", "0.80.0", "wave", []string{"web-1"}},
+		{"a manager", "m2", func(e *fakeUpdateEnv) { e.versions["m2"] = "0.80.0" }, "rolled_back", "0.80.0", "manager", []string{"m2"}},
+		{"the leader itself", "m1", func(e *fakeUpdateEnv) {
+			e.self = "data: {\"step\":\"error\",\"message\":\"Download failed\"}\n\n"
+		}, "install", "Download failed", "leader", []string{"m1"}},
+		{"nobody took over", "", func(e *fakeUpdateEnv) { e.transfer = errors.New("timed out") }, "", "", "handover", nil},
+		{"another leads", "", func(e *fakeUpdateEnv) { e.leaderFor = 1 }, "", "", "leader_moved", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			node, end := fails(tc.node, tc.set)
+			if tc.node != "" && (node["code"] != tc.code || node["detail"] != tc.detail) {
+				t.Errorf("the node's event is %v, want %s %q", node, tc.code, tc.detail)
+			}
+			if got, _ := end["nodes"].([]string); end["code"] != tc.stopCode || !slices.Equal(got, tc.stopNodes) {
+				t.Errorf("the run ended with %v, want %s naming %q", end, tc.stopCode, tc.stopNodes)
+			}
+		})
+	}
+}
+
+func TestAnAnswerToAnUpdateIsSorted(t *testing.T) {
+	for _, tc := range []struct {
+		status       int
+		body         string
+		err          error
+		code, detail string
+	}{
+		{err: errors.New("no route"), code: "unreachable"},
+		{status: 409, body: `{"error":{"code":"APT_TRANSACTION_RUNNING"}}`, code: "refused", detail: "409"},
+		{status: 401, code: "too_old"},
+		{status: 403, code: "too_old"},
+		{status: 200, body: "data: {\"step\":\"error\"}\n\n", code: "install", detail: "the update failed"},
+	} {
+		if f := updateFailure(tc.status, []byte(tc.body), tc.err); f == nil || f.code != tc.code || f.detail != tc.detail || f.msg == "" {
+			t.Errorf("%d %q %v: %+v, want %s %q", tc.status, tc.body, tc.err, f, tc.code, tc.detail)
+		}
+	}
+	if f := updateFailure(200, []byte("data: {\"step\":\"complete\"}\n\n"), nil); f != nil {
+		t.Errorf("an update that worked is %+v", f)
+	}
+}
+
+// A node that needed nothing is not one that has come back: the page told of
+// servers returning that nobody had touched.
+func TestANodeThatIsCurrentSaysSo(t *testing.T) {
+	p := testPlan()
+	p.Current = []updateNode{{ID: "a9", Name: "web-9", Version: "0.81.0"}}
+	var ev events
+	runUpdatePlan(&fakeUpdateEnv{leaderFor: -1}, p, testRelease, "rolling", ev.emit)
+	for _, e := range ev.all {
+		want := interface{}(nil)
+		if e["node_id"] == "a9" {
+			want = "current"
+		}
+		if e["step"] == "online" && e["code"] != want {
+			t.Errorf("%v: code %v, want %v", e["node_name"], e["code"], want)
+		}
 	}
 }

@@ -177,6 +177,9 @@ type ClusterOverview struct {
 	LeaderID  string         `json:"leader_id"`
 	Nodes     []*Node        `json:"nodes"`
 	Metrics   []*NodeMetrics `json:"metrics,omitempty"`
+	// Updating is the release this manager is bringing the cluster to now, ""
+	// while it is not.
+	Updating string `json:"updating,omitempty"`
 }
 
 // Default ports and timeouts.

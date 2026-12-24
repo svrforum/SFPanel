@@ -3,11 +3,20 @@ package files
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/labstack/echo/v4"
+	"github.com/svrforum/SFPanel/internal/api/response"
 )
 
 // safeJoin is the Zip Slip defence and the whole reason extraction needs care:
@@ -265,5 +274,103 @@ func TestExtractRefusesPreExistingSymlinkInPath(t *testing.T) {
 	}
 	if data, rerr := os.ReadFile(filepath.Join(outside, "planted.txt")); rerr == nil {
 		t.Fatalf("escaped through a pre-existing symlink: wrote %q outside dest", data)
+	}
+}
+
+// Extraction removes what stands at a name before it writes there, and nothing
+// keeps it. It used to do so without a word, into whatever folder was named.
+func TestExtractionAsksBeforeItReplaces(t *testing.T) {
+	files := map[string]string{"compose.yml": "new\n", "conf/app.conf": "new\n", "conf/other.conf": "new\n", "readme.md": "new\n"}
+	for _, kind := range []string{"a.tar.gz", "a.zip"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			archive, dest := filepath.Join(dir, kind), filepath.Join(dir, "app")
+			if strings.HasSuffix(kind, ".zip") {
+				zipFrom(t, archive, files)
+			} else {
+				writeTarball(t, archive, files)
+			}
+			if err := errors.Join(os.MkdirAll(filepath.Join(dest, "conf"), 0o755),
+				os.WriteFile(filepath.Join(dest, "compose.yml"), []byte("mine\n"), 0o644),
+				os.Symlink("elsewhere", filepath.Join(dest, "conf", "app.conf"))); err != nil {
+				t.Fatal(err)
+			}
+
+			rec := callExtract(t, archive, dest, false)
+			var body struct {
+				Error struct {
+					Code    string            `json:"code"`
+					Details map[string]string `json:"details"`
+				} `json:"error"`
+			}
+			_ = json.Unmarshal(rec.Body.Bytes(), &body)
+			named := strings.Split(body.Error.Details["names"], "\n")
+			slices.Sort(named)
+			if rec.Code != http.StatusConflict || body.Error.Code != response.ErrDestinationExists ||
+				body.Error.Details["count"] != "2" || !slices.Equal(named, []string{"compose.yml", "conf/app.conf"}) {
+				t.Fatalf("answered %d %s, want 409 %s naming the two files there", rec.Code, rec.Body, response.ErrDestinationExists)
+			}
+			if got, _ := os.ReadFile(filepath.Join(dest, "compose.yml")); string(got) != "mine\n" {
+				t.Errorf("compose.yml holds %q though nobody agreed", got)
+			}
+			if _, err := os.Stat(filepath.Join(dest, "readme.md")); err == nil {
+				t.Error("part of the archive was written before the question")
+			}
+
+			if rec := callExtract(t, archive, dest, true); rec.Code != http.StatusOK {
+				t.Fatalf("told to go ahead it answered %d %s", rec.Code, rec.Body)
+			}
+			for name, want := range files {
+				if got, _ := os.ReadFile(filepath.Join(dest, name)); string(got) != want {
+					t.Errorf("%s holds %q", name, got)
+				}
+			}
+		})
+	}
+}
+
+// Into a folder that is new, empty, or holds other things there is no question.
+func TestExtractionWithNothingInTheWay(t *testing.T) {
+	dir := t.TempDir()
+	archive := filepath.Join(dir, "a.tar.gz")
+	writeTarball(t, archive, map[string]string{"compose.yml": "new\n", "conf/app.conf": "new\n"})
+	busy := filepath.Join(dir, "busy")
+	if err := errors.Join(os.MkdirAll(filepath.Join(busy, "conf"), 0o755), os.WriteFile(filepath.Join(busy, "notes.txt"), nil, 0o644), os.Mkdir(filepath.Join(dir, "empty"), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	for _, dest := range []string{filepath.Join(dir, "new"), filepath.Join(dir, "empty"), busy} {
+		if rec := callExtract(t, archive, dest, false); rec.Code != http.StatusOK {
+			t.Errorf("into %s it answered %d %s", filepath.Base(dest), rec.Code, rec.Body)
+		}
+	}
+}
+
+func callExtract(t *testing.T, archive, dest string, overwrite bool) *httptest.ResponseRecorder {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"path": archive, "dest": dest, "overwrite": overwrite})
+	req := httptest.NewRequest(http.MethodPost, "/files/extract", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	if err := (&Handler{}).ExtractArchive(echo.New().NewContext(req, rec)); err != nil {
+		t.Fatal(err)
+	}
+	return rec
+}
+
+func zipFrom(t *testing.T, path string, files map[string]string) {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(zw.Close(), os.WriteFile(path, buf.Bytes(), 0o644)); err != nil {
+		t.Fatal(err)
 	}
 }
