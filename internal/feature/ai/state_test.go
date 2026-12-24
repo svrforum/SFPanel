@@ -1,17 +1,23 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	osExec "os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/creack/pty"
+
+	"github.com/svrforum/SFPanel/internal/common/exec"
+	"github.com/svrforum/SFPanel/internal/notify"
 )
 
 // attachClient attaches a tmux client the way the panel does, on a PTY of its
@@ -238,5 +244,293 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		if hasReason != (s["state"] == StateWaiting) || !hasSeen || !hasReports {
 			t.Errorf("wire = %v", s)
 		}
+	}
+}
+
+// attentionHost is a root panel whose accounts' servers answer with the given
+// windows; an account without an entry has no server.
+func attentionHost(t *testing.T, windows map[string]string) (*Handler, *argvCommander) {
+	t.Helper()
+	h := newTestHandler(t, nil)
+	h.DB = openTestDB(t)
+	sockets := map[string]string{}
+	for name, out := range windows {
+		acct, ok := h.resolveAccount(name)
+		if !ok {
+			t.Fatalf("no account %s in the fixture", name)
+		}
+		if err := h.ensureSocketDir(acct); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(h.socketPath(acct), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		sockets[h.socketPath(acct)] = out
+	}
+	m := socketsCommander(sockets, "")
+	h.Cmd = m
+	return h, m
+}
+
+// What Home and the message ask of a server: the sessions that wait and nobody
+// has looked at since, and how many are at work. An approval and a question
+// stay until they are answered, however often they were looked at.
+func TestAttentionSessions(t *testing.T) {
+	const s, m = time.Second, time.Minute
+	seen, unseen := epochAgo(10*s), epochAgo(2*m)
+	id := func(n int) string { return "a0000000000" + strconv.Itoa(n) }
+	h, _ := attentionHost(t, map[string]string{
+		"root": strings.Join([]string{
+			markedLine(id(0), "claude", m, 2*m, "0", unseen, epochAgo(10*m), "", "done "+epochAgo(m)),
+			markedLine(id(1), "claude", m, 2*m, "0", seen, epochAgo(10*m), "", "done "+epochAgo(m)),
+			markedLine(id(2), "claude", m, 2*m, "0", seen, epochAgo(3*m), "", "permission "+epochAgo(m)),
+			markedLine(id(3), "claude", m, 2*m, "0", "", epochAgo(3*m), "", "question "+epochAgo(m)),
+			markedLine(id(4), "claude", m, 2*m, "0", seen, "", "", "error "+epochAgo(m)),
+			markedLine(id(5), "claude", 40*m, 45*m, "0", epochAgo(35*m), epochAgo(50*m), "", "background "+epochAgo(40*m)),
+			markedLine(id(6), "claude", m, 2*m, "0", "", "", "", "ready "+epochAgo(m)),
+			markedLine(id(7), "bash", m, 2*m, "0", "", "", "", ""),
+			markedLine(id(8), "claude", s, 2*m, "0", "", "", "", "working "+epochAgo(m)),
+			markedLine(id(9), "claude", 5*m, 9*m, "0", "", "", "", "background "+epochAgo(5*m)),
+		}, "\n"),
+		"alice": strings.Join([]string{
+			markedLine("b00000000000", "codex", 0, 4*m, "1", "", "", epochAgo(m), ""),
+			markedLine("b00000000001", "codex", 0, 4*m, "1", seen, "", epochAgo(m), ""),
+			markedLine("b00000000002", "codex", 0, s, "1", "", "", epochAgo(m), ""),
+			markedLine("b00000000003", "top", 0, 4*m, "0", "", "", "", ""),
+			markedLine("b00000000004", "node", 0, 4*m, "0", "", "", "", ""),
+			markedLine("b00000000005", "claude", 0, 4*m, "0", "", "", "", "working "+epochAgo(m)),
+			markedLine("b00000000006", "claude", m, 4*m, "0", "", "", "", "done "+epochAgo(m)),
+			markedLine(id(3), "claude", m, 2*m, "0", "", "", "", "done "+epochAgo(m)), // root's session by its row: not alice's to answer for
+			"work\t1\tclaude\t0\t1\t0\t1\t0\t\t\t\tdone 1",                            // not the panel's session
+		}, "\n"),
+	})
+	for i := 0; i < 10; i++ {
+		if err := insertSession(h.DB, sessionRow{ID: id(i), Tool: ToolClaude, Title: "t" + strconv.Itoa(i), RunAs: "root", CWD: "/"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, tool := range []string{ToolCodex, ToolCodex, ToolCodex, ToolShell, ToolGemini} { // 5 and 6 lost their rows
+		if err := insertSession(h.DB, sessionRow{ID: "b0000000000" + strconv.Itoa(i), Tool: tool, Title: "c" + strconv.Itoa(i), RunAs: "alice", CWD: "/"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	items, working, err := h.AttentionSessions(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(d time.Duration) *time.Time { v := ago(d).UTC(); return &v }
+	want := map[string]notify.SessionItem{
+		id(0): {Title: "t0", Tool: ToolClaude, Reason: ReasonDone, Since: ago(m), WorkedS: 540, ViewedAt: at(2 * m)},
+		id(2): {Title: "t2", Tool: ToolClaude, Reason: ReasonPermission, Since: ago(m), WorkedS: 120, ViewedAt: at(10 * s)},
+		id(3): {Title: "t3", Tool: ToolClaude, Reason: ReasonQuestion, Since: ago(m), WorkedS: 120},
+		// Looked at 35 minutes ago, five after the turn ended: that was the turn
+		// ending, not the half hour of nothing since.
+		id(5):          {Title: "t5", Tool: ToolClaude, Reason: ReasonStalled, Since: ago(10 * m), WorkedS: 600, ViewedAt: at(35 * m)},
+		"b00000000000": {Title: "c0", Tool: ToolCodex, Reason: ReasonAttention, Since: ago(m), WorkedS: 180},
+		"b00000000006": {Title: "b00000000006", Tool: ToolShell, Reason: ReasonDone, Since: ago(m)},
+	}
+	got := map[string]notify.SessionItem{}
+	for _, it := range items {
+		got[it.ID] = it
+	}
+	if len(items) != len(want) {
+		t.Errorf("%d sessions %+v, want %d", len(items), items, len(want))
+	}
+	for id, w := range want {
+		g, ok := got[id]
+		if !ok {
+			t.Errorf("%s (%s) is missing", id, w.Reason)
+			continue
+		}
+		if g.Title != w.Title || g.Tool != w.Tool || g.Reason != w.Reason || !g.Since.Equal(w.Since) || g.WorkedS != w.WorkedS ||
+			(g.ViewedAt == nil) != (w.ViewedAt == nil) || g.ViewedAt != nil && !g.ViewedAt.Equal(*w.ViewedAt) {
+			t.Errorf("%s = %+v, want %+v", id, g, w)
+		}
+	}
+	// At work: 8 and 9 (in the background), Codex with its key since, Gemini by
+	// its output, and the row-less Claude that says so. Not top, which draws
+	// for ever.
+	if working != 5 {
+		t.Errorf("%d at work, want 5", working)
+	}
+	// Reading is all it does: a row whose session is gone is the list's to
+	// stamp, and this answer may be a partial one.
+	if err := insertSession(h.DB, sessionRow{ID: "c00000000000", Tool: ToolClaude, Title: "gone", RunAs: "root", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := h.AttentionSessions(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r, _, _ := getSessionRow(h.DB, "c00000000000"); r.EndedAt.Valid {
+		t.Error("a row was stamped as ended")
+	}
+}
+
+// The order is the same on every read, whatever order the servers answer in.
+func TestAttentionSessions_OrderIsTotal(t *testing.T) {
+	line := func(id string, d time.Duration) string {
+		return markedLine(id, "claude", d, d, "0", "", "", "", "done "+epochAgo(d))
+	}
+	h, _ := attentionHost(t, map[string]string{
+		"root":  line("bbbbbbbbbbbb", time.Minute) + "\n" + line("aaaaaaaaaaaa", time.Minute) + "\n" + line("cccccccccccc", time.Hour),
+		"alice": line("dddddddddddd", time.Minute),
+		"dave":  line("eeeeeeeeeeee", time.Second),
+	})
+	// Several at once: Home in two browsers and the leader's round. They share
+	// a question that is on its way, and each gets the whole answer.
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			items, _, err := h.AttentionSessions(context.Background())
+			ids := ""
+			for _, it := range items {
+				ids += it.ID[:1]
+			}
+			if err != nil || ids != "cabde" {
+				t.Errorf("read %d: order %q (%v), want cabde: the longest waiting first, then by id", i, ids, err)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// No tmux, no server yet, or one that has gone and left its socket are all "no
+// sessions": the ordinary state of a server nobody opened a terminal on, which
+// must not read as something that could not be checked.
+func TestAttentionSessions_NoServerIsNoSessions(t *testing.T) {
+	none := func(t *testing.T, h *Handler) {
+		t.Helper()
+		items, working, err := h.AttentionSessions(context.Background())
+		if err != nil || items == nil || len(items) != 0 || working != 0 {
+			t.Errorf("got %v, %d at work, %v; want an empty list and no error", items, working, err)
+		}
+	}
+	t.Run("no tmux", func(t *testing.T) {
+		h, m := attentionHost(t, map[string]string{"root": ""})
+		delete(m.Outputs, "exists:tmux")
+		m.answer = func(string, []string) *exec.MockResult { return &exec.MockResult{Err: errTest} }
+		none(t, h)
+	})
+	t.Run("no socket", func(t *testing.T) {
+		h, m := attentionHost(t, map[string]string{"root": "", "alice": ""})
+		for _, name := range []string{"root", "alice"} {
+			acct, _ := h.resolveAccount(name)
+			if err := os.Remove(h.socketPath(acct)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.Calls = nil
+		none(t, h)
+		for _, c := range m.Calls {
+			if c.Name == "env" {
+				t.Errorf("tmux was run for an account with no socket: %q", c.Args)
+			}
+		}
+	})
+	for name, out := range map[string]string{
+		"a server that is gone": "no server running on /run/sfpanel/ai/0/sfpanel\n",
+		"a socket that is gone": "error connecting to /run/sfpanel/ai/0/sfpanel (No such file or directory)\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, m := attentionHost(t, map[string]string{"root": ""})
+			m.answer = func(string, []string) *exec.MockResult { return &exec.MockResult{Output: out, Err: errTest} }
+			none(t, h)
+		})
+	}
+}
+
+// An account whose server could not be asked is not an account without
+// sessions: Home says it could not check, and what was sent stays as it is.
+// The others are still answered for.
+func TestAttentionSessions_AnAccountThatDoesNotAnswerIsAnError(t *testing.T) {
+	h, m := attentionHost(t, map[string]string{
+		"root":  markedLine("aaaaaaaaaaaa", "claude", time.Minute, time.Minute, "0", "", "", "", "done "+epochAgo(time.Minute)),
+		"alice": "",
+	})
+	alice, _ := h.resolveAccount("alice")
+	answer := m.answer
+	m.answer = func(name string, args []string) *exec.MockResult {
+		if strings.Contains(strings.Join(args, " "), h.socketPath(alice)) {
+			return &exec.MockResult{Output: "server exited unexpectedly: canary", Err: errTest}
+		}
+		return answer(name, args)
+	}
+	items, _, err := h.AttentionSessions(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "alice") {
+		t.Errorf("err = %v, want it to name alice", err)
+	}
+	if err != nil && strings.Contains(err.Error(), "canary") {
+		t.Errorf("err = %v: what a command printed must not travel in it", err)
+	}
+	if len(items) != 1 || items[0].ID != "aaaaaaaaaaaa" {
+		t.Errorf("items = %+v, want root's session all the same", items)
+	}
+}
+
+// The leader asks every thirty seconds, for ever. A tmux server that takes the
+// connection and never answers holds the client's output open even when the
+// client has been killed — the descriptor went to the server — so waiting for
+// the command to end is waiting for the server. The answer comes without it
+// after 3 s, and whoever asks next waits on the same question: a new one each
+// time would leave a process behind each time.
+func TestAttentionSessions_AMuteServer(t *testing.T) {
+	if _, err := osExec.LookPath("tmux"); err != nil {
+		t.Skip("tmux required")
+	}
+	h := newTestHandler(t, nil)
+	h.DB = openTestDB(t)
+	h.Cmd = exec.NewCommander()
+	h.isRoot = func() bool { return false } // the panel's own account is the only one a test can run tmux as
+	if err := h.ensureSocketDir(h.panel); err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", h.socketPath(h.panel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns := make(chan net.Conn, 8)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			conns <- c // kept, and never read
+		}
+	}()
+	t.Cleanup(func() {
+		l.Close()
+		for {
+			select {
+			case c := <-conns:
+				c.Close()
+			default:
+				return
+			}
+		}
+	})
+	ask := func(what string, limit, least, most time.Duration) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
+		defer cancel()
+		start, done := time.Now(), make(chan error, 1)
+		go func() { _, _, err := h.AttentionSessions(ctx); done <- err }()
+		select {
+		case err := <-done:
+			if took := time.Since(start); err == nil || !strings.Contains(err.Error(), "did not answer") || took < least || took > most {
+				t.Errorf("%s: %v after %v, want no answer, said between %v and %v", what, err, took, least, most)
+			}
+		case <-time.After(15 * time.Second):
+			t.Fatalf("%s: still waiting after 15 s", what)
+		}
+	}
+	ask("the first question", time.Minute, 2500*time.Millisecond, 8*time.Second)
+	ask("the next, while the first still hangs", time.Minute, 2500*time.Millisecond, 8*time.Second)
+	ask("one with a limit of its own", 300*time.Millisecond, 200*time.Millisecond, 2500*time.Millisecond)
+	if n := len(conns); n != 1 {
+		t.Errorf("%d clients were started, want the one that hangs", n)
 	}
 }

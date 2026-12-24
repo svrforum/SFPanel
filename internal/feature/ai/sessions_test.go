@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -682,6 +683,10 @@ func (a *argvCommander) RunWithTimeout(d time.Duration, name string, args ...str
 		return r.Output, r.Err
 	}
 	return out, err
+}
+
+func (a *argvCommander) RunCtx(_ context.Context, name string, args ...string) (string, error) {
+	return a.RunWithTimeout(0, name, args...)
 }
 
 // socketsCommander is a host with one tmux server per socket in sockets, each

@@ -1,9 +1,19 @@
 package ai
 
 import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/svrforum/SFPanel/internal/common/safe"
+	"github.com/svrforum/SFPanel/internal/notify"
 )
 
 // What a live session is doing: what the tool itself said where it says
@@ -52,6 +62,8 @@ const (
 	// Esc before Claude Code 2.1.335.
 	workingDecay = 30 * time.Second
 	stalledAfter = 30 * time.Minute
+	// attentionLimit bounds what AttentionSessions waits for tmux.
+	attentionLimit = 3 * time.Second
 )
 
 // sessionState is a live session's state: one of the four words the list has
@@ -198,4 +210,155 @@ func (h *Handler) showLive(s *Session, w liveWindow, now time.Time) {
 	s.Seen = st.seen(h.viewedAt(s.ID, w.Seen, now))
 	// A tool that has gone back to its shell has nothing left to tell.
 	s.Reports = st.State != StateShell && w.reports(s.Tool, now)
+}
+
+// AttentionSessions is what this server's sessions have to say to an operator
+// who is elsewhere: the waiting ones nobody has looked at since, longest
+// waiting first, and how many are at work.
+//
+// It is asked for ever and by nobody in particular — Home, and the leader's
+// round — so it differs from the list in three things: tmux has attentionLimit
+// to answer; an account whose server did not is an error, not an account
+// without sessions, with what the other accounts said still returned beside it;
+// and no row is stamped as ended on the strength of it.
+func (h *Handler) AttentionSessions(ctx context.Context) ([]notify.SessionItem, int, error) {
+	items := []notify.SessionItem{}
+	if !h.Cmd.Exists("tmux") {
+		return items, 0, nil // no tmux, no sessions: nothing went unread
+	}
+	list, err := listSessionRows(h.DB)
+	if err != nil {
+		return items, 0, fmt.Errorf("ai: read the sessions: %w", err)
+	}
+	rows := make(map[string]sessionRow, len(list))
+	for _, r := range list {
+		rows[r.ID] = r
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, attentionLimit)
+	defer cancel()
+	// A server has a socket in a directory of its account's, so these accounts
+	// are all there is to ask.
+	accts := h.socketAccounts()
+	live, errs := make([]map[string]liveWindow, len(accts)), make([]error, len(accts))
+	var wg sync.WaitGroup
+	for i, acct := range accts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			live[i], errs[i] = h.askWindows(ctx, acct)
+		}()
+	}
+	wg.Wait()
+
+	now, working := h.now(), 0
+	for i, acct := range accts {
+		for id, w := range live[i] {
+			row, known := rows[id]
+			// The row says whose session it is: an account can give a session on
+			// its own server any name it likes.
+			if !validSessionID(id) || known && row.RunAs != acct.Name {
+				continue
+			}
+			if !known { // as the list shows it (sessionsSnapshot)
+				row = sessionRow{Tool: ToolShell, Title: id}
+			}
+			st := deriveState(w, now)
+			if st.State == StateWorking {
+				// Anything that keeps drawing looks like work to the guess: top
+				// in a shell session would be at it for ever.
+				if slices.Contains(cliTools, row.Tool) || w.reports(row.Tool, now) {
+					working++
+				}
+				continue
+			}
+			if st.State != StateWaiting || st.Reason == ReasonQuiet {
+				continue
+			}
+			viewed := h.viewedAt(id, w.Seen, now)
+			// Looking settles everything but what waits for an answer.
+			if st.seen(viewed) && st.Reason != ReasonPermission && st.Reason != ReasonQuestion {
+				continue
+			}
+			item := notify.SessionItem{ID: id, Title: row.Title, Tool: row.Tool, Reason: st.Reason,
+				Since: st.Since.UTC(), WorkedS: int(st.Worked / time.Second)}
+			if !viewed.IsZero() {
+				at := viewed.UTC().Truncate(time.Second)
+				item.ViewedAt = &at
+			}
+			items = append(items, item)
+		}
+	}
+	slices.SortFunc(items, func(a, b notify.SessionItem) int {
+		return cmp.Or(a.Since.Compare(b.Since), strings.Compare(a.ID, b.ID))
+	})
+	return items, working, errors.Join(errs...)
+}
+
+// windowsQuestion is one list-windows on its way to an account's server.
+type windowsQuestion struct {
+	done chan struct{} // closed once out and err are there
+	out  string
+	err  error
+}
+
+// askWindows is liveWindows for a caller that goes on without the answer. It
+// returns when ctx is done, and it tells a server that is not there, which has
+// no sessions, from one that did not answer, whose sessions are unknown.
+//
+// The command itself may never return, whatever limit it is run with: a tmux
+// client hands its output descriptor to the server, so one that takes the
+// connection and reads nothing — an old server after tmux was upgraded, a
+// stopped one — holds the output open when the client has long been killed, and
+// Commander waits for the end of the output. The question is therefore left
+// behind, and whoever asks next waits on that one: asked every thirty seconds,
+// each would otherwise leave one more behind.
+func (h *Handler) askWindows(ctx context.Context, acct Account) (map[string]liveWindow, error) {
+	if _, err := os.Stat(h.socketPath(acct)); os.IsNotExist(err) {
+		return nil, nil // nothing started since the boot: /run is a tmpfs
+	}
+	h.askMu.Lock()
+	q := h.asking[acct.Name]
+	if q == nil {
+		q = &windowsQuestion{done: make(chan struct{})}
+		if h.asking == nil {
+			h.asking = map[string]*windowsQuestion{}
+		}
+		h.asking[acct.Name] = q
+		safe.Go("ai-sessions", func() {
+			defer func() {
+				h.askMu.Lock()
+				delete(h.asking, acct.Name)
+				h.askMu.Unlock()
+				close(q.done)
+			}()
+			// Not the caller's context: others may be waiting on the answer too.
+			limit, cancel := context.WithTimeout(context.Background(), attentionLimit)
+			defer cancel()
+			name, argv := h.tmuxCmd(acct)
+			q.out, q.err = h.Cmd.RunCtx(limit, name, append(argv, "list-windows", "-a", "-F", listWindowsFormat)...)
+		})
+	}
+	h.askMu.Unlock()
+	select {
+	case <-q.done:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("ai: tmux of %s did not answer: %w", acct.Name, ctx.Err())
+	}
+	if q.err != nil {
+		if noServer(q.out) {
+			return nil, nil
+		}
+		// Without what tmux printed: this error goes into logs.
+		return nil, fmt.Errorf("ai: tmux of %s did not answer: %w", acct.Name, q.err)
+	}
+	return parseListWindows(q.out), nil
+}
+
+// noServer is tmux saying that nothing listens on the socket: the server left
+// with its last session, and the socket stays behind (or was gone by the time
+// tmux looked). Any other failure is not that answer.
+func noServer(out string) bool {
+	return strings.Contains(out, "no server running on ") ||
+		strings.Contains(out, "error connecting to ") && strings.Contains(out, "(No such file or directory)")
 }
