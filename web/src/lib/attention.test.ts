@@ -43,7 +43,7 @@ const session = (id: string, reason: string, minutes = 5): AttentionSession => (
 const report = (over: Partial<AttentionReport> = {}): AttentionReport => ({
   now: ago(0), problems: [], suggestions: [], dismissed: [], sessions: [], working: 0, guessing: 0, muted: [], unread: [], ...over,
 })
-const ready = (id: string, over: Partial<AttentionReport> = {}): AttentionServer => ({ id, name: id, load: { phase: 'ready', report: report(over), at: T0 } })
+const ready = (id: string, over: Partial<AttentionReport> = {}): AttentionServer => ({ id, name: id, load: { phase: 'ready', report: report(over), at: T0, lag: 0 } })
 const failing = (id: string, over: Partial<AttentionServer> = {}): AttentionServer => ({ id, name: id, load: { phase: 'error', error: 'no answer' }, ...over })
 const old = (id: string): AttentionServer => ({ id, name: id, load: { phase: 'old' } })
 const waiting = (id: string): AttentionServer => ({ id, name: id, load: undefined })
@@ -161,14 +161,9 @@ describe('the problems of all servers', () => {
 
   // b's clock is an hour fast: by what it wrote its item began 58 minutes from now.
   it('are as old as their own server says, whatever its clock', () => {
-    const fast = { id: 'b', name: 'b', load: { phase: 'ready' as const, at: T0, report: report({ now: ago(0, HOUR), problems: [item('container_failed', { subject: 'two', since: ago(2, HOUR) })] }) } }
+    const fast = { id: 'b', name: 'b', load: { phase: 'ready' as const, at: T0, lag: -HOUR * 60_000, report: report({ now: ago(0, HOUR), problems: [item('container_failed', { subject: 'two', since: ago(2, HOUR) })] }) } }
     const lines = fleetProblems([ready('a', { problems: [item('container_failed', { subject: 'one', since: ago(1) })] }), fast])
     expect(lines.map((l) => [l.item.subject, l.began])).toEqual([['one', T0 - 60_000], ['two', T0 - 120_000]])
-  })
-
-  it('go on ageing while a server gives no new answer', () => {
-    const stale: AttentionServer = { id: 'a', name: 'a', load: { phase: 'ready', at: T0 - 10 * 60_000, report: report({ problems: [item('disk_full', { since: ago(1) })] }), refreshError: 'timeout' } }
-    expect(fleetProblems([stale])[0].began).toBe(T0 - 11 * 60_000)
   })
 
   it('that began at no known moment have no age', () => {
@@ -192,7 +187,7 @@ describe('a server the leader hears nothing from', () => {
   it('is a line while it does not answer here either', () => {
     expect(offline(failing('a', { name: 'alpha-node', silent }))).toMatchObject([{ server: { id: 'a', name: 'alpha-node' }, item: { subject: 'alpha-node', level: 'problem' }, began: T0 - 9 * 60_000 }])
     expect(offline({ ...waiting('a'), silent })).toHaveLength(1)
-    expect(offline({ ...ready('a'), silent, load: { phase: 'ready', report: report(), at: T0, refreshError: 'timeout' } })).toHaveLength(1)
+    expect(offline({ ...ready('a'), silent, load: { phase: 'ready', report: report(), at: T0, lag: 0, refreshError: 'timeout' } })).toHaveLength(1)
   })
 
   it('is none once it answers, though it be to say it is too old a panel', () => {
@@ -278,7 +273,7 @@ describe('the headline', () => {
       'is too old to say': old('a'),
       'could not read its containers': ready('a', { unread: ['containers'] }),
       'could not read a source this page does not know': ready('a', { unread: ['quotas'] }),
-      'gave no new answer': { ...ready('a'), load: { phase: 'ready' as const, report: report(), at: T0, refreshError: 'timeout' } },
+      'gave no new answer': { ...ready('a'), load: { phase: 'ready' as const, report: report(), at: T0, lag: 0, refreshError: 'timeout' } },
     })) expect(say([server, ...others]), why).not.toBe('확인할 것이 없어요')
   })
 

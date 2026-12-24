@@ -14,8 +14,12 @@ export const SHOWN_WIDE = 5
 /** What is known of one server's answer. old: its panel is from before the route. */
 export type AttentionLoad =
   | { phase: 'loading' }
-  /** at: when the answer came, by this browser's clock. refreshError: the last ask since then failed. */
-  | { phase: 'ready'; report: AttentionReport; at: number; refreshError?: string }
+  /**
+   * at: when the answer came, by this browser's clock. lag: what a moment
+   * written by the server lacks to be one of this clock's, in ms.
+   * refreshError: the last ask since then failed.
+   */
+  | { phase: 'ready'; report: AttentionReport; at: number; lag: number; refreshError?: string }
   | { phase: 'error'; error: string }
   | { phase: 'old' }
 
@@ -240,10 +244,10 @@ function moment(value: string): number | null {
 
 type Ready = Extract<AttentionLoad, { phase: 'ready' }>
 
-/** As long before the answer came as the server says: clocks differ, and an old answer's items have aged since. */
-function beganAt(since: string, { report, at }: Ready): number | null {
+/** By this browser's clock: the servers' own differ, and an age told by the wrong one can be hours off. */
+function beganAt(since: string, { lag }: Ready): number | null {
   const then = moment(since)
-  return then === null ? null : at - (Date.parse(report.now) - then)
+  return then === null ? null : then + lag
 }
 
 const refOf = ({ id, name }: ServerRef): ServerRef => ({ id, name })
