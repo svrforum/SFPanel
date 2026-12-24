@@ -8,53 +8,65 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
 )
 
-// pidMark is MarkPID for a process that is there.
-func pidMark(t *testing.T, pid int) string {
+// aProcess is MarkPID of one that is there for as long as the test runs, at no
+// terminal: whoever runs the tests may have put them in the background of theirs.
+func aProcess(t *testing.T) string {
 	t.Helper()
-	p, err := readProcess(pid)
+	mark, _ := startProcess(t)
+	return mark
+}
+
+// anotherProcess is MarkPID of one that has ended, and whose number has been
+// given out again.
+func anotherProcess() string { return strconv.Itoa(os.Getpid()) + " 1" }
+
+func startProcess(t *testing.T) (mark string, end func()) {
+	t.Helper()
+	c := osExec.Command("sleep", "600")
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	end = sync.OnceFunc(func() { _ = c.Process.Kill(); _ = c.Wait() })
+	t.Cleanup(end)
+	p, err := readProcess(c.Process.Pid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strconv.Itoa(pid) + " " + p.start
+	return strconv.Itoa(c.Process.Pid) + " " + p.start, end
 }
 
 // A process is told from every other since the boot by its number and its start
 // together: the number is given out again. What is no process at all is not one
-// that has gone — the account can write anything into the mark, and a panel
+// that has ended — the account can write anything into the mark, and a panel
 // that cannot tell reads the word as it always did.
-func TestGone(t *testing.T) {
-	c := osExec.Command("sleep", "60")
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	mark := pidMark(t, c.Process.Pid)
-	if gone(mark) {
-		t.Errorf("%q is running and taken to be gone", mark)
-	}
-	_ = c.Process.Kill()
-	_ = c.Wait()
-	if !gone(mark) {
-		t.Errorf("%q was killed and taken to be there", mark)
-	}
-	mine := pidMark(t, os.Getpid())
-	number, start, _ := strings.Cut(mine, " ")
-	for mark, want := range map[string]bool{
-		mine:                         false,
-		number + " 1":                true, // the number of one that has gone, given out again
-		"":                           false,
-		"claude":                     false,
-		"-1 " + start:                false,
-		"0 " + start:                 false,
-		"../" + number + " " + start: false,
+func TestWriterOf(t *testing.T) {
+	mark, end := startProcess(t)
+	number, start, _ := strings.Cut(mark, " ")
+	for mark, want := range map[string]writer{
+		mark:                            writerThere,
+		anotherProcess():                writerGone,
+		"":                              writerThere,
+		"claude":                        writerThere,
+		"-1 " + start:                   writerThere,
+		"0 " + start:                    writerThere,
+		"../" + number + " " + start:    writerThere,
+		number + "/task/1 " + start:     writerThere,
+		"99999999999999999999 " + start: writerThere,
 	} {
-		if got := gone(mark); got != want {
-			t.Errorf("gone(%q) = %v, want %v", mark, got, want)
+		if got := writerOf(mark); got != want {
+			t.Errorf("writerOf(%q) = %v, want %v", mark, got, want)
 		}
+	}
+	end()
+	if got := writerOf(mark); got != writerGone {
+		t.Errorf("writerOf(%q) = %v after it was killed, want %v", mark, got, writerGone)
 	}
 }
 
@@ -104,10 +116,11 @@ setsid -w sh -c 'pid=$(SFPANEL_TEST_TOOL_PID=1 "$1" "-test.run=^TestToolPIDHelpe
 		set-option -p -t "$TMUX_PANE" @sfpanel_pid "$pid" \; \
 		set-option -p -t "$TMUX_PANE" @sfpanel_state "question $(date +%s)" || :' hook '`
 
-// A tool that is killed takes nothing back. What is started on its pane next,
-// by hand and so without hooks, is not the one that asked: neither is its
-// question the state of it, nor does it tell its state at all.
-func TestAKilledToolsWordIsNotTheNextOnes(t *testing.T) {
+// A tool that is killed takes nothing back, and one that is suspended has not
+// ended. What is started on its pane next, by hand and so without hooks, is
+// neither: the question is not the state of it, and it does not tell its state
+// at all. Brought back, the one that asked still asks.
+func TestAToolsWordIsNotTheNextOnes(t *testing.T) {
 	h, window := realTmux(t)
 	h.now, h.DB = time.Now, openTestDB(t)
 	const id = "aaaaaaaaaaaa"
@@ -118,52 +131,64 @@ func TestAKilledToolsWordIsNotTheNextOnes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(asksByHook+os.Args[0]+"' </dev/null\nexec sleep 600\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	mustTmux(t, h, "new-session", "-d", "-s", id, "-x", "200", "-y", "24", "--", "env", "PATH="+dir+":/usr/bin:/bin", "bash", "--norc", "--noprofile", "-i")
-	waitFor(t, func() bool { return window(id).Command == "bash" }, "the session is not at a shell")
-	waits := func() []string {
+	mustTmux(t, h, "new-session", "-d", "-s", id, "-x", "200", "-y", "24", "--", "env", "PATH="+dir+":"+os.Getenv("PATH"), "bash", "--norc", "--noprofile", "-i")
+	// until types at the pane and waits for what it shows then.
+	until := func(command string, keys ...string) {
+		t.Helper()
+		mustTmux(t, h, append([]string{"send-keys", "-t", id}, keys...)...)
+		waitFor(t, func() bool { return window(id).Command == command }, "the pane does not come to "+command)
+	}
+	asks := func(when string) {
+		t.Helper()
 		items, _, err := h.AttentionSessions(context.Background())
-		if err != nil {
-			t.Fatal(err)
+		if s := listSessions(t, h)[id]; s.State != StateWaiting || s.Reason != ReasonQuestion || !s.Reports {
+			t.Fatalf("%s: %+v, want waiting, question, and that it reports", when, s)
 		}
-		reasons := []string{}
-		for _, it := range items {
-			reasons = append(reasons, it.Reason)
+		if err != nil || len(items) != 1 || items[0].Reason != ReasonQuestion {
+			t.Fatalf("%s: %+v waits (%v), want the question", when, items, err)
 		}
-		return reasons
+	}
+	nextByHand := func(when string) {
+		t.Helper()
+		if window(id).Mark == "" {
+			t.Fatalf("fixture: %s, it took its word back", when)
+		}
+		until("cat", "cat", "Enter")
+		items, _, err := h.AttentionSessions(context.Background())
+		if s := listSessions(t, h)[id]; s.Reason == ReasonQuestion || s.Reports {
+			t.Errorf("the next one, %s: %+v, want the guess, and no claim that it reports", when, s)
+		}
+		if err != nil || len(items) != 0 {
+			t.Errorf("the next one, %s: %+v waits (%v), want nothing", when, items, err)
+		}
+		until("bash", "C-c")
 	}
 
-	mustTmux(t, h, "send-keys", "-t", id, "claude", "Enter")
-	waitFor(t, func() bool { return window(id).Command == "sleep" }, "the tool did not start")
-	if s := listSessions(t, h)[id]; s.State != StateWaiting || s.Reason != ReasonQuestion || !s.Reports {
-		t.Fatalf("while it asks: %+v, want waiting, question, and that it reports", s)
-	}
-	if got := waits(); len(got) != 1 || got[0] != ReasonQuestion {
-		t.Fatalf("while it asks: %q waits, want the question", got)
-	}
+	until("sleep", "claude", "Enter")
+	asks("running")
+	until("bash", "C-z")
+	nextByHand("with the first suspended")
+	until("sleep", "fg", "Enter")
+	asks("brought back")
 
-	out, err := h.tmux(h.panel, "show-options", "-pqv", "-t", id, MarkPID)
-	if err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	number, _, _ := strings.Cut(out, " ")
+	number, _, _ := strings.Cut(strings.TrimSpace(show(t, h, id, MarkPID)), " ")
 	pid, err := strconv.Atoi(number)
 	if err != nil {
-		t.Fatalf("the hook did not write whose word it is: %q", out)
+		t.Fatalf("the hook did not write whose word it is: %v", err)
 	}
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
 		t.Fatalf("%d is not the tool: %v", pid, err)
 	}
 	waitFor(t, func() bool { return window(id).Command == "bash" }, "the one the hook named was not the tool: it is still there")
-	if window(id).Mark == "" {
-		t.Fatal("fixture: the killed tool took its word back")
-	}
+	nextByHand("with the first killed")
+}
 
-	mustTmux(t, h, "send-keys", "-t", id, "cat", "Enter")
-	waitFor(t, func() bool { return window(id).Command == "cat" }, "the next one did not start")
-	if s := listSessions(t, h)[id]; s.Reason == ReasonQuestion || s.Reports {
-		t.Errorf("the next one, started by hand: %+v, want the guess, and no claim that it reports", s)
+// show is a pane option as it is.
+func show(t *testing.T, h *Handler, id, option string) string {
+	t.Helper()
+	out, err := h.tmux(h.panel, "show-options", "-pqv", "-t", id, option)
+	if err != nil {
+		t.Fatalf("%s: %v: %s", option, err, out)
 	}
-	if got := waits(); len(got) != 0 {
-		t.Errorf("the next one, started by hand: %q waits, want nothing", got)
-	}
+	return out
 }

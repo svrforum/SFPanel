@@ -562,14 +562,14 @@ func TestFreshMarks_PutAnOlderServerRight(t *testing.T) {
 		mustTmux(t, h, "set-option", "-p", "-t", old, option, "done 1789348400")
 	}
 	mustTmux(t, h, "set-option", "-p", "-t", old, MarkPID, anotherProcess())
-	if !window(old).Gone {
+	if window(old).Writer != writerGone {
 		t.Error("the marks of a process that is no more are taken for a living one's")
 	}
 	mustTmux(t, h, "set-option", "-t", old, MarkSeen, "1789348400")
 
 	mustTmux(t, h, freshMarks(old)...)
 	w := window(old)
-	if w.Mark != "" || w.Gone || !w.Turn.IsZero() || !w.Seen.IsZero() || !w.BellAt.IsZero() || !w.BellKept {
+	if w.Mark != "" || w.Writer != writerThere || !w.Turn.IsZero() || !w.Seen.IsZero() || !w.BellAt.IsZero() || !w.BellKept {
 		t.Errorf("after: %+v, want no marks, and a bell field that is kept", w)
 	}
 	if st := deriveState(w, time.Now()); st.Reason == ReasonAttention || !w.reports(ToolCodex, time.Now()) {

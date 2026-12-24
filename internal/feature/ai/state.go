@@ -147,10 +147,10 @@ func saidState(word string, at, turn, drawn, touched, now time.Time) sessionStat
 }
 
 // said is what the tool in the window last wrote of itself; ok=false is that it
-// wrote nothing. The word of one that has gone is not the word of what runs
-// there now, and nobody would take it back: that one was started by hand.
+// wrote nothing. The word of one that was killed or suspended is not that of
+// what runs there now: started by hand, that one would never take it back.
 func (w liveWindow) said(now time.Time) (word string, at time.Time, ok bool) {
-	if w.Gone {
+	if w.Writer != writerThere {
 		return "", time.Time{}, false
 	}
 	return readState(w.Mark, now)

@@ -456,7 +456,7 @@ type liveWindow struct {
 	Turn     time.Time // MarkTurn
 	BellAt   time.Time // MarkBell
 	BellKept bool      // MarkBell holds a time, or the 0 that waits for one
-	Gone     bool      // whoever wrote Mark and Turn is no more (MarkPID)
+	Writer   writer    // what has become of whoever wrote Mark and Turn (MarkPID)
 	Mark     string    // MarkState, unread: said judges it
 }
 
@@ -483,7 +483,7 @@ func parseListWindows(out string) map[string]liveWindow {
 		attached, _ := strconv.Atoi(f[3])
 		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
 			Touched: epoch(f[6]), Rings: f[7] == "1", Seen: epoch(f[8]), Turn: epoch(f[9]),
-			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Gone: gone(f[11]), Mark: f[12]}
+			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Writer: writerOf(f[11]), Mark: f[12]}
 	}
 	return live
 }

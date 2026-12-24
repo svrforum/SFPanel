@@ -12,14 +12,24 @@ import (
 
 // A tool that is killed takes no mark off its pane, and the next one started
 // there by hand has no hooks that would write over them. So the tool's process
-// is written down beside what it says (MarkPID), and the word of one that is no
-// more is not read.
+// is written down beside what it says (MarkPID), and what it said is read only
+// while it is the one the pane shows.
+
+// writer is what has become of the tool that wrote a pane's marks.
+type writer int
+
+const (
+	writerThere writer = iota // it has the pane's terminal; or nobody can tell
+	writerAside               // it is suspended, and the terminal is another's
+	writerGone                // it has ended and took nothing back: it was killed
+)
 
 // process is what is asked of /proc about one.
 type process struct {
 	parent int
 	start  string // in clock ticks since the boot: with the number, no other process since then has it
 	job    bool   // what somebody started at a terminal: it has one, and leads its process group
+	aside  bool   // it has a terminal, and what is typed there goes to another group
 }
 
 func readProcess(pid int) (process, error) {
@@ -28,9 +38,9 @@ func readProcess(pid int) (process, error) {
 	if err != nil {
 		return process{}, err
 	}
-	// "<number> (<name>) <state> <parent> <group> <session> <terminal> …", and
-	// the start is the 22nd of them. The name is the program's to choose, brackets
-	// and blanks included, but nothing after it is.
+	// "<number> (<name>) <state> <parent> <group> <session> <terminal> <group in
+	// front there> …", and the start is the 22nd of them. The name is the
+	// program's to choose, brackets and blanks included, but nothing after it is.
 	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
 	if len(f) < 20 {
 		return process{}, fmt.Errorf("ai: %s has %d fields after the name", path, len(f))
@@ -39,7 +49,8 @@ func readProcess(pid int) (process, error) {
 	if err != nil {
 		return process{}, fmt.Errorf("ai: %s: %w", path, err)
 	}
-	return process{parent: parent, start: f[19], job: f[4] != "0" && f[2] == strconv.Itoa(pid)}, nil
+	group, terminal, front := f[2], f[4] != "0", f[5]
+	return process{parent: parent, start: f[19], job: terminal && group == strconv.Itoa(pid), aside: terminal && group != front}, nil
 }
 
 // ToolPID is the tool this process is a hook of, as MarkPID has it: "<number>
@@ -60,18 +71,25 @@ func ToolPID() string {
 	return ""
 }
 
-// gone is whether the process that a MarkPID names has ended. Not for a mark
-// that names none, nor for a process that cannot be looked at: what it says is
+// writerOf is what has become of the tool that a MarkPID names. A mark that
+// names none, or a process that cannot be looked at, leaves what it says to be
 // read as if nobody had asked.
-func gone(mark string) bool {
+func writerOf(mark string) writer {
 	number, start, _ := strings.Cut(mark, " ")
 	pid, err := strconv.Atoi(number)
 	if err != nil || pid <= 0 {
-		return false
+		return writerThere
 	}
 	p, err := readProcess(pid)
-	if err != nil {
-		return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH)
+	switch {
+	case errors.Is(err, os.ErrNotExist), errors.Is(err, syscall.ESRCH):
+		return writerGone
+	case err != nil:
+		return writerThere
+	case p.start != start:
+		return writerGone // the number is another's by now
+	case p.aside:
+		return writerAside
 	}
-	return p.start != start
+	return writerThere
 }

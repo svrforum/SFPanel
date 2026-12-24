@@ -68,11 +68,13 @@ func TestDeriveState(t *testing.T) {
 		{"a turn whose start nobody wrote down", liveWindow{Command: "claude", Mark: mark("done", m), Activity: ago(m)}, StateWaiting, ReasonDone, m, 0},
 		{"a turn that starts after it ended is no length", liveWindow{Command: "claude", Mark: mark("done", m), Turn: ago(s), Activity: ago(m)}, StateWaiting, ReasonDone, m, 0},
 
-		// The word of one that was killed, under one that was started by hand and
-		// says nothing.
-		{"a question of the tool before", liveWindow{Command: "claude", Mark: mark("question", m), Turn: ago(4 * m), Gone: true, Activity: ago(6 * s)}, StateWaiting, ReasonQuiet, 6 * s, 0},
-		{"a finished turn of the tool before", liveWindow{Command: "claude", Mark: mark("done", m), Turn: ago(4 * m), Gone: true, Activity: ago(s)}, StateWorking, "", -1, 0},
-		{"the shell the killed one left behind", liveWindow{Command: "bash", Mark: mark("working", m), Gone: true, Activity: ago(m)}, StateShell, "", -1, 0},
+		// The word of another tool, under one that was started by hand and says
+		// nothing.
+		{"a question of one that was killed", liveWindow{Command: "claude", Mark: mark("question", m), Turn: ago(4 * m), Writer: writerGone, Activity: ago(6 * s)}, StateWaiting, ReasonQuiet, 6 * s, 0},
+		{"a finished turn of one that was killed", liveWindow{Command: "claude", Mark: mark("done", m), Turn: ago(4 * m), Writer: writerGone, Activity: ago(s)}, StateWorking, "", -1, 0},
+		{"a question of one that is suspended", liveWindow{Command: "claude", Mark: mark("question", m), Writer: writerAside, Activity: ago(6 * s)}, StateWaiting, ReasonQuiet, 6 * s, 0},
+		{"the shell that a killed one left behind", liveWindow{Command: "bash", Mark: mark("working", m), Writer: writerGone, Activity: ago(m)}, StateShell, "", -1, 0},
+		{"the shell in front of a suspended one", liveWindow{Command: "bash", Mark: mark("working", m), Writer: writerAside, Activity: ago(m)}, StateShell, "", -1, 0},
 
 		// A pane has one clock for all it draws: a subagent's approval is asked
 		// while other work goes on drawing. Only a key can have answered it.
@@ -135,15 +137,15 @@ func TestDeriveState(t *testing.T) {
 // account's to write: whatever one holds, it moves no other session's fields
 // and no field tmux itself fills in. An older fixture has none of them.
 func TestParseListWindows_ReadsTheMarks(t *testing.T) {
-	line := strings.Join([]string{"aaaaaaaaaaaa", "1", "codex", "1", "1789348400", "1", "1789348300", "1", "1789348390", "1789348000", "1789348350", pidMark(t, os.Getpid()), "done 1789348380"}, "\t")
+	line := strings.Join([]string{"aaaaaaaaaaaa", "1", "codex", "1", "1789348400", "1", "1789348300", "1", "1789348390", "1789348000", "1789348350", aProcess(t), "done 1789348380"}, "\t")
 	w := parseListWindows(line)["aaaaaaaaaaaa"]
 	if w.Command != "codex" || !w.Attached || !w.Bell || w.Activity.Unix() != 1789348400 || w.Touched.Unix() != 1789348300 || !w.Rings ||
-		w.Seen.Unix() != 1789348390 || w.Turn.Unix() != 1789348000 || w.BellAt.Unix() != 1789348350 || !w.BellKept || w.Gone || w.Mark != "done 1789348380" {
+		w.Seen.Unix() != 1789348390 || w.Turn.Unix() != 1789348000 || w.BellAt.Unix() != 1789348350 || !w.BellKept || w.Writer != writerThere || w.Mark != "done 1789348380" {
 		t.Errorf("window = %+v", w)
 	}
 
 	w = parseListWindows("aaaaaaaaaaaa\t1\tclaude\t0\t1789348400\t0")["aaaaaaaaaaaa"]
-	if w.Command != "claude" || !w.Touched.IsZero() || !w.Seen.IsZero() || !w.Turn.IsZero() || !w.BellAt.IsZero() || w.BellKept || w.Rings || w.Gone || w.Mark != "" {
+	if w.Command != "claude" || !w.Touched.IsZero() || !w.Seen.IsZero() || !w.Turn.IsZero() || !w.BellAt.IsZero() || w.BellKept || w.Rings || w.Writer != writerThere || w.Mark != "" {
 		t.Errorf("a line with tmux's own six fields = %+v, want no marks", w)
 	}
 
@@ -193,9 +195,6 @@ func saidBy(line, pid string) string {
 	return line[:i] + pid + line[i:]
 }
 
-// anotherProcess is MarkPID of one that has gone: the number is this test's by now.
-func anotherProcess() string { return strconv.Itoa(os.Getpid()) + " 1" }
-
 func epochAgo(d time.Duration) string { return strconv.FormatInt(ago(d).Unix(), 10) }
 
 // GET /ai/sessions: the four states stay what they were, so an older page
@@ -223,7 +222,7 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		markedLine("d00000000000", "node", m, 2*m, "0", "", "", "", ""),
 		markedLine("e00000000000", "bash", m, 2*m, "0", "", "", "", ""),
 		markedLine("a10000000000", "codex", 0, 2*m, "0", "", "", "0", ""), // run again by 다시 실행
-		saidBy(markedLine("a20000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), pidMark(t, os.Getpid())),
+		saidBy(markedLine("a20000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), aProcess(t)),
 		saidBy(markedLine("a30000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), anotherProcess()),
 	}, "\n"))
 	got := listSessions(t, h)
