@@ -42,7 +42,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/EmptyState'
 import { useListMotion } from '@/hooks/useListMotion'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 type Action = 'start' | 'enable' | ServiceAction
 
@@ -322,12 +322,12 @@ export default function Services() {
 
       {/* Search and controls */}
       <div className="flex items-center gap-3">
-        <SearchInput
+        <SearchField
           className="flex-1"
+          label={t('services.searchLabel')}
           placeholder={t('services.search')}
-          aria-label={t('services.searchLabel')}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={setSearchQuery}
         />
         <Button variant="outline" size="sm" onClick={readAgain} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
@@ -340,7 +340,7 @@ export default function Services() {
         {filters.map((f) => (
           <Button
             key={f.key}
-            variant={filter === f.key ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}

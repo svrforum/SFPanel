@@ -293,8 +293,8 @@ test('lists built-in, own and Git tasks apart, in English, and the search narrow
   await expect(section(page, 'Git').getByRole('link')).toHaveText(['Nightly backup'])
   await search.fill('no such thing')
   await expect(list(page)).toContainText('No tasks match')
-  // The way back: the search cleared, and the field to type in again.
-  await list(page).getByRole('button', { name: 'Clear the search' }).click()
+  // The way back stands in the field: the word cleared, and the next one typed.
+  await list(page).getByRole('button', { name: 'Clear search' }).click()
   await expect(search).toHaveValue('')
   await expect(search).toBeFocused()
   await expect(items(page, 'My tasks')).toHaveText(['Deploy web', 'Rotate logs'])

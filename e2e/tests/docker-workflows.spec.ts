@@ -115,7 +115,7 @@ for (const width of [390, 1440]) {
    }
    if(['images','volumes','networks'].includes(menu)) {
     await expect(page.locator('main').getByRole('link',{name:'unhealthy-api'}).filter({visible:true}).first()).toBeVisible()
-    await page.getByRole('textbox',{name:menu === 'images' ? 'Search names, tags or containers' : 'Search names or containers'}).fill('no-match')
+    await page.getByRole('searchbox',{name:menu === 'images' ? 'Search names, tags or containers' : 'Search names or containers'}).fill('no-match')
     await expect(page.getByText('No resources match these filters.')).toBeVisible()
    }
    expect(await page.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)

@@ -41,7 +41,7 @@ import ContainerShell from '@/components/docker/ContainerShell'
 import { ContainerSparkline } from '@/components/docker/ContainerSparkline'
 import { ContainerHistoryTab } from '@/components/docker/ContainerHistoryTab'
 import { EmptyState } from '@/components/EmptyState'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 function formatPorts(ports: Container['Ports']): string {
   if (!ports || ports.length === 0) return '-'
@@ -859,12 +859,12 @@ export default function DockerContainers() {
   return (
     <div className="space-y-4">
       {/* Search first: this screen is for finding a container and acting on it. */}
-      <SearchInput
+      <SearchField
         className="sm:max-w-xs"
-        aria-label={t('docker.containers.search')}
+        label={t('docker.containers.search')}
         placeholder={t('docker.containers.searchPlaceholder')}
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
+        onChange={setSearchQuery}
       />
 
       <div className="grid grid-cols-4 gap-2 md:gap-3">
@@ -913,7 +913,7 @@ export default function DockerContainers() {
             {t('docker.containers.count', { count: filteredContainers.length })}
           </p>
           <Button
-            variant={batchMode ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             aria-pressed={batchMode}
             onClick={() => { setBatchMode(!batchMode); setSelectedIds(new Set()) }}

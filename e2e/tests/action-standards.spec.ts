@@ -23,6 +23,10 @@ async function open(page: Page, path: string, opts: { width?: number; hold?: (p:
     else if (p === '/cluster/status') data = { enabled: false }
     else if (p === '/docker/volumes' || p === '/docker/containers' || p === '/docker/images') data = []
     else if (p === '/network/tailscale/status') data = { installed: false }
+    else if (p === '/logs/sources') data = [{ id: 'syslog', name: 'System Log', path: '/var/log/syslog', size: 64, exists: true, custom: false }]
+    else if (p === '/logs/read') data = { lines: ['Dec 24 12:00:00 web-01 cron[1]: done'], total_lines: 1 }
+    else if (p === '/system/services') data = []
+    else if (p === '/system/processes/list') data = { processes: [], total: 0 }
     await route.fulfill({ json: { success: true, data } })
   })
   await page.goto(path)
@@ -69,4 +73,56 @@ test('a button that is working keeps its width and its name, with a spinner in p
   expect((await create.boundingBox())!.width).toBe(before)
   release()
   await expect(dialog).toHaveCount(0)
+})
+
+// Every list on a phone was searched in a box of its own making: some closed
+// the word in with the browser's own small cross, most had no way to empty it
+// but the backspace key.
+test('a search box is emptied in place and takes the next word at once', async ({ page }) => {
+  await open(page, '/docker/containers', { width: 390 })
+  const search = page.getByRole('searchbox', { name: 'Search containers' })
+  await expect(search).toHaveAttribute('enterkeyhint', 'search')
+  const clear = page.getByRole('main').getByRole('button', { name: 'Clear search', exact: true })
+  await expect(clear).toHaveCount(0)
+  await search.fill('nginx')
+  const field = (await search.boundingBox())!
+  const button = (await clear.boundingBox())!
+  expect(field.height).toBeGreaterThanOrEqual(44)
+  expect(button.height).toBeGreaterThanOrEqual(44)
+  expect(button.width).toBeGreaterThanOrEqual(44)
+  // Inside the box, where the word it empties is.
+  expect(button.x + button.width).toBeLessThanOrEqual(field.x + field.width)
+  await clear.click()
+  await expect(search).toHaveValue('')
+  await expect(search).toBeFocused()
+  await expect(clear).toHaveCount(0)
+})
+
+// A switch that is on was drawn as the filled blue button, which is the look of
+// the one thing a screen is for: Logs had three of them in one row and no main
+// action at all.
+test('a switch that is on is tinted; the filled look is left to the main button', async ({ page }) => {
+  await page.routeWebSocket(/\/ws\//, () => {})
+  await open(page, '/logs')
+  const pressed = page.getByRole('main').locator('[data-slot="button"][aria-pressed="true"]')
+  const looks = () => pressed.evaluateAll((els) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = 'var(--primary)'
+    const primary = getComputedStyle(probe).color
+    probe.remove()
+    return [...new Set(els.map((el) => {
+      const s = getComputedStyle(el)
+      return `${s.color === primary ? 'primary text' : s.color} on ${s.backgroundColor === primary ? 'a primary fill' : s.backgroundColor}`
+    }))]
+  })
+  const tints = new Set<string>()
+  for (const [path, atLeast] of [['/logs', 2], ['/services', 1], ['/processes', 2], ['/settings?tab=browser', 2]] as const) {
+    await page.goto(path)
+    await expect.poll(() => pressed.count(), path).toBeGreaterThanOrEqual(atLeast)
+    // A colour still on its way is neither look: they are read once at rest.
+    await expect.poll(async () => (await looks()).length, path).toBe(1)
+    tints.add((await looks())[0])
+  }
+  expect([...tints]).toHaveLength(1)
+  expect([...tints][0]).toMatch(/^primary text on (?!a primary fill)/)
 })

@@ -63,7 +63,7 @@ test('puts a failed unit first and words each state as the filters do', async ({
 
 test('a search that finds nothing offers to clear itself', async ({ page }) => {
   await open(page, () => listed)
-  await page.getByRole('textbox', { name: 'Search services' }).fill('nothing-like-this')
+  await page.getByRole('searchbox', { name: 'Search services' }).fill('nothing-like-this')
   await expect(page.getByRole('table').getByText('No service matches this search or filter.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear search and filter' }).click()
   await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()

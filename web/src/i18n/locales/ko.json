@@ -28,6 +28,7 @@
     "confirm": "확인",
     "retry": "다시 시도",
     "moreActions": "다른 동작",
+    "clearSearch": "검색어 지우기",
     "copy": "복사",
     "previous": "이전",
     "next": "다음",
@@ -328,7 +329,6 @@
     "killDescription": "SIGTERM은 정상 종료를 요청해요. SIGKILL은 즉시 강제 종료해요.",
     "killSuccess": "PID {{pid}}에 {{signal}} 시그널 전송됨",
     "killFailed": "프로세스 종료 실패",
-    "fetchFailed": "프로세스 목록 로딩 실패",
     "loadError": "프로세스를 불러올 수 없어요",
     "noResults": "검색 결과가 없어요",
     "empty": "프로세스가 없어요",
@@ -1443,7 +1443,6 @@
         "mine": "내 작업",
         "git": "Git",
         "noMatch": "맞는 작업이 없어요",
-        "clearSearch": "검색어 지우기",
         "history": "실행 기록",
         "new": "새 작업",
         "choose": "작업 고르기",
@@ -3034,7 +3033,6 @@
     "downloadFailed": "파일 다운로드 실패",
     "search": "이 폴더에서 검색",
     "searchPlaceholder": "이 폴더에서 검색…",
-    "searchClear": "검색 지우기",
     "searchFailed": "검색 실패",
     "searchEmpty": "일치하는 파일이 없어요",
     "searchResultCount": "검색 결과 {{count}}개",
@@ -4532,7 +4530,6 @@
     "retry": "다시 시도",
     "backToForm": "설치 설정으로 돌아가기",
     "noResults": "\"{{query}}\" 검색 결과가 없어요",
-    "clearSearch": "검색 지우기",
     "copy": "복사",
     "copied": "복사됨",
     "copyFailed": "클립보드에 복사하지 못했어요. 직접 선택해 복사하세요.",
@@ -4660,8 +4657,7 @@
     "search": {
       "label": "스택·컨테이너·서비스 이름으로 찾기",
       "placeholder": "스택·컨테이너·서비스 이름",
-      "noMatch": "‘{{query}}’에 맞는 것이 없어요.",
-      "clear": "검색어 지우기"
+      "noMatch": "‘{{query}}’에 맞는 것이 없어요."
     },
     "totals": {
       "nodes": "서버 온라인",

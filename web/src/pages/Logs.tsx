@@ -471,7 +471,7 @@ export default function Logs() {
               {LINE_COUNT_OPTIONS.map((count) => (
                 <Button
                   key={count}
-                  variant={lineCount === count ? 'default' : 'outline'}
+                  variant="outline"
                   size="xs"
                   className="shrink-0"
                   aria-pressed={lineCount === count}
@@ -516,23 +516,22 @@ export default function Logs() {
 
             {/* Live toggle */}
             <Button
-              variant={isLive ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               onClick={handleToggleLive}
               disabled={!selectedSource}
               aria-pressed={isLive}
-              className={`${isLive ? 'bg-red-600 hover:bg-red-700 text-white' : ''}`}
             >
               <Radio className={`h-3.5 w-3.5 ${isLive ? 'animate-pulse' : ''}`} />
               <span className="sr-only sm:not-sr-only">{t('logs.live')}</span>
               {isLive && wsConnected && (
-                <span className="ml-1 h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                <span className="ml-1 h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
               )}
             </Button>
 
             {/* Auto-scroll toggle */}
             <Button
-              variant={autoScroll ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
              
               onClick={() => setAutoScroll(!autoScroll)}
@@ -559,7 +558,7 @@ export default function Logs() {
             {/* Search toggle */}
             <Button
               ref={viewer.setSearchToggleEl}
-              variant={viewer.searchOpen ? 'default' : 'outline'}
+              variant="outline"
               size="icon-sm"
              
               aria-pressed={viewer.searchOpen}

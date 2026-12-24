@@ -25,7 +25,7 @@ import { useWebSocket } from '@/hooks/useWebSocket'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ListLoadState } from '@/components/ListLoadState'
+import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
 import { StatusPill, type StatusPillTone } from '@/components/StatusPill'
 import type { Metrics, ProcessInfo } from '@/types/api'
 import { clampNice, nicesAsListed, reniceStart, reniceToSend, statusLabelKey } from './processes/processView'
@@ -44,7 +44,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 type SortField = 'cpu' | 'memory' | 'pid' | 'name'
 type ViewMode = 'list' | 'tree'
@@ -67,6 +67,7 @@ export default function Processes() {
   const [allProcesses, setAllProcesses] = useState<ProcessInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortField, setSortField] = useState<SortField>('cpu')
   const [killTarget, setKillTarget] = useState<ProcessInfo | null>(null)
@@ -85,23 +86,29 @@ export default function Processes() {
 
   useWebSocket({ url: '/ws/metrics', onMessage: onMetrics })
 
+  // A failed poll keeps the list it has, under a note that stays until a poll
+  // answers.
   const fetchProcesses = useCallback(async () => {
     try {
-      setError(null)
       const data = await api.listProcesses()
       const listed = data.processes || []
       const nices = nicesAsListed(listed.map((p) => p.nice))
       setAllProcesses(listed.map((p, i) => (p.nice === nices[i] ? p : { ...p, nice: nices[i] })))
+      setError(null)
+      setUpdatedAt(Date.now())
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
-      toast.error(t('processes.fetchFailed'))
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [])
 
   // Fetch on mount + every 15s while the tab is visible (paused when hidden).
   useVisibleInterval(fetchProcesses, 15000)
+  const readAgain = () => {
+    setLoading(true)
+    void fetchProcesses()
+  }
 
   // Client-side filtering
   const filtered = useMemo(() => {
@@ -463,17 +470,14 @@ export default function Processes() {
         </div>
       )}
 
+      <StaleListNote resource={{ loading, error: error !== null, message: error ?? '', updatedAt, retry: readAgain }} />
+
       {/* Search and controls */}
       <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <SearchInput
-          className="flex-1"
-          placeholder={t('processes.searchPlaceholder')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
+        <SearchField className="flex-1" label={t('processes.searchPlaceholder')} value={searchQuery} onChange={setSearchQuery} />
         <div role="group" aria-label={t('processes.viewMode')} className="inline-flex items-center rounded-xl bg-secondary/50 p-0.5">
           <Button
-            variant={viewMode === 'list' ? 'default' : 'ghost'}
+            variant="ghost"
             size="sm"
             className="h-8 rounded-lg text-caption"
             aria-pressed={viewMode === 'list'}
@@ -483,7 +487,7 @@ export default function Processes() {
             {t('processes.viewList')}
           </Button>
           <Button
-            variant={viewMode === 'tree' ? 'default' : 'ghost'}
+            variant="ghost"
             size="sm"
             className="h-8 rounded-lg text-caption"
             aria-pressed={viewMode === 'tree'}
@@ -493,7 +497,7 @@ export default function Processes() {
             {t('processes.viewTree')}
           </Button>
         </div>
-        <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={fetchProcesses} disabled={loading}>
+        <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={readAgain} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </Button>
@@ -506,7 +510,7 @@ export default function Processes() {
         {(['cpu', 'memory', 'pid', 'name'] as SortField[]).map((field) => (
           <Button
             key={field}
-            variant={sortField === field ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             aria-pressed={sortField === field}
             onClick={() => setSortField(field)}

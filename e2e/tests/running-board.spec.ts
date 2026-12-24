@@ -359,7 +359,7 @@ test('a project the panel does not manage opens its containers, whatever they ar
   await tile.click()
   await expect(page).toHaveURL(/\/docker\/containers\?search=observ$/)
   // The containers screen, with the project in its search field.
-  await expect(page.getByRole('textbox', { name: 'Search containers' })).toHaveValue('observ')
+  await expect(page.getByRole('searchbox', { name: 'Search containers' })).toHaveValue('observ')
   const main = page.getByRole('main')
   await expect(main.getByTitle('grafana', { exact: true })).toBeVisible()
   await expect(main.getByTitle('prom', { exact: true })).toBeVisible()
@@ -461,7 +461,8 @@ test('the search narrows the tiles, and a search with no match offers to clear i
   await search.fill('no-such-thing')
   await expect(page.getByText('Nothing matches “no-such-thing”.')).toBeVisible()
   await expect(region(page, 'alpha-node')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Clear search' }).click()
+  // The sentence brings its own way back, beside the one in the box.
+  await page.getByText('Nothing matches “no-such-thing”.').locator('..').getByRole('button', { name: 'Clear search' }).click()
   await expect(search).toHaveValue('')
   await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
 })

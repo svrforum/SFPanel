@@ -162,16 +162,16 @@ test('filters by kind, status and group, and searches', async ({ page }) => {
 
   await page.getByRole('combobox', { name: 'Group' }).click()
   await page.getByRole('option', { name: 'All' }).click()
-  await page.getByRole('textbox', { name: 'Search name, address or label' }).fill('agent-37')
+  await page.getByRole('searchbox', { name: 'Search name, address or label' }).fill('agent-37')
   await expect(bodyRows(page)).toHaveCount(1)
   await expect(page.getByText('1 of 43', { exact: true })).toBeVisible()
 
-  await page.getByRole('textbox', { name: 'Search name, address or label' }).fill('nothing-like-this')
+  await page.getByRole('searchbox', { name: 'Search name, address or label' }).fill('nothing-like-this')
   await expect(page.getByText('No node matches these filters.')).toBeVisible()
   // An empty result offers the way back to every node.
   await page.getByRole('button', { name: 'Clear search and filters' }).click()
   await expect(bodyRows(page)).toHaveCount(43)
-  await expect(page.getByRole('textbox', { name: 'Search name, address or label' })).toHaveValue('')
+  await expect(page.getByRole('searchbox', { name: 'Search name, address or label' })).toHaveValue('')
 })
 
 test('starts from the filter in the address', async ({ page }) => {

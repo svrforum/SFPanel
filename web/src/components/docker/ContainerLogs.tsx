@@ -252,7 +252,7 @@ export default function ContainerLogs({ containerId }: ContainerLogsProps) {
             <Button
               variant="ghost"
               size="icon"
-              className={`text-white/40 hover:text-white hover:bg-white/10 ${timestamps ? 'text-primary bg-white/10' : ''}`}
+              className="text-white/40 hover:text-white hover:bg-white/10"
               title={t('logs.timestamps', 'Timestamps')}
               aria-label={t('logs.timestamps', 'Timestamps')}
               aria-pressed={timestamps}
@@ -266,7 +266,7 @@ export default function ContainerLogs({ containerId }: ContainerLogsProps) {
           <Button
             variant="ghost"
             size="icon"
-            className={`text-white/40 hover:text-white hover:bg-white/10 ${autoScroll ? 'text-primary bg-white/10' : ''}`}
+            className="text-white/40 hover:text-white hover:bg-white/10"
             title={t('logs.autoScroll')}
             aria-label={t('logs.autoScroll')}
             aria-pressed={autoScroll}
@@ -280,7 +280,7 @@ export default function ContainerLogs({ containerId }: ContainerLogsProps) {
           <Button
             variant="ghost"
             size="icon"
-            className={`text-white/40 hover:text-white hover:bg-white/10 ${searchOpen ? 'text-primary bg-white/10' : ''}`}
+            className="text-white/40 hover:text-white hover:bg-white/10"
             title={t('terminal.search')}
             aria-label={t('terminal.search')}
             aria-pressed={searchOpen}

@@ -28,6 +28,7 @@
     "confirm": "Confirm",
     "retry": "Retry",
     "moreActions": "More actions",
+    "clearSearch": "Clear search",
     "copy": "Copy",
     "previous": "Previous",
     "next": "Next",
@@ -331,7 +332,6 @@
     "killDescription": "SIGTERM gracefully requests the process to stop. SIGKILL forcefully terminates it immediately.",
     "killSuccess": "Signal {{signal}} sent to PID {{pid}}",
     "killFailed": "Failed to kill process",
-    "fetchFailed": "Failed to load processes",
     "loadError": "Could not load processes",
     "noResults": "No processes match your search",
     "empty": "No processes found",
@@ -1447,7 +1447,6 @@
         "mine": "My tasks",
         "git": "Git",
         "noMatch": "No tasks match",
-        "clearSearch": "Clear the search",
         "history": "Run history",
         "new": "New task",
         "choose": "Choose a task",
@@ -3048,7 +3047,6 @@
     "downloadFailed": "File download failed",
     "search": "Search this folder",
     "searchPlaceholder": "Search this folder…",
-    "searchClear": "Clear search",
     "searchFailed": "Search failed",
     "searchEmpty": "No matching files found",
     "searchResultCount": "{{count}} results",
@@ -4545,7 +4543,6 @@
     "retry": "Retry",
     "backToForm": "Back to install settings",
     "noResults": "No results for \"{{query}}\"",
-    "clearSearch": "Clear search",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy to the clipboard. Select the text and copy it yourself.",
@@ -4673,8 +4670,7 @@
     "search": {
       "label": "Find by stack, container or service name",
       "placeholder": "Stack, container or service name",
-      "noMatch": "Nothing matches “{{query}}”.",
-      "clear": "Clear search"
+      "noMatch": "Nothing matches “{{query}}”."
     },
     "totals": {
       "nodes": "Nodes online",

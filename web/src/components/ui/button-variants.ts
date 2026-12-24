@@ -13,6 +13,10 @@ import { cva } from "class-variance-authority"
 // is for, a tinted one beside it, and a neutral fill for the rest. `outline`
 // is the neutral fill too — a border and a shadow on every button of a
 // toolbar left none of them standing out.
+//
+// A switch that is on (aria-pressed) takes the tint, as the open entry of the
+// menu does. Filled, it stood beside the screen's one main button and looked
+// like it.
 export const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-[scale,background-color,color,opacity,box-shadow] duration-150 ease-out motion-safe:active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 [&>svg]:mx-0 outline-none focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
@@ -23,10 +27,11 @@ export const buttonVariants = cva(
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive dark:focus-visible:ring-destructive dark:bg-destructive/60",
         weak: "bg-primary/10 text-primary hover:bg-primary/15",
         outline:
-          "bg-secondary text-secondary-foreground hover:bg-foreground/15",
+          "bg-secondary text-secondary-foreground hover:bg-foreground/15 aria-pressed:bg-primary/10 aria-pressed:text-primary",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-foreground/15",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

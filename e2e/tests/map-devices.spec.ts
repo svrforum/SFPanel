@@ -447,7 +447,7 @@ test('searching keeps what matches and the gateway, and says when nothing does',
   await search.fill('no-such-thing')
   await expect(page.getByText('Nothing matches “no-such-thing”.')).toBeVisible()
   await expect(page.getByTestId('net-diagram')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Clear search' }).click()
+  await page.getByText('Nothing matches “no-such-thing”.').getByRole('button', { name: 'Clear search' }).click()
   await expect(page.getByTestId('net-device')).toHaveCount(28)
 })
 

@@ -12,7 +12,7 @@ import AppStoreDetailModal from '@/pages/AppStoreDetail'
 import type { LayoutOutletContext } from '@/components/Layout'
 import type { AppStoreCategory, AppStoreApp } from '@/types/api'
 import { LoadingBlock } from '@/components/LoadingBlock'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 export default function AppStore() {
   const { t, i18n } = useTranslation()
@@ -241,12 +241,12 @@ export default function AppStore() {
           </select>
           <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
         </div>
-        <SearchInput
+        <SearchField
           className="w-full sm:w-64"
-          aria-label={t('appStore.search')}
+          label={t('appStore.search')}
           placeholder={t('appStore.searchPlaceholder')}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
         />
       </div>
 
@@ -299,7 +299,7 @@ export default function AppStore() {
             <p className="text-body mb-4">{t('appStore.noResults', { query: search })}</p>
             <Button variant="outline" size="sm" onClick={() => setSearch('')}>
               <X className="h-4 w-4 mr-2" />
-              {t('appStore.clearSearch')}
+              {t('common.clearSearch')}
             </Button>
           </div>
         ) : installedOnly ? (

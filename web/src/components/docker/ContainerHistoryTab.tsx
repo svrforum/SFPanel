@@ -49,7 +49,7 @@ export function ContainerHistoryTab({ containerId }: { containerId: string }) {
         <div role="group" aria-label={t('dashboard.chartRange')} className="flex gap-1">
           {(['1h', '6h', '24h'] as Range[]).map((value) => (
             <Button key={value} className="min-h-11 min-w-11" size="sm" aria-pressed={range === value}
-              variant={value === range ? 'default' : 'outline'} onClick={() => setRange(value)}>{value}</Button>
+              variant="outline" onClick={() => setRange(value)}>{value}</Button>
           ))}
         </div>
         <ResourceStatus resource={metrics} />

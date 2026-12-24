@@ -1,12 +1,11 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, GitBranch, History, ListChecks, Plus, RefreshCw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { taskSections, type ListedTask } from './taskListModel'
 import { pullSources, type ImportFrom } from './taskImport'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 /** What the right pane shows, as far as the list marks it chosen. */
 export interface TaskListChoice {
@@ -39,7 +38,6 @@ const entryClass = (on: boolean) =>
 export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const search = useRef<HTMLInputElement>(null)
   const sections = taskSections(tasks, query)
   const none = sections.builtin.length + sections.mine.length + sections.git.length === 0
 
@@ -66,15 +64,7 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
   return (
     <nav aria-label={t('cluster.tasks.list.label')} className="space-y-2">
       <div className="flex items-center gap-2">
-        <SearchInput
-          className="flex-1 min-w-0"
-          ref={search}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('cluster.tasks.list.search')}
-          aria-label={t('cluster.tasks.list.search')}
-        />
+        <SearchField className="flex-1 min-w-0" label={t('cluster.tasks.list.search')} value={query} onChange={setQuery} />
         <Link
           to="/cluster/tasks/new"
           onClick={onPick}
@@ -142,25 +132,8 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
             })}
           </section>
         )}
-        {/* A search that matches nothing offers the way back; the field takes the focus the button had. */}
-        {none && (
-          <div className="px-3 py-2 space-y-2">
-            <p className="text-body text-muted-foreground">{t('cluster.tasks.list.noMatch')}</p>
-            {query && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setQuery('')
-                  search.current?.focus()
-                }}
-              >
-                {t('cluster.tasks.list.clearSearch')}
-              </Button>
-            )}
-          </div>
-        )}
+        {/* The field right above holds the way back. */}
+        {none && <p className="px-3 py-2 text-body text-muted-foreground">{t('cluster.tasks.list.noMatch')}</p>}
       </div>
 
       <div className="border-t border-border pt-2">

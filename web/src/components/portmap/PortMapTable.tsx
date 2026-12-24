@@ -11,7 +11,7 @@ import { api } from '@/lib/api'
 import type { PortMapRow } from '@/types/api'
 import { filterPortRows, portRisk, type ProtoFilter } from './portRows'
 import { EmptyState } from '@/components/EmptyState'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 // Risk shared by the desktop table and the mobile cards:
 // anywhere = firewall opens the port to Anywhere in front of a container,
@@ -178,13 +178,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
       {/* The search has a row of its own on a phone, where its placeholder
           would otherwise be cut short. */}
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          className="w-full sm:w-auto sm:min-w-48 sm:flex-1"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('firewall.ports.search')}
-          aria-label={t('firewall.ports.search')}
-        />
+        <SearchField className="w-full sm:w-auto sm:min-w-48 sm:flex-1" label={t('firewall.ports.search')} value={search} onChange={setSearch} />
         <Select value={proto} onValueChange={(v) => setProto(v as ProtoFilter)}>
           <SelectTrigger aria-label={t('firewall.ports.protocol')} className="w-28 h-9 rounded-xl text-body">
             <SelectValue />

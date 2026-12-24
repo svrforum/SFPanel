@@ -5,6 +5,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { LayoutGrid, Workflow } from 'lucide-react'
 import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
 import { PageActions } from '@/components/PageActions'
+import { SearchField } from '@/components/SearchField'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -12,7 +13,6 @@ import { filterContents, filterGuests, type Totals } from '@/lib/running'
 import { cn } from '@/lib/utils'
 import { AttentionList } from './running/AttentionList'
 import { Meters, NodeBody, NodeSection } from './running/NodeSection'
-import { SearchField } from './running/SearchField'
 import type { HeadingLevel } from './running/Heading'
 import { nodeSectionId, type Scope } from './running/targets'
 import { useClusterBoard, useFolded, useMovedView, useNodeBoard, useRunningView, type BoardModel, type BoardSection, type RunningView } from './running/useRunningBoard'
@@ -61,12 +61,26 @@ function TotalsRow({ totals, showNodes, loaded }: { totals: Totals; showNodes: b
   )
 }
 
+/** The search above the board and above the canvas. */
+function BoardSearch({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
+  const { t } = useTranslation()
+  return (
+    <SearchField
+      className="sm:max-w-xs"
+      label={t('running.search.label')}
+      placeholder={t('running.search.placeholder')}
+      value={query}
+      onChange={onQuery}
+    />
+  )
+}
+
 function NoMatch({ query, onClear }: { query: string; onClear: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="rounded-2xl bg-card p-4 text-center">
       <p className="break-words text-body">{t('running.search.noMatch', { query: query.trim() })}</p>
-      <Button variant="outline" size="sm" className="mt-2" onClick={onClear}>{t('running.search.clear')}</Button>
+      <Button variant="outline" size="sm" className="mt-2" onClick={onClear}>{t('common.clearSearch')}</Button>
     </div>
   )
 }
@@ -178,7 +192,7 @@ function ClusterRunning() {
       <Frame wide>
         <ViewAction view={view} onView={setView} />
         <StaleListNote resource={board.header} />
-        <SearchField value={query} onChange={setQuery} />
+        <BoardSearch query={query} onQuery={setQuery} />
         {noMatch && <NoMatch query={query} onClear={() => setQuery('')} />}
         <Canvas sections={board.sections} scope="cluster" query={query} storageKey="sfpanel-running-canvas:cluster" level={2} />
       </Frame>
@@ -190,7 +204,7 @@ function ClusterRunning() {
       <StaleListNote resource={board.header} />
       <TotalsRow totals={board.totals} showNodes loaded={board.sections.some((s) => s.node.contents)} />
       <AttentionList items={board.items} scope="cluster" level={2} />
-      <SearchField value={query} onChange={setQuery} />
+      <BoardSearch query={query} onQuery={setQuery} />
       {noMatch && <NoMatch query={query} onClear={() => setQuery('')} />}
       {board.sections
         // A search keeps only the loaded nodes it found something on; one that
@@ -227,7 +241,7 @@ function NodeRunning() {
       <Frame wide>
         <ViewAction view={view} onView={setView} />
         <StaleListNote resource={board.header} />
-        <SearchField value={query} onChange={setQuery} />
+        <BoardSearch query={query} onQuery={setQuery} />
         {noMatch && <NoMatch query={query} onClear={() => setQuery('')} />}
         <Canvas sections={boxed} scope="node" query={query} storageKey={`sfpanel-running-canvas:node:${section.node.id}`} level={2} />
       </Frame>
@@ -240,7 +254,7 @@ function NodeRunning() {
       {metrics && <Meters metrics={{ cpu: metrics.cpu, memory: metrics.mem_percent, disk: metrics.disk_percent }} />}
       <TotalsRow totals={board.totals} showNodes={false} loaded={!!section.node.contents} />
       <AttentionList items={board.items} scope="node" level={2} />
-      <SearchField value={query} onChange={setQuery} />
+      <BoardSearch query={query} onQuery={setQuery} />
       {noMatch ? <NoMatch query={query} onClear={() => setQuery('')} /> : (
         <div className="rounded-2xl bg-card pb-1">
           <NodeBody section={section} scope="node" query={query} groupLevel={2} />

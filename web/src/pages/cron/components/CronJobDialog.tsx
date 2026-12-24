@@ -119,7 +119,7 @@ export function CronJobDialog({
                 <Button
                   key={preset.value}
                   type="button"
-                  variant={formSchedule === preset.value ? 'default' : 'outline'}
+                  variant="outline"
                   size="sm"
                   aria-pressed={formSchedule === preset.value}
                   onClick={() => { setFormSchedule(preset.value); setErrors((x) => ({ ...x, schedule: undefined })) }}

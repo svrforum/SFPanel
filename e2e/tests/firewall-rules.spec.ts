@@ -116,3 +116,23 @@ test('a lockout of the Proxmox web UI says so', async ({ page }) => {
   const lockout = page.getByRole('dialog').filter({ hasText: 'This change may lock you out' })
   await expect(lockout.getByText(/would block the Proxmox web UI \(8006\)/)).toBeVisible()
 })
+
+// On a phone a rule is a row of two lines: what it is about and what it does,
+// then where from and why. Its buttons stand beside it, a finger wide.
+test('on a phone a rule reads as two lines with its buttons beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, () => ok, ufwStatus, false)
+  const rows = page.getByRole('main').getByRole('list', { name: 'Firewall Rules' }).getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('22/tcp')
+  await expect(rows.first()).toContainText('#1 · From Anywhere')
+  await expect(rows.nth(1)).toContainText('v6')
+  const row = (await rows.first().boundingBox())!
+  expect(row.height).toBeLessThanOrEqual(72)
+  const del = (await rows.first().getByRole('button', { name: /Delete/ }).boundingBox())!
+  expect(Math.min(del.width, del.height)).toBeGreaterThanOrEqual(44)
+  expect(del.x + del.width).toBeLessThanOrEqual(row.x + row.width)
+  // What the rule says ends where the buttons begin.
+  const words = (await rows.first().getByText('Anywhere').boundingBox())!
+  expect(words.x + words.width).toBeLessThanOrEqual(del.x)
+})
