@@ -41,6 +41,7 @@ import (
 	featureNetwork "github.com/svrforum/SFPanel/internal/feature/network"
 	featurePackages "github.com/svrforum/SFPanel/internal/feature/packages"
 	"github.com/svrforum/SFPanel/internal/feature/portmap"
+	"github.com/svrforum/SFPanel/internal/notify"
 	featureProcess "github.com/svrforum/SFPanel/internal/feature/process"
 	featureServerAgents "github.com/svrforum/SFPanel/internal/feature/serveragents"
 	featureServices "github.com/svrforum/SFPanel/internal/feature/services"
@@ -566,6 +567,10 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 		alerts.DELETE("/connection", connection.Delete)
 		alerts.POST("/connection/test", connection.Test)
 		alerts.POST("/connection/telegram", connection.FindChats, connectionBody)
+		if alertManager != nil {
+			// TODO(merge): evaluator.Report, once task 2 is in.
+			alertManager.SetWatch(featureAlert.NewWatch(database, getMgr, connection, func(context.Context) notify.Report { return notify.NewReport(time.Now()) }))
+		}
 	}
 
 	// Processes

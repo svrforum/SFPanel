@@ -460,6 +460,12 @@ func main() {
 	e, routerCleanup := api.NewRouter(database, auditWriter, alertManager, lanScanHandler, cfg, sfpanel.WebDistFS, version, clusterMgr, cfgPath, liveActivate, dockerConn, agentSources, onManagerActivated)
 	e.Logger.SetOutput(log.Writer())
 
+	// The panel's own alerts: what needs the operator on every server, sent by
+	// the leader over the alert connection.
+	if watch := alertManager.Watch(); watch != nil {
+		safe.Go("alert-watch", func() { watch.Run(bgCtx) })
+	}
+
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 
 	certFile, keyFile, tlsErr := prepareTLS(cfg)

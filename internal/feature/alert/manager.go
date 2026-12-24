@@ -71,6 +71,8 @@ type Manager struct {
 	// returns the names of channels that succeeded. A field so tests can
 	// substitute a fast/blocking stub; defaults to deliverToChannels.
 	deliver func(f AlertFire) []string
+
+	watch *Watch // SetWatch
 }
 
 // NewManager constructs a single-node alert manager (no cluster filtering).
@@ -92,6 +94,15 @@ func NewManagerWithIdentity(db *sql.DB, identity NodeIdentity) *Manager {
 	m.deliver = m.deliverToChannels
 	return m
 }
+
+// SetWatch hands over what sends the panel's own alerts, beside the rules this
+// manager evaluates. The router makes it, which has the connection it sends
+// over and the answers it goes by, and main runs it. An agent has none: its
+// managers watch it.
+func (m *Manager) SetWatch(w *Watch) { m.watch = w }
+
+// Watch is what SetWatch was given, or nil.
+func (m *Manager) Watch() *Watch { return m.watch }
 
 // SetIdentity replaces the node identity rules are scoped by: a live init or
 // join makes a standalone node (nil identity: every rule applies) a cluster
