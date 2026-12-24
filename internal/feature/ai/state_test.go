@@ -474,6 +474,38 @@ func TestAttentionSessions_AnAccountThatDoesNotAnswerIsAnError(t *testing.T) {
 	}
 }
 
+// A server leaves with its last session, and for a few milliseconds hangs up on
+// whoever asks (measured on 3.2a to 3.8a) — as one that cannot talk to a newer
+// client does every time. A second look tells the two apart.
+func TestAttentionSessions_AServerThatIsJustLeaving(t *testing.T) {
+	line := markedLine("aaaaaaaaaaaa", "claude", time.Minute, time.Minute, "0", "", "", "", "done "+epochAgo(time.Minute))
+	for name, tc := range map[string]struct {
+		then  exec.MockResult
+		items int
+		fails bool
+	}{
+		"and is gone":              {exec.MockResult{Output: "no server running on /run/sfpanel/ai/0/sfpanel\n", Err: errTest}, 0, false},
+		"and another has come":     {exec.MockResult{Output: line}, 1, false},
+		"and says so again, twice": {exec.MockResult{Output: "server exited unexpectedly\n", Err: errTest}, 0, true},
+	} {
+		h, m := attentionHost(t, map[string]string{"root": ""})
+		asked := 0
+		m.answer = func(string, []string) *exec.MockResult {
+			if asked++; asked == 1 {
+				return &exec.MockResult{Output: "server exited unexpectedly\n", Err: errTest}
+			}
+			return &tc.then
+		}
+		items, _, err := h.AttentionSessions(context.Background())
+		if len(items) != tc.items || (err != nil) != tc.fails {
+			t.Errorf("a server that hangs up, %s: %+v (%v), want %d sessions, an error: %v", name, items, err, tc.items, tc.fails)
+		}
+		if asked != 2 {
+			t.Errorf("a server that hangs up, %s: asked %d times, want a second look and no third", name, asked)
+		}
+	}
+}
+
 // The leader asks every thirty seconds, for ever. A tmux server that takes the
 // connection and never answers holds the client's output open even when the
 // client has been killed — the descriptor went to the server — so waiting for

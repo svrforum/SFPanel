@@ -62,8 +62,10 @@ const (
 	// Esc before Claude Code 2.1.335.
 	workingDecay = 30 * time.Second
 	stalledAfter = 30 * time.Minute
-	// attentionLimit bounds what AttentionSessions waits for tmux.
+	// attentionLimit bounds what AttentionSessions waits for tmux, and
+	// secondLook is how long after a server hung up it asks once more.
 	attentionLimit = 3 * time.Second
+	secondLook     = 200 * time.Millisecond
 )
 
 // sessionState is a live session's state: one of the four words the list has
@@ -338,7 +340,14 @@ func (h *Handler) askWindows(ctx context.Context, acct Account) (map[string]live
 			limit, cancel := context.WithTimeout(context.Background(), attentionLimit)
 			defer cancel()
 			name, argv := h.tmuxCmd(acct)
-			q.out, q.err = h.Cmd.RunCtx(limit, name, append(argv, "list-windows", "-a", "-F", listWindowsFormat)...)
+			argv = append(argv, "list-windows", "-a", "-F", listWindowsFormat)
+			q.out, q.err = h.Cmd.RunCtx(limit, name, argv...)
+			if q.err != nil && limit.Err() == nil && !noServer(q.out) {
+				// A server that is just leaving with its last session hangs up on
+				// the client for a few milliseconds, and then there is none.
+				time.Sleep(secondLook)
+				q.out, q.err = h.Cmd.RunCtx(limit, name, argv...)
+			}
 		})
 	}
 	h.askMu.Unlock()
