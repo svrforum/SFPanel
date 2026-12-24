@@ -229,6 +229,7 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		{ID: "a00000000000", Tool: ToolClaude}, {ID: "b00000000000", Tool: ToolClaude}, {ID: "c00000000000", Tool: ToolCodex}, {ID: "d00000000000", Tool: ToolGemini},
 		{ID: "e00000000000", Tool: ToolClaude}, {ID: "f00000000000", Tool: ToolCodex}, {ID: "a10000000000", Tool: ToolCodex},
 		{ID: "a20000000000", Tool: ToolClaude}, {ID: "a30000000000", Tool: ToolClaude},
+		{ID: "a40000000000", Tool: ToolClaude}, {ID: "a50000000000", Tool: ToolCodex},
 	}
 	for _, r := range rows {
 		r.Title, r.RunAs, r.CWD = r.ID, "root", "/"
@@ -246,6 +247,8 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		markedLine("a10000000000", "codex", 0, 2*m, "0", "", "", "0", ""), // run again by 다시 실행
 		saidBy(markedLine("a20000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), aProcess(t)),
 		saidBy(markedLine("a30000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), anotherProcess()),
+		markedLine("a40000000000", "claude", m, 50*m, "0", "", "", "", "shells "+epochAgo(40*m)),
+		markedLine("a50000000000", "codex", m, 2*m, "0", "", "", "", ""), // started by an older panel
 	}, "\n"))
 	got := listSessions(t, h)
 	for id, want := range map[string]struct {
@@ -262,6 +265,8 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		"a10000000000": {StateWorking, "", -1, false, true},
 		"a20000000000": {StateWaiting, ReasonQuestion, 5 * m, false, true},
 		"a30000000000": {StateWaiting, ReasonQuiet, m, false, false}, // whoever asked was killed; this one was started by hand
+		"a40000000000": {StateWaiting, ReasonDone, 40 * m, false, true},
+		"a50000000000": {StateWaiting, ReasonQuiet, m, false, false},
 	} {
 		s := got[id]
 		since := ""
@@ -274,7 +279,8 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 	}
 
 	// On the wire: no reason is no key, and the two flags are always there — a
-	// page tells "not seen" from "a server that does not say" by them.
+	// page tells "not seen" from "a server that does not say" by them. The other
+	// two are there only where they are true.
 	rec := call(t, h.ListSessions, http.MethodGet, "", "", "")
 	var env struct {
 		Data []map[string]any `json:"data"`
@@ -288,6 +294,14 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		_, hasReports := s["reports"]
 		if hasReason != (s["state"] == StateWaiting) || !hasSeen || !hasReports {
 			t.Errorf("wire = %v", s)
+		}
+		trailing, hasTrailing := s["trailing"]
+		would, hasWould := s["would_report"]
+		if ends := s["id"] == "a40000000000"; hasTrailing != ends || ends && trailing != true {
+			t.Errorf("wire = %v, want trailing on the one with a shell behind it", s)
+		}
+		if codex := s["tool"] == ToolCodex && s["state"] != StateEnded; hasWould != codex || codex && would != true {
+			t.Errorf("wire = %v, want would_report on Codex, which needs nothing for it", s)
 		}
 	}
 }

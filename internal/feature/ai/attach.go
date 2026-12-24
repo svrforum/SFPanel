@@ -306,7 +306,7 @@ type view struct {
 	typed   time.Time // the last key
 	keyDue  bool      // tmux has not been told of it
 	enter   bool      // one of the keys it has not been told of was an Enter
-	answer  bool      // or can be an answer by itself
+	answer  bool      // and one of them can be an answer by itself (canAnswer)
 	writing bool
 
 	asked time.Time   // when tmux was last asked about a key, by the clock of this process
