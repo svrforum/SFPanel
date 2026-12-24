@@ -65,7 +65,7 @@ func sessionEventCommand(args []string, stdin io.Reader) {
 	if i < 0 || os.Getenv("TMUX") == "" || !tmuxPane.MatchString(pane) {
 		return
 	}
-	argv := sessionEventMarks(featureAI.ClaudeEvents[i], input, pane, strconv.FormatInt(time.Now().Unix(), 10))
+	argv := sessionEventMarks(featureAI.ClaudeEvents[i], input, pane, featureAI.ToolPID(), strconv.FormatInt(time.Now().Unix(), 10))
 	if argv == nil {
 		return
 	}
@@ -77,9 +77,9 @@ func sessionEventCommand(args []string, stdin io.Reader) {
 	_ = exec.CommandContext(ctx, "tmux", argv...).Run()
 }
 
-// sessionEventMarks is what tmux is told for an event, one command line for all
-// of it: nil for one that changes nothing.
-func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, now string) []string {
+// sessionEventMarks is what tmux is told for an event of tool's, one command
+// line for all of it: nil for one that changes nothing.
+func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, tool, now string) []string {
 	if ev.State == "" {
 		return featureAI.ClearMarks(pane)
 	}
@@ -100,5 +100,7 @@ func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, 
 	if ev.Name == "UserPromptSubmit" {
 		argv = append(argv, "if-shell", "-F", "-t", pane, newWork, "set-option -p -t "+pane+" "+featureAI.MarkTurn+" "+now, ";")
 	}
-	return append(argv, "set-option", "-p", "-t", pane, featureAI.MarkState, state+" "+now)
+	return append(argv,
+		"set-option", "-p", "-t", pane, featureAI.MarkPID, tool, ";",
+		"set-option", "-p", "-t", pane, featureAI.MarkState, state+" "+now)
 }

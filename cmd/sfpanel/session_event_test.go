@@ -45,14 +45,14 @@ func needTmux(t *testing.T) {
 
 func newHookPane(t *testing.T) hookPane {
 	t.Helper()
-	return startPane(t, filepath.Join(t.TempDir(), "s"))
+	return startPane(t, filepath.Join(t.TempDir(), "s"), "cat")
 }
 
-func startPane(t *testing.T, sock string) hookPane {
+func startPane(t *testing.T, sock string, tool ...string) hookPane {
 	t.Helper()
 	needTmux(t)
 	p := hookPane{t: t, sock: sock}
-	p.run("new-session", "-d", "-x", "80", "-y", "24", "cat")
+	p.run(append([]string{"new-session", "-d", "-x", "80", "-y", "24", "--"}, tool...)...)
 	t.Cleanup(func() { _ = exec.Command("tmux", "-f", "/dev/null", "-S", p.sock, "kill-server").Run() })
 	p.id = p.run("display-message", "-p", "#{pane_id}")
 	p.tmux = p.sock + "," + p.run("display-message", "-p", "#{pid}") + ",0"
@@ -197,16 +197,40 @@ func TestSessionEvent_ATurnStartsOnceForOneStretchOfWork(t *testing.T) {
 	}
 }
 
+// A tool that is killed takes nothing back, so whose word it is goes with the
+// word: the program in the pane, not the shell between it and its hook, nor the
+// hook. Claude Code runs one in a session of its own, without a terminal, and
+// before 2.1.139 did so in the one it is in itself.
+func TestSessionEvent_SaysWhoseWordItIs(t *testing.T) {
+	hook := "SFPANEL_TEST_AS_COMMAND=1 SFPANEL_PORT=0 '" + os.Args[0] + "' '-test.run=^TestSessionEventHelper$' -- session-event Stop >/dev/null 2>&1 || :"
+	for what, run := range map[string]string{
+		"a hook in a session of its own": `setsid -w sh -c "$1" </dev/null; exec cat`,
+		"a hook in the tool's session":   `sh -c "$1" </dev/null; exec cat`,
+	} {
+		p := startPane(t, filepath.Join(t.TempDir(), "s"), "sh", "-c", run, "tool", hook)
+		for deadline := time.Now().Add(20 * time.Second); p.mark(featureAI.MarkState) == ""; time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s wrote nothing", what)
+			}
+		}
+		tool := p.run("display-message", "-p", "-t", p.id, "#{pane_pid}")
+		number, start, _ := strings.Cut(p.mark(featureAI.MarkPID), " ")
+		if ticks, err := strconv.ParseInt(start, 10, 64); number != tool || err != nil || ticks <= 0 {
+			t.Errorf("%s: %s is %q, want %s, which is the tool, and when it started", what, featureAI.MarkPID, number+" "+start, tool)
+		}
+	}
+}
+
 // The tool is gone: what it said last must not be read as the state of the
 // shell it leaves behind, or of a run started there by hand.
 func TestSessionEvent_SessionEndTakesTheMarksAway(t *testing.T) {
 	p := newHookPane(t)
-	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkBell} {
+	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkPID, featureAI.MarkBell} {
 		p.set(option, "1")
 	}
 	p.run("set-option", "-t", p.id, featureAI.MarkSeen, "1")
 	p.event("SessionEnd", `{"reason":"prompt_input_exit"}`)
-	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkBell} {
+	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkPID, featureAI.MarkBell} {
 		if got := p.mark(option); got != "" {
 			t.Errorf("%s is still %q", option, got)
 		}
@@ -250,7 +274,7 @@ func TestSessionEvent_LeavesTheAccountsOwnTmuxAlone(t *testing.T) {
 	if err := os.Mkdir(filepath.Dir(sock), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	p := startPane(t, sock)
+	p := startPane(t, sock, "cat")
 	reach := exec.Command("tmux", "has-session")
 	reach.Env = append(os.Environ(), "TMUX=", "TMUX_TMPDIR="+own)
 	if out, err := reach.CombinedOutput(); err != nil {

@@ -385,6 +385,7 @@ func TestRerun_TypesTheHooksAndClearsTheMarks(t *testing.T) {
 		for _, want := range []string{
 			"set-option -p -u -t aaaaaaaaaaaa @sfpanel_state",
 			"set-option -p -u -t aaaaaaaaaaaa @sfpanel_turn",
+			"set-option -p -u -t aaaaaaaaaaaa @sfpanel_pid",
 			"set-option -p -u -t aaaaaaaaaaaa @sfpanel_bell",
 			// Kept from here on, and empty: the old run's bell is not this one's.
 			"set-option -p -t aaaaaaaaaaaa @sfpanel_bell 0",
@@ -560,11 +561,15 @@ func TestFreshMarks_PutAnOlderServerRight(t *testing.T) {
 	for _, option := range []string{MarkState, MarkTurn} {
 		mustTmux(t, h, "set-option", "-p", "-t", old, option, "done 1789348400")
 	}
+	mustTmux(t, h, "set-option", "-p", "-t", old, MarkPID, anotherProcess())
+	if !window(old).Gone {
+		t.Error("the marks of a process that is no more are taken for a living one's")
+	}
 	mustTmux(t, h, "set-option", "-t", old, MarkSeen, "1789348400")
 
 	mustTmux(t, h, freshMarks(old)...)
 	w := window(old)
-	if w.Mark != "" || !w.Turn.IsZero() || !w.Seen.IsZero() || !w.BellAt.IsZero() || !w.BellKept {
+	if w.Mark != "" || w.Gone || !w.Turn.IsZero() || !w.Seen.IsZero() || !w.BellAt.IsZero() || !w.BellKept {
 		t.Errorf("after: %+v, want no marks, and a bell field that is kept", w)
 	}
 	if st := deriveState(w, time.Now()); st.Reason == ReasonAttention || !w.reports(ToolCodex, time.Now()) {

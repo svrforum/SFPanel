@@ -29,6 +29,9 @@ const (
 	MarkState = "@sfpanel_state"
 	// MarkTurn is when the work the state belongs to began.
 	MarkTurn = "@sfpanel_turn"
+	// MarkPID is whose word MarkState and MarkTurn are: the tool's process, as
+	// ToolPID names it.
+	MarkPID = "@sfpanel_pid"
 	// MarkBell is when the pane last rang the bell, written by tmux itself
 	// (recordBells). 0 is a pane whose bells are written down and that has rung
 	// none yet, which is how 다시 실행 leaves it.
@@ -93,7 +96,7 @@ func deriveState(w liveWindow, now time.Time) sessionState {
 		return sessionState{State: StateShell}
 	}
 	drawn, touched := notAfter(w.Activity, now), notAfter(w.Touched, now)
-	if word, at, ok := readState(w.Mark, now); ok {
+	if word, at, ok := w.said(now); ok {
 		return saidState(word, at, notAfter(w.Turn, now), drawn, touched, now)
 	}
 	bell := notAfter(w.BellAt, now)
@@ -141,6 +144,16 @@ func saidState(word string, at, turn, drawn, touched, now time.Time) sessionStat
 		}
 	}
 	return st
+}
+
+// said is what the tool in the window last wrote of itself; ok=false is that it
+// wrote nothing. The word of one that has gone is not the word of what runs
+// there now, and nobody would take it back: that one was started by hand.
+func (w liveWindow) said(now time.Time) (word string, at time.Time, ok bool) {
+	if w.Gone {
+		return "", time.Time{}, false
+	}
+	return readState(w.Mark, now)
 }
 
 // readState reads MarkState. The account owns the tmux server it is on and can
@@ -198,7 +211,7 @@ func between(from, to time.Time) time.Duration {
 // panel guessing it: Claude Code once a hook has written one, Codex when it was
 // started with codexBells, or run again with them.
 func (w liveWindow) reports(tool string, now time.Time) bool {
-	if _, _, ok := readState(w.Mark, now); ok {
+	if _, _, ok := w.said(now); ok {
 		return true
 	}
 	return w.Rings || tool == ToolCodex && w.BellKept

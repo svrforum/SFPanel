@@ -4346,7 +4346,7 @@ Codex/Gemini가 쓰는 npm:
 | `reason` | 왜 그 상태인지. `waiting`과 함께: `permission`(승인을 기다림) · `question`(물어보고 기다림) · `error`(API 오류로 차례가 끝남) · `done`(차례를 마침) · `attention`(벨만 울림 — Codex가 차례를 마쳤거나 승인을 기다리는데 어느 쪽인지는 모름) · `stalled`(뒤에서 도는 작업만 남은 채 30분) · `quiet`(조용하고 이유를 모름 — 짐작). `working`과 함께: `background`(차례는 마쳤고 뒤에서 도는 작업이나 예약이 남음). 그냥 `working`, `shell`, `ended`에는 **필드 없음**. `waiting`인데 이 필드가 없으면 옛 서버의 답이고, 그 `waiting`은 `quiet`와 같은 짐작이다 |
 | `since` | 그 상태가 된 때. RFC 3339 UTC, 모르면 필드 없음 |
 | `seen` | 그 뒤로 누군가 이 세션을 보았는지(websocket-spec §7 보고 있음). `done`·`attention`·`error`·`stalled`는 보면 풀린 것이고 `permission`·`question`은 답할 때까지 남는다 — 그렇게 다루는 것은 페이지의 몫이고, 서버는 상태를 그대로 보낸다 |
-| `reports` | 도구가 자기 상태를 알려 주는 세션인지. `false`면 상태는 짐작이다: 이 기능 전에 시작한 세션, 훅 없이 시작한 Claude Code(아래 POST), Gemini. 도구가 없는 `shell`·`ended`도 `false` |
+| `reports` | 도구가 자기 상태를 알려 주는 세션인지. `false`면 상태는 짐작이다: 이 기능 전에 시작한 세션, 훅 없이 시작한 Claude Code(아래 POST, 그리고 창에서 손으로 시작한 것), Gemini. 도구가 없는 `shell`·`ended`도 `false` |
 | `persistence` | `service`(계정의 tmux 서버가 `systemd-run`이 만든 transient 서비스 = PID 1 소유, 패널 재시작 생존) · `process`(setsid만, 패널 재시작 시 종료) |
 | `unknown` | tmux 소켓에는 있으나 표에 없는 세션 (DB 유실, 그 세션보다 오래된 백업 복원). 목록은 패널 계정과 행이 가리키는 계정만이 아니라 소켓 디렉터리(`/run/sfpanel/ai/<uid>`)가 있는 허용 계정의 소켓을 모두 묻고, `run_as`는 그 세션을 찾은 소켓의 계정이다 — 접속(`/ws/ai/attach`)·텍스트·종료도 그 소켓에서 그 계정으로 한다 |
 | `created_at` · `last_attached_at` · `ended_at` | RFC 3339 UTC (`2026-09-14T01:02:03Z`). 표의 컬럼이 `DATETIME`이라 드라이버가 이 형식으로 돌려준다 — 서버가 직접 만드는 값(생성 응답의 `created_at`, 방금 종료로 표시한 `ended_at`)도 같은 형식 |
@@ -4354,7 +4354,7 @@ Codex/Gemini가 쓰는 npm:
 **상태를 정하는 순서** (`deriveState`). 도구가 말한 것이 있으면 그것이고, 없을 때만 짐작한다.
 
 1. 창의 명령이 셸이면 `shell` — 도구가 끝난 뒤 남은 표시는 믿지 않는다.
-2. Claude Code의 훅이 적은 상태(`@sfpanel_state`). 시간과 사람이 앞지른 것만 고친다: `working`인데 30초 동안 출력이 없으면 `quiet`(놓친 사건, 2.1.335 전의 Esc), `background`가 30분이면 `stalled`, `permission`·`question`인데 그 뒤로 누가 세션을 만졌고(tmux `session_activity` — 키, 클릭, 접속) **그리고** 그때부터 5초 넘게, 방금까지 출력이 이어지면 `working`. 출력만으로 답했다고 보지 않는 이유: 하위 에이전트의 승인 창은 같은 창에서 다른 일이 계속 그려지는 동안 뜬다. 만진 것만으로도 보지 않는 이유: 접속하거나 창 안에서 방향키를 누르면 화면이 한 번 다시 그려질 뿐이다.
+2. Claude Code의 훅이 적은 상태(`@sfpanel_state`), **그것을 적은 도구가 아직 있을 때만**(`@sfpanel_pid`). 죽임을 당한 도구는 표시를 지우지 못하고(`SessionEnd`가 불리지 않는다), 그 창에서 손으로 시작한 다음 것은 훅이 없어 그것을 고쳐 적지 못한다 — 도구가 없어졌으면 표시는 없는 것으로 치고 3으로 간다. 시간과 사람이 앞지른 것만 고친다: `working`인데 30초 동안 출력이 없으면 `quiet`(놓친 사건, 2.1.335 전의 Esc), `background`가 30분이면 `stalled`, `permission`·`question`인데 그 뒤로 누가 세션을 만졌고(tmux `session_activity` — 키, 클릭, 접속) **그리고** 그때부터 5초 넘게, 방금까지 출력이 이어지면 `working`. 출력만으로 답했다고 보지 않는 이유: 하위 에이전트의 승인 창은 같은 창에서 다른 일이 계속 그려지는 동안 뜬다. 만진 것만으로도 보지 않는 이유: 접속하거나 창 안에서 방향키를 누르면 화면이 한 번 다시 그려질 뿐이다.
 3. 벨이 울렸고(`@sfpanel_bell`) 그 뒤로 아무도 만지지 않았으면 `attention`.
 4. 나머지는 짐작: 5초 안에 출력이 있으면 `working`, 없으면 `quiet`.
 
@@ -4364,6 +4364,7 @@ Codex/Gemini가 쓰는 npm:
 |------|------|------|
 | `@sfpanel_state` (pane) | Claude Code 훅(`sfpanel session-event`) | `<상태> <epoch>` — `ready` `working` `background` `permission` `question` `error` `done` |
 | `@sfpanel_turn` (pane) | 〃 `UserPromptSubmit` | 일을 시작한 때. 앞 상태가 `working`·`background`면 그대로 둔다 — 뒤에서 돌던 작업이 끝나 스스로 잇는 차례는 같은 일의 계속이다 |
+| `@sfpanel_pid` (pane) | 〃 | 위 둘을 적은 도구: `<pid> <시작한 때>`(부팅부터의 클록 틱, `/proc/<pid>/stat`). 번호는 다시 쓰이므로 둘이 함께여야 한 프로세스다. 훅은 터미널 없는 자기 세션에서 셸을 거쳐 돌므로, 위로 올라가며 처음 만나는 터미널의 작업(프로세스 그룹의 첫째)이 도구다. 찾지 못했으면 비고, 그때는 묻지 않고 읽는다 |
 | `@sfpanel_bell` (pane) | tmux의 `alert-bell` 훅 | 마지막 벨의 epoch. `0`은 적히고는 있으나 아직 울리지 않은 창(`rerun` 직후) |
 | `@sfpanel_seen` (session) | 패널 | 마지막으로 본 때의 epoch |
 
@@ -4422,7 +4423,7 @@ Claude Code에는 `--settings <소켓 루트>/claude-hooks.json`(root 패널이�
 `{ "title": "새 이름" }` — 표에만 반영(최대 64자). `INVALID_BODY`(400, 빈 제목) · `AI_SESSION_NOT_FOUND`(404).
 
 ### POST /api/v1/ai/sessions/:id/rerun
-`shell` 상태의 창에 도구 이름 + 그 행의 실행 옵션 argv를 다시 입력한다(`send-keys` 한 인자 — tmux는 인접 인자 사이에 아무것도 넣지 않으므로 나누면 `claude--continue`가 타이핑된다). 여기서는 옵션이 그 pane의 셸을 한 번 거치는데, 이것이 `extra` 토큰에서 공백과 셸 메타문자를 금지하는 이유다. 패널이 붙이는 말(Claude Code의 `--settings <파일>`, Codex의 `-c …`)도 함께 친다 — 이 기능 전에 시작한 세션은 이렇게 도구를 다시 실행하면 상태를 알려 주기 시작한다. 치기 전에 tmux 호출 한 번으로 앞 실행이 남긴 표시 넷을 지우고 벨 훅을 건다: 옵션은 그것을 적은 프로그램보다 오래 남고, 옛 패널이 띄운 tmux 서버에는 훅이 없다. 창이 셸인지는 **치기 직전에** 본다: 도구의 버전을 알아내느라 그 계정의 로그인 셸을 몇 초 기다릴 수 있고, 그 사이 손으로 띄운 도구에 치면 명령 줄이 프롬프트가 된다. 같은 세션을 다시 시작하는 요청은 한 번에 하나다 — 기다리는 동안 화면에 보이는 것이 없어 한 번 더 누르게 되고, 클러스터 프록시도 연결이 끊기면 같은 요청을 다시 보낸다. 친 뒤 3초까지도 하나로 친다: 셸이 도구를 띄우기 전에는 창이 아직 셸로 보인다. `AI_SESSION_NOT_FOUND`(404, 없는 id) · `AI_SESSION_STATE`(409, shell 상태가 아니거나, 셸 세션이거나, 이미 다시 시작하는 중) · `COMMAND_FAILED`(500, `send-keys` 자체가 실패) · `INTERNAL_ERROR`(500, 저장된 실행 옵션을 읽을 수 없거나 이 패널이 만들 수 없는 값 — 더 새로운 패널이 쓴 행). 생성 시점의 root 규칙(`AI_LAUNCH_ROOT_DANGER`)은 다시 적용하지 않는다 — `restart` 항목에 이유를 적었다.
+`shell` 상태의 창에 도구 이름 + 그 행의 실행 옵션 argv를 다시 입력한다(`send-keys` 한 인자 — tmux는 인접 인자 사이에 아무것도 넣지 않으므로 나누면 `claude--continue`가 타이핑된다). 여기서는 옵션이 그 pane의 셸을 한 번 거치는데, 이것이 `extra` 토큰에서 공백과 셸 메타문자를 금지하는 이유다. 패널이 붙이는 말(Claude Code의 `--settings <파일>`, Codex의 `-c …`)도 함께 친다 — 이 기능 전에 시작한 세션은 이렇게 도구를 다시 실행하면 상태를 알려 주기 시작한다. 치기 전에 tmux 호출 한 번으로 앞 실행이 남긴 표시를 모두 지우고 벨 훅을 건다: 옵션은 그것을 적은 프로그램보다 오래 남고, 옛 패널이 띄운 tmux 서버에는 훅이 없다. 창이 셸인지는 **치기 직전에** 본다: 도구의 버전을 알아내느라 그 계정의 로그인 셸을 몇 초 기다릴 수 있고, 그 사이 손으로 띄운 도구에 치면 명령 줄이 프롬프트가 된다. 같은 세션을 다시 시작하는 요청은 한 번에 하나다 — 기다리는 동안 화면에 보이는 것이 없어 한 번 더 누르게 되고, 클러스터 프록시도 연결이 끊기면 같은 요청을 다시 보낸다. 친 뒤 3초까지도 하나로 친다: 셸이 도구를 띄우기 전에는 창이 아직 셸로 보인다. `AI_SESSION_NOT_FOUND`(404, 없는 id) · `AI_SESSION_STATE`(409, shell 상태가 아니거나, 셸 세션이거나, 이미 다시 시작하는 중) · `COMMAND_FAILED`(500, `send-keys` 자체가 실패) · `INTERNAL_ERROR`(500, 저장된 실행 옵션을 읽을 수 없거나 이 패널이 만들 수 없는 값 — 더 새로운 패널이 쓴 행). 생성 시점의 root 규칙(`AI_LAUNCH_ROOT_DANGER`)은 다시 적용하지 않는다 — `restart` 항목에 이유를 적었다.
 
 ### POST /api/v1/ai/sessions/:id/restart
 `ended` 세션을 같은 도구·디렉터리·계정·프로파일·실행 옵션으로 다시 만든다 — 만들 때의 로그인으로, 만들 때 고른 방식으로 돌아온다. `AI_SESSION_NOT_FOUND`(404, 없는 id) · `AI_SESSION_STATE`(409, 아직 살아있거나 이미 다시 시작하는 중) · `INVALID_PATH`(400, 디렉터리가 사라짐) · `TMUX_MISSING`(503, 미설치 또는 3.2 미만) · `AI_SESSION_LIMIT`(409, 살아있는 세션 20개 — 다시 시작도 생성과 똑같이 살아있는 세션을 하나 늘리므로 같은 상한을 지킨다. 그러지 않으면 끝난 탭 20개가 공짜 세션 20개다) · `COMMAND_FAILED`(500, 다시 만드는 명령 자체가 실패) · `INTERNAL_ERROR`(500, 저장된 실행 옵션을 읽을 수 없거나 이 패널이 만들 수 없는 값 — `rerun`과 같은 답이다. 이 경우엔 아무 명령도 실행되지 않았으므로 `COMMAND_FAILED`와 구분한다).

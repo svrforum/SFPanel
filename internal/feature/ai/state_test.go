@@ -68,6 +68,12 @@ func TestDeriveState(t *testing.T) {
 		{"a turn whose start nobody wrote down", liveWindow{Command: "claude", Mark: mark("done", m), Activity: ago(m)}, StateWaiting, ReasonDone, m, 0},
 		{"a turn that starts after it ended is no length", liveWindow{Command: "claude", Mark: mark("done", m), Turn: ago(s), Activity: ago(m)}, StateWaiting, ReasonDone, m, 0},
 
+		// The word of one that was killed, under one that was started by hand and
+		// says nothing.
+		{"a question of the tool before", liveWindow{Command: "claude", Mark: mark("question", m), Turn: ago(4 * m), Gone: true, Activity: ago(6 * s)}, StateWaiting, ReasonQuiet, 6 * s, 0},
+		{"a finished turn of the tool before", liveWindow{Command: "claude", Mark: mark("done", m), Turn: ago(4 * m), Gone: true, Activity: ago(s)}, StateWorking, "", -1, 0},
+		{"the shell the killed one left behind", liveWindow{Command: "bash", Mark: mark("working", m), Gone: true, Activity: ago(m)}, StateShell, "", -1, 0},
+
 		// A pane has one clock for all it draws: a subagent's approval is asked
 		// while other work goes on drawing. Only a key can have answered it.
 		{"an approval, drawn over and never touched", liveWindow{Command: "claude", Mark: mark("permission", m), Touched: ago(2 * m), Activity: ago(0)}, StateWaiting, ReasonPermission, m, 0},
@@ -129,15 +135,15 @@ func TestDeriveState(t *testing.T) {
 // account's to write: whatever one holds, it moves no other session's fields
 // and no field tmux itself fills in. An older fixture has none of them.
 func TestParseListWindows_ReadsTheMarks(t *testing.T) {
-	line := strings.Join([]string{"aaaaaaaaaaaa", "1", "codex", "1", "1789348400", "1", "1789348300", "1", "1789348390", "1789348000", "1789348350", "done 1789348380"}, "\t")
+	line := strings.Join([]string{"aaaaaaaaaaaa", "1", "codex", "1", "1789348400", "1", "1789348300", "1", "1789348390", "1789348000", "1789348350", pidMark(t, os.Getpid()), "done 1789348380"}, "\t")
 	w := parseListWindows(line)["aaaaaaaaaaaa"]
 	if w.Command != "codex" || !w.Attached || !w.Bell || w.Activity.Unix() != 1789348400 || w.Touched.Unix() != 1789348300 || !w.Rings ||
-		w.Seen.Unix() != 1789348390 || w.Turn.Unix() != 1789348000 || w.BellAt.Unix() != 1789348350 || !w.BellKept || w.Mark != "done 1789348380" {
+		w.Seen.Unix() != 1789348390 || w.Turn.Unix() != 1789348000 || w.BellAt.Unix() != 1789348350 || !w.BellKept || w.Gone || w.Mark != "done 1789348380" {
 		t.Errorf("window = %+v", w)
 	}
 
 	w = parseListWindows("aaaaaaaaaaaa\t1\tclaude\t0\t1789348400\t0")["aaaaaaaaaaaa"]
-	if w.Command != "claude" || !w.Touched.IsZero() || !w.Seen.IsZero() || !w.Turn.IsZero() || !w.BellAt.IsZero() || w.BellKept || w.Rings || w.Mark != "" {
+	if w.Command != "claude" || !w.Touched.IsZero() || !w.Seen.IsZero() || !w.Turn.IsZero() || !w.BellAt.IsZero() || w.BellKept || w.Rings || w.Gone || w.Mark != "" {
 		t.Errorf("a line with tmux's own six fields = %+v, want no marks", w)
 	}
 
@@ -178,8 +184,17 @@ func listSessions(t *testing.T, h *Handler) map[string]Session {
 // markedLine is a list-windows line for a pane carrying marks; testNow's clock.
 func markedLine(id, command string, activity, touched time.Duration, rings, seen, turn, bell, state string) string {
 	at := func(d time.Duration) string { return strconv.FormatInt(ago(d).Unix(), 10) }
-	return strings.Join([]string{id, "1", command, "0", at(activity), "0", at(touched), rings, seen, turn, bell, state}, "\t")
+	return strings.Join([]string{id, "1", command, "0", at(activity), "0", at(touched), rings, seen, turn, bell, "", state}, "\t")
 }
+
+// saidBy is the line with whose word the state is (MarkPID).
+func saidBy(line, pid string) string {
+	i := strings.LastIndex(line, "\t")
+	return line[:i] + pid + line[i:]
+}
+
+// anotherProcess is MarkPID of one that has gone: the number is this test's by now.
+func anotherProcess() string { return strconv.Itoa(os.Getpid()) + " 1" }
 
 func epochAgo(d time.Duration) string { return strconv.FormatInt(ago(d).Unix(), 10) }
 
@@ -192,6 +207,7 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 	rows := []sessionRow{
 		{ID: "a00000000000", Tool: ToolClaude}, {ID: "b00000000000", Tool: ToolClaude}, {ID: "c00000000000", Tool: ToolCodex}, {ID: "d00000000000", Tool: ToolGemini},
 		{ID: "e00000000000", Tool: ToolClaude}, {ID: "f00000000000", Tool: ToolCodex}, {ID: "a10000000000", Tool: ToolCodex},
+		{ID: "a20000000000", Tool: ToolClaude}, {ID: "a30000000000", Tool: ToolClaude},
 	}
 	for _, r := range rows {
 		r.Title, r.RunAs, r.CWD = r.ID, "root", "/"
@@ -207,6 +223,8 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		markedLine("d00000000000", "node", m, 2*m, "0", "", "", "", ""),
 		markedLine("e00000000000", "bash", m, 2*m, "0", "", "", "", ""),
 		markedLine("a10000000000", "codex", 0, 2*m, "0", "", "", "0", ""), // run again by 다시 실행
+		saidBy(markedLine("a20000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), pidMark(t, os.Getpid())),
+		saidBy(markedLine("a30000000000", "claude", m, 2*m, "0", "", "", "", "question "+epochAgo(5*m)), anotherProcess()),
 	}, "\n"))
 	got := listSessions(t, h)
 	for id, want := range map[string]struct {
@@ -221,6 +239,8 @@ func TestListSessions_SaysWhyAndSinceWhen(t *testing.T) {
 		"e00000000000": {StateShell, "", -1, false, false},
 		"f00000000000": {StateEnded, "", -1, false, false},
 		"a10000000000": {StateWorking, "", -1, false, true},
+		"a20000000000": {StateWaiting, ReasonQuestion, 5 * m, false, true},
+		"a30000000000": {StateWaiting, ReasonQuiet, m, false, false}, // whoever asked was killed; this one was started by hand
 	} {
 		s := got[id]
 		since := ""
@@ -305,7 +325,9 @@ func TestAttentionSessions(t *testing.T) {
 			markedLine("b00000000005", "claude", 0, 4*m, "0", "", "", "", "working "+epochAgo(m)),
 			markedLine("b00000000006", "claude", m, 4*m, "0", "", "", "", "done "+epochAgo(m)),
 			markedLine(id(3), "claude", m, 2*m, "0", "", "", "", "done "+epochAgo(m)), // root's session by its row: not alice's to answer for
-			"work\t1\tclaude\t0\t1\t0\t1\t0\t\t\t\tdone 1",                            // not the panel's session
+			saidBy(markedLine("b00000000007", "claude", m, 4*m, "0", "", "", "", "permission "+epochAgo(m)), anotherProcess()),
+			saidBy(markedLine("b00000000008", "claude", 0, 4*m, "0", "", "", "", "working "+epochAgo(m)), anotherProcess()), // and no row: draws like anything does
+			"work\t1\tclaude\t0\t1\t0\t1\t0\t\t\t\tdone 1",                                                                  // not the panel's session
 		}, "\n"),
 	})
 	for i := 0; i < 10; i++ {

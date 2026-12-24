@@ -456,7 +456,8 @@ type liveWindow struct {
 	Turn     time.Time // MarkTurn
 	BellAt   time.Time // MarkBell
 	BellKept bool      // MarkBell holds a time, or the 0 that waits for one
-	Mark     string    // MarkState, unread: readState judges it
+	Gone     bool      // whoever wrote Mark and Turn is no more (MarkPID)
+	Mark     string    // MarkState, unread: said judges it
 }
 
 // listWindowsFormat is what tmux knows first, then the marks. The marks are
@@ -465,13 +466,13 @@ type liveWindow struct {
 // the parser takes the rest of the line for it.
 const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
 	"\t#{session_activity}\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}" +
-	"\t#{" + MarkSeen + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkState + "}"
+	"\t#{" + MarkSeen + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkPID + "}\t#{" + MarkState + "}"
 
 // parseListWindows keeps the current window of each session (an operator can
 // open more from the shell; the state of the one they would see is what
 // matters). A line needs tmux's first six fields; the rest reads as not set.
 func parseListWindows(out string) map[string]liveWindow {
-	const known, all = 6, 12
+	const known, all = 6, 13
 	live := map[string]liveWindow{}
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.SplitN(line, "\t", all)
@@ -482,7 +483,7 @@ func parseListWindows(out string) map[string]liveWindow {
 		attached, _ := strconv.Atoi(f[3])
 		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
 			Touched: epoch(f[6]), Rings: f[7] == "1", Seen: epoch(f[8]), Turn: epoch(f[9]),
-			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Mark: f[11]}
+			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Gone: gone(f[11]), Mark: f[12]}
 	}
 	return live
 }

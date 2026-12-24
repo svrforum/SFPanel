@@ -231,6 +231,7 @@ func ClearMarks(target string) []string {
 	return []string{
 		"set-option", "-p", "-u", "-t", target, MarkState, ";",
 		"set-option", "-p", "-u", "-t", target, MarkTurn, ";",
+		"set-option", "-p", "-u", "-t", target, MarkPID, ";",
 		"set-option", "-p", "-u", "-t", target, MarkBell, ";",
 		"set-option", "-u", "-t", target, MarkSeen,
 	}
