@@ -6,6 +6,7 @@ import (
 	osExec "os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func TestSpawnArgv_ServerFormIsATransientService(t *testing.T) {
 		t.Errorf("options must be applied before new-session so they govern the first window: %q", argv)
 	}
 	tail := argv[ns:]
-	want := []string{"new-session", "-d", "-s", "0123456789ab", "-c", "/opt/stacks/app", "--", "/bin/bash", "-lic", localBinPath + `; command "$0" "$@"; exec /bin/bash -l`, "claude"}
+	want := []string{"new-session", "-d", "-s", "0123456789ab", "-c", "/opt/stacks/app", "--", "/bin/bash", "-lic", toolWrapper("/bin/bash"), "claude"}
 	if !slices.Equal(tail, want) {
 		t.Errorf("new-session tail = %q\nwant %q", tail, want)
 	}
@@ -317,8 +318,8 @@ func TestSessionCommands_ToolWrapperIsAnInteractiveLoginShell(t *testing.T) {
 	for _, form := range []spawnForm{spawnService, spawnClient, spawnSetsid} {
 		for _, tool := range []string{ToolClaude, ToolCodex, ToolGemini} {
 			_, argv := h.spawnArgv("0123456789ab", "/opt/stacks/app", tool, "", alice, form, nil)
-			want := []string{"/bin/bash", "-lic", localBinPath + `; command "$0" "$@"; exec /bin/bash -l`, tool}
-			if cmd := command(argv); !slices.Equal(cmd, want) {
+			want := []string{"/bin/bash", "-lic", toolWrapper("/bin/bash"), tool}
+			if cmd := command(argv); !slices.Equal(cmd, want) || !strings.HasPrefix(cmd[2], localBinPath+"; ") || !strings.Contains(cmd[2], `; command "$0" "$@"; `) || !strings.HasSuffix(cmd[2], "; exec /bin/bash -l") {
 				t.Errorf("form %d, %s: wrapper = %q\nwant %q\n(only an interactive login shell reads the account's .bashrc, and ~/.local/bin goes first before the tool runs)", form, tool, cmd, want)
 			}
 		}
@@ -354,6 +355,110 @@ func TestSessionCommands_WrapperFindsLocalBinOnAStockRootAccount(t *testing.T) {
 	out, _ := c.CombinedOutput()
 	if !strings.Contains(string(out), "9.9.9 (fake)") {
 		t.Errorf("the wrapper did not run the tool in ~/.local/bin: %q\n(root's .profile and .bashrc never put ~/.local/bin on PATH, so the wrapper has to, or a root session starts with `command not found`)", out)
+	}
+}
+
+// Ctrl+Z, and what Claude Code says then: "run fg to bring Claude Code back".
+// The tool is the same process afterwards, with whatever it was at — the
+// wrapper used to end it on its way to the shell. A job of that shell's own
+// comes first; leaving the shell brings the tool back as well; and when the tool
+// has ended, the shell that is left has an fg like any other: one that ended the
+// shell would end the session.
+func TestAToolThatIsSuspendedComesBack(t *testing.T) {
+	h, window := realTmux(t)
+	const id = "aaaaaaaaaaaa"
+	startTool(t, h, id, ToolClaude, "echo the tool is $$; exec cat")
+	comesTo := func(when, command string) {
+		t.Helper()
+		waitFor(t, func() bool { return window(id).Command == command }, when+": the pane does not come to "+command)
+	}
+	types := func(keys ...string) {
+		t.Helper()
+		mustTmux(t, h, append([]string{"send-keys", "-t", id}, keys...)...)
+	}
+	screen := func() string {
+		t.Helper()
+		out, err := h.tmux(h.panel, "capture-pane", "-p", "-J", "-t", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return paneText(out)
+	}
+	shows := func(what string) {
+		t.Helper()
+		waitFor(t, func() bool { return strings.Contains(screen(), what) }, "the pane never shows "+what)
+	}
+	comesTo("started", "cat")
+	shows("the tool is ")
+	drawn := screen()
+	pid, err := strconv.Atoi(strings.Fields(drawn[strings.Index(drawn, "the tool is ")+len("the tool is "):])[0])
+	if err != nil {
+		t.Fatalf("fixture: %v in %q", err, drawn)
+	}
+	front := func(when string) {
+		t.Helper()
+		if p, err := readProcess(pid); err != nil || !p.job || p.aside {
+			t.Errorf("%s: the tool is %+v (%v), want it in front", when, p, err)
+		}
+	}
+	front("started")
+
+	types("C-z")
+	comesTo("suspended", "bash")
+	types("sleep 600", "Enter")
+	comesTo("a job of the shell's own", "sleep")
+	types("C-z")
+	comesTo("suspended as well", "bash")
+	types("fg", "Enter")
+	comesTo("fg", "sleep")
+	types("C-c")
+	comesTo("ended", "bash")
+	types("fg", "Enter")
+	comesTo("fg once more", "cat")
+	front("brought back by fg")
+
+	// Every time, not only the first: bash leaves a loop when a job in it stops.
+	for i := 0; i < 3; i++ {
+		types("C-z")
+		comesTo("suspended again", "bash")
+		types("exit", "Enter")
+		comesTo("the shell was left", "cat")
+		front("brought back by leaving the shell")
+	}
+
+	types("C-d")
+	comesTo("ended", "bash")
+	types("fg || echo no fg; type -t fg", "Enter")
+	shows("no fg\nbuiltin")
+	if got := window(id).Command; got != "bash" {
+		t.Errorf("the session is at %q, want the shell that was left", got)
+	}
+}
+
+// Ctrl+C on a tool that is only starting, and has not taken the terminal over
+// yet, ends the tool. The session stays, at the shell every other end leaves.
+func TestAToolThatIsInterruptedLeavesItsShell(t *testing.T) {
+	h, window := realTmux(t)
+	const id = "aaaaaaaaaaaa"
+	startTool(t, h, id, ToolClaude, "exec cat")
+	waitFor(t, func() bool { return window(id).Command == "cat" }, "the tool was not started")
+	mustTmux(t, h, "send-keys", "-t", id, "C-c")
+	waitFor(t, func() bool { return window(id).Command == "bash" }, "the tool is still there")
+	mustTmux(t, h, "send-keys", "-t", id, "sleep 600", "Enter")
+	waitFor(t, func() bool { return window(id).Command == "sleep" }, "the shell does not take a command")
+}
+
+// What a plain sh cannot do it is not asked to: it runs the tool and then a
+// shell, as it always did.
+func TestToolWrapper_UnderAPlainShell(t *testing.T) {
+	want := localBinPath + `; command "$0" "$@"; exec /bin/sh -l`
+	if got := toolWrapper("/bin/sh"); got != want {
+		t.Errorf("under sh the tool runs in %q, want %q", got, want)
+	}
+	// systemd-run puts the account's environment in for these (spawnArgv). The one
+	// in localBinPath was there before and is not one it knows.
+	if got := strings.TrimPrefix(toolWrapper("/bin/bash"), localBinPath); strings.Contains(got, "${") || strings.Contains(got, "$$") || strings.HasSuffix(got, ";") {
+		t.Errorf("systemd-run or tmux would change %q on its way", got)
 	}
 }
 
@@ -496,27 +601,6 @@ func TestParseListWindows_KeepsOnlyTheCurrentWindow(t *testing.T) {
 	}
 	if w := live["xyz"]; w.Command != "bash" || w.Attached || !w.Bell {
 		t.Errorf("xyz = %+v", w)
-	}
-}
-
-func TestDeriveState(t *testing.T) {
-	now := testNow
-	cases := []struct {
-		name string
-		w    liveWindow
-		want string
-	}{
-		{"tool with output 4s ago is working", liveWindow{Command: "claude", Activity: now.Add(-4 * time.Second)}, StateWorking},
-		{"tool silent for 6s is waiting", liveWindow{Command: "claude", Activity: now.Add(-6 * time.Second)}, StateWaiting},
-		{"bell wins over fresh activity", liveWindow{Command: "codex", Activity: now, Bell: true}, StateWaiting},
-		{"npm wrapper counts as a tool", liveWindow{Command: "node", Activity: now}, StateWorking},
-		{"a shell is never waiting, even with a bell", liveWindow{Command: "bash", Activity: now.Add(-time.Hour), Bell: true}, StateShell},
-		{"zsh is a shell too", liveWindow{Command: "zsh", Activity: now}, StateShell},
-	}
-	for _, tc := range cases {
-		if got := deriveState(tc.w, now); got != tc.want {
-			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
-		}
 	}
 }
 

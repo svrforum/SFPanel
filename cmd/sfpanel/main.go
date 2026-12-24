@@ -94,6 +94,11 @@ func main() {
 			// new binary never comes up. Args: <bak_path> <binary_path> <check_url> <grace_seconds>
 			watchdogUpdate(os.Args[2:])
 			return
+		case "session-event":
+			// A hook of the Claude Code sessions the panel starts, run by the
+			// account they run as: ahead of the root check below.
+			sessionEventCommand(os.Args[2:], os.Stdin)
+			return
 		case "cluster":
 			clusterCommand(os.Args[2:])
 			return

@@ -148,9 +148,11 @@ func touchAttach(t *testing.T, cmd string) (run func(args ...string) string, wri
 	}
 }
 
+// waitFor waits for what has to come. How soon is not asked: a login shell takes
+// ten seconds to start on a machine that builds something else beside the tests.
 func waitFor(t *testing.T, check func() bool, message string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
 		if check() {
 			return
@@ -451,4 +453,114 @@ func TestAttachWS_LatestFrameLeavesCopyModeAndIsNotInput(t *testing.T) {
 	if got := screen(); got != live {
 		t.Errorf("the frame reached the program as text: screen now ends %q", got[max(0, len(got)-40):])
 	}
+}
+
+// The page's "somebody is looking at this" frame, through a real attach. It
+// must not reach the program as the text it is to a panel that does not know
+// it — here that would be typed into Claude's prompt every twenty seconds — and
+// it must be over when the page says so, or when its socket ends.
+func TestAttachWS_VisibleFrameIsNotInput(t *testing.T) {
+	if _, err := osExec.LookPath("tmux"); err != nil {
+		t.Skip("tmux required")
+	}
+	h := newTestHandler(t, nil)
+	h.Cmd = exec.NewCommander()
+	h.DB = openTestDB(t)
+	h.now = time.Now
+	if err := os.MkdirAll(filepath.Dir(h.socketPath(h.panel)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	base := []string{"-f", "/dev/null", "-S", h.socketPath(h.panel)}
+	tmux := func(args ...string) string {
+		out, _ := osExec.Command("tmux", append(append([]string{}, base...), args...)...).CombinedOutput()
+		return strings.TrimSpace(string(out))
+	}
+	t.Cleanup(func() { _ = osExec.Command("tmux", append(base, "kill-server")...).Run() })
+	id := "aaaaaaaaaaaa"
+	// cat echoes whatever it is sent, so a frame taken for input shows.
+	tmux("new-session", "-d", "-s", id, "-x", "80", "-y", "24", "sh -c 'seq 1 300; exec cat'")
+	if err := insertSession(h.DB, sessionRow{ID: id, Tool: ToolClaude, Title: id, RunAs: "root", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	screen := func() string { return tmux("capture-pane", "-p", "-t", id) }
+	waitFor(t, func() bool { return strings.HasSuffix(screen(), "300") }, "the pane never drew")
+
+	e := echo.New()
+	e.GET("/ws/ai/attach", h.AttachWS(func() string { return "test-secret" }, nil, nil))
+	srv := httptest.NewServer(e)
+	defer srv.Close()
+	tok, err := auth.GenerateToken("admin", "test-secret", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attach := func() (send func(string), end func()) {
+		t.Helper()
+		ws, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/ws/ai/attach?session_id="+id+"&token="+tok, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ws.Close() })
+		go func() {
+			for {
+				if _, _, err := ws.ReadMessage(); err != nil {
+					return
+				}
+			}
+		}()
+		waitFor(t, func() bool { return tmux("display-message", "-p", "-t", id, "#{session_attached}") == "1" }, "the attach never reached tmux")
+		return func(s string) {
+			t.Helper()
+			if err := ws.WriteMessage(websocket.TextMessage, []byte(s)); err != nil {
+				t.Fatal(err)
+			}
+		}, func() { ws.Close() }
+	}
+	seen := func() int64 {
+		at, _ := strconv.ParseInt(tmux("show-options", "-qv", "-t", id, MarkSeen), 10, 64)
+		return at
+	}
+	inView := func() bool { return time.Since(h.viewedAt(id, time.Time{}, time.Now())) < time.Second }
+
+	send, end := attach()
+	send(`{"type":"resize","cols":80,"rows":24}`)
+	waitFor(t, func() bool { return strings.HasSuffix(screen(), "300") }, "the pane did not settle at the attach's size")
+	live := screen()
+	if seen() != 0 || inView() {
+		t.Fatal("an attach alone is no look: a hidden tab reconnects by itself")
+	}
+
+	send(`{"type":"visible","on":true}`)
+	waitFor(t, func() bool { return seen() > 0 }, "the look was not written on the session")
+	if !inView() {
+		t.Error("a page that says it is looked at is not counted as looking")
+	}
+	// What the list makes of it: a turn that ends while it is watched is seen.
+	tmux("set-option", "-p", "-t", id, MarkState, "done "+strconv.FormatInt(time.Now().Unix()-1, 10))
+	if s := listSessions(t, h)[id]; s.Reason != ReasonDone || !s.Seen {
+		t.Errorf("listed as %+v, want done and seen", s)
+	}
+
+	first := seen()
+	time.Sleep(1100 * time.Millisecond) // the mark is in seconds
+	send(`{"type":"visible","on":false}`)
+	waitFor(t, func() bool { return seen() > first }, "the end of the look was not written")
+	if s := listSessions(t, h)[id]; !s.Seen {
+		t.Errorf("listed as %+v, want it to stay seen", s)
+	}
+	// The page that says nothing of on or off is not looking, and that is no
+	// input either.
+	send(`{"type":"visible"}`)
+	send(`{"type":"visible","on":true}`)
+	waitFor(t, func() bool { return inView() }, "the second look was not taken")
+	time.Sleep(200 * time.Millisecond)
+	if got := screen(); got != live {
+		t.Errorf("a frame reached the program as text: screen now ends %q", got[max(0, len(got)-60):])
+	}
+
+	end()
+	waitFor(t, func() bool {
+		h.viewMu.Lock()
+		defer h.viewMu.Unlock()
+		return len(h.views[id].pages) == 0
+	}, "the socket is gone and its page still counts as looking")
 }

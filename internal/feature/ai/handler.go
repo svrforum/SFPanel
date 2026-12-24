@@ -8,6 +8,7 @@ package ai
 
 import (
 	"database/sql"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -33,7 +34,8 @@ func validTool(t string) bool {
 	return false
 }
 
-// Session states derived from tmux (spec §1).
+// Session states, derived from tmux (deriveState). Why a session is in one is
+// its reason (state.go).
 const (
 	StateWorking = "working"
 	StateWaiting = "waiting"
@@ -71,14 +73,31 @@ type Handler struct {
 	spawnMu    sync.Mutex
 	spawnLocks map[string]*sync.Mutex
 
+	held sync.Map // ids of the sessions a request is starting again or removing: see hold
+
 	termOnce sync.Once
 	term     string // default-terminal chosen once per process
 
 	memoMu     sync.Mutex
 	toolMemo   map[string]toolMemoEntry   // "<account>\x00<tool>"
+	probing    map[string]bool            // the keys of toolMemo that are being looked up: see knownVersion
 	latestMemo map[string]latestMemoEntry // "<tool>"
 	tmuxVer    string                     // `tmux -V` minus its prefix
 	tmuxVerAt  time.Time                  // when tmuxVer was probed; zero = never
+
+	// exe is the path of this binary, which Claude Code runs as its hooks
+	// (reporting.go). An update puts the new one in the same place, so the hooks
+	// of a session outlive it. "" when the panel could not find out.
+	exe     string
+	hooksMu sync.Mutex // one writer of the hook files at a time
+
+	askMu  sync.Mutex
+	asking map[string]*windowsQuestion // by account: see askWindows
+
+	viewMu sync.Mutex
+	views  map[string]*view // by session id: see look and typedInto
+
+	righting sync.Map // ids of the sessions whose marks are being corrected: see putRight
 
 	now func() time.Time
 }
@@ -88,6 +107,10 @@ type Handler struct {
 // the panel is not root and /run/sfpanel is out of reach.
 func NewHandler(db *sql.DB, cmd exec.Commander, stacksPath, stateDir string) *Handler {
 	isRoot := func() bool { return os.Geteuid() == 0 }
+	exe, err := os.Executable()
+	if err != nil {
+		slog.Warn("ai does not know the panel's own path; sessions start without their hooks", "component", "ai", "err", err)
+	}
 	return &Handler{
 		DB:         db,
 		Cmd:        cmd,
@@ -100,6 +123,7 @@ func NewHandler(db *sql.DB, cmd exec.Commander, stacksPath, stateDir string) *Ha
 		fchown:     func(f *os.File, uid, gid int) error { return f.Chown(uid, gid) },
 		toolMemo:   map[string]toolMemoEntry{},
 		latestMemo: map[string]latestMemoEntry{},
+		exe:        exe,
 		now:        time.Now,
 	}
 }

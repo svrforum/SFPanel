@@ -40,7 +40,8 @@ const (
 
 	historyLines = 2000
 	// waitingAfter: a tool that has printed nothing for this long is at a
-	// prompt — every one of these CLIs animates a spinner while it works.
+	// prompt — every one of these CLIs animates a spinner while it works. The
+	// guess, for a tool that does not say (deriveState).
 	waitingAfter = 5 * time.Second
 	tmuxTimeout  = 15 * time.Second
 )
@@ -176,7 +177,8 @@ func (h *Handler) tmux(acct Account, args ...string) (string, error) {
 // set-clipboard external is tmux's default, pinned because the browser now
 // trusts it: a mouse copy reaches the page as OSC 52 and lands in the
 // operator's clipboard, and external is what keeps a program in the pane from
-// sending one of its own — with `on`, any output could set the clipboard.
+// sending one of its own — with `on`, any output could set the clipboard. What
+// the alert-bell hook is for, recordBells says.
 func tmuxOptions(defaultTerminal string) [][]string {
 	return [][]string{
 		{"set", "-g", "prefix", "None"},
@@ -192,6 +194,7 @@ func tmuxOptions(defaultTerminal string) [][]string {
 		{"set", "-g", "monitor-bell", "on"},
 		{"set", "-g", "bell-action", "any"},
 		{"set", "-g", "visual-bell", "off"},
+		recordBells,
 		{"set", "-g", "remain-on-exit", "off"},
 		{"set", "-g", "exit-empty", "on"},
 	}
@@ -337,7 +340,8 @@ func (h *Handler) serverRunning(acct Account) bool {
 // restores the account's PATH (nvm, whatever its .bashrc adds) and
 // localBinPath then puts ~/.local/bin first — the line probeScript runs too,
 // so the card and the session resolve the same binary; the wrapper drops into
-// an interactive shell when the tool exits instead of closing the session.
+// an interactive shell when the tool exits instead of closing the session
+// (toolWrapper).
 //
 // The wrapper is -lic, not -l -c: what an account's .bashrc adds to PATH sits
 // below the early return the Debian/Ubuntu .bashrc files open with, so a
@@ -388,8 +392,38 @@ func sessionCommands(term, id, cwd, tool, profile string, acct Account, launchAr
 	if tool == ToolShell {
 		return append(argv, shell, "-l")
 	}
-	argv = append(argv, shell, "-lic", fmt.Sprintf(`%s; command "$0" "$@"; exec %s -l`, localBinPath, shell), tool)
+	argv = append(argv, shell, "-lic", toolWrapper(shell), tool)
 	return append(argv, launchArgv...)
+}
+
+// toolWrapper is the script of the shell a tool runs in: the tool, by its own
+// name and arguments ($0 and $@), and when that has ended a login shell in its
+// place.
+//
+// A tool can also be suspended: Ctrl+Z, after which Claude Code itself says to
+// type fg. It is a job of the wrapper then, and bash ends its stopped jobs before
+// it execs anything: the shell that took the wrapper's place had killed the tool,
+// and answered fg with "no such job". So for as long as the tool is stopped the
+// operator gets a shell beside it, and it comes back when they leave that one or
+// type fg there. That fg is a function the shell is handed; it takes a job of the
+// shell's own first, as anybody would expect of it. The last shell is not handed
+// it, where it would end the session.
+//
+// The function that does it calls itself and does not loop: Ctrl+Z breaks out of
+// every loop the job was started in. The trap is for a Ctrl+C that comes before
+// the tool has taken the terminal over: bash ends a script whose command died of
+// one, and with it went the session.
+//
+// Exporting a function is bash's alone; under a plain sh all stays as it was. And
+// no ${…} in here: systemd-run would expand it (spawnArgv).
+func toolWrapper(shell string) string {
+	run, last := `command "$0" "$@"; `, "exec "+shell+" -l"
+	if filepath.Base(shell) != "bash" {
+		return localBinPath + "; " + run + last
+	}
+	return localBinPath + `; function aside { [ -n "$(builtin jobs -s)" ] || return; ` +
+		`function fg { if [ -n "$(builtin jobs)" ]; then builtin fg "$@"; else exit; fi; }; export -f fg; ` + shell + ` -l; unset -f fg; ` +
+		`builtin fg >/dev/null; aside; }; trap : INT; ` + run + `aside; ` + last
 }
 
 // spawnArgv builds the one command that creates a session (spec §1):
@@ -440,45 +474,62 @@ func (h *Handler) spawnArgv(id, cwd, tool, profile string, acct Account, form sp
 }
 
 // liveWindow is one line of listWindowsFormat for a session's current window.
+// A time tmux does not have, or a mark nobody set, is zero.
 type liveWindow struct {
 	Session  string
 	Command  string
 	Attached bool
-	Activity time.Time
-	Bell     bool
+	Activity time.Time // the last output
+	Bell     bool      // tmux's own flag: a bell while nobody was attached
+	Rings    bool      // the pane was started with codexBells, and that Codex still has it
+	Hooked   bool      // the same for a Claude Code that was handed the hooks
+	Seen     time.Time // MarkSeen
+	Typed    time.Time // MarkKey
+	Turn     time.Time // MarkTurn
+	BellAt   time.Time // MarkBell
+	BellKept bool      // MarkBell holds a time, or the 0 that waits for one
+	PID      string    // MarkPID
+	Writer   writer    // what has become of whoever wrote Mark and Turn, by PID
+	Mark     string    // MarkState, unread: said judges it
 }
 
-const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}"
+// atShell is whether the pane is at a shell: its tool has ended, or somebody
+// has put it aside.
+func (w liveWindow) atShell() bool { return shellNames[w.Command] }
+
+// listWindowsFormat is what tmux knows first, then the marks. The marks are
+// options, which the account can set to anything: a tab in one moves only the
+// marks behind it, never a field of tmux's own, and MarkState is last, where
+// the parser takes the rest of the line for it.
+//
+// Not session_activity, though it is when somebody last touched the session:
+// to tmux an attach is a touch, and so is a mouse passing over the page.
+const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
+	"\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}\t#{m:*" + hooksFile + "*,#{pane_start_command}}\t#{pane_pid}" +
+	"\t#{" + MarkSeen + "}\t#{" + MarkKey + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkPID + "}\t#{" + MarkState + "}"
 
 // parseListWindows keeps the current window of each session (an operator can
 // open more from the shell; the state of the one they would see is what
-// matters). Lines that do not have exactly six fields are ignored.
+// matters). A line needs tmux's first six fields; the rest reads as not set.
 func parseListWindows(out string) map[string]liveWindow {
+	const known, all = 6, 15
 	live := map[string]liveWindow{}
 	for _, line := range strings.Split(out, "\n") {
-		f := strings.Split(line, "\t")
-		if len(f) != 6 || f[1] != "1" {
+		f := strings.SplitN(line, "\t", all)
+		if len(f) < known || f[1] != "1" {
 			continue
 		}
-		act, _ := strconv.ParseInt(f[4], 10, 64)
+		f = append(f, make([]string, all-len(f))...)
 		attached, _ := strconv.Atoi(f[3])
-		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: time.Unix(act, 0), Bell: f[5] == "1"}
+		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
+			Rings: f[6] == "1" && stillRuns(f[8], codexBellMethod), Hooked: f[7] == "1" && stillRuns(f[8], hooksFile),
+			Seen: epoch(f[9]), Typed: epoch(f[10]), Turn: epoch(f[11]), BellAt: epoch(f[12]), BellKept: f[12] == "0" || !epoch(f[12]).IsZero(),
+			PID: f[13], Writer: writerOf(f[13]), Mark: f[14]}
 	}
 	return live
 }
 
 var shellNames = map[string]bool{"bash": true, "sh": true, "zsh": true, "fish": true, "dash": true}
-
-// deriveState is the state table of spec §1 for a live session.
-func deriveState(w liveWindow, now time.Time) string {
-	if shellNames[w.Command] {
-		return StateShell
-	}
-	if w.Bell || now.Sub(w.Activity) >= waitingAfter {
-		return StateWaiting
-	}
-	return StateWorking
-}
 
 // liveWindows lists the account's sessions on the panel socket. A non-zero
 // exit is the normal "no server running" answer once every session has

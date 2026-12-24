@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/svrforum/SFPanel/internal/api/response"
+	"github.com/svrforum/SFPanel/internal/common/safe"
 )
 
 var versionRe = regexp.MustCompile(`\d+\.\d+\.\d+`)
@@ -134,23 +135,60 @@ func (h *Handler) shellAs(acct Account, script, arg string) (string, error) {
 	return h.Cmd.RunWithTimeout(20*time.Second, argv[0], argv[1:]...)
 }
 
-func (h *Handler) toolStatus(acct Account, tool string) ToolStatus {
+// toolProbe is what the account's login shell finds for the tool, remembered
+// for toolTTL. It never goes to the network: a session that is about to start
+// asks it for the version (claudeHooks), and may not wait for a download server
+// the way the tool's card can (toolStatus).
+func (h *Handler) toolProbe(acct Account, tool string) toolMemoEntry {
 	key := acct.Name + "\x00" + tool
 	h.memoMu.Lock()
 	e, ok := h.toolMemo[key]
 	h.memoMu.Unlock()
-	if !ok || h.now().Sub(e.at) >= toolTTL {
-		out, err := h.shellAs(acct, probeScript, tool)
-		e = toolMemoEntry{at: h.now()}
-		if err == nil {
-			if p, v, ok := parseProbe(out); ok {
-				e.installed, e.path, e.version = true, p, v
-			}
-		}
-		h.memoMu.Lock()
-		h.toolMemo[key] = e
-		h.memoMu.Unlock()
+	if ok && h.now().Sub(e.at) < toolTTL {
+		return e
 	}
+	out, err := h.shellAs(acct, probeScript, tool)
+	e = toolMemoEntry{at: h.now()}
+	if err == nil {
+		if p, v, ok := parseProbe(out); ok {
+			e.installed, e.path, e.version = true, p, v
+		}
+	}
+	h.memoMu.Lock()
+	h.toolMemo[key] = e
+	h.memoMu.Unlock()
+	return e
+}
+
+// knownVersion is the tool's version as it was last found, however long ago, ""
+// where nobody has looked yet. It does not wait. With lookUp it has one that is
+// missing, or older than toolTTL, looked up in the background: once in that time,
+// also where the login shell finds nothing.
+func (h *Handler) knownVersion(acct Account, tool string, lookUp bool) string {
+	key := acct.Name + "\x00" + tool
+	h.memoMu.Lock()
+	defer h.memoMu.Unlock()
+	e, known := h.toolMemo[key]
+	fresh := known && h.now().Sub(e.at) < toolTTL
+	if lookUp && !fresh && !h.probing[key] {
+		if h.probing == nil {
+			h.probing = map[string]bool{}
+		}
+		h.probing[key] = true
+		safe.Go("ai-version", func() {
+			defer func() {
+				h.memoMu.Lock()
+				defer h.memoMu.Unlock()
+				delete(h.probing, key)
+			}()
+			h.toolProbe(acct, tool)
+		})
+	}
+	return e.version
+}
+
+func (h *Handler) toolStatus(acct Account, tool string) ToolStatus {
+	e := h.toolProbe(acct, tool)
 	st := ToolStatus{Installed: e.installed, Version: e.version, Path: e.path}
 	if rel, ok := loginFiles[tool]; ok && acct.Home != "" {
 		if _, err := os.Stat(filepath.Join(acct.Home, rel)); err == nil {
@@ -211,6 +249,10 @@ type toolsResponse struct {
 	// mode. A panel from before it writes that frame into the session as
 	// text, so the page sends it only when this says so.
 	AttachLatest bool `json:"attach_latest"`
+	// AttachVisible: the attach takes {"type":"visible","on":…}, by which a page
+	// says that somebody is looking at the session. As with AttachLatest, a
+	// panel from before it writes the frame into the session as text.
+	AttachVisible bool `json:"attach_visible"`
 	// SessionUploads: POST /ai/sessions/:id/upload exists, for the composer's
 	// attachments. The page offers none to a panel without it.
 	SessionUploads bool `json:"session_uploads"`
@@ -240,6 +282,7 @@ func (h *Handler) Tools(c echo.Context) error {
 	resp.TouchScroll = true
 	resp.TouchHistory = true
 	resp.AttachLatest = true
+	resp.AttachVisible = true
 	resp.SessionUploads = true
 	resp.Tools = map[string]ToolStatus{}
 	var mu sync.Mutex

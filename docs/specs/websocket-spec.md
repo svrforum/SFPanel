@@ -475,7 +475,7 @@ redis-1  | 1:M 10 Apr 2026 10:23:46.123 * Ready to accept connections\n
 | **용도** | 패널이 관리하는 tmux 세션(Claude/Codex/Gemini/셸)에 브라우저를 붙인다 |
 | **인증** | `?ticket=` (또는 루프백 한정 `?token=`) — `/ws/terminal`과 동일한 `auth.AuthenticateWSUpgrade` |
 | **통신 방향** | 양방향 |
-| **메시지 타입** | Binary (출력·입력, 터치 스크롤의 표시+휠 보고 포함), Text (`{"type":"resize"}`, `{"type":"latest"}` 및 안내 문구) |
+| **메시지 타입** | Binary (출력·입력, 터치 스크롤의 표시+휠 보고 포함), Text (`{"type":"resize"}`, `{"type":"latest"}`, `{"type":"visible"}` 및 안내 문구) |
 | **사용 페이지** | `Terminal.tsx` (`SessionPane` → `TerminalSession wsPath="/ws/ai/attach"`) |
 | **라우트 등록** | `e.GET("/ws/ai/attach", cluster.WrapEchoWSHandler(...))` |
 
@@ -495,6 +495,10 @@ redis-1  | 1:M 10 Apr 2026 10:23:46.123 * Ready to accept connections\n
 **기록 보기:** `touch_history`도 `true`면 기록 쪽으로 끄는 손가락은 위의 쌍 대신 페이지가 직접 스크롤하는 사본으로 간다 — `GET /api/v1/ai/sessions/:id/scrollback`의 사본을 읽기 전용 xterm으로 라이브 화면 위에 정확히 겹쳐 열고, 픽셀 단위로 움직인다(관성 포함). 이 동안 WebSocket에는 아무것도 보내지 않는다. pane이 대체 화면·복사 모드이거나 크기가 페이지와 다르면 사본이 없으므로 그 몸짓은 위의 쌍으로 간다. 맨 아래로 돌아오거나, 탭·입력(키보드, 키 막대·앱이 `__wsRef`로 보내는 키, 붙여넣기)·크기 변경·연결 끊김·↓ 버튼이 있으면 사본을 닫고 라이브 화면으로 돌아간다 — 입력은 라이브 화면을 위한 것이다.
 
 **최신 출력:** `GET /api/v1/ai/tools`의 `attach_latest`가 `true`면 페이지는 최신 출력으로 돌아갈 때 — 터미널 위의 ↓ 버튼, 작성창의 보내기(복사 모드에서는 글이 그 모드의 키가 된다), Android 앱의 "맨 아래로"(터미널의 `scrollLines`를 버퍼 길이만큼 부른다) — Text 프레임 `{"type":"latest"}`를 보낸다. 서버는 tmux 명령 하나(`if-shell -F -t <id> '#{pane_in_mode}' 'send-keys -X -t <id> cancel'`)로 pane이 복사 모드일 때만 거기서 나오게 한다 — tmux를 거쳐 뒤로 스크롤한 pane은 복사 모드에 있고, 대체 화면만 가진 xterm에는 움직일 것이 없다. 복사 모드가 아닌 pane에는 아무것도 보내지 않는다(무조건 보내는 `q`·Esc는 프로그램의 키가 된다). HTTP 라우트가 아닌 이유는 스크롤 버튼을 누를 때마다 감사 로그 행이 생기기 때문이다. 키보드가 열리며 생기는 크기 변경은 이 프레임을 보내지 않는다. 검색이 사본을 요청했는데 pane이 복사 모드면 같은 프레임을 보내고 다시 요청한다.
+
+**보고 있음:** `GET /api/v1/ai/tools`의 `attach_visible`이 `true`면 페이지는 누군가 이 세션을 보고 있는지를 Text 프레임 `{"type":"visible","on":true}` / `{"type":"visible","on":false}`로 알린다. 보고 있는 동안 20초마다 다시 보내고, 60초 동안 없으면 서버는 끝난 것으로 본다 — 얼어붙은 폰의 페이지도 ping에는 답한다. 소켓이 끝나면 `false`와 같다(페이지는 다른 세션으로 옮길 때 소켓을 닫을 뿐이다). 붙은 것만으로는 본 것이 아니다: 가려진 탭도 스스로 다시 붙는다. 누가 보고 있는지는 패널의 메모리에 있고, `GET /ai/sessions`의 `seen`은 그것으로 답한다. 세션의 tmux 옵션 `@sfpanel_seen`에는 패널이 다시 시작해도 알아야 하는 것만 적는다: 보기 시작할 때, 마지막 페이지의 보기가 끝날 때(말없이 끝난 것은 다음에 읽을 때 그 페이지의 마지막 말의 시각으로), 보는 동안 세션이 새로 기다리게 되었을 때. 20초마다 오는 프레임으로는 적지 않는다 — tmux는 옵션을 적을 때마다 그 계정에 붙은 모든 화면을 다시 그리므로, 가만히 열어 둔 페이지가 몇 KB씩 받고 화면 낭독기가 처음부터 다시 읽었다. tmux 호출은 읽기 루프 밖에서 하므로 타자를 막지 않는다. HTTP 라우트가 아닌 이유는 최신 출력과 같다.
+
+**친 키:** 페이지가 보내는 입력에서 서버는 사람이 마지막으로 키를 친 때를 센다. 승인과 질문, 벨에 답했는지를 이것으로 안다(api-spec § `GET /ai/sessions`). 터미널이 스스로 보내는 것은 키가 아니다: 마우스 보고(`ESC [<…M`·`m`, 터치 스크롤 포함), 포커스(`ESC [I`·`ESC [O`), 붙을 때 tmux가 묻는 것에 대한 답(`ESC [?…c`·`ESC [>…c`·`ESC […R`·`ESC […n`·`ESC […t`·`ESC P…`·`ESC ]…`). 한 프레임이 이것들뿐이면 친 것이 없다. 방향키와 Esc는 친 것이다. 무엇을 쳤는지는 어디에도 남기지 않는다. tmux에 물어보는 것은 답이 될 수 있는 키면 바로, 1초에 한 번까지다: Enter·Esc·방향키, 그리고 홀로 친 숫자나 글자(`1`, `y`). 앞 글자에 1초 안에 이어 친 것은 글이고, 글은 10초에 한 번까지다: 한 번 물을 때마다 프로세스가 몇 개 뜨고, 패널 계정이 아니면 `runuser`가 로그인 기록(`auth.log`)에 두 줄을 남긴다.
 
 **검색:** tmux 세션에서 xterm이 가진 것은 화면 한 장뿐이라(대체 화면), 검색은 위 기록 보기의 사본에서 찾는다 — 사본을 라이브 화면 위에 열고 일치하는 줄을 가운데로 가져온다. WebSocket에는 아무것도 보내지 않는다. 사본이 없으면(대체 화면 프로그램, `touch_history` 없는 패널) 보이는 화면에서만 찾고 페이지가 그렇게 표시한다.
 
@@ -600,7 +604,7 @@ const send = (data: any) => {
 | `/ws/docker/containers/:id/exec` | 양방향 | Text | 직접 관리 | 없음 | 없음 |
 | `/ws/docker/compose/:project/logs` | 서버->클라 | Text (+`\n`) | 직접 관리 | 없음 | 없음 |
 | `/ws/terminal` | 양방향 | Binary + Text(resize) | 직접 관리 (`TerminalSession`) | 있음 (6회 백오프) | 있음 (PTY 영속) |
-| `/ws/ai/attach` | 양방향 | Binary + Text(resize) | 직접 관리 (`TerminalSession`) | 있음 (6회 백오프) | 있음 (tmux 세션) |
+| `/ws/ai/attach` | 양방향 | Binary + Text(resize·latest·visible) | 직접 관리 (`TerminalSession`) | 있음 (6회 백오프) | 있음 (tmux 세션) |
 
 ---
 

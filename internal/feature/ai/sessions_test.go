@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -684,6 +685,10 @@ func (a *argvCommander) RunWithTimeout(d time.Duration, name string, args ...str
 	return out, err
 }
 
+func (a *argvCommander) RunCtx(_ context.Context, name string, args ...string) (string, error) {
+	return a.RunWithTimeout(0, name, args...)
+}
+
 // socketsCommander is a host with one tmux server per socket in sockets, each
 // carrying the windows its value lists (listWindowsFormat lines). Every answer
 // is per socket, the way tmux's are: list-windows lists that socket's windows,
@@ -1070,9 +1075,9 @@ func TestRestart_ReusesTheRowsLaunch(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("restart: %s", rec.Body.String())
 	}
-	// Inline first (a root option), then `resume --last` as the subcommand it
-	// is, then the sandbox.
-	assertSpawnCarries(t, m, ToolCodex, []string{"-c", "tui.alternate_screen=never", "resume", "--last", "--sandbox", "read-only"})
+	// The panel's own first (root options), then `resume --last` as the
+	// subcommand it is, then the sandbox.
+	assertSpawnCarries(t, m, ToolCodex, afterCodexRoot("resume", "--last", "--sandbox", "read-only"))
 }
 
 // 다시 실행 types the tool into a pane that has dropped back to its shell, so
@@ -1329,7 +1334,7 @@ func TestRerun_TypesCodexInline(t *testing.T) {
 		t.Fatalf("rerun: %d %s", rec.Code, rec.Body.String())
 	}
 	last := m.Calls[len(m.Calls)-1]
-	if i := slices.Index(last.Args, "send-keys"); i < 0 || last.Args[i+3] != "codex -c tui.alternate_screen=never resume --last --sandbox read-only" {
+	if i := slices.Index(last.Args, "send-keys"); i < 0 || last.Args[i+3] != "codex "+strings.Join(codexRoot, " ")+" resume --last --sandbox read-only" {
 		t.Errorf("rerun typed %q, want codex resumed inline", last.Args)
 	}
 }

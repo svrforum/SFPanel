@@ -403,6 +403,7 @@ func TestTools_TouchScrollSaysTheAttachBindsIt(t *testing.T) {
 			TouchScroll    bool `json:"touch_scroll"`
 			TouchHistory   bool `json:"touch_history"`
 			AttachLatest   bool `json:"attach_latest"`
+			AttachVisible  bool `json:"attach_visible"`
 			SessionUploads bool `json:"session_uploads"`
 		} `json:"data"`
 	}
@@ -426,6 +427,9 @@ func TestTools_TouchScrollSaysTheAttachBindsIt(t *testing.T) {
 	}
 	if !env.Data.AttachLatest {
 		t.Error("attach_latest must be true: the page sends the latest frame to this panel only then")
+	}
+	if !env.Data.AttachVisible {
+		t.Error("attach_visible must be true: the page says that it is looked at to this panel only then")
 	}
 	if !env.Data.SessionUploads {
 		t.Error("session_uploads must be true: the composer offers attachments to this panel only then")

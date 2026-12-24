@@ -35,14 +35,30 @@ type Session struct {
 	// started bare, which is every session created before this feature: a
 	// session with no options carries nothing new in the JSON, so the tab has
 	// nothing to mark and the info action nothing to list (spec §6).
-	Launch         *LaunchOptions `json:"launch,omitempty"`
-	State          string         `json:"state"`
-	Persistence    string         `json:"persistence"` // "service" | "process"
-	Attached       bool           `json:"attached"`
-	Unknown        bool           `json:"unknown,omitempty"` // live on the socket, no row
-	CreatedAt      string         `json:"created_at"`
-	LastAttachedAt string         `json:"last_attached_at,omitempty"`
-	EndedAt        string         `json:"ended_at,omitempty"`
+	Launch *LaunchOptions `json:"launch,omitempty"`
+	// State is one of four words, the ones it has always been: a page from
+	// before Reason still reads it. Reason says why a session waits, or that a
+	// working one works in the background; a plain "working", a shell and an
+	// ended session have none. Since is when it got there, where that is known.
+	State  string `json:"state"`
+	Reason string `json:"reason,omitempty"`
+	Since  string `json:"since,omitempty"`
+	// Trailing: the turn is over ("done"), and a shell still runs behind it.
+	Trailing bool `json:"trailing,omitempty"`
+	// Seen: somebody has looked at the session since then. Reports: the tool
+	// tells the panel its state, which is a guess otherwise. Both always there,
+	// so that a page can tell "no" from a panel that does not say.
+	Seen    bool `json:"seen"`
+	Reports bool `json:"reports"`
+	// WouldReport: it would tell its state if it were started again now. Of a
+	// tool that is running; at a shell there is nothing to end first.
+	WouldReport    bool   `json:"would_report,omitempty"`
+	Persistence    string `json:"persistence"` // "service" | "process"
+	Attached       bool   `json:"attached"`
+	Unknown        bool   `json:"unknown,omitempty"` // live on the socket, no row
+	CreatedAt      string `json:"created_at"`
+	LastAttachedAt string `json:"last_attached_at,omitempty"`
+	EndedAt        string `json:"ended_at,omitempty"`
 }
 
 // launchPtr is Session.Launch: nil for the zero value, so "no options" is one
@@ -132,12 +148,14 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 	now := h.now()
 	persistence := h.persistence()
 	live := map[string]map[string]liveWindow{}
+	accts := map[string]Account{}
 	lookup := func(name string) map[string]liveWindow {
 		if l, ok := live[name]; ok {
 			return l
 		}
 		l := map[string]liveWindow{}
 		if acct, ok := h.resolveAccount(name); ok {
+			accts[name] = acct
 			l = h.liveWindows(acct)
 		}
 		live[name] = l
@@ -162,8 +180,7 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 			s.Launch = launchPtr(o)
 		}
 		if w, alive := lookup(r.RunAs)[r.ID]; alive {
-			s.State = deriveState(w, now)
-			s.Attached = w.Attached
+			h.showLive(&s, accts[r.RunAs], w, now)
 			if r.EndedAt.Valid { // came back (restart raced the poll)
 				_ = setSessionEnded(h.DB, r.ID, false)
 				s.EndedAt = ""
@@ -182,13 +199,14 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 		seen[r.ID] = true
 		out = append(out, s)
 	}
-	for acct, l := range live {
+	for name, l := range live {
 		for id, w := range l {
 			if seen[id] || !validSessionID(id) {
 				continue
 			}
-			out = append(out, Session{ID: id, Tool: ToolShell, Title: id, RunAs: acct, State: deriveState(w, now),
-				Attached: w.Attached, Persistence: persistence, Unknown: true})
+			s := Session{ID: id, Tool: ToolShell, Title: id, RunAs: name, Persistence: persistence, Unknown: true}
+			h.showLive(&s, accts[name], w, now)
+			out = append(out, s)
 		}
 	}
 	// Creation order, and total: an unknown session has no row and therefore no
@@ -249,7 +267,8 @@ func (h *Handler) spawnLock(acct Account) *sync.Mutex {
 //
 // The launch options are turned into an argv here rather than handed in ready
 // made: toolArgv validates before it builds, so there is no way to reach a
-// spawn with an argv nothing checked.
+// spawn with an argv nothing checked. What makes the tool report its state goes
+// ahead of them (reportArgv), once the directory its file lies in is there.
 func (h *Handler) spawn(id, cwd, tool, profile string, acct Account, launch LaunchOptions) error {
 	launchArgv, err := toolArgv(tool, launch)
 	if err != nil {
@@ -258,6 +277,7 @@ func (h *Handler) spawn(id, cwd, tool, profile string, acct Account, launch Laun
 	if err := h.ensureSocketDir(acct); err != nil {
 		return fmt.Errorf("could not prepare the session socket directory: %w", err)
 	}
+	launchArgv = append(h.reportArgv(acct, tool, launch), launchArgv...)
 	mu := h.spawnLock(acct)
 	mu.Lock()
 	defer mu.Unlock()
@@ -486,7 +506,7 @@ func (h *Handler) lookupRow(c echo.Context) (sessionRow, Account, bool) {
 // rowState is the live state of one row, StateEnded when tmux has no session.
 func (h *Handler) rowState(row sessionRow, acct Account) string {
 	if w, ok := h.liveWindows(acct)[row.ID]; ok {
-		return deriveState(w, h.now())
+		return h.stateOf(row.ID, w, h.now()).State
 	}
 	return StateEnded
 }
@@ -516,20 +536,49 @@ func (h *Handler) RenameSession(c echo.Context) error {
 	return response.OK(c, map[string]string{"id": c.Param("id"), "title": title})
 }
 
+// typedSettles is how long a session still counts as being started after 다시
+// 실행 has typed the line: until its shell has started the tool, the pane looks
+// as if nothing had been typed. That is a matter of milliseconds; the rest is
+// for a machine that swaps.
+const typedSettles = 3 * time.Second
+
+// hold makes one request the only one that starts a session's tool again, by
+// 다시 실행 or 다시 시작, or removes the session, until it releases it. ok=false is
+// that another is at it. The same request does come twice: finding the tool's
+// version can take the account's login shell seconds (reportArgv) with nothing
+// on the page to show for it. And a removal in the middle of a restart finds a
+// session that has ended, forgets the row, and leaves the one that then starts
+// without any. So the row is read with the session held, not before.
+func (h *Handler) hold(id string) (release func(), ok bool) {
+	if _, held := h.held.LoadOrStore(id, true); held {
+		return nil, false
+	}
+	return func() { h.held.Delete(id) }, true
+}
+
 // RerunSession — POST /ai/sessions/:id/rerun: type the tool again into a
 // pane that has dropped back to its shell — with the options the session was
 // created with, because a rerun that started the tool bare would silently
 // change what the session is.
 func (h *Handler) RerunSession(c echo.Context) error {
+	release, ok := h.hold(c.Param("id"))
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again or removed already")
+	}
+	typed := false
+	defer func() {
+		if typed {
+			time.AfterFunc(typedSettles, release)
+		} else {
+			release()
+		}
+	}()
 	row, acct, ok := h.lookupRow(c)
 	if !ok {
 		return nil
 	}
 	if row.Tool == ToolShell || !validTool(row.Tool) {
 		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "a shell session has nothing to rerun")
-	}
-	if st := h.rowState(row, acct); st != StateShell {
-		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; rerun needs the shell state")
 	}
 	launch, err := decodeLaunch(row.Launch)
 	if err != nil {
@@ -555,17 +604,44 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	// This is the one path where the options do reach a shell — the pane's own,
 	// which re-reads the line it is typed — and that is what validateLaunch's
 	// no-whitespace, no-metacharacter token rule is for. The spawn path never
-	// does (sessionCommands passes the words through the wrapper's "$@").
-	line := strings.Join(append([]string{row.Tool}, launchArgv...), " ")
+	// does (sessionCommands passes the words through the wrapper's "$@"). The
+	// panel's own words, a path among them, are quoted where they need it.
+	words, hooks := []string{row.Tool}, h.reportArgv(acct, row.Tool, launch)
+	for _, arg := range hooks {
+		words = append(words, typedWord(arg))
+	}
+	line := strings.Join(append(words, launchArgv...), " ")
+	// Only now, with nothing left to wait for before the typing: the line above
+	// may have taken seconds, and a tool the operator has started by hand in the
+	// meantime would take it for a prompt. The shell, not the state: one whose
+	// tool was killed is an error, and this is what to do about it.
+	if w, live := h.liveWindows(acct)[row.ID]; !live || !w.atShell() {
+		st := StateEnded
+		if live {
+			st = h.stateOf(row.ID, w, h.now()).State
+		}
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; rerun needs the shell state")
+	}
+	// A call of its own, and no reason to give up: a pane that keeps the last
+	// run's marks is only wrong about its state until the tool says otherwise.
+	if out, err := h.tmux(acct, freshMarks(row.ID, len(hooks) > 0, h.now())...); err != nil {
+		slog.Warn("ai could not clear a session's marks before its rerun", "component", "ai", "id", row.ID, "err", err, "out", response.SanitizeOutput(out))
+	}
 	if out, err := h.tmux(acct, "send-keys", "-t", row.ID, line, "Enter"); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrCommandFailed, response.SanitizeOutput(out))
 	}
+	typed = true
 	return response.OK(c, map[string]string{"id": row.ID, "state": StateWorking})
 }
 
 // RestartSession — POST /ai/sessions/:id/restart: a new tmux session with
 // the row's tool, directory, account and profile.
 func (h *Handler) RestartSession(c echo.Context) error {
+	release, ok := h.hold(c.Param("id"))
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again or removed already")
+	}
+	defer release()
 	row, acct, ok := h.lookupRow(c)
 	if !ok {
 		return nil
@@ -641,6 +717,11 @@ func (h *Handler) DeleteSession(c echo.Context) error {
 	if !validSessionID(id) {
 		return response.Fail(c, http.StatusNotFound, response.ErrAISessionNotFound, "no such session")
 	}
+	release, ok := h.hold(id)
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again or removed already")
+	}
+	defer release()
 	row, found, err := getSessionRow(h.DB, id)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError, "could not read the session")

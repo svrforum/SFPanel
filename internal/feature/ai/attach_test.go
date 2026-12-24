@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -335,5 +337,143 @@ func TestLeaveCopyModeIsOneConditionalCommand(t *testing.T) {
 	want := "if-shell -F -t aaaaaaaaaaaa #{pane_in_mode} send-keys -X -t aaaaaaaaaaaa cancel"
 	if !strings.HasSuffix(got, want) {
 		t.Errorf("tmux was run with %q, want it to end %q", got, want)
+	}
+}
+
+// looked is every time the panel wrote down that a session was looked at, in
+// the order tmux was told.
+func looked(calls []exec.MockCall, id string) []string {
+	var at []string
+	for _, c := range calls {
+		if i := slices.Index(c.Args, "set-option"); i >= 0 && len(c.Args) == i+5 && c.Args[i+2] == id && c.Args[i+3] == MarkSeen {
+			at = append(at, c.Args[i+4])
+		}
+	}
+	return at
+}
+
+// viewerHost is a handler on a clock of the test's own, with a commander that
+// can be asked for its calls while the panel's writers are still at it.
+func viewerHost(t *testing.T) (h *Handler, now *time.Time, calls func() []exec.MockCall) {
+	t.Helper()
+	m := exec.NewMockCommander()
+	h = newTestHandler(t, m)
+	at := testNow
+	h.now = func() time.Time { return at }
+	return h, &at, func() []exec.MockCall {
+		// A writer that is done has nothing left to write: wait for that rather
+		// than for a time.
+		waitFor(t, func() bool {
+			h.viewMu.Lock()
+			defer h.viewMu.Unlock()
+			for _, v := range h.views {
+				if v.writing {
+					return false
+				}
+			}
+			return true
+		}, "a look was never written")
+		return m.Calls
+	}
+}
+
+// A page says every 20 s that it is being looked at, and that is a look now. A
+// page that has said nothing for a minute is taken for gone, since a phone's
+// frozen page still answers pings.
+func TestViewer_LooksForAMinute(t *testing.T) {
+	h, now, _ := viewerHost(t)
+	const id = "aaaaaaaaaaaa"
+	start := *now
+	if got := h.viewedAt(id, time.Time{}, *now); !got.IsZero() {
+		t.Fatalf("looked at %v before anybody did", got)
+	}
+	page := new(int)
+	for _, d := range []time.Duration{0, 3 * time.Second, 10 * time.Second, 30 * time.Second} {
+		*now = start.Add(d)
+		h.look(h.panel, id, page, true)
+		if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(*now) {
+			t.Errorf("at %v: looked at %v, want now", d, got)
+		}
+	}
+	*now = start.Add(89 * time.Second)
+	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(*now) {
+		t.Errorf("59 s after the last word: looked at %v, want now", got)
+	}
+	*now = start.Add(90 * time.Second)
+	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(start.Add(30 * time.Second)) {
+		t.Errorf("a minute after the last word: looked at %v, want that word's time", got)
+	}
+	// What tmux holds may be newer: another browser, or before a restart.
+	newer := start.Add(80 * time.Second)
+	if got := h.viewedAt(id, newer, *now); !got.Equal(newer) {
+		t.Errorf("looked at %v, want what tmux holds, %v", got, newer)
+	}
+	// The page that went quiet closes much later: it was not looking until then.
+	*now = start.Add(10 * time.Minute)
+	h.look(h.panel, id, page, false)
+	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(start.Add(30 * time.Second)) {
+		t.Errorf("after it closed: looked at %v, want its last word's time", got)
+	}
+	// And a look at one session is none at another.
+	if got := h.viewedAt("bbbbbbbbbbbb", time.Time{}, *now); !got.IsZero() {
+		t.Errorf("another session was looked at %v", got)
+	}
+}
+
+// The write is one tmux command on the session, and the read loop of the
+// attach never waits for it: a tmux that takes its time must not hold up what
+// the operator types. Nor does a slow one gather a queue: one writer to a
+// session, and it writes the newest look last.
+func TestViewer_WritesBesideTheReadLoopOneAtATime(t *testing.T) {
+	h, now, _ := viewerHost(t)
+	const id = "aaaaaaaaaaaa"
+	var mu sync.Mutex
+	var wrote []string
+	release, started := make(chan struct{}), make(chan struct{}, 8)
+	h.Cmd = &argvCommander{MockCommander: exec.NewMockCommander(), answer: func(_ string, args []string) *exec.MockResult {
+		started <- struct{}{}
+		<-release
+		mu.Lock()
+		defer mu.Unlock()
+		wrote = append(wrote, args[len(args)-1])
+		return &exec.MockResult{}
+	}}
+	start := *now
+	page := new(int)
+	looks := func(what string, fn func()) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() { defer close(done); fn() }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the read loop waited for tmux", what)
+		}
+	}
+	looks("the first look", func() { h.look(h.panel, id, page, true) })
+	select {
+	case <-started: // and held there
+	case <-time.After(5 * time.Second):
+		t.Fatal("the look was never written")
+	}
+	looks("the looks after it", func() {
+		for _, d := range []time.Duration{20 * time.Second, 40 * time.Second} {
+			*now = start.Add(d)
+			h.look(h.panel, id, page, true)
+		}
+		h.look(h.panel, id, page, false)
+	})
+	select {
+	case <-started:
+		t.Error("a second writer started while the first was still at it")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	last := strconv.FormatInt(start.Unix()+40, 10)
+	waitFor(t, func() bool { mu.Lock(); defer mu.Unlock(); return len(wrote) > 0 && wrote[len(wrote)-1] == last }, "the newest look was never written")
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{strconv.FormatInt(start.Unix(), 10), last}; !slices.Equal(wrote, want) {
+		t.Errorf("wrote %v, want the first and the newest, %v", wrote, want)
 	}
 }
