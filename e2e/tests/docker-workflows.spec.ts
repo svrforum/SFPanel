@@ -114,7 +114,7 @@ for (const width of [390, 1440]) {
    }
    if(['images','volumes','networks'].includes(menu)) {
     await expect(page.locator('main').getByRole('link',{name:'unhealthy-api'}).filter({visible:true}).first()).toBeVisible()
-    await page.getByRole('textbox',{name:'Search names, tags or containers'}).fill('no-match')
+    await page.getByRole('textbox',{name:menu === 'images' ? 'Search names, tags or containers' : 'Search names or containers'}).fill('no-match')
     await expect(page.getByText('No resources match these filters.')).toBeVisible()
    }
    expect(await page.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
@@ -274,7 +274,8 @@ test('an image pull closes its dialog, is set aside, and logs one line per step 
    ev({id:'abc123',status:'Downloading',progress:'[=>   ] 1MB/9MB'}) +
    ev({id:'abc123',status:'Downloading',progress:'[===> ] 6MB/9MB'}) +
    ev({id:'abc123',status:'Pull complete'}) +
-   ev({status:'Status: Downloaded newer image for redis:7'})})
+   ev({status:'Status: Downloaded newer image for redis:7'}) +
+   ev({status:'complete',image:'redis:7'})})
  })
  await page.goto('/docker/images')
  await page.getByRole('button',{name:'Pull Image',exact:true}).first().click()
@@ -298,3 +299,24 @@ test('an image pull closes its dialog, is set aside, and logs one line per step 
  await expect(log).toContainText('[abc123] Pull complete')
  expect(((await log.textContent()) ?? '').match(/\[abc123\] Downloading/g)).toHaveLength(1)
 })
+
+// Docker answers a pull with 200 and says how it went in the stream. One that
+// ran out of space, and one whose stream just stopped, were both "pulled
+// successfully".
+for (const [name, tail, says] of [
+ ['fails', 'data: {"error":"no space left on device"}\n\n', 'no space left on device'],
+ ['is cut off', '', 'The connection was lost'],
+] as const) {
+ test(`an image pull that ${name} is not a success`, async ({page,context}) => {
+  await fixture(context)
+  await page.route('**/api/v1/docker/images/pull', route => route.fulfill({contentType:'text/event-stream', body: 'data: {"status":"Pulling from library/redis"}\n\n' + tail}))
+  await page.goto('/docker/images')
+  await page.getByRole('button',{name:'Pull Image',exact:true}).first().click()
+  const form = page.getByRole('dialog')
+  await form.getByRole('combobox').or(form.getByRole('textbox')).first().fill('redis:7')
+  await form.getByRole('button',{name:'Pull',exact:true}).click()
+  await expect(page.getByRole('dialog')).toContainText('Operation failed')
+  await expect(page.locator('[data-sonner-toast]')).toContainText(says)
+  await expect(page.getByText(/pulled successfully/)).toHaveCount(0)
+ })
+}

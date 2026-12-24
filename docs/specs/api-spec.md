@@ -1020,7 +1020,7 @@ systemd 서비스 목록. `systemctl`이 없으면 빈 목록(200)입니다. 각
 ---
 
 ### POST /api/v1/files/write
-파일 작성/덮어쓰기. 상위 디렉토리가 없으면 자동 생성.
+파일 작성/덮어쓰기. 상위 디렉토리가 없으면 자동 생성. 이미 있던 파일은 소유자와 권한을 그대로 유지하고, 이전 내용은 `<이름>.sfpanel.bak`에 남깁니다.
 
 - **인증 필요**: 예
 
@@ -1344,6 +1344,7 @@ systemd 서비스 목록. `systemctl`이 없으면 빈 목록(200)입니다. 각
 
 - **인증 필요**: 예
 - **Body**: `{ "path": "/opt/backups/app.tar.gz", "dest": "/opt/restore" }`
+- **Response (200)**: `{ "dest": "/opt/restore", "entries": 12, "skipped": 1 }` — `entries`는 실제로 만든 항목, `skipped`는 아래 이유로 만들지 않은 링크·장치 수
 
 **보안상 세 겹의 방어가 있습니다.** 압축 해제는 이 모듈에서 가장 위험한 방향입니다.
 
@@ -1482,7 +1483,8 @@ root 사용자의 crontab 전체 목록 조회.
 {
   "schedule": "0 3 * * *",
   "command": "/usr/bin/backup.sh --full",
-  "enabled": true
+  "enabled": true,
+  "expected_raw": "0 2 * * * /usr/bin/backup.sh"
 }
 ```
 
@@ -1491,13 +1493,14 @@ root 사용자의 crontab 전체 목록 조회.
 | `schedule` | string | 예 | 크론 스케줄 |
 | `command` | string | 예 | 실행 명령어 |
 | `enabled` | boolean | 아니오 | `false`이면 주석 처리하여 비활성화 (기본값: `true`) |
+| `expected_raw` | string | 아니오 | 목록에서 읽은 그 줄의 `raw`. 지금 그 번호의 줄이 다르면 **409 `CRON_CONFLICT`**로 거부합니다. `id`는 줄 번호라 위쪽 줄이 바뀌면 다른 작업을 가리킵니다 |
 
 **Response (200):** 수정된 CronJob 객체
 
 ---
 
 ### DELETE /api/v1/cron/:id
-cron 작업 삭제 (crontab에서 해당 줄 제거).
+cron 작업 삭제 (crontab에서 해당 줄 제거). `?expected_raw=<raw>`를 주면 그 줄이 맞을 때만 지웁니다(아니면 **409 `CRON_CONFLICT`**). `POST /api/v1/cron/:id/run`도 같은 파라미터를 받으며, crontab에서 그 줄 위에 있는 `SHELL`과 변수를 적용해 실행합니다.
 
 - **인증 필요**: 예
 
@@ -3415,10 +3418,13 @@ Fail2ban jail 중지 (비활성화).
   "data": {
     "message": "앱스토어 캐시가 갱신되었습니다",
     "apps": 8,
-    "categories": 5
+    "categories": 5,
+    "stale": false
   }
 }
 ```
+
+`stale: true`면 카탈로그를 새로 받지 못해 가지고 있던 것을 계속 씁니다.
 
 ---
 
@@ -3551,10 +3557,13 @@ data: {"step":"complete","message":"Updated to v0.5.6. Restarting..."}
 {
   "success": true,
   "data": {
-    "message": "Backup restored. Service restarting..."
+    "message": "Backup restored. Service restarting...",
+    "not_restored": []
   }
 }
 ```
+
+`not_restored`는 쓰지 못한 스택 파일(`<스택>/<파일>`)입니다. 데이터베이스와 설정은 이미 복원된 뒤이므로 복원 자체는 성공입니다.
 
 **에러 응답:**
 | 코드 | HTTP 상태 | 조건 |
@@ -3793,15 +3802,7 @@ Proxmox VE 호스트에서는 하이퍼바이저에 맞춰 추천합니다.
 }
 ```
 
-대기 중인 변경사항이 없을 경우:
-```json
-{
-  "success": true,
-  "data": {
-    "message": "No pending changes to confirm"
-  }
-}
-```
+대기 중인 변경사항이 없으면(60초가 지나 이미 롤백됐거나 다른 탭에서 확인한 뒤) **409 `TUNING_NOT_PENDING`**.
 
 ---
 
@@ -7478,7 +7479,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 ---
 
 ### WS /ws/logs
-시스템 로그 실시간 스트리밍 (`tail -f`).
+시스템 로그 실시간 스트리밍 (`tail -n 0 -F`). 연결한 뒤에 쓰인 줄만 보내므로, 그 전의 줄은 연결된 다음 `/api/v1/logs/read`로 읽습니다.
 
 - **인증**: 쿼리 파라미터 `token`
 - **URL 예시**: `ws://host:3628/ws/logs?token=<JWT>&source=syslog`

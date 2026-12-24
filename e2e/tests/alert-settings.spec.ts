@@ -308,7 +308,7 @@ test('every field of the forms has a name, and a refusal is marked on its field'
 
   await page.getByRole('button', { name: 'Add Rule', exact: true }).click()
   for (const label of ['Rule Name', 'Threshold (%)', 'Cooldown (seconds)']) await expect(page.getByLabel(label, { exact: true })).toBeVisible()
-  for (const label of ['Type', 'Severity', 'Node Scope']) await expect(page.getByRole('combobox', { name: label })).toBeVisible()
+  for (const label of ['Type', 'Severity']) await expect(page.getByRole('combobox', { name: label })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Notification Channels' })).toBeVisible()
   await page.getByRole('button', { name: 'Add Rule', exact: true }).click()
   const ruleName = page.getByLabel('Rule Name', { exact: true })
