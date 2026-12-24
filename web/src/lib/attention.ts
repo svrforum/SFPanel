@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { STALE_MS } from '@/hooks/usePolledResource'
 import { hrefWithNode } from '@/lib/serverScope'
 import type { AttentionData, AttentionItem, AttentionReport, AttentionSession, MutedAttention } from '@/types/api'
 
@@ -258,6 +259,19 @@ const byOrder = (a: ItemLine, b: ItemLine) => rankOf(a.item.kind) - rankOf(b.ite
 
 const readyLoad = (server: AttentionServer): Ready | null => (server.load?.phase === 'ready' ? server.load : null)
 
+/** Too old to speak for now: the page was out of sight, and asks again now that it is back. */
+const isStale = ({ at }: Ready, now: number) => now - at >= STALE_MS
+
+/**
+ * What a server says of now: null until it has said something, when its last
+ * ask failed, and when it said so too long ago. What it said last stays
+ * drawn; that there is nothing more is claimed from this alone.
+ */
+function currentReport(server: AttentionServer, now: number): AttentionReport | null {
+  const load = readyLoad(server)
+  return load && !load.refreshError && !isStale(load, now) ? load.report : null
+}
+
 function itemLines(server: AttentionServer, list: 'problems' | 'suggestions' | 'dismissed'): ItemLine[] {
   const load = readyLoad(server)
   if (!load) return []
@@ -338,9 +352,9 @@ export function fleetAside(servers: AttentionServer[]): { dismissed: ItemLine[];
 export interface Coverage {
   /** The servers an answer is expected of: not one still joining, nor one that is off and put aside. */
   total: number
-  /** Answered the last ask, and could read everything a problem comes from. */
+  /** Answered the last ask, just now, and could read everything a problem comes from. */
   checked: number
-  /** Some server's first answer is still on its way. */
+  /** Some server's answer is still on its way: its first, or a new one for one too old to count. */
   waiting: boolean
   /** Their panel is too old to say. */
   old: number
@@ -349,15 +363,14 @@ export interface Coverage {
 /** What a server can fail to read without missing a problem. */
 const NO_PROBLEM_FROM = ['updates', 'sessions']
 
-export function coverage(servers: AttentionServer[]): Coverage {
+/** By this browser's clock now: what was said an hour ago speaks for no server. */
+export function coverage(servers: AttentionServer[], now: number): Coverage {
   const asked = servers.filter((s) => !s.joining && !(s.silent?.dismissed && isOff(s)))
+  const checked = asked.flatMap((s) => currentReport(s, now) ?? []).filter((r) => r.unread.every((source) => NO_PROBLEM_FROM.includes(source)))
   return {
     total: asked.length,
-    checked: asked.filter((s) => {
-      const load = readyLoad(s)
-      return load !== null && !load.refreshError && load.report.unread.every((source) => NO_PROBLEM_FROM.includes(source))
-    }).length,
-    waiting: asked.some((s) => !s.load || s.load.phase === 'loading'),
+    checked: checked.length,
+    waiting: asked.some(({ load }) => !load || load.phase === 'loading' || (load.phase === 'ready' && !load.refreshError && isStale(load, now))),
     old: asked.filter((s) => s.load?.phase === 'old').length,
   }
 }
@@ -378,14 +391,16 @@ export interface HeadlineState {
 /**
  * The first line of the page, and under it how many servers it speaks for
  * where that is not all of them. "Nothing" is said only when every server has
- * said so itself: one that is slow, failing or too old is not one without
- * problems.
+ * said so itself, just now: one that is slow, failing or too old is not one
+ * without problems.
  */
 export function headline({ problems, coverage: of, list }: HeadlineState, t: TFunction): { title: string; note: string } {
   const note = coverageText(of, t)
+  const checking = t('home.headline.checking')
   if (list === 'noLeader') return { title: t('home.headline.noLeader'), note }
-  if (problems > 0) return { title: t('home.headline.problems', { count: problems }), note }
+  // Counted before any server has answered: from what they said last, or from the leader's word on one.
+  if (problems > 0) return { title: t('home.headline.problems', { count: problems }), note: note || (of.waiting ? checking : '') }
   if (list === 'failed') return { title: t('home.headline.noList'), note: '' }
-  if (list === 'loading' || of.waiting) return { title: t('home.headline.checking'), note }
+  if (list === 'loading' || of.waiting) return { title: checking, note }
   return { title: note || t('home.headline.clear'), note: '' }
 }

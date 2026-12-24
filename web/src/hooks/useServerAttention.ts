@@ -10,6 +10,9 @@ import type { AttentionReport, MutedAttention } from '@/types/api'
 /** How often a page that shows what needs the operator asks again, while it is in sight. */
 export const ATTENTION_REFRESH_MS = 30_000
 
+/** And how often it looks at the clock, which tells an answer of now from one of before it was out of sight. */
+const CLOCK_MS = 5_000
+
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 /** A server to ask or to tell; node is its ?node=, none for the server the page is on. */
@@ -50,6 +53,12 @@ export const restorable = ({ item }: ItemLine | MutedLine): string | MutedAttent
 export function useAttentionAnswers(concurrency: number) {
   const [answers, setAnswers] = useState<Answers>({})
   const [inTurn] = useState(createTurns)
+  // Moved at once when the page is back: the answers it still draws may be
+  // hours old, and the new ones wait for a network that is not up yet. Not
+  // useNow, whose timer stood still with the phone and comes up to a whole
+  // turn later.
+  const [now, setNow] = useState(() => Date.now())
+  useVisibleInterval(() => setNow(Date.now()), CLOCK_MS)
   const moments = useRef(0)
   const moment = useCallback(() => ++moments.current, [])
 
@@ -89,7 +98,7 @@ export function useAttentionAnswers(concurrency: number) {
   const hideItem = useCallback((to: Asked, item: string) => tell(to, () => api.dismissAttention(item, to.node, true)), [tell])
   const restoreItem = useCallback((to: Asked, item: string | MutedAttention) => tell(to, () => api.restoreAttention(item, to.node)), [tell])
 
-  return { answers, ask, moment, dismissItem, hideItem, restoreItem }
+  return { answers, now, ask, moment, dismissItem, hideItem, restoreItem }
 }
 
 // Asked without a ?node= of its own: the client adds the server picked, and
@@ -101,9 +110,9 @@ const HERE: Asked = { id: 'here' }
  * of Home on a panel that is one server. Asked at once, every 30 s while the
  * page is in sight, and when it comes back.
  */
-export function useServerAttention(): { server: AttentionServer; retry: () => void } & AttentionActions {
+export function useServerAttention(): { server: AttentionServer; now: number; retry: () => void } & AttentionActions {
   const { clusterEnabled, currentId, currentName } = useServerScope()
-  const { answers, ask, dismissItem, hideItem, restoreItem } = useAttentionAnswers(1)
+  const { answers, now, ask, dismissItem, hideItem, restoreItem } = useAttentionAnswers(1)
 
   const refresh = useCallback(() => ask([HERE]), [ask])
   useVisibleInterval(refresh, ATTENTION_REFRESH_MS)
@@ -117,5 +126,5 @@ export function useServerAttention(): { server: AttentionServer; retry: () => vo
   const dismiss = useCallback((lines: ItemLine[]) => forEachLine(lines, ({ item }) => dismissItem(HERE, item.id)), [dismissItem])
   const hide = useCallback(({ item }: ItemLine) => hideItem(HERE, item.id), [hideItem])
   const restore = useCallback((line: ItemLine | MutedLine) => restoreItem(HERE, restorable(line)), [restoreItem])
-  return { server, retry, dismiss, hide, restore }
+  return { server, now, retry, dismiss, hide, restore }
 }

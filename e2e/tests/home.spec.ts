@@ -19,18 +19,24 @@ const full = { id: 'p1', kind: 'disk_full', subject: '/data', since: '2026-12-24
 /** What a server answers; 'never' leaves the page waiting. */
 type Answer = { report: object; delay?: number } | { status: number; code: string } | 'never'
 
+/** The two lists only the leader has: the shell's, and the page's own. */
+const LISTS = ['/cluster/nodes', '/cluster/overview']
+
 interface Opts {
   nodes?: { id: string }[]
   /** By server id; '' is a request that names none. The rest say there is nothing. */
   answers?: Record<string, Answer>
-  /** The cluster has no leader: its lists are refused. */
-  noLeader?: boolean
+  /** The lists the panel has no leader to ask for, or could not reach it. */
+  refused?: string[]
   standalone?: boolean
 }
 
-/** Mocks the panel; hands back the node= of every attention request, and how many were out at once at most. */
-async function mock(page: Page, { nodes = FOUR, answers = {}, noLeader, standalone }: Opts = {}) {
-  const seen = { asked: [] as string[], most: 0 }
+/**
+ * Mocks the panel; hands back the node= of every attention request, and how
+ * many were out at once at most. Set down, it answers nothing any more.
+ */
+async function mock(page: Page, { nodes = FOUR, answers = {}, refused = [], standalone }: Opts = {}) {
+  const seen = { asked: [] as string[], most: 0, down: false }
   const out = new Set<Request>()
   // Let go by the page: no longer waited for.
   page.on('requestfailed', (request) => out.delete(request))
@@ -41,15 +47,16 @@ async function mock(page: Page, { nodes = FOUR, answers = {}, noLeader, standalo
     localStorage.setItem('sfpanel_current_node', 'a-1')
   })
   await page.route('**/api/v1/**', async (route) => {
+    if (seen.down) return
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/v1', '')
     const fail = (status: number, code: string) => route.fulfill({ status, json: { success: false, error: { code, message: code } } })
     let data: unknown = {}
     if (path === '/auth/setup-status') data = { setup_required: false }
     else if (path === '/auth/ws-ticket') data = { ticket: 'fixture-ticket' }
-    else if (path === '/cluster/status') data = standalone ? { enabled: false } : { enabled: true, name: 'lab', node_count: nodes.length, leader_id: 'm-1', local_id: 'm-1', is_leader: !noLeader }
-    else if (path === '/cluster/nodes' || path === '/cluster/overview') {
-      if (noLeader) return fail(503, 'INTERNAL_ERROR')
+    else if (path === '/cluster/status') data = standalone ? { enabled: false } : { enabled: true, name: 'lab', node_count: nodes.length, leader_id: 'm-1', local_id: 'm-1', is_leader: refused.length === 0 }
+    else if (LISTS.includes(path)) {
+      if (refused.includes(path)) return fail(503, 'INTERNAL_ERROR')
       data = { name: 'lab', node_count: nodes.length, leader_id: 'm-1', nodes, metrics: [], local_id: 'm-1', is_leader: true }
     } else if (path === '/system/attention') {
       const node = url.searchParams.get('node') ?? ''
@@ -71,6 +78,13 @@ async function mock(page: Page, { nodes = FOUR, answers = {}, noLeader, standalo
 
 const headline = (page: Page) => page.getByRole('heading', { level: 1 })
 const NOTHING = '홈: 확인할 것이 없어요'
+const CUT_OFF = '홈: 매니저 과반과 끊겼어요. 이동안 알림이 오지 않아요'
+
+/** Out of sight and back: a phone in a pocket, another tab in front. */
+const inSight = (page: Page, yes: boolean) => page.evaluate((hidden) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  document.dispatchEvent(new Event('visibilitychange'))
+}, !yes)
 
 test('asks every server for itself, six at a time: the attached one by its id, one the leader calls off too', async ({ page }) => {
   const nodes = [...FOUR, agent('a-3'), agent('a-4', { status: 'offline', silent_since: '2026-12-24T12:50:00Z' }), agent('a-5'), agent('a-6'), agent('a-7', { status: 'joining' })]
@@ -109,10 +123,41 @@ test('says how many were checked when one failed and one is from before the ques
 })
 
 test('without a leader says so, and still asks the server it is attached to', async ({ page }) => {
-  const seen = await mock(page, { noLeader: true })
+  const seen = await mock(page, { refused: LISTS })
   await page.goto('/home')
-  await expect(headline(page)).toHaveText('홈: 매니저 과반과 끊겼어요. 이동안 알림이 오지 않아요')
+  await expect(headline(page)).toHaveText(CUT_OFF)
   await expect.poll(() => [...new Set(seen.asked)]).toEqual(['m-1'])
+})
+
+// Looked at again after an hour, on a network that is not up yet: while the
+// new requests hang, the first line said of now what had been true then, and
+// whoever glanced at it had read an hour's silence as all well. The timers of
+// a phone stand still with it, so none tells the page how late it is.
+const anHourLater = new Date(Date.parse(now) + 3_600_000)
+for (const [was, then, refused] of [['nothing needed attention', NOTHING, []], ['there was no leader', CUT_OFF, LISTS]] as const) {
+  test(`does not still say that ${was} an hour after it was last in sight`, async ({ page }) => {
+    await page.clock.install({ time: new Date(now) })
+    const seen = await mock(page, { refused: [...refused] })
+    await page.goto('/home')
+    await expect(headline(page)).toHaveText(then)
+    await inSight(page, false)
+    seen.down = true
+    await page.clock.setSystemTime(anHourLater)
+    await inSight(page, true)
+    await expect(headline(page)).toHaveText('홈: 확인하고 있어요')
+  })
+}
+
+// Nothing tells a page that the laptop slept with it in front.
+test('does not still say so on a laptop that slept with the page open', async ({ page }) => {
+  await page.clock.install({ time: new Date(now) })
+  const seen = await mock(page)
+  await page.goto('/home')
+  await expect(headline(page)).toHaveText(NOTHING)
+  seen.down = true
+  await page.clock.setSystemTime(anHourLater)
+  await page.clock.runFor(5_000)
+  await expect(headline(page)).toHaveText('홈: 확인하고 있어요')
 })
 
 // Over plain HTTP a browser has six connections to the panel. The servers

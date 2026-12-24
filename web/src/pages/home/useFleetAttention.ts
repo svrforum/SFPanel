@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { STALE_MS } from '@/hooks/usePolledResource'
 import { ATTENTION_REFRESH_MS, forEachLine, restorable, useAttentionAnswers, type AttentionActions } from '@/hooks/useServerAttention'
 import { useServerScope } from '@/hooks/useServerScope'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -23,12 +24,22 @@ interface List {
   asked: number
 }
 
+interface ListFailure {
+  message: string
+  /** When, by this browser's clock. */
+  at: number
+  /** A 503 of the panel's own: it has no leader to ask. */
+  noLeader: boolean
+}
+
 /** The servers there is something to ask: one that is joining answers for no one yet. */
 const idsOf = (nodes: ClusterNode[]) => nodes.filter((n) => n.status !== 'joining').map((n) => n.id)
 
 export interface FleetAttention extends AttentionActions {
   /** Managers, then agents, by name. The attached one alone, unnamed, while there is no list. */
   servers: FleetServer[]
+  /** Date.now(), moved on while the page is in sight and at once when it is back: what an answer's age is told by. */
+  now: number
   list: HeadlineState['list']
   /** Why the last read of the list failed; an earlier one stays drawn beside it. */
   listError: string | null
@@ -47,9 +58,11 @@ export interface FleetAttention extends AttentionActions {
  */
 export function useFleetAttention(): FleetAttention {
   const { localId, nodes: shell } = useServerScope()
-  const { answers, ask, moment, dismissItem, hideItem, restoreItem } = useAttentionAnswers(CONCURRENCY)
+  const { answers, now, ask, moment, dismissItem, hideItem, restoreItem } = useAttentionAnswers(CONCURRENCY)
   const [read, setRead] = useState<List | null>(null)
-  const [failure, setFailure] = useState<{ message: string; noLeader: boolean } | null>(null)
+  const [lastFailure, setLastFailure] = useState<ListFailure | null>(null)
+  // One from before the page was out of sight says nothing of now.
+  const failure = lastFailure && now - lastFailure.at < STALE_MS ? lastFailure : null
   // Servers whose silence was put aside here: until when a list can still say
   // otherwise, Infinity while the leader has not answered.
   const [offAside, setOffAside] = useState<Record<string, number>>({})
@@ -75,13 +88,13 @@ export function useFleetAttention(): FleetAttention {
       const data = await api.getClusterOverview()
       if (!overtaken()) {
         setRead({ nodes: data.nodes ?? [], metrics: data.metrics ?? [], asked })
-        setFailure(null)
+        setLastFailure(null)
       }
       return idsOf(data.nodes ?? [])
     } catch (err) {
       const { status, code } = err as ApiError
       // A 503 of the panel's own, which has a code. One without is a proxy's page.
-      if (!overtaken()) setFailure({ message: message(err), noLeader: status === 503 && code !== undefined })
+      if (!overtaken()) setLastFailure({ message: message(err), at: Date.now(), noLeader: status === 503 && code !== undefined })
       return null
     }
   }, [moment])
@@ -133,6 +146,7 @@ export function useFleetAttention(): FleetAttention {
 
   return {
     servers,
+    now,
     list: failure?.noLeader ? 'noLeader' : nodes ? 'ready' : failure ? 'failed' : 'loading',
     listError: failure?.message ?? null,
     refresh, retry, dismiss, hide, restore,

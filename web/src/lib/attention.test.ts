@@ -33,6 +33,7 @@ const SUGGESTIONS = ['no_alerts', 'no_2fa', 'no_backup', 'updates', 'reboot_requ
 
 const T0 = Date.parse('2026-12-24T13:00:00Z')
 const HOUR = 60
+const AN_HOUR_AGO = T0 - HOUR * 60_000
 /** A moment some minutes before T0, by a clock that is `ahead` minutes fast. */
 const ago = (minutes: number, ahead = 0) => new Date(T0 + (ahead - minutes) * 60_000).toISOString()
 
@@ -43,7 +44,7 @@ const session = (id: string, reason: string, minutes = 5): AttentionSession => (
 const report = (over: Partial<AttentionReport> = {}): AttentionReport => ({
   now: ago(0), problems: [], suggestions: [], dismissed: [], sessions: [], working: 0, guessing: 0, muted: [], unread: [], ...over,
 })
-const ready = (id: string, over: Partial<AttentionReport> = {}): AttentionServer => ({ id, name: id, load: { phase: 'ready', report: report(over), at: T0, lag: 0 } })
+const ready = (id: string, over: Partial<AttentionReport> = {}, at = T0): AttentionServer => ({ id, name: id, load: { phase: 'ready', report: report(over), at, lag: 0 } })
 const failing = (id: string, over: Partial<AttentionServer> = {}): AttentionServer => ({ id, name: id, load: { phase: 'error', error: 'no answer' }, ...over })
 const old = (id: string): AttentionServer => ({ id, name: id, load: { phase: 'old' } })
 const waiting = (id: string): AttentionServer => ({ id, name: id, load: undefined })
@@ -260,7 +261,7 @@ describe('what was put aside', () => {
 // "Nothing needs attention" is a claim about every server.
 describe('the headline', () => {
   const head = (servers: AttentionServer[], over: Partial<Parameters<typeof headline>[0]> = {}, t = tk) =>
-    headline({ problems: fleetProblems(servers).length, coverage: coverage(servers), list: 'ready', ...over }, t)
+    headline({ problems: fleetProblems(servers).length, coverage: coverage(servers, T0), list: 'ready', ...over }, t)
   const say = (...of: Parameters<typeof head>) => head(...of).title
   const others = ['b', 'c', 'd', 'e', 'f'].map((id) => ready(id))
 
@@ -274,7 +275,28 @@ describe('the headline', () => {
       'could not read its containers': ready('a', { unread: ['containers'] }),
       'could not read a source this page does not know': ready('a', { unread: ['quotas'] }),
       'gave no new answer': { ...ready('a'), load: { phase: 'ready' as const, report: report(), at: T0, lag: 0, refreshError: 'timeout' } },
+      'said so an hour ago': ready('a', {}, AN_HOUR_AGO),
     })) expect(say([server, ...others]), why).not.toBe('확인할 것이 없어요')
+  })
+
+  // The page was out of sight, on a phone or in another tab, and is back: its
+  // answers are from before that, and the network may not be up yet.
+  it('is checking again when what the servers said is too old to speak for now', () => {
+    const before = ready('a', {}, AN_HOUR_AGO)
+    expect(head([before, ready('b', {}, AN_HOUR_AGO)])).toEqual({ title: '확인하고 있어요', note: '' })
+    expect(head([before, ...others])).toEqual({ title: '확인하고 있어요', note: '서버 6대 중 5대를 확인했어요' })
+    expect(head([ready('', {}, AN_HOUR_AGO)])).toEqual({ title: '확인하고 있어요', note: '' })
+    // Three minutes, as for every value a page shows.
+    expect(say([ready('a', {}, T0 - 179_999)])).toBe('확인할 것이 없어요')
+    expect(say([ready('a', {}, T0 - 180_000)])).toBe('확인하고 있어요')
+    // Asked, and it did not answer: no longer waited for.
+    expect(head([{ ...before, load: { phase: 'ready', report: report(), at: AN_HOUR_AGO, lag: 0, refreshError: 'timeout' } }, ...others])).toEqual({ title: '서버 6대 중 5대를 확인했어요', note: '' })
+  })
+
+  it('still counts what there was, and says that it is checking', () => {
+    const then = ready('a', { problems: [item('disk_full')] }, AN_HOUR_AGO)
+    expect(head([then, ready('b', {}, AN_HOUR_AGO)])).toEqual({ title: '확인할 것이 1개 있어요', note: '확인하고 있어요' })
+    expect(head([then, ...others])).toEqual({ title: '확인할 것이 1개 있어요', note: '서버 6대 중 5대를 확인했어요' })
   })
 
   it('says how many were checked when some could not be, and says it once', () => {
@@ -296,7 +318,7 @@ describe('the headline', () => {
 
   it('leaves a server that is joining out', () => {
     expect(say([{ ...waiting('new'), joining: true }, ...others])).toBe('확인할 것이 없어요')
-    expect(coverage([{ ...waiting('new'), joining: true }, ...others]).total).toBe(5)
+    expect(coverage([{ ...waiting('new'), joining: true }, ...others], T0).total).toBe(5)
   })
 
   // Switched off on purpose and put aside: expected of it is no answer, and a

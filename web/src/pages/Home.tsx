@@ -19,18 +19,18 @@ export default function Home() {
 }
 
 /** The page's name is for a screen reader; what is seen first is what there is to do. */
-function HomeHeader({ servers, list }: { servers: AttentionServer[]; list: HeadlineState['list'] }) {
+function HomeHeader({ servers, now, list }: { servers: AttentionServer[]; now: number; list: HeadlineState['list'] }) {
   const { t } = useTranslation()
-  const { title, note } = headline({ problems: fleetProblems(servers).length, coverage: coverage(servers), list }, t)
+  const { title, note } = headline({ problems: fleetProblems(servers).length, coverage: coverage(servers, now), list }, t)
   return <PageHeader title={<><span className="sr-only">{t('home.title')}: </span>{title}</>} subtitle={note} />
 }
 
 function ClusterHome() {
-  const { servers, list } = useFleetAttention()
-  return <HomeHeader servers={servers} list={list} />
+  const { servers, now, list } = useFleetAttention()
+  return <HomeHeader servers={servers} now={now} list={list} />
 }
 
 function ServerHome() {
-  const { server } = useServerAttention()
-  return <HomeHeader servers={[server]} list="ready" />
+  const { server, now } = useServerAttention()
+  return <HomeHeader servers={[server]} now={now} list="ready" />
 }
