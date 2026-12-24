@@ -551,6 +551,12 @@ func (m *Manager) watchLeader() {
 				m.preferMu.Lock()
 				m.leaderSince = time.Now()
 				m.preferMu.Unlock()
+				// A leader that was elected because the one before it went away
+				// is told of like one that was handed the role. A manager on
+				// its own only ever follows itself.
+				if voters, err := m.raft.Voters(); err == nil && len(voters) > 1 {
+					m.events.Emit(EventLeaderChanged, m.nodeID, m.nodeName, "began to lead")
+				}
 			}
 			if isLeader {
 				if err := m.MaybeRotateProxySecret(); err != nil && !errors.Is(err, ErrNotLeader) {
@@ -564,6 +570,7 @@ func (m *Manager) watchLeader() {
 					slog.Warn("CA rotation step failed", "component", "cluster", "error", err)
 				}
 				m.syncNodeAddresses()
+				m.settleSilent(time.Now())
 				if err := m.dropSilencesHeard(time.Now()); err != nil && !errors.Is(err, ErrNotLeader) {
 					slog.Warn("could not forget the silence of a node that is heard again", "component", "cluster", "error", err)
 				}
@@ -1212,9 +1219,9 @@ func (m *Manager) RemoveNode(nodeID string) error {
 
 	// Read the node before removal (it will be deleted from FSM by CmdRemoveNode)
 	node := m.raft.GetFSM().GetNode(nodeID)
-	var removedGRPCAddr string
+	var removedGRPCAddr, removedName string
 	if node != nil {
-		removedGRPCAddr = node.GRPCAddress
+		removedGRPCAddr, removedName = node.GRPCAddress, node.Name
 	}
 
 	if node != nil && !node.IsManager() {
@@ -1254,7 +1261,7 @@ func (m *Manager) RemoveNode(nodeID string) error {
 		m.connPool.Remove(removedGRPCAddr)
 	}
 	m.heartbeat.RemoveNode(nodeID)
-	m.events.Emit(EventNodeLeft, nodeID, "", "removed from cluster")
+	m.events.Emit(EventNodeLeft, nodeID, removedName, "removed from cluster")
 	slog.Info("node removed", "component", "cluster", "node_id", nodeID)
 	return nil
 }
@@ -2589,6 +2596,13 @@ func (m *Manager) onNodeStatusChange(nodeID string, status NodeStatus) {
 	if m.raft == nil || !m.raft.IsLeader() {
 		return
 	}
+	// The monitor tells what is new to this process. A panel that has just
+	// started hears every node for the first time, and a manager that leads
+	// again had all of them for gone: what the cluster knows already is no
+	// change, and a list of recent events is not to say that it was.
+	if node := m.raft.GetFSM().GetNode(nodeID); node == nil || node.Status == status {
+		return
+	}
 
 	update := Node{ID: nodeID, Status: status}
 	data, _ := json.Marshal(update)
@@ -2643,6 +2657,6 @@ func (m *Manager) UpdateNodeAddress(nodeID, apiAddr, grpcAddr string) error {
 		return fmt.Errorf("update address: %w", err)
 	}
 
-	m.events.Emit(EventNodeJoined, nodeID, nodeName, fmt.Sprintf("address updated: api=%s grpc=%s", apiAddr, grpcAddr))
+	m.events.Emit(EventNodeAddress, nodeID, nodeName, fmt.Sprintf("address updated: api=%s grpc=%s", apiAddr, grpcAddr))
 	return nil
 }

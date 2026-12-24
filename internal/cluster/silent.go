@@ -115,6 +115,24 @@ func (m *Manager) signs() map[string]time.Time {
 	return out
 }
 
+// settleSilent marks nodes offline that the heartbeat monitor cannot (leader
+// only). The monitor goes by the last ping this process had, so a node that
+// went away together with the leader before this one, an agent on the same
+// machine say, was never heard here and stayed "online" in every record for as
+// long as it was gone. The monitor's own judgement takes twice SilentAfter:
+// this waits for that, so that it only ever fills the gap.
+func (m *Manager) settleSilent(now time.Time) {
+	nodes := m.raft.GetFSM().GetState().Nodes
+	for id, s := range m.Signals(now) {
+		if s.Silent.IsZero() || now.Sub(s.Silent) < 2*SilentAfter {
+			continue
+		}
+		if n := nodes[id]; n != nil && n.Status == StatusOnline {
+			m.onNodeStatusChange(id, StatusOffline)
+		}
+	}
+}
+
 func (m *Manager) silenceAside() map[string]time.Time {
 	aside := map[string]time.Time{}
 	if m.raft == nil {

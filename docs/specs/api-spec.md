@@ -8202,14 +8202,14 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | POST | `/api/v1/cluster/token` | O | 참가 토큰 생성 (TTL, `kind`: `manager`(기본)·`agent` 지정 가능). 응답: `token`, `kind`, `expires_at`, `grpc_port`, `advertise_address`, `ca_pin`(가입 명령의 `--ca`) |
 | GET | `/api/v1/cluster/tokens` | O | 대기 중 참가 토큰 목록 (마스킹, `kind`, v0.19.0+) |
 | DELETE | `/api/v1/cluster/tokens/:id` | O | 참가 토큰 폐기 (v0.19.0+, 없는 토큰은 404) |
-| DELETE | `/api/v1/cluster/nodes/:id` | O | 노드 제거 (팔로워 요청은 리더로 전달, 리더 자신은 불가. Raft 구성의 투표자 둘 중 하나를 빼면 409 — `?force=true`로 확인. 구성이 투표자로 두지 않은 노드(비투표자·에이전트·peers.json 복구가 남긴 기록)는 거부하지 않음) |
+| DELETE | `/api/v1/cluster/nodes/:id` | O | 노드 제거 (팔로워 요청은 리더로 전달, 리더 자신은 불가. Raft 구성의 투표자 둘 중 하나를 빼면 409 `CLUSTER_QUORUM` — `?force=true`로 확인. 구성이 투표자로 두지 않은 노드(비투표자·에이전트·peers.json 복구가 남긴 기록)는 거부하지 않음) |
 | POST | `/api/v1/cluster/nodes/:id/dismiss-offline` | O | 서버 끊김 넘기기 |
 | DELETE | `/api/v1/cluster/nodes/:id/dismiss-offline` | O | 넘긴 끊김 되돌리기 |
 | PATCH | `/api/v1/cluster/nodes/:id/labels` | O | 노드 라벨 수정 |
 | PUT | `/api/v1/cluster/name` | O | 클러스터 이름 변경 (v0.78.6+) |
 | PATCH | `/api/v1/cluster/nodes/:id/address` | O | 노드 주소 수정 |
 | POST | `/api/v1/cluster/panel-ca` | O | 노드의 패널 CA를 복제 상태에 등록 (리더 전용, 팔로워가 대신 요청) |
-| GET | `/api/v1/cluster/events` | O | 클러스터 이벤트 로그 |
+| GET | `/api/v1/cluster/events` | O | 최근 기록: 참가·제거·주소와 라벨 변경·끊김과 복귀·새 리더. 리더의 메모리에만 있고(최근 200개), 팔로워는 리더에게 물어 답한다 — 리더가 없으면 자기 것. 패널이 다시 시작돼 처음 듣는 서버는 기록이 아니다: 클러스터가 알던 상태에서 바뀐 것만 적는다 |
 | POST | `/api/v1/cluster/leader-transfer` | O | 리더십 이전 |
 | POST | `/api/v1/cluster/nodes/:id/convert` | O | 매니저를 같은 ID의 에이전트로 전환 (202, 리더가 실행) |
 | POST | `/api/v1/cluster/become-agent` | 내부 | 전환의 노드 쪽 절반 (리더가 부름) |

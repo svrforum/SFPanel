@@ -972,6 +972,10 @@ func (h *Handler) RevokeToken(c echo.Context) error {
 	return response.OK(c, map[string]string{"revoked": id})
 }
 
+// quorumOnRemove says whether the cluster would lose its quorum with a node
+// removed, and in what words. A var so tests can do without a second voter.
+var quorumOnRemove = (*cluster.Manager).WouldDropBelowQuorumOnRemove
+
 func (h *Handler) RemoveNode(c echo.Context) error {
 	mgr := h.getManager()
 	if mgr == nil {
@@ -994,8 +998,10 @@ func (h *Handler) RemoveNode(c echo.Context) error {
 	// button would otherwise leave a 1-voter cluster with no fault
 	// tolerance, and from there the next click bricks the whole thing.
 	if c.QueryParam("force") != "true" {
-		if msg, blocked := mgr.WouldDropBelowQuorumOnRemove(nodeID); blocked {
-			return response.Fail(c, http.StatusConflict, response.ErrInvalidRequest, msg+
+		if msg, blocked := quorumOnRemove(mgr, nodeID); blocked {
+			// With its own code the page can ask a second time; the
+			// parameter is for whoever calls the API.
+			return response.Fail(c, http.StatusConflict, response.ErrClusterQuorum, msg+
 				" — pass ?force=true to confirm")
 		}
 	}
@@ -1013,6 +1019,15 @@ func (h *Handler) GetEvents(c echo.Context) error {
 		return response.OK(c, map[string]interface{}{
 			"events": []interface{}{},
 		})
+	}
+
+	// What happens to the cluster happens at the leader, which hears the nodes
+	// and carries out what is asked. A follower has seen none of it, or what
+	// went on while it led: that is all there is when no leader answers.
+	if !mgr.IsLeader() {
+		if resp, err := h.proxyToLeaderRead(c); err == nil && resp.StatusCode == http.StatusOK {
+			return c.Blob(http.StatusOK, "application/json", resp.Body)
+		}
 	}
 
 	limit := 50

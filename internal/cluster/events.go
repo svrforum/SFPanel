@@ -16,6 +16,7 @@ const (
 	EventNodeOffline      EventType = "node_offline"
 	EventLeaderChanged    EventType = "leader_changed"
 	EventNodeLabelsUpdate EventType = "node_labels_updated"
+	EventNodeAddress      EventType = "node_address_updated"
 )
 
 // ClusterEvent represents a single event in the cluster.
