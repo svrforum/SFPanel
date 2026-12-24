@@ -279,10 +279,10 @@ const (
 	// its socket is open: a phone that froze the page still answers pings.
 	viewerTTL = 60 * time.Second
 	// keyPause and textPause are how long after one question to tmux about a key
-	// the next may come: about a key that can answer something by itself, and
-	// about text, which is typed ten keys a second and answers nothing. For an
-	// account that is not the panel's each question leaves two lines in the login
-	// log (runuser).
+	// the next may come: about a key that can be an answer by itself, and about
+	// text, which is typed ten keys a second and answers nothing. For an account
+	// that is not the panel's each question leaves two lines in the login log
+	// (runuser). A letter is part of a text within keyPause of the one before it.
 	keyPause  = time.Second
 	textPause = 10 * time.Second
 	// enterEvery is how often an Enter is written down for its own sake.
@@ -306,11 +306,12 @@ type view struct {
 	typed   time.Time // the last key
 	keyDue  bool      // tmux has not been told of it
 	enter   bool      // one of the keys it has not been told of was an Enter
-	answer  bool      // and one of them can be an answer by itself (canAnswer)
+	answer  bool      // and one of them can be an answer by itself
 	writing bool
 
-	asked time.Time   // when tmux was last asked about a key, by the clock of this process
-	later *time.Timer // for a key that has to wait for the next question
+	letter time.Time   // the last letter typed, by the clock of this process
+	asked  time.Time   // when tmux was last asked about a key, by the same
+	later  *time.Timer // for a key that has to wait for the next question
 }
 
 // looking is whether a page says that somebody looks at the session.
@@ -439,15 +440,6 @@ func typing(input []byte) []byte {
 	return nil
 }
 
-// canAnswer is whether a dialog may take the keys for an answer: Enter, Esc, an
-// arrow, a digit. Anything else is the text of something.
-func canAnswer(keys []byte) bool {
-	if len(keys) == 1 && keys[0] >= '0' && keys[0] <= '9' {
-		return true
-	}
-	return bytes.ContainsFunc(keys, func(r rune) bool { return r < ' ' })
-}
-
 // typedInto notes when somebody types into the session, from what its page
 // sends: a key after a question or a bell is the answer to it.
 func (h *Handler) typedInto(acct Account, id string, input []byte) {
@@ -461,7 +453,14 @@ func (h *Handler) typedInto(acct Account, id string, input []byte) {
 	v := h.viewOf(id, now)
 	v.typed, v.keyDue = now, true
 	v.enter = v.enter || bytes.IndexByte(keys, '\r') >= 0
-	v.answer = v.answer || canAnswer(keys)
+	// What a dialog takes for an answer: Enter, Esc, an arrow. And a digit or a
+	// letter, y as much as any, unless it goes on with a text.
+	answer := bytes.ContainsFunc(keys, func(r rune) bool { return r < ' ' })
+	if !answer {
+		answer = len(keys) == 1 && time.Since(v.letter) >= keyPause
+		v.letter = time.Now()
+	}
+	v.answer = v.answer || answer
 	wait := v.keyWaits()
 	if wait <= 0 {
 		h.writeView(acct, id, v)

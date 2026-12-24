@@ -294,9 +294,10 @@ func TestKeys_WhatTmuxIsTold(t *testing.T) {
 // ten keys a second for minutes, and none of them answers anything: tmux is asked
 // about the first at once and then not for a while. A key that a dialog takes for
 // an answer is asked about at once, but not more than once a second either: an
-// arrow that is held down.
+// arrow that is held down. A letter or a digit is one of those where it stands
+// alone, and part of a text where it follows on another.
 func TestKeys_ArriveInRuns(t *testing.T) {
-	const up = "\x1b[A"
+	const up, pause = "\x1b[A", "nothing for a second"
 	for _, tc := range []struct {
 		what        string
 		keys        []string // ten a second
@@ -306,8 +307,10 @@ func TestKeys_ArriveInRuns(t *testing.T) {
 		{"text", strings.Split("a prompt of some length", ""), "", 1, 1},
 		{"text and its Enter", strings.Split("a prompt of some length\r", ""), "\r", 2, 2},
 		{"text in Korean", []string{"분", "석", "해", "줘"}, "", 1, 1},
-		{"a digit after text", []string{"a", "b", "1"}, "1", 2, 2},
-		{"an arrow that is held", slices.Repeat([]string{up}, 15), up, 2, 3},
+		{"a number in a text", strings.Split("v2.1", ""), "", 1, 1},
+		{"words, as a phone's keyboard sends them", []string{"some ", pause, "words ", pause, "more "}, "", 1, 1},
+		{"one approval after the other", []string{"y", pause, "1", pause, "y"}, "y", 3, 3},
+		{"an arrow that is held", slices.Repeat([]string{up}, 12), up, 2, 3},
 		{"Esc after text", []string{"a", "b", "\x1b"}, "\x1b", 2, 2},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
@@ -316,6 +319,10 @@ func TestKeys_ArriveInRuns(t *testing.T) {
 			h.now = time.Now
 			const id = "aaaaaaaaaaaa"
 			for _, k := range tc.keys {
+				if k == pause {
+					time.Sleep(keyPause)
+					continue
+				}
 				h.typedInto(h.panel, id, []byte(k))
 				time.Sleep(100 * time.Millisecond)
 			}
@@ -339,7 +346,7 @@ func TestKeys_ArriveInRuns(t *testing.T) {
 	// What only passed the mouse over the page is no key.
 	h, _, _ := viewerHost(t)
 	h.typedInto(h.panel, "bbbbbbbbbbbb", []byte(wheelUp))
-	if got := h.typedAt("bbbbbbbbbbbb", time.Time{}, *new(time.Time)); !got.IsZero() {
+	if got := h.typedAt("bbbbbbbbbbbb", time.Time{}, time.Now()); !got.IsZero() {
 		t.Errorf("a wheel report was a key at %v", got)
 	}
 }
