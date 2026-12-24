@@ -427,8 +427,12 @@
 
 ### 21. 알림 시스템
 
-- **설명**: 시스템 리소스 임계치 기반 자동 알림 발송. `internal/feature/alert/` 하위 `handler.go`(REST CRUD) + `manager.go`(백그라운드 평가) + `channels/discord.go`, `channels/telegram.go`(채널 구현).
-- **주요 기능**:
+- **설명**: 두 가지가 있다. **패널이 스스로 보내는 알림**은 규칙이 없다: 받을 곳 하나만 이으면 홈의 "확인할 것"과 기다리는 터미널 세션을 메시지로 보낸다. **직접 만든 규칙**은 서버마다 있는 규칙이 자기 채널로 보낸다.
+- **패널이 스스로 보내는 알림**:
+  - **연결** (`internal/feature/alert/connection.go`, `internal/notify/connection.go`): Telegram 대화방·Discord 웹훅·다른 웹훅 중 하나. 클러스터에 하나(Raft 설정 `alerts/connection`, `alerts/state`), 클러스터가 아니면 표 `alert_connection`. 메시지가 받아들여져야 저장되고, 비밀은 끝 네 글자만 나온다. 라우트는 `api-spec.md`의 "알림 연결 API", 옮겨지는 규칙은 `cluster-ops.md`의 "The alert connection"
+  - **보내기** (`watch.go`, `watch_env.go`): 리더나 단독 패널의 고루틴 하나가 30초마다 모든 서버에 `GET /system/attention`을 묻고, `notify.Decide`가 새로 알릴 것과 풀린 것을 가리고, `notify.Compose`가 메시지(소리 나는 것 하나, 소리 없는 것 하나)로 만든다. 언제 무엇이 가는지의 표는 `cluster-ops.md`의 "What is sent, and when"
+  - **끊긴 서버** (`internal/cluster/silent.go`): 3분 동안 신호가 없는 서버. 마지막 신호와 지금 리더가 된 때 중 늦은 쪽부터 세므로 리더가 막 바뀌어도 모두 끊긴 것처럼 보이지 않는다. 홈·서버 목록·알림이 이 판정 하나를 쓴다(`silent_since`). 일부러 꺼 둔 서버는 넘길 수 있다(`POST /cluster/nodes/:id/dismiss-offline`)
+- **직접 만든 규칙**: 시스템 리소스 임계치 등을 지켜본다. `internal/feature/alert/` 하위 `handler.go`(REST CRUD) + `manager.go`(백그라운드 평가) + `channels/discord.go`, `channels/telegram.go`(채널 구현).
   - **규칙 타입**: 호스트 임계치형 `cpu`/`memory`/`disk` (threshold %) + 컨테이너형 `container_down`/`container_oom`/`container_restart_loop`/`container_unhealthy` (JSON condition: 패턴·count·window 초; `container_down`은 docker stop·kill·restart·compose stop처럼 요청한 정지를 기본으로 알리지 않음 — `include_intentional_stops`로 포함, `container_restart_loop`은 비정상 종료 횟수). 평가되는 타입은 이 7개뿐이고(`manager.go`의 `hostMetricRules`, `container_rules.go`의 `containerRules`), 핸들러는 다른 타입을 `ALERT_RULE_TYPE_NOT_EVALUATED`로 거부한다. v0.78.19까지 화면이 내놓던 `service`/`login`/`package`는 평가기가 없어 알림을 보낸 적이 없다(#132) — 남은 규칙은 목록에 "알림 안 함"으로 나오고 삭제만 된다
   - **알림 규칙** (`alert_rules` 테이블): 호스트형 조건 JSON `{"operator":">","threshold":90}` (연산자 `>`/`>=`/`<`/`<=`), 쿨다운(기본 300초, 동일 규칙 재발송 억제 — 컨테이너형은 규칙×컨테이너 단위, 원자적 예약으로 동시 중복 발송 차단)
   - **알림 채널** (`alert_channels` 테이블): Discord (`{"webhook_url":"..."}`), Telegram (`{"bot_token":"...","chat_id":"..."}`), **Webhook**(`{"webhook_url":"..."}`) — Slack/Mattermost incoming webhook 호환 `text` 필드 + 구조화 알림 필드(title/message/severity/timestamp)를 JSON 본문으로 POST하므로 Slack incoming webhook이나 임의의 커스텀 수신기와 동작. 홈랩 수신기가 LAN에 있는 설계 특성상 임의의 http(s) 대상을 허용(URL 형식만 검증), 전송은 공유 10초 클라이언트로 바운드. 채널 `enabled` 플래그로 토글

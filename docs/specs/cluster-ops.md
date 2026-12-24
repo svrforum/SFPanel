@@ -543,7 +543,19 @@ API is `/api/v1/alerts/connection`, described in `api-spec.md`.
   is saved, and the test. It is the leader that needs to reach
   `api.telegram.org` or the webhook, from wherever the leader is. Every manager
   answers what the connection is from its own copy, without a leader as well.
-- **While there is no leader** nothing can be changed (`503`).
+- **While there is no leader** nothing can be changed (`503`), and nothing is
+  sent but one word about just that: a manager that has seen no leader for five
+  minutes tells the operator, by its own copy of the connection, that it is cut
+  off from most of the managers and that no other alerts come meanwhile, and
+  once there is a leader again, that it is over. It remembers having said so in
+  its own database (`settings`, key `alerts_said_alone`). An election takes
+  seconds and an update of every manager less than five minutes, so neither is
+  told of.
+- **A leader that does not send is named.** From its first round on, half a
+  minute after it was elected at the latest, the leader keeps its ID in
+  `alerts/state` (`keeper`). While that is not the leader's, the settings page
+  and `GET /alerts/connection` name it as one that does not send (`leader`, with
+  `sender` empty).
 - **Where it is kept.** In the replicated config map: `alerts/connection`, with
   the bot token or the webhook's address in plaintext, and `alerts/state`, what
   was sent over it. That is in every manager's Raft log and snapshots under
@@ -554,6 +566,42 @@ API is `/api/v1/alerts/connection`, described in `api-spec.md`.
 - **Disconnecting, or a new token, does not clean the logs.** The old entries
   stay in the managers' Raft logs until those are compacted. If the token must
   be worthless at once, revoke it in BotFather, or delete the webhook.
+
+### What is sent, and when
+
+Every half minute the leader asks every server, itself included, for
+`GET /system/attention` (16 at a time, ten seconds each), which is what Home
+shows, and sends what has not been told yet. A panel on its own does the same
+with itself.
+
+| | Sent once it has lasted |
+|---|---|
+| Server silent (no sign from any manager's side for 3 minutes, counted from when the leader began to lead if that is later) | – |
+| Container ended with an error · could not start; service failed | 2 minutes |
+| Container failing its health check | 4 minutes |
+| Container restarting over and over; disk over 90 %; disk missing from an array or a pool; backup failed; certificate about to expire | – |
+| Network drive gone | 10 minutes |
+| Server that is there and whose state cannot be read | 10 minutes, without a sound |
+| Session waiting for an approval or an answer, or stopped by an error | 1 minute without anyone looking at it (5 if all that is known is a bell after little work) |
+| Session done | 1 minute, if it had worked for 2, 10 or 30 minutes (`done_after_min`) |
+
+- A message goes out once per thing. Over is told once, without a sound, when it
+  has been missing from the server's answers for two minutes; a server that does
+  not answer, or could not read where the thing would be, says nothing of it.
+  What comes back within 24 hours is told once more without a sound, and not
+  again however often it comes and goes.
+- At most four messages about problems make a sound in an hour, two about one
+  server. The rest come without one, and the first of those says so.
+- Not sent: what was put aside, what is switched off, what had been wrong for
+  more than a day when its server first saw it, and what was already wrong when
+  the first connection was made. Home has all of it.
+- Names of servers, containers, mounts and sessions are sent, and their state.
+  Nothing a program printed, no command, no prompt and no answer is: there is no
+  field for it in what the servers report.
+- A message that is not taken is tried again after 30 seconds, 1, 2 and 5
+  minutes and then every 15, or when the service says. What was sent is written
+  down after it was, so a leader that dies in between leaves the next one to
+  send it once more.
 
 What becomes of it when a server changes what it is:
 
