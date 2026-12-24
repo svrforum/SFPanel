@@ -5111,14 +5111,15 @@ data: {"phase":"ready","session":"5f0c…e9a1","sha256":"9b2d…","bytes":214748
 
 - **인증 필요**: 예
 
-**Response (200):** `data`에 `{ name, node_count, leader_id, nodes[], metrics[], stale, latest_version?, updating? }`. (실시간 갱신은 `/ws/cluster/overview` WebSocket 사용 — v0.31.0+.)
+**Response (200):** `data`에 `{ name, node_count, leader_id, nodes[], metrics[], events[], stale, latest_version?, updating? }`. (실시간 갱신은 `/ws/cluster/overview` WebSocket 사용 — v0.31.0+.)
 
 | 필드 | 설명 |
 |------|------|
 | `nodes[].addresses` | 그 노드에 닿을 수 있는 IP 전부(LAN·Tailscale): 등록 주소(gRPC 주소의 호스트)가 먼저, 예 `["192.0.2.10", "100.64.0.10"]`. 에이전트와 Tailscale 주소가 없는 매니저는 등록 주소 하나입니다. 리더가 15초 틱마다 매니저들이 알린 주소로 맞추고, 노드당 1분에 한 번까지 바꿉니다 — 모든 매니저가 온라인이고 이 목록을 아는 버전일 때만 씁니다. 호스트 이름으로 등록된 매니저는 그 이름 하나입니다. `GET /cluster/nodes`의 노드도 같습니다. `docs/specs/cluster-ops.md`의 "Managers on more than one network" |
 | `latest_version` | 리더의 업데이트 확인기가 마지막으로 본 릴리스(앞 `v` 없음, 예: `"0.80.0"`). 업데이트 확인은 리더만 하므로 GitHub를 따로 부르지 않고 이 값과 노드 버전을 비교합니다. 확인기가 아직 릴리스를 보지 못했으면 필드가 없습니다. 이 필드를 모르는 예전 리더도 보내지 않습니다. 팔로워는 리더의 개요를 그대로 돌려주므로 같은 값이 옵니다 |
 | `updating` | 클러스터 업데이트가 진행 중일 때만: 리더가 올리고 있는 버전(앞 `v` 없음). `POST /cluster/update` 참조 |
-| `nodes[].silent_since` | 리더가 그 서버를 끊긴 것으로 볼 때만: 3분 넘게 신호가 없었고, 마지막 신호의 시각(리더의 시계). 신호는 하트비트와 매니저들의 도달 검사이고, 리더가 된 때부터 센다 — 막 바뀐 리더는 처음 3분 동안 아무 서버도 끊겼다고 하지 않는다. `status`는 예전 판정이라 그동안 `offline`일 수 있다. `GET /cluster/nodes`에도 있다 |
+| `nodes[].silent_since` | 리더가 그 서버를 끊긴 것으로 볼 때만: 3분 넘게 신호가 없었고, 마지막 신호의 시각(리더의 시계). 신호는 하트비트와 매니저들의 도달 검사이고, 리더가 된 때부터 센다 — 막 바뀐 리더는 처음 3분 동안 아무 서버도 끊겼다고 하지 않는다. 그동안 `status`는 이 리더가 아직 듣지 못한 서버에 대해 클러스터에 적혀 있던 마지막 상태다(예전 리더는 `offline`이라 한다). `GET /cluster/nodes`에도 있다 |
+| `events[]` | 최근 기록 20개, 새것부터 — `GET /cluster/events`와 같은 모양. 예전 리더는 보내지 않는다 |
 | `nodes[].silent_dismissed` | 운영자가 그 끊김을 넘겼으면 `true` |
 
 ---

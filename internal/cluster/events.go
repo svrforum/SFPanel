@@ -31,6 +31,9 @@ type ClusterEvent struct {
 
 const maxEvents = 200
 
+// ListedEvents is how many of the latest the list of servers is given.
+const ListedEvents = 20
+
 // EventBus stores and distributes cluster events.
 type EventBus struct {
 	mu     sync.RWMutex

@@ -108,6 +108,36 @@ func TestOnlyTheLeaderJudgesSilence(t *testing.T) {
 	}
 }
 
+// For the seconds after every change of leader, an update's included, the lists
+// called each server offline that had not reported to the new one yet.
+func TestTheListsSayWhatWasLastKnownUntilTheLeaderCanTell(t *testing.T) {
+	now := time.Now()
+	m := silentManager(t, now)
+	for id, status := range map[string]NodeStatus{"m2": StatusOnline, "a1": StatusOffline} {
+		if err := m.raft.Apply(Command{Type: CmdUpdateNode, Value: mustJSON(Node{ID: id, Status: status})}, 5*time.Second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func(now time.Time) map[string]ListedNode {
+		out := map[string]ListedNode{}
+		for _, n := range m.Listed(m.GetNodes(), now) {
+			out[n.ID] = n
+		}
+		return out
+	}
+	if got := listed(now); got["m2"].Status != StatusOnline || got["a1"].Status != StatusOffline {
+		t.Errorf("just begun: m2 %s, a1 %s; want online and offline, as recorded", got["m2"].Status, got["a1"].Status)
+	}
+	// Its own word, once it has one.
+	heard(m, "a1", now.Add(time.Second))
+	if got := listed(now.Add(2 * time.Second)); got["a1"].Status != StatusOnline {
+		t.Errorf("heard a second ago, a1 is listed %s", got["a1"].Status)
+	}
+	if got := listed(now.Add(SilentAfter)); got["m2"].SilentSince == nil {
+		t.Error("never heard, and not said to be off after three minutes")
+	}
+}
+
 func TestASilencePutAsideStaysSoUntilTheServerIsHeard(t *testing.T) {
 	begin := time.Now().Add(-time.Hour).Truncate(time.Second)
 	m := silentManager(t, begin)

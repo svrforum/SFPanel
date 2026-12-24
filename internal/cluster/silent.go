@@ -235,12 +235,25 @@ type ListedNode struct {
 // lead that is nothing.
 func (m *Manager) Listed(nodes []*Node, now time.Time) []ListedNode {
 	signals := m.Signals(now)
+	var recorded map[string]*Node
+	if m.raft != nil {
+		recorded = m.raft.GetFSM().GetState().Nodes
+	}
 	out := make([]ListedNode, len(nodes))
 	for i, n := range nodes {
 		out[i].Node = n
-		if s := signals[n.ID]; !s.Silent.IsZero() {
+		s, known := signals[n.ID], recorded[n.ID]
+		switch {
+		case !s.Silent.IsZero():
 			since := s.Silent.UTC()
 			out[i].SilentSince, out[i].SilentDismissed = &since, s.Aside
+		case !s.Heard && known != nil && known.Status != "":
+			// This manager cannot tell: it has led for a few seconds, or does
+			// not lead. GetNodes calls every such server offline; what the
+			// leader before wrote down is nearer the truth.
+			as := *n
+			as.Status = known.Status
+			out[i].Node = &as
 		}
 	}
 	return out

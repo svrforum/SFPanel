@@ -28,8 +28,10 @@ func TestAFollowersSnapshotIsTheLeadersOverview(t *testing.T) {
 		"name": "lab", "node_count": 2, "leader_id": "node-l", "stale": false, "latest_version": "0.80.0", "updating": "0.81.0",
 		"nodes":   []interface{}{map[string]interface{}{"id": "node-l", "status": "online"}, map[string]interface{}{"id": "node-f", "status": "online"}},
 		"metrics": []interface{}{map[string]interface{}{"node_id": "node-l"}, map[string]interface{}{"node_id": "node-f"}},
+		"events":  []interface{}{map[string]interface{}{"type": "node_offline", "node_name": "alpha"}},
 	}, nil)
 	follower := cluster.NewManager(&config.ClusterConfig{NodeID: "node-f"})
+	follower.GetEvents().Emit(cluster.EventNodeOffline, "x", "from-when-it-led", "")
 
 	snap := buildClusterSnapshot(follower)
 	if stale, _ := snap["stale"].(bool); stale {
@@ -47,6 +49,10 @@ func TestAFollowersSnapshotIsTheLeadersOverview(t *testing.T) {
 	}
 	if snap["updating"] != "0.81.0" {
 		t.Fatalf("the snapshot does not say that the leader is updating the cluster: %v", snap["updating"])
+	}
+	// Only the leader hears what happens: a follower's list was empty for good.
+	if events, _ := snap["events"].([]interface{}); len(events) != 1 {
+		t.Fatalf("the snapshot lacks the leader's events: %v", snap["events"])
 	}
 	if snap["local_id"] != "node-f" || snap["is_leader"] != false {
 		t.Fatalf("the snapshot must still name this node as the follower it is: %v", snap)

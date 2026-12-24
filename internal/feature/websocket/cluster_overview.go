@@ -69,10 +69,7 @@ func buildClusterSnapshot(mgr *cluster.Manager) map[string]interface{} {
 		return map[string]interface{}{"enabled": false}
 	}
 	isLeader := mgr.IsLeader()
-	events := mgr.GetEvents().Recent(20)
-	if events == nil {
-		events = []cluster.ClusterEvent{}
-	}
+	events := mgr.GetEvents().Recent(cluster.ListedEvents)
 	snap := map[string]interface{}{
 		"enabled":   true,
 		"local_id":  mgr.LocalNodeID(),
@@ -83,7 +80,7 @@ func buildClusterSnapshot(mgr *cluster.Manager) map[string]interface{} {
 	if !isLeader {
 		if lo, err := leaderOverview(mgr); err == nil {
 			snap["stale"] = false
-			for _, k := range []string{"name", "node_count", "leader_id", "nodes", "metrics", "stale", "latest_version", "updating"} {
+			for _, k := range []string{"name", "node_count", "leader_id", "nodes", "metrics", "stale", "latest_version", "updating", "events"} {
 				if v, ok := lo[k]; ok {
 					snap[k] = v
 				}

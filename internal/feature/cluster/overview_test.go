@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/labstack/echo/v4"
+
+	"github.com/svrforum/SFPanel/internal/cluster"
 )
 
 // getOverview answers GET /cluster/overview and returns its data.
@@ -40,6 +43,22 @@ func TestTheLeadersOverviewCarriesTheLatestRelease(t *testing.T) {
 	latestRelease = func() string { return "0.80.0" }
 	if v := getOverview(t, h)["latest_version"]; v != "0.80.0" {
 		t.Fatalf("latest_version = %v, want 0.80.0", v)
+	}
+}
+
+// The list of servers shows what happened last, on every manager: a follower
+// passes on this answer.
+func TestTheLeadersOverviewCarriesTheLatestEvents(t *testing.T) {
+	h := &Handler{Manager: tokenLeader(t)}
+	for i := range cluster.ListedEvents + 1 {
+		h.Manager.GetEvents().Emit(cluster.EventNodeJoined, "a", strconv.Itoa(i), "")
+	}
+	events, _ := getOverview(t, h)["events"].([]interface{})
+	if len(events) != cluster.ListedEvents {
+		t.Fatalf("%d events, want the latest %d", len(events), cluster.ListedEvents)
+	}
+	if first := events[0].(map[string]interface{})["node_name"]; first != strconv.Itoa(cluster.ListedEvents) {
+		t.Errorf("the first is %v, want the last that happened", first)
 	}
 }
 

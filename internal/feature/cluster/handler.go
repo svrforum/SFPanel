@@ -713,6 +713,9 @@ func (h *Handler) GetOverview(c echo.Context) error {
 		"nodes":      mgr.Listed(overview.Nodes, time.Now()),
 		"metrics":    overview.Metrics,
 		"stale":      stale,
+		// What the list of servers folds under itself. A follower's socket
+		// passes this on: its own events are of when it led, if it ever did.
+		"events": mgr.GetEvents().Recent(cluster.ListedEvents),
 	}
 	// What the page counts the nodes behind against, without a GitHub call
 	// of its own. Left out until the checker has seen a release.
