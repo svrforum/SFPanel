@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gorilla/websocket"
 	"github.com/labstack/echo/v4"
@@ -142,12 +145,12 @@ func orderedSourceIDs(sources map[string]logSourceInfo) []string {
 var pveFirewallSource = logSourceInfo{Name: "Proxmox Firewall", Path: "/var/log/pve-firewall.log"}
 
 // journalArgs is the journalctl command line for a journal-backed source:
-// its last n entries, or with follow, the stream from the last few on. The
+// its last n entries, or with follow, the stream from now on. The
 // output format is the one rsyslog writes on Debian, which the page parses.
 func journalArgs(info logSourceInfo, n int, follow bool) []string {
 	args := []string{"--no-pager", "-q", "-o", "short-iso-precise"}
 	if follow {
-		args = append(args, "-f")
+		args = append(args, "-n", "0", "-f")
 	} else {
 		args = append(args, "-n", strconv.Itoa(n))
 	}
@@ -586,7 +589,10 @@ func LogStreamWS(jwtSecret func() string, database *sql.DB) echo.HandlerFunc {
 		// -F (uppercase) follows the filename, so logrotate is handled automatically.
 		// #nosec G204 — info.Path and info.Filter are from the hardcoded allowlist.
 		// Streaming command — cannot use Commander (needs live stdout pipe)
-		tailCmd := exec.Command("tail", "-F", info.Path)
+		// -n 0: from now on. The page reads what is already there itself, and
+		// tail's own ten lines came on top of that at every start and every
+		// reconnect, so one failed login read as two.
+		tailCmd := exec.Command("tail", "-n", "0", "-F", info.Path)
 		filter := info.Filter
 		if fromJournal {
 			// The journal's tail -F, and for the same reason not the
@@ -688,7 +694,7 @@ func LogStreamWS(jwtSecret func() string, database *sql.DB) echo.HandlerFunc {
 			// otherwise make the scanner return an error and silently stop.
 			scanner.Buffer(make([]byte, 256*1024), 1024*1024)
 			for scanner.Scan() {
-				if err := writeMsg(scanner.Bytes()); err != nil {
+				if err := writeMsg(validText(scanner.Bytes())); err != nil {
 					return
 				}
 			}
@@ -750,13 +756,7 @@ func (h *Handler) AddCustomSource(c echo.Context) error {
 	cleanPath := filepath.Clean(req.Path)
 
 	// Generate source_id from name: lowercase, replace spaces with hyphens
-	sourceID := strings.ToLower(strings.ReplaceAll(req.Name, " ", "-"))
-	sourceID = regexp.MustCompile(`[^a-z0-9_-]`).ReplaceAllString(sourceID, "")
-	if sourceID == "" {
-		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidName, "Name must contain alphanumeric characters")
-	}
-	// Prefix custom- to avoid collision with built-in sources
-	sourceID = "custom-" + sourceID
+	sourceID := customSourceID(req.Name)
 
 	// Check for collision with built-in sources
 	if _, ok := h.builtinSources()[sourceID]; ok {
@@ -814,4 +814,29 @@ func (h *Handler) DeleteCustomSource(c echo.Context) error {
 	}
 
 	return response.OK(c, map[string]string{"message": "Custom source deleted"})
+}
+
+// validText is a line as a text frame can carry it. A browser has to close the
+// socket on a frame that is not UTF-8, and the page then reconnected every
+// three seconds for as long as it was open. Each stray byte becomes one U+FFFD,
+// as it does in the JSON of a read, so that the page can match the two.
+func validText(line []byte) []byte {
+	if utf8.Valid(line) {
+		return line
+	}
+	return []byte(string([]rune(string(line))))
+}
+
+// customSourceID makes a source's id out of its name: lower case, spaces as
+// hyphens, and a custom- prefix to stay clear of the built-in ones. What the id
+// cannot hold is told apart by a hash: Korean names lost every letter, so one
+// was refused as empty and any two others "already existed".
+func customSourceID(name string) string {
+	id := strings.ToLower(strings.ReplaceAll(name, " ", "-"))
+	slug := regexp.MustCompile(`[^a-z0-9_-]`).ReplaceAllString(id, "")
+	if slug != id {
+		sum := sha256.Sum256([]byte(name))
+		slug = strings.Trim(slug, "-") + "-" + hex.EncodeToString(sum[:4])
+	}
+	return "custom-" + strings.TrimPrefix(slug, "-")
 }

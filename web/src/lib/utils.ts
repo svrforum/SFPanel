@@ -119,6 +119,11 @@ export function pathParent(p: string): string {
   return cleaned.slice(0, idx)
 }
 
+/** The folder a path is in; '/' for what is at the top. */
+export function parentPath(path: string): string {
+  return path.slice(0, path.lastIndexOf('/')) || '/'
+}
+
 export function pathJoin(...parts: string[]): string {
   const [first, ...rest] = parts
   const joined = [first.replace(/\/+$/, ''), ...rest.map((p) => p.replace(/^\/+/, ''))].join('/')

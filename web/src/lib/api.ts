@@ -1010,6 +1010,7 @@ class ApiClient {
     return this.request<{ path: string; mode: string }>('/files/chmod', {
       method: 'POST',
       body: JSON.stringify({ path, mode, recursive }),
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
@@ -1020,6 +1021,7 @@ class ApiClient {
     return this.request<{ path: string; uid: number; gid: number }>('/files/chown', {
       method: 'POST',
       body: JSON.stringify({ path, user: owner.user, group: owner.group, recursive }),
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
@@ -1027,13 +1029,16 @@ class ApiClient {
     return this.request<{ dest: string }>('/files/archive', {
       method: 'POST',
       body: JSON.stringify({ paths, dest, format }),
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
   extractArchive(path: string, dest: string) {
-    return this.request<{ dest: string; entries: number }>('/files/extract', {
+    // skipped: links and devices, which extraction refuses to make.
+    return this.request<{ dest: string; entries: number; skipped?: number }>('/files/extract', {
       method: 'POST',
       body: JSON.stringify({ path, dest }),
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
@@ -1615,6 +1620,7 @@ class ApiClient {
     return this.request<{ message: string; src: string; dst: string }>('/files/copy', {
       method: 'POST',
       body: JSON.stringify({ src, dst, overwrite: opts?.overwrite || undefined }),
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
@@ -1725,19 +1731,25 @@ class ApiClient {
     })
   }
 
-  updateCronJob(id: number, schedule: string, command: string, enabled: boolean) {
-    return this.request(`/cron/${id}`, {
+  // A job's id is its line number, which moves when a line above it comes or
+  // goes. Each call says which line it means and the server refuses another
+  // (CRON_CONFLICT): without it, Delete took out whatever job stood there now.
+  updateCronJob(job: CronJob, schedule: string, command: string, enabled: boolean) {
+    return this.request(`/cron/${job.id}`, {
       method: 'PUT',
-      body: JSON.stringify({ schedule, command, enabled }),
+      body: JSON.stringify({ schedule, command, enabled, expected_raw: job.raw }),
     })
   }
 
-  deleteCronJob(id: number) {
-    return this.request(`/cron/${id}`, { method: 'DELETE' })
+  deleteCronJob(job: CronJob) {
+    return this.request(`/cron/${job.id}?expected_raw=${encodeURIComponent(job.raw)}`, { method: 'DELETE' })
   }
 
-  runCronJob(id: number) {
-    return this.request<{ output: string; success: boolean; error?: string }>(`/cron/${id}/run`, { method: 'POST' })
+  runCronJob(job: CronJob) {
+    return this.request<{ output: string; success: boolean; error?: string }>(
+      `/cron/${job.id}/run?expected_raw=${encodeURIComponent(job.raw)}`,
+      { method: 'POST', timeout: LONG_OP_TIMEOUT }
+    )
   }
   getCronLogs() {
     return this.request<{ source: string; content: string }>('/cron/logs')
@@ -2581,23 +2593,23 @@ class ApiClient {
   }
 
   startService(name: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/start`, { method: 'POST' })
+    return this.request<{ message: string }>(`/system/services/${name}/start`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   stopService(name: string, confirm?: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/stop${confirmQuery(confirm)}`, { method: 'POST' })
+    return this.request<{ message: string }>(`/system/services/${name}/stop${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   restartService(name: string, confirm?: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/restart${confirmQuery(confirm)}`, { method: 'POST' })
+    return this.request<{ message: string }>(`/system/services/${name}/restart${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   enableService(name: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/enable`, { method: 'POST' })
+    return this.request<{ message: string }>(`/system/services/${name}/enable`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   disableService(name: string, confirm?: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/disable${confirmQuery(confirm)}`, { method: 'POST' })
+    return this.request<{ message: string }>(`/system/services/${name}/disable${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   getServiceLogs(name: string, lines?: number) {

@@ -35,6 +35,8 @@ export function ServiceDetailDialog({
     setServiceDeps(null)
     setDialogView('logs')
     setLogsLoading(true)
+    // Another service opened before this one answered: its logs are not these.
+    let left = false
     ;(async () => {
       try {
         const [logsData, depsData, unitData] = await Promise.all([
@@ -42,6 +44,7 @@ export function ServiceDetailDialog({
           api.getServiceDeps(serviceName),
           api.getServiceUnit(serviceName).catch(() => ({ unit: '' })),
         ])
+        if (left) return
         setLogs(logsData.logs || '')
         setServiceDeps(depsData)
         setUnitFile(unitData.unit || '')
@@ -51,11 +54,12 @@ export function ServiceDetailDialog({
           }
         }, 0)
       } catch {
-        setLogs(t('services.logsLoadFailed'))
+        if (!left) setLogs(t('services.logsLoadFailed'))
       } finally {
-        setLogsLoading(false)
+        if (!left) setLogsLoading(false)
       }
     })()
+    return () => { left = true }
     // Fetch is keyed on the target service only; t is stable per language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serviceName])

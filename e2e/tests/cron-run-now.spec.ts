@@ -105,7 +105,7 @@ for (const { name, width } of layouts) {
     await expect(on).toBeChecked()
     await expect(off).not.toBeChecked()
     await on.click()
-    await expect.poll(() => puts).toEqual([{ path: '/cron/3', body: { schedule: '*/15 * * * *', command: 'echo heartbeat', enabled: false } }])
+    await expect.poll(() => puts).toEqual([{ path: '/cron/3', body: { schedule: '*/15 * * * *', command: 'echo heartbeat', enabled: false, expected_raw: '*/15 * * * * echo heartbeat' } }])
     expect(posts).toEqual([])
   })
 }

@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useWebSocket } from '@/hooks/useWebSocket'
 
-interface LogFrame {
-  line?: string
-  lines?: string[]
-}
-
 /**
  * Live-tail WebSocket for /ws/logs. Mount while live mode is on; unmount to
  * disconnect. Reconnection is the shared useWebSocket contract (3s base,
  * doubling, 30s cap, cleanup-guarded); this component adds the log-specific
- * parts: extracting lines from either frame shape and batching them into one
- * flush per animation frame so a high-rate tail doesn't setState per message.
+ * parts: a frame is one line of the log, whatever is in it, and lines are
+ * batched into one flush per animation frame so a high-rate tail doesn't
+ * setState per message.
  */
 export function LiveLogSocket({
   source,
@@ -45,15 +41,8 @@ export function LiveLogSocket({
   }, [])
 
   const handleMessage = useCallback(
-    (data: LogFrame | string) => {
-      if (typeof data === 'string') {
-        // Non-JSON frame — the hook hands the raw payload through.
-        if (data.trim()) batchRef.current.push(data)
-      } else if (data.line !== undefined) {
-        batchRef.current.push(data.line)
-      } else if (Array.isArray(data.lines)) {
-        batchRef.current.push(...data.lines)
-      }
+    (line: string) => {
+      if (line.trim()) batchRef.current.push(line)
       if (rafRef.current === null) {
         rafRef.current = requestAnimationFrame(flush)
       }
@@ -62,10 +51,13 @@ export function LiveLogSocket({
   )
 
   const params = { source }
-  const { connected } = useWebSocket<LogFrame | string>({
+  const { connected } = useWebSocket<string>({
     url: '/ws/logs',
     params,
     onMessage: handleMessage,
+    // Read as JSON, a line that is JSON arrived as an object and was dropped:
+    // the panel's own log never moved.
+    raw: true,
   })
 
   useEffect(() => {

@@ -61,7 +61,7 @@ export function CronJobDialog({
     setSaving(true)
     try {
       if (job) {
-        await api.updateCronJob(job.id, formSchedule.trim(), formCommand.trim(), job.enabled)
+        await api.updateCronJob(job, formSchedule.trim(), formCommand.trim(), job.enabled)
         toast.success(t('cron.updateSuccess'))
       } else {
         await api.createCronJob(formSchedule.trim(), formCommand.trim())

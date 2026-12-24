@@ -13,6 +13,20 @@ export const ROW_HEIGHT = 20
 // Cap the in-memory line buffer during live tail. Slack window: only slice
 // when we're well past the cap so the allocation amortises across many
 // batches instead of running on every flush during sustained high log rates.
+/**
+ * The lines read from the file followed by those that came live meanwhile. The
+ * stream starts before the read does, so the end of one is the start of the
+ * other, and that part is shown once.
+ */
+export function joinLive(read: string[], live: string[]): string[] {
+  for (let shared = Math.min(read.length, live.length); shared > 0; shared--) {
+    if (live.slice(0, shared).every((line, i) => line === read[read.length - shared + i])) {
+      return appendLogLines(read, live.slice(shared))
+    }
+  }
+  return appendLogLines(read, live)
+}
+
 export function appendLogLines(prev: string[], batch: string[]): string[] {
   const next = prev.concat(batch)
   return next.length > 5500 ? next.slice(-5000) : next

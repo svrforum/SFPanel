@@ -42,7 +42,7 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { usePrompt } from '@/components/PromptDialog'
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { ListLoadState } from '@/components/ListLoadState'
-import { formatBytes, formatDate, pathJoin, downloadBlob, cn } from '@/lib/utils'
+import { formatBytes, formatDate, parentPath, pathJoin, downloadBlob, cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -125,6 +125,11 @@ function shownRow(root: HTMLElement | null, index: number): HTMLElement | undefi
     .find((el) => el.getClientRects().length > 0)
 }
 
+// A row acts on the path the server gave it. Built from the folder now open and
+// the row's name, it meant another file whenever the two had come apart: a slow
+// folder still showing the last one's rows, Back pressed under a dialog.
+const entryPath = (entry: FileEntry) => entry.path
+
 export default function Files() {
   const { t } = useTranslation()
   const confirm = useConfirm()
@@ -204,7 +209,7 @@ export default function Files() {
   const [searchLoading, setSearchLoading] = useState(false)
 
   // Multi-select state
-  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
+  const [picked, setSelectedPaths] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [bulkProgress, setBulkProgress] = useState<{ current: string; index: number; total: number } | null>(null)
   const [bulkDeleteRequest, setBulkDeleteRequest] = useState<{ paths: string[]; dirCount: number } | null>(null)
@@ -269,6 +274,7 @@ export default function Files() {
     setSelectedPaths(new Set())
   }
 
+  const searchAsked = useRef(0)
   const handleSearch = async () => {
     const q = searchQuery.trim()
     if (!q) {
@@ -278,9 +284,11 @@ export default function Files() {
     setSearchLoading(true)
     setSelectedPaths(new Set())
     const pathAtStart = currentPathRef.current
+    const asked = ++searchAsked.current
     try {
       const data = await api.searchFiles(pathAtStart, q)
-      if (currentPathRef.current !== pathAtStart) return
+      // The folder was left, or another search asked since.
+      if (currentPathRef.current !== pathAtStart || asked !== searchAsked.current) return
       setSearchResults(data.results || [])
       setSearchCount(data.count || 0)
       setSearchTruncated(!!data.truncated)
@@ -346,6 +354,7 @@ export default function Files() {
     if (!trimmed) return
     const format = trimmed.toLowerCase().endsWith('.zip') ? 'zip' : 'tar.gz'
     const pathAtStart = currentPathRef.current
+    const busy = toast.loading(t('files.archiving'))
     try {
       await api.createArchive(entries.map((e) => entryPath(e)), pathJoin(pathAtStart, trimmed), format)
       toast.success(t('files.archiveCreated', { name: trimmed, defaultValue: '{{name}} created' }))
@@ -356,6 +365,8 @@ export default function Files() {
       toast.error(status === 409
         ? t('files.archiveExists', { name: trimmed, defaultValue: '{{name}} already exists' })
         : (err instanceof Error ? err.message : t('files.archiveFailed', { defaultValue: 'Could not create the archive' })))
+    } finally {
+      toast.dismiss(busy)
     }
   }
 
@@ -372,12 +383,16 @@ export default function Files() {
     const trimmed = dest?.trim()
     if (!trimmed) return
     const pathAtStart = currentPathRef.current
+    const busy = toast.loading(t('files.extracting'))
     try {
       const result = await api.extractArchive(entryPath(entry), trimmed)
       toast.success(t('files.extracted', { count: result.entries, defaultValue: 'Extracted {{count}} entries' }))
+      if (result.skipped) toast.warning(t('files.extractedSkipped', { count: result.skipped }))
       if (currentPathRef.current === pathAtStart) await fetchFiles()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t('files.extractFailed', { defaultValue: 'Could not extract the archive' }))
+    } finally {
+      toast.dismiss(busy)
     }
   }
 
@@ -399,6 +414,7 @@ export default function Files() {
     const trimmed = dest?.trim()
     if (!trimmed || trimmed === entry.path) return
     const pathAtStart = currentPathRef.current
+    const busy = toast.loading(t('files.copying'))
     try {
       await api.copyPath(entry.path, trimmed)
       toast.success(t('files.copySuccess'))
@@ -415,6 +431,8 @@ export default function Files() {
         const message = err instanceof Error ? err.message : t('files.copyFailed')
         toast.error(message)
       }
+    } finally {
+      toast.dismiss(busy)
     }
   }
 
@@ -557,8 +575,7 @@ export default function Files() {
   }
 
   const handleDirectoryClick = (entry: FileEntry) => {
-    const newPath = pathJoin(currentPath, entry.name)
-    navigateTo(newPath)
+    navigateTo(entryPath(entry))
   }
 
   // Edit file
@@ -574,7 +591,7 @@ export default function Files() {
     // catches an extensionless binary this branch would have missed.
     if (entry.kind === 'image' || entry.kind === 'binary') {
       setPreviewTarget({
-        path: pathJoin(currentPath, entry.name),
+        path: entryPath(entry),
         name: entry.name,
         size: entry.size,
         kind: entry.kind,
@@ -595,7 +612,7 @@ export default function Files() {
       if (ok) void handleDownload(entry)
       return
     }
-    setEditorTarget({ path: pathJoin(currentPath, entry.name), name: entry.name })
+    setEditorTarget({ path: entryPath(entry), name: entry.name })
   }
 
   // Fetch a file and hand it to the browser as a download. Split out from
@@ -615,7 +632,7 @@ export default function Files() {
     // Prefer the entry's own absolute path. Re-joining onto currentPath is
     // wrong for anything that did not come from the current directory —
     // search results carry a path from wherever they were found.
-    await downloadByPath(entry.path || pathJoin(currentPath, entry.name), entry.name)
+    await downloadByPath(entryPath(entry), entry.name)
   }
 
   // New file
@@ -787,16 +804,23 @@ export default function Files() {
 
   // Delete
   const handleDelete = async (entry: FileEntry) => {
+    // The row's own path, and shown: the folder can change under the dialog
+    // (the browser's Back), and the name alone then meant another file.
+    const target = entryPath(entry)
     const ok = await confirm({
       title: t('files.deleteTitle', { name: entry.name }),
-      description: t('files.deleteConfirm'),
+      description: (
+        <>
+          <span className="block">{t('files.deleteConfirm')}</span>
+          <span className="mt-2 block break-all font-mono text-caption text-muted-foreground">{target}</span>
+        </>
+      ),
       confirmLabel: t('files.contextMenu.delete'),
       danger: true,
     })
     if (!ok) return
-    const pathAtStart = currentPathRef.current
     try {
-      const { trashed } = await api.deletePath(pathJoin(pathAtStart, entry.name))
+      const { trashed } = await api.deletePath(target)
       // A delete on another filesystem than the trash cannot be moved there
       // and is removed outright; that is the one the operator must be told.
       if (trashed) {
@@ -806,7 +830,7 @@ export default function Files() {
       } else {
         toast.warning(t('files.deletedPermanently', { name: entry.name }))
       }
-      if (currentPathRef.current === pathAtStart) await fetchFiles()
+      if (currentPathRef.current === parentPath(target)) await fetchFiles()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('files.deleteFailed')
       toast.error(message)
@@ -823,11 +847,12 @@ export default function Files() {
     })
     const trimmed = newName?.trim()
     if (!trimmed || trimmed === entry.name) return
-    const pathAtStart = currentPathRef.current
+    const target = entryPath(entry)
+    const parent = parentPath(target)
     try {
-      await api.renamePath(pathJoin(pathAtStart, entry.name), pathJoin(pathAtStart, trimmed))
+      await api.renamePath(target, pathJoin(parent, trimmed))
       toast.success(t('files.renameSuccess'))
-      if (currentPathRef.current === pathAtStart) await fetchFiles()
+      if (currentPathRef.current === parent) await fetchFiles()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('files.renameFailed')
       toast.error(message)
@@ -899,12 +924,12 @@ export default function Files() {
     [files, showHidden],
   )
 
-  // Resolve the absolute path of a displayed entry. Search results carry a full
-  // `path`; normal listing entries are relative to currentPath.
-  const entryPath = useCallback(
-    (entry: FileEntry) => (searchActive ? entry.path : pathJoin(currentPath, entry.name)),
-    [searchActive, currentPath],
-  )
+  // What is selected is what is selected and on screen: dotfiles picked and
+  // then hidden went with a bulk delete whose dialog did not name them.
+  const selectedPaths = useMemo(() => {
+    const shown = new Set(displayedFiles.map(entryPath))
+    return new Set([...picked].filter((p) => shown.has(p)))
+  }, [picked, displayedFiles])
 
   // Open a search-result row: navigate into dirs, files jump to the parent dir.
   const handleSearchResultClick = (entry: FileEntry) => {

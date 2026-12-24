@@ -10,7 +10,9 @@
  * them".
  */
 export function modeStringToOctal(mode: string): string {
-  const perms = mode.length >= 10 ? mode.slice(1, 10) : ''
+  // The last nine: the server writes the special bits as letters of their own in
+  // front (dgrwxrwxr-x), where ls puts them in the execute slots.
+  const perms = mode.length >= 10 ? mode.slice(-9) : ''
   // Validate the SHAPE, not just the length. A length check alone lets any
   // seventeen-character string through — mode.slice(1, 10) of it is nine
   // characters, none of them permission characters, and the result is "000".

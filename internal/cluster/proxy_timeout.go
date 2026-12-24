@@ -25,6 +25,16 @@ var longProxyPaths = []string{
 	"/packages/install",
 	"/packages/remove",
 	"/filesystems/format",
+	// Packing or copying a folder, "Run now" of a cron job, a unit that takes
+	// its time to stop. None of them ends when the wait for it does: cut off at
+	// thirty seconds, they went on behind a "did not answer".
+	"/files/archive",
+	"/files/extract",
+	"/files/copy",
+	"/files/chmod",
+	"/files/chown",
+	"/api/v1/cron/",
+	"/system/services/",
 	"/filesystems/resize",
 	"/swap",
 	"/system/restore",

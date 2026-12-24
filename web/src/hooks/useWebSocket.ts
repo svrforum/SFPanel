@@ -11,11 +11,13 @@ interface UseWebSocketOptions<T = unknown> {
   /** Pin to this node (skip the cluster ?node= scope) — datacenter-wide sockets. */
   local?: boolean
   onMessage?: (data: T) => void
+  /** Hand each text frame over as it came, for a stream whose lines may be JSON themselves. */
+  raw?: boolean
   autoReconnect?: boolean
   reconnectInterval?: number
 }
 
-export function useWebSocket<T = unknown>({ url, params, local, onMessage, autoReconnect = true, reconnectInterval = 3000 }: UseWebSocketOptions<T>) {
+export function useWebSocket<T = unknown>({ url, params, local, onMessage, raw = false, autoReconnect = true, reconnectInterval = 3000 }: UseWebSocketOptions<T>) {
   const wsRef = useRef<WebSocket | null>(null)
   const [connected, setConnected] = useState(false)
   const onMessageRef = useRef(onMessage)
@@ -96,6 +98,10 @@ export function useWebSocket<T = unknown>({ url, params, local, onMessage, autoR
       }
       ws.onmessage = (event) => {
         if (isCleanedUpRef.current || gen !== generationRef.current) return
+        if (raw) {
+          onMessageRef.current?.(event.data as T)
+          return
+        }
         try {
           const data = JSON.parse(event.data) as T
           onMessageRef.current?.(data)
@@ -112,7 +118,7 @@ export function useWebSocket<T = unknown>({ url, params, local, onMessage, autoR
         armReconnect(reconnectInterval)
       }
     })
-  }, [url, paramsKey, local, autoReconnect, reconnectInterval, armReconnect])
+  }, [url, paramsKey, local, raw, autoReconnect, reconnectInterval, armReconnect])
 
   // Sync the latest connect into the ref so the close-handler closure
   // always reaches the freshest version (deps may have changed since

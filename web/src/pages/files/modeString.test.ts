@@ -19,6 +19,14 @@ describe('modeStringToOctal', () => {
     expect(modeStringToOctal('crw-rw-rw-')).toBe('666')
   })
 
+  // Go's FileMode.String(), which is what the listing carries. Read as the ls
+  // form it failed the shape check and every shared folder opened as 644.
+  it('reads the special bits written in front', () => {
+    expect(modeStringToOctal('dgrwxrwxr-x')).toBe('775')
+    expect(modeStringToOctal('dtrwxrwxrwx')).toBe('777')
+    expect(modeStringToOctal('ugrwxr-xr-x')).toBe('755')
+  })
+
   // Lowercase s/t means the execute bit is also on; uppercase means it is not.
   // The special bit itself is neither read nor written here.
   it('handles setuid, setgid and sticky', () => {

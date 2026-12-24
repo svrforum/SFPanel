@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/PageHeader'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -19,7 +19,7 @@ import { LiveLogSocket } from '@/components/logviewer/LiveLogSocket'
 import { LogSearchBar } from '@/components/logviewer/LogSearchBar'
 import { LogTable } from '@/components/logviewer/LogTable'
 import { useLogViewer } from '@/components/logviewer/useLogViewer'
-import { appendLogLines, LINE_COUNT_OPTIONS, type LineCount } from '@/components/logviewer/logViewUtils'
+import { appendLogLines, joinLive, LINE_COUNT_OPTIONS, type LineCount } from '@/components/logviewer/logViewUtils'
 
 interface LogSource {
   id: string
@@ -119,20 +119,40 @@ export default function Logs() {
     }
   }, [selectedSource, lineCount])
 
+  // Counts the reads asked for: an answer to any but the last is another
+  // source's log, and was shown under this one's name.
+  const readAsked = useRef(0)
+  // Live lines that arrive while a read is under way; null when none is.
+  const liveMeanwhile = useRef<string[] | null>(null)
+
   async function loadLog(source: string, lines: number) {
+    const asked = ++readAsked.current
+    liveMeanwhile.current = []
     setLogLoading(true)
     setLogError(null)
     try {
       const data: LogResponse = await api.readLog(source, lines)
-      setLogLines(data.lines)
+      if (asked !== readAsked.current) return
+      setLogLines(joinLive(data.lines, liveMeanwhile.current ?? []))
       setTotalLines(data.total_lines)
     } catch (err: unknown) {
+      if (asked !== readAsked.current) return
       setLogError(err instanceof Error ? err.message : String(err))
       setLogLines([])
       setTotalLines(0)
     } finally {
-      setLogLoading(false)
+      if (asked === readAsked.current) {
+        liveMeanwhile.current = null
+        setLogLoading(false)
+      }
     }
+  }
+
+  // The stream carries what is written from now on, so what came before it (or
+  // while it was down) is read when it opens.
+  function handleLiveConnected(connected: boolean) {
+    setWsConnected(connected)
+    if (connected && selectedSource) void loadLog(selectedSource, lineCount)
   }
 
   // Append live-tail batches (capped by the shared slack window)
@@ -140,6 +160,10 @@ export default function Logs() {
     // Lines are arriving: the read that failed earlier no longer describes what
     // there is to show, and its block would hide them.
     setLogError(null)
+    if (liveMeanwhile.current) {
+      liveMeanwhile.current.push(...batch)
+      return
+    }
     setLogLines((prev) => appendLogLines(prev, batch))
   }, [])
 
@@ -293,7 +317,7 @@ export default function Logs() {
         <LiveLogSocket
           source={selectedSource}
           onLines={handleLiveLines}
-          onConnectedChange={setWsConnected}
+          onConnectedChange={handleLiveConnected}
         />
       )}
 

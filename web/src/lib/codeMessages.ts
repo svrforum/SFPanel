@@ -186,6 +186,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   CHANNEL_ERROR: 'apiErrors.channelError',
   // Files.
   DESTINATION_EXISTS: 'apiErrors.destinationExists',
+  CROSS_DEVICE: 'apiErrors.crossDevice',
   IS_DIRECTORY: 'apiErrors.isDirectory',
   NOT_TEXT_FILE: 'apiErrors.notTextFile',
   READ_PROTECTED: 'apiErrors.readProtected',

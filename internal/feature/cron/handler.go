@@ -258,9 +258,10 @@ func (h *Handler) DeleteJob(c echo.Context) error {
 }
 
 // RunJob executes a crontab entry's command immediately (out of schedule) and
-// returns the captured output. The command runs via `sh -c` under the panel's
-// privilege (root) — the same context cron would use on schedule — so this adds
-// no new privilege, only on-demand timing for testing a job.
+// returns the captured output. The command runs under the panel's privilege
+// (root) in the shell and with the variables the crontab sets above it, as cron
+// would run it on schedule, so this adds no new privilege, only on-demand
+// timing for testing a job.
 func (h *Handler) RunJob(c echo.Context) error {
 	if !h.Cmd.Exists("crontab") {
 		return response.Fail(c, http.StatusServiceUnavailable, response.ErrCronError,
@@ -284,12 +285,19 @@ func (h *Handler) RunJob(c echo.Context) error {
 		return response.Fail(c, http.StatusNotFound, response.ErrNotFound, "Job not found")
 	}
 
+	// The same guard as DeleteJob: the line may have moved since it was listed.
+	if expected := c.QueryParam("expected_raw"); expected != "" && lines[id] != expected {
+		return response.Fail(c, http.StatusConflict, response.ErrCronConflict,
+			"Crontab changed since it was loaded; refresh and retry")
+	}
+
 	job := parseCronLine(lines[id], id)
 	if job.Type != "job" || strings.TrimSpace(job.Command) == "" {
 		return response.Fail(c, http.StatusBadRequest, response.ErrCronError, "Selected line is not a runnable job")
 	}
 
-	out, runErr := h.Cmd.RunWithTimeout(5*time.Minute, "sh", "-c", job.Command)
+	shell, env := crontabEnv(lines[:id])
+	out, runErr := h.Cmd.RunWithEnv(env, shell, "-c", job.Command)
 	resp := map[string]interface{}{
 		"output":  response.SanitizeOutput(out),
 		"success": runErr == nil,
@@ -422,6 +430,28 @@ func parseCronLine(line string, index int) CronJob {
 	return job
 }
 
+// crontabEnv reads the variables set above a job, which cron gives it, and the
+// shell it runs in (SHELL, or sh).
+func crontabEnv(above []string) (shell string, env []string) {
+	shell = "sh"
+	for i, line := range above {
+		assigned := parseCronLine(line, i)
+		if assigned.Type != "env" {
+			continue
+		}
+		name, value, _ := strings.Cut(assigned.Command, "=")
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+			value = value[1 : len(value)-1]
+		}
+		env = append(env, strings.TrimSpace(name)+"="+value)
+		if name == "SHELL" && value != "" {
+			shell = value
+		}
+	}
+	return shell, env
+}
+
 // looksLikeCronEntry checks whether a string (with leading # already removed)
 // appears to be a cron schedule entry.
 func looksLikeCronEntry(s string) bool {
@@ -443,8 +473,8 @@ func looksLikeCronEntry(s string) bool {
 	if len(fields) >= 6 {
 		// The first 5 fields should look like cron time fields
 		allValid := true
-		for _, f := range fields[:5] {
-			if !isCronField(f) {
+		for at, f := range fields[:5] {
+			if !isScheduleField(f, at) {
 				allValid = false
 				break
 			}
@@ -474,8 +504,8 @@ func extractScheduleAndCommand(line string) (schedule, command string) {
 	fields := strings.Fields(line)
 	if len(fields) >= 6 {
 		allValid := true
-		for _, f := range fields[:5] {
-			if !isCronField(f) {
+		for at, f := range fields[:5] {
+			if !isScheduleField(f, at) {
 				allValid = false
 				break
 			}
@@ -493,6 +523,24 @@ func extractScheduleAndCommand(line string) (schedule, command string) {
 	}
 
 	return "", line
+}
+
+// The names crontab(5) takes in the month and the weekday field. They are
+// matched whole and only there: five words of a comment are not a schedule.
+var (
+	monthNames   = regexp.MustCompile(`(?i)\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b`)
+	weekdayNames = regexp.MustCompile(`(?i)\b(sun|mon|tue|wed|thu|fri|sat)\b`)
+)
+
+// isScheduleField checks the schedule's field number at (0 is the minute).
+func isScheduleField(s string, at int) bool {
+	switch at {
+	case 3:
+		s = monthNames.ReplaceAllString(s, "1")
+	case 4:
+		s = weekdayNames.ReplaceAllString(s, "1")
+	}
+	return isCronField(s)
 }
 
 // isCronField checks whether a string looks like a valid cron time field
@@ -524,8 +572,8 @@ func isValidSchedule(schedule string) bool {
 		return false
 	}
 
-	for _, f := range fields {
-		if !isCronField(f) {
+	for at, f := range fields {
+		if !isScheduleField(f, at) {
 			return false
 		}
 	}

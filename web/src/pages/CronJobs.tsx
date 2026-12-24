@@ -160,7 +160,7 @@ export default function CronJobs() {
     setRunResult(null)
     setRunLoading(true)
     try {
-      const res = await api.runCronJob(job.id)
+      const res = await api.runCronJob(job)
       setRunResult(res)
     } catch (err: unknown) {
       setRunResult({ output: '', success: false, error: err instanceof Error ? err.message : t('common.error') })
@@ -172,7 +172,7 @@ export default function CronJobs() {
   const handleToggleEnabled = async (job: CronJob) => {
     setActionLoading(job.id)
     try {
-      await api.updateCronJob(job.id, job.schedule, job.command, !job.enabled)
+      await api.updateCronJob(job, job.schedule, job.command, !job.enabled)
       toast.success(
         job.enabled
           ? t('cron.disabled', { command: job.command })
@@ -182,6 +182,7 @@ export default function CronJobs() {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('cron.toggleFailed')
       toast.error(message)
+      void fetchJobs()
     } finally {
       setActionLoading(null)
     }
@@ -202,12 +203,13 @@ export default function CronJobs() {
     if (!ok) return
     setActionLoading(job.id)
     try {
-      await api.deleteCronJob(job.id)
+      await api.deleteCronJob(job)
       toast.success(t('cron.deleteSuccess'))
       await fetchJobs()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('cron.deleteFailed')
       toast.error(message)
+      void fetchJobs()
     } finally {
       setActionLoading(null)
     }

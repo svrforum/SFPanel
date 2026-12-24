@@ -3,6 +3,7 @@ package cron
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -175,11 +176,8 @@ func TestExtractScheduleAndCommand(t *testing.T) {
 }
 
 func TestIsCronField(t *testing.T) {
-	// Regex is `^[0-9*,/\-?LW#]+$` — strictly numeric/operators. Named day
-	// fields ("sun"/"mon-fri") are NOT accepted by this validator. This is
-	// the deliberate behavior: the system crontab uses 5-numeric format,
-	// and accepting named fields would force a richer validator with no
-	// real benefit here.
+	// Regex is `^[0-9*,/\-?LW#]+$` — strictly numeric/operators. The month and
+	// weekday names are isScheduleField's, which knows which field it reads.
 	cases := []struct {
 		field string
 		ok    bool
@@ -226,6 +224,10 @@ func TestIsValidSchedule(t *testing.T) {
 		// 5-field schedules
 		{"* * * * *", true},
 		{"0 9 * * 1-5", true},
+		{"0 9 * * MON-FRI", true},
+		{"30 4 1 jan,jul *", true},
+		{"0 9 * * monday", false},
+		{"mon 9 * * *", false},
 		{"*/5 * * * *", true},
 		{"15,45 8-17 * * *", true},
 		// Wrong number of fields
@@ -249,5 +251,57 @@ func TestIsValidSchedule(t *testing.T) {
 		if got != c.want {
 			t.Errorf("isValidSchedule(%q) = %v; want %v", c.schedule, got, c.want)
 		}
+	}
+}
+
+// A weekday written by name is a job like any other: it was listed as a
+// comment, which the page hides.
+func TestParseCronLine_NamedFields(t *testing.T) {
+	job := parseCronLine("0 9 * * MON-FRI /usr/local/bin/report", 0)
+	if job.Type != "job" || job.Schedule != "0 9 * * MON-FRI" || !job.Enabled {
+		t.Errorf("parsed as %+v", job)
+	}
+	if c := parseCronLine("# see the notes for mar and sun below", 0); c.Type != "comment" {
+		t.Errorf("a comment was read as %+v", c)
+	}
+}
+
+func runJob(t *testing.T, crontab, target string) (*httptest.ResponseRecorder, *exec.MockCommander) {
+	t.Helper()
+	cmd := exec.NewMockCommander()
+	cmd.SetOutput("exists:crontab", "", nil)
+	cmd.SetOutput("crontab", crontab, nil)
+	rec := httptest.NewRecorder()
+	c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, target, nil), rec)
+	c.SetParamNames("id")
+	c.SetParamValues("2")
+	if err := (&Handler{Cmd: cmd}).RunJob(c); err != nil {
+		t.Fatal(err)
+	}
+	return rec, cmd
+}
+
+func TestRunJob_RunsInTheCrontabsShellAndChecksTheLine(t *testing.T) {
+	const crontab = "SHELL=/bin/bash\nTARGET=\"a b\"\n0 1 * * * [[ -n $TARGET ]]\nLATER=1\n"
+
+	rec, cmd := runJob(t, crontab, "/cron/2/run?expected_raw="+url.QueryEscape("0 1 * * * [[ -n $TARGET ]]"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("answered %d: %s", rec.Code, rec.Body)
+	}
+	last := cmd.Calls[len(cmd.Calls)-1]
+	if last.Name != "/bin/bash" {
+		t.Errorf("ran in %q, want the crontab's /bin/bash", last.Name)
+	}
+	shell, env := crontabEnv([]string{"SHELL=/bin/bash", `TARGET="a b"`})
+	if shell != "/bin/bash" || len(env) != 2 || env[1] != "TARGET=a b" {
+		t.Errorf("shell %q, env %q", shell, env)
+	}
+
+	rec, cmd = runJob(t, crontab, "/cron/2/run?expected_raw="+url.QueryEscape("0 1 * * * something else"))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), response.ErrCronConflict) {
+		t.Errorf("a line that moved answered %d: %s", rec.Code, rec.Body)
+	}
+	if last := cmd.Calls[len(cmd.Calls)-1]; last.Name != "crontab" {
+		t.Errorf("a line that moved was run all the same: %+v", last)
 	}
 }
