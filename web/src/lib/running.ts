@@ -118,17 +118,6 @@ export function exitedAgo(status: string): Age | null {
   return { value: Number(n[1]), unit: n[2] as Age['unit'] }
 }
 
-/**
- * Within the last day. Docker counts in hours up to two days ("47 hours"), so
- * the hour count is read rather than the unit alone; it rounds to the hour,
- * and "24 hours" is still taken as the last day.
- */
-export function withinDay(age: Age | null): boolean {
-  if (!age) return false
-  if (age.unit === 'second' || age.unit === 'minute') return true
-  return age.unit === 'hour' && age.value <= 24
-}
-
 /** A host as it goes in a URL: an IPv6 literal in brackets. */
 function urlHost(host: string): string {
   if (host.startsWith('[') || !host.includes(':')) return host
@@ -344,29 +333,26 @@ export interface BoardNode {
 
 export type Problem =
   | { kind: 'restarting' | 'unhealthy' | 'dead'; container: RunningContainer }
-  | { kind: 'exited'; container: RunningContainer; code: number; age: Age }
+  | { kind: 'exited'; container: RunningContainer; code: number; age: Age | null }
 
 /**
- * What is wrong with one container, if anything. The shared rule
- * (containerNeedsAttention) counts every non-zero exit however old; here only
- * one from the last day is news — a job that failed last week and was left
- * there is not what this screen is for.
+ * What is wrong with one container, if anything: the shared rule
+ * (containerNeedsAttention), so the dashboard, the container list and this
+ * screen agree on which containers need looking at. A non-zero exit counts
+ * however old it is.
  */
 export function containerProblem(c: RunningContainer): Problem | null {
   if (!containerNeedsAttention(c.state, c.status)) return null
   if (c.state.toLowerCase() === 'dead') return { kind: 'dead', container: c }
   if (c.health === 'restarting' || c.health === 'unhealthy') return { kind: c.health, container: c }
-  const age = c.exitedAgo
-  if (c.health === 'crashed' && c.exitCode !== null && age && withinDay(age)) {
-    return { kind: 'exited', container: c, code: c.exitCode, age }
-  }
+  if (c.exitCode !== null) return { kind: 'exited', container: c, code: c.exitCode, age: c.exitedAgo }
   return null
 }
 
 const problemRank = (p: Problem): 2 | 4 => (p.kind === 'exited' ? 4 : 2)
 
 export interface AttentionItem {
-  /** 1 a node, 2 a failing container, 3 a stack running in part, 4 a recent non-zero exit. */
+  /** 1 a node, 2 a failing container, 3 a stack running in part, 4 a non-zero exit. */
   rank: 1 | 2 | 3 | 4
   nodeId: string
   nodeName: string
@@ -387,14 +373,14 @@ export interface AttentionItem {
 /**
  * What needs looking at, in this order: a node that is suspect or offline; a
  * container restarting, unhealthy or dead; a stack that runs in part; a
- * container that exited non-zero within the last day. Within a rank, by the
+ * container that exited non-zero. Within a rank, by the
  * order the nodes are given, then by name. A stack runs in part, for this
  * list, when stackInPart says so.
  *
  * A stack is one line however many of its containers are in trouble: it
  * takes the rank of its worst finding and carries them all. It opens on the
  * stack, unless one container is the whole story — then on that container's
- * logs. A stack with nothing running and nothing failed recently was stopped
+ * logs. A stack with nothing running and nothing failed was stopped
  * on purpose as far as anyone can tell, and is not a line at all.
  */
 export function attention(nodes: BoardNode[]): AttentionItem[] {

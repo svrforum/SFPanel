@@ -4723,6 +4723,8 @@
       "deadSelf": "dead 상태로 남아 있어요.",
       "exited": "{{name}} 컨테이너가 {{ago}}에 종료했어요 (종료 코드 {{code}}).",
       "exitedSelf": "{{ago}}에 종료했어요 (종료 코드 {{code}}).",
+      "exitedCode": "{{name}} 컨테이너가 종료했어요 (종료 코드 {{code}}).",
+      "exitedCodeSelf": "종료했어요 (종료 코드 {{code}}).",
       "nodeDown": "{{status}} 상태예요. 마지막 확인 {{ago}}.",
       "nodeDownNever": "{{status}} 상태예요.",
       "openStack": "스택 열기",

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ComposeProjectWithStatus, Container, ContainerPort, PortMapRow, PveGuest } from '@/types/api'
+import { containerNeedsAttention } from './containerState'
 import {
   attention,
+  containerProblem,
   exitedAgo,
   filterContents,
   filterGuests,
@@ -19,7 +21,6 @@ import {
   stackInPart,
   stackState,
   totals,
-  withinDay,
   type BoardNode,
   type GuestHost,
 } from './running'
@@ -243,7 +244,7 @@ describe('linkHost', () => {
   })
 })
 
-describe('exitedAgo and withinDay', () => {
+describe('exitedAgo', () => {
   it("reads Docker's own duration words", () => {
     expect(exitedAgo('Exited (1) 2 hours ago')).toEqual({ value: 2, unit: 'hour' })
     expect(exitedAgo('Exited (1) About an hour ago')).toEqual({ value: 1, unit: 'hour' })
@@ -253,15 +254,6 @@ describe('exitedAgo and withinDay', () => {
     expect(exitedAgo('Exited (2) 5 weeks ago')).toEqual({ value: 5, unit: 'week' })
     expect(exitedAgo('Up 2 hours')).toBeNull()
     expect(exitedAgo('Exited (1) yesterday')).toBeNull()
-  })
-
-  it('takes seconds, minutes and up to 24 hours as the last day', () => {
-    expect(withinDay({ value: 40, unit: 'second' })).toBe(true)
-    expect(withinDay({ value: 59, unit: 'minute' })).toBe(true)
-    expect(withinDay({ value: 24, unit: 'hour' })).toBe(true)
-    expect(withinDay({ value: 25, unit: 'hour' })).toBe(false)
-    expect(withinDay({ value: 1, unit: 'day' })).toBe(false)
-    expect(withinDay(null)).toBe(false)
   })
 })
 
@@ -293,8 +285,7 @@ describe('attention', () => {
   })
 
   it('flags a stack that runs in part with nothing else wrong at the third rank', () => {
-    // Killed two days ago: too old to be news of its own, and not a clean end.
-    const items = attention([node('a', [up('wiki-app-1', 'wiki'), exited('wiki-db-1', 'Exited (137) 2 days ago', 'wiki')])])
+    const items = attention([node('a', [up('wiki-app-1', 'wiki'), exited('wiki-db-1', 'Exited', 'wiki')])])
     expect(items.map((i) => [i.rank, i.subject.kind, i.opens.kind])).toEqual([[3, 'stack', 'stack']])
     expect(items[0].problems).toEqual([])
   })
@@ -337,23 +328,30 @@ describe('attention', () => {
     expect(items.map((i) => [i.rank, i.problems[0].kind, i.opens.kind])).toEqual([[2, 'unhealthy', 'logs'], [2, 'dead', 'logs']])
   })
 
-  it('flags a non-zero exit within the last day, with its code and age', () => {
+  it('flags a non-zero exit, with its code and age', () => {
     const items = attention([node('a', [exited('backup-agent', 'Exited (1) 2 hours ago')])])
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ rank: 4, subject: { kind: 'container' }, opens: { kind: 'logs' } })
     expect(items[0].problems[0]).toMatchObject({ kind: 'exited', code: 1, age: { value: 2, unit: 'hour' } })
   })
 
-  it('does not flag a non-zero exit from three days ago', () => {
-    expect(attention([node('a', [exited('old-test', 'Exited (1) 3 days ago')])])).toEqual([])
-    expect(attention([node('a', [exited('old-job-1', 'Exited (1) 3 days ago', 'jobs')])])).toEqual([])
+  // The dashboard and the container list count it however old it is. Leaving it
+  // out here had one screen say "1" and the other "0" about one container.
+  it('flags a non-zero exit however old it is, as the shared rule does', () => {
+    const n = node('a', [exited('old-test', 'Exited (1) 3 days ago'), exited('old-job-1', 'Exited (255) 2 weeks ago', 'jobs')])
+    expect(attention([n]).map((i) => [i.rank, i.subject.kind, i.opens.kind])).toEqual([[4, 'stack', 'logs'], [4, 'container', 'logs']])
+    for (const status of ['Exited (1) 3 days ago', 'Exited (0) 3 days ago']) {
+      const c = node('a', [exited('x', status)]).contents!.standalone[0]
+      expect(containerProblem(c) !== null, status).toBe(containerNeedsAttention('exited', status))
+    }
   })
 
-  it('does not flag a non-zero exit in words it cannot read', () => {
-    expect(attention([node('a', [exited('odd', 'Exited (1) yesterday')])])).toEqual([])
+  it('flags a non-zero exit whose age it cannot read, without one', () => {
+    const items = attention([node('a', [exited('odd', 'Exited (1) yesterday')])])
+    expect(items[0].problems[0]).toMatchObject({ kind: 'exited', code: 1, age: null })
   })
 
-  it('takes a stack with nothing running and no recent failure as stopped on purpose', () => {
+  it('takes a stack with nothing running and no failure as stopped on purpose', () => {
     const items = attention([node('a', [
       exited('monitoring-prom-1', 'Exited (0) 2 hours ago', 'monitoring'),
       exited('monitoring-grafana-1', 'Exited (0) 2 hours ago', 'monitoring'),
@@ -376,7 +374,7 @@ describe('attention', () => {
     expect(items.map((i) => [i.rank, i.opens.kind, i.problems.map((p) => p.kind)])).toEqual([[2, 'stack', ['restarting', 'exited']]])
   })
 
-  it('orders by rule: nodes, failing containers, stacks in part, recent exits; then by node, then by name', () => {
+  it('orders by rule: nodes, failing containers, stacks in part, exits; then by node, then by name', () => {
     const items = attention([
       node('a', [
         exited('zeta', 'Exited (1) 10 minutes ago'),

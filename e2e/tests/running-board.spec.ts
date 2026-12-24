@@ -17,7 +17,7 @@ const ctr = (name: string, State: string, Status: string, project?: string, Port
 const managed = (name: string) => ({ name, compose_file: 'compose.yaml', has_env: false, path: `/opt/stacks/${name}`, service_count: 0, running_count: 0, real_status: 'stopped' })
 
 // The attached manager: a stack running, one in part with a restarting
-// container, one in part with nothing failing, one stopped on purpose, and
+// container, one in part with a killed one, one stopped on purpose, and
 // standalone containers running, exited long ago and exited just now.
 const ALPHA = {
   projects: ['media', 'photos', 'wiki', 'monitoring'].map(managed),
@@ -31,7 +31,7 @@ const ALPHA = {
     ctr('photos-redis-1', 'running', 'Up 2 hours', 'photos'),
     ctr('photos-ml-1', 'restarting', 'Restarting (1) 4 seconds ago', 'photos'),
     ctr('wiki-app-1', 'running', 'Up 5 hours', 'wiki', [port(3000), port(53, '0.0.0.0', 'udp')]),
-    // Killed, and too long ago to be news of its own: the stack runs in part.
+    // Killed: the stack runs in part, and its line says what ended.
     ctr('wiki-db-1', 'exited', 'Exited (137) 2 days ago', 'wiki'),
     ctr('monitoring-prom-1', 'exited', 'Exited (0) 5 days ago', 'monitoring'),
     ctr('monitoring-grafana-1', 'exited', 'Exited (0) 5 days ago', 'monitoring'),
@@ -169,23 +169,24 @@ test('datacenter scope: totals, what needs attention in order, and links that le
   await expect(page.getByTestId('total-nodes')).toContainText('2 / 3')
   await expect(page.getByTestId('total-stacks')).toContainText('4')
   await expect(page.getByTestId('total-running')).toContainText('7')
-  await expect(page.getByTestId('total-attention')).toContainText('4')
+  await expect(page.getByTestId('total-attention')).toContainText('5')
 
-  const attention = region(page, 'Needs attention 4')
+  const attention = region(page, 'Needs attention 5')
   const lines = attention.getByRole('listitem')
-  await expect(lines).toHaveCount(4)
+  await expect(lines).toHaveCount(5)
   await expect(lines.nth(0)).toContainText(/^charlie-agent — Offline, last seen 5 minutes ago\. View nodes/)
   await expect(lines.nth(1)).toContainText('photos · alpha-node — 3 of 4 services running. ml keeps restarting. Open stack')
-  await expect(lines.nth(2)).toContainText('wiki · alpha-node — 1 of 2 services running. Open stack')
+  await expect(lines.nth(2)).toContainText('wiki · alpha-node — 1 of 2 services running. db exited 2 days ago (exit code 137). Open stack')
   await expect(lines.nth(3)).toContainText('backup-agent · alpha-node — Exited 2 hours ago (exit code 1). View logs')
+  // However long ago it failed: the dashboard counts it too.
+  await expect(lines.nth(4)).toContainText('old-test · alpha-node — Exited 3 days ago (exit code 1). View logs')
   await expect(lines.nth(0).getByRole('link', { name: 'View nodes (charlie-agent)' })).toHaveAttribute('href', '/cluster/nodes?status=offline')
   // Every line leads to a screen whose address names the line's server, so a
   // new tab opens it on that server too.
   await expect(lines.nth(1).getByRole('link', { name: 'Open stack (photos)' })).toHaveAttribute('href', '/docker/stacks/photos?node=m-1')
   await expect(lines.nth(3).getByRole('link', { name: 'View logs (backup-agent)' })).toHaveAttribute('href', '/docker/containers?container=backup-agent-id&tab=logs&node=m-1')
-  // Stopped on purpose and failed long ago are tiles, not lines.
+  // Stopped on purpose is a tile, not a line.
   await expect(attention).not.toContainText('monitoring')
-  await expect(attention).not.toContainText('old-test')
 
   const alphaRegion = region(page, 'alpha-node')
   await expect(alphaRegion).toContainText('Leader')
@@ -304,13 +305,13 @@ test('node scope on a single server: no node header, the same tiles', async ({ p
   await expect(page.getByTestId('total-nodes')).toHaveCount(0)
   await expect(page.getByTestId('total-stacks')).toContainText('4')
   await expect(page.getByTestId('total-running')).toContainText('7')
-  await expect(page.getByTestId('total-attention')).toContainText('3')
+  await expect(page.getByTestId('total-attention')).toContainText('4')
   // No node header: nothing to fold, no section named for the server.
   await expect(page.getByRole('button', { name: 'solo-server' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'solo-server' })).toHaveCount(0)
 
   await expect(page.getByRole('heading', { name: 'Stacks 4', level: 2 })).toBeVisible()
-  const lines = region(page, 'Needs attention 3').getByRole('listitem')
+  const lines = region(page, 'Needs attention 4').getByRole('listitem')
   await expect(lines.nth(0)).toContainText(/^photos — 3 of 4 services running/)
   await expect(lines.nth(0).getByRole('link', { name: 'Open stack (photos)' })).toHaveAttribute('href', '/docker/stacks/photos')
   await expect(page.getByRole('link', { name: 'media', exact: true })).toHaveAttribute('href', '/docker/stacks/media')
@@ -318,7 +319,7 @@ test('node scope on a single server: no node header, the same tiles', async ({ p
   await expect(page.getByRole('link', { name: 'speedtest', exact: true })).toHaveAttribute('href', '/docker/containers?container=speedtest-id')
 
   // "View logs" opens the container on its logs.
-  await region(page, 'Needs attention 3').getByRole('link', { name: 'View logs (backup-agent)' }).click()
+  await region(page, 'Needs attention 4').getByRole('link', { name: 'View logs (backup-agent)' }).click()
   await expect(page).toHaveURL(/\/docker\/containers\?container=backup-agent-id&tab=logs$/)
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Logs' })).toHaveAttribute('aria-selected', 'true')
 })
@@ -364,8 +365,8 @@ test('a Proxmox host lists its guests, and a VM that is one of the nodes leads t
   await expect(tiles.nth(2)).toContainText('VM 103 · CPU 2 · Memory 4.0 GB')
 
   // A stopped guest is not news, and guests add nothing to the totals.
-  await expect(page.getByTestId('total-attention')).toContainText('4')
-  await expect(region(page, 'Needs attention 4')).not.toContainText('old-win')
+  await expect(page.getByTestId('total-attention')).toContainText('5')
+  await expect(region(page, 'Needs attention 5')).not.toContainText('old-win')
   await expect(page.getByTestId('total-stacks')).toContainText('4')
   // Interfaces are asked of the online nodes only: not of charlie-agent.
   expect([...new Set(state.interfaces)].sort()).toEqual(['m-1', 'm-2', 'p-1'])
@@ -732,8 +733,7 @@ test.describe('canvas', () => {
   })
 
   // The canvas has no list of what needs attention above it: a tile says so
-  // itself, in words and a mark, not by its red edge alone. Both of these
-  // read "Exited"; one failed two hours ago, the other three days ago.
+  // itself, in words and a mark, not by its red edge alone.
   test('a tile that needs attention says so, not only by its colour', async ({ page }) => {
     await mock(page)
     await page.goto('/cluster/running')
@@ -743,7 +743,7 @@ test.describe('canvas', () => {
     await expect(tile('backup-agent')).toContainText('Needs attention')
     await expect(tile('photos')).toContainText('Needs attention')
     await expect(tile('old-test')).toContainText('Exited')
-    await expect(tile('old-test')).not.toContainText('Needs attention')
+    await expect(tile('old-test')).toContainText('Needs attention')
     await expect(tile('media')).not.toContainText('Needs attention')
   })
 

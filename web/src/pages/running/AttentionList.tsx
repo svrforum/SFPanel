@@ -25,6 +25,7 @@ export function AttentionList({ items, scope, level }: { items: AttentionItem[];
   const problemText = (p: Problem, named: boolean) => {
     const name = p.container.service
     if (p.kind === 'exited') {
+      if (!p.age) return named ? t('running.attention.exitedCode', { name, code: p.code }) : t('running.attention.exitedCodeSelf', { code: p.code })
       const values = { name, code: p.code, ago: ageText(p.age, i18n.language) }
       return named ? t('running.attention.exited', values) : t('running.attention.exitedSelf', values)
     }

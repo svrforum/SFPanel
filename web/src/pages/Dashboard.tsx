@@ -14,7 +14,7 @@ import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
 import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
 import type { Metrics } from '@/types/api'
 import { worstFilesystem, rootFilesystem } from '@/lib/filesystems'
-import { containerHealth, compareForSummary, needsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
+import { containerHealth, compareForSummary, containerNeedsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
 import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
 import { raidNeedsAttention } from '@/lib/raid'
@@ -142,11 +142,11 @@ export default function Dashboard() {
   const filteredChartData = useMemo(() => chartData.filter((point) => point.ts >= chartXDomain[0]), [chartData, chartXDomain])
   const containerRows = useMemo(() => (containers.data ?? []).map((c) => ({
     id: c.Id, name: c.Names?.[0]?.replace(/^\//, '') || c.Id.slice(0, 12),
-    health: containerHealth(c.State, c.Status), cpu: c.cpu_avg_1h ?? null,
+    health: containerHealth(c.State, c.Status), attention: containerNeedsAttention(c.State, c.Status), cpu: c.cpu_avg_1h ?? null,
   })).sort(compareForSummary), [containers.data])
   const runningCount = containerRows.filter((c) => c.health === 'running').length
-  const attentionCount = containerRows.filter((c) => needsAttention(c.health)).length
-  const stoppedCount = containerRows.filter((c) => c.health === 'stopped').length
+  const attentionCount = containerRows.filter((c) => c.attention).length
+  const stoppedCount = containerRows.filter((c) => c.health === 'stopped' && !c.attention).length
   const worstFs = useMemo(() => worstFilesystem(filesystems.data ?? []), [filesystems.data])
   const rootFs = useMemo(() => rootFilesystem(filesystems.data ?? []), [filesystems.data])
   const backupConfig = backup.data

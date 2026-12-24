@@ -32,6 +32,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 - An alert rule offered "All servers" and watched the one it was made on. The choice is gone, and the form says so.
 - A service that is stopped and disabled dropped off the list, with no way left to start it.
 - A log or a search that answered late was shown under the name of the one opened after it. Live view dropped every line that was JSON (the panel's own log among them) and repeated ten lines at every start.
+- What is running and the dashboard counted what needs attention by two rules: a container that failed more than a day ago was on one and not on the other. Both, and the container list, now use one, however old the failure is.
 - A backup list that could not be read said there were no backups, and a server without Docker needed attention for good.
 
 ### Fixed — stacks, containers and apps
@@ -54,6 +55,10 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 - One scale for how full something is: amber from 70%, red from 85%, on every page. There were four, and a disk at 69% was amber on one page and green on the next.
 - One search box and one name for a thing across the pages; the built-in logs have Korean names. Text on tinted grounds is darker in the light theme and lighter in the dark one.
 - Swappiness goes to 200, as the kernel's does.
+
+### Security
+
+- Built with Go 1.26.12 and `golang.org/x/net` 0.64.0, for GO-2026-7049, GO-2026-7051 and GO-2026-7052. The web build's vite, semver and postcss-selector-parser are past their advisories; none of the three is part of the running panel.
 
 ---
 

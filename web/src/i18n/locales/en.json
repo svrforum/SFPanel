@@ -4737,6 +4737,8 @@
       "deadSelf": "Stuck in the dead state.",
       "exited": "{{name}} exited {{ago}} (exit code {{code}}).",
       "exitedSelf": "Exited {{ago}} (exit code {{code}}).",
+      "exitedCode": "{{name}} exited (exit code {{code}}).",
+      "exitedCodeSelf": "Exited (exit code {{code}}).",
       "nodeDown": "{{status}}, last seen {{ago}}.",
       "nodeDownNever": "{{status}}.",
       "openStack": "Open stack",
