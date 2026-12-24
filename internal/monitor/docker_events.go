@@ -135,7 +135,10 @@ func runEventsListener(ctx context.Context, db *sql.DB, client DockerEventsClien
 
 // eventsReadBack is how far back a connection reads at most. The operator's
 // rules fire for what it finds, so it is not the place for what is long over.
-// The daemon itself keeps its last 256 events, of every kind.
+// Nor is it a promise: the daemon keeps its last 256 events of every kind, and
+// a health check makes three. On a host with two dozen of them that was the
+// last 25 seconds, so an end can still be missing from the record, and
+// JudgeContainers goes by its code then.
 const eventsReadBack = 15 * time.Minute
 
 // eventsSince is the moment a connection made now reads events from: the newest
