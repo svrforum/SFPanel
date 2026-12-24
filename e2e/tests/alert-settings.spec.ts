@@ -37,7 +37,7 @@ const channel = { id: 1, name: 'ops', type: 'webhook', config: '{"webhook_url":"
 
 type Sent = { channels: unknown[]; rules: { type: string; severity: string; node_scope: string; node_ids: string }[]; deleted: string[] }
 
-async function mock(page: Page, { channels = [] as unknown[], nodes = { nodes: [] } as unknown, failing = new Set<string>() } = {}): Promise<Sent> {
+async function mock(page: Page, { channels = [] as unknown[], rules = contract.rule_rows, nodes = { nodes: [] } as unknown, failing = new Set<string>() } = {}): Promise<Sent> {
   const sent: Sent = { channels: [], rules: [], deleted: [] }
   await page.addInitScript(() => {
     sessionStorage.setItem('token', 'fixture-token')
@@ -61,7 +61,7 @@ async function mock(page: Page, { channels = [] as unknown[], nodes = { nodes: [
     else if (path.endsWith('/alerts/rules') && req.method() === 'POST') {
       sent.rules.push(req.postDataJSON())
       data = { id: 100 + sent.rules.length }
-    } else if (path.endsWith('/alerts/rules')) data = contract.rule_rows
+    } else if (path.endsWith('/alerts/rules')) data = rules
     else if (/\/alerts\/rules\/\d+$/.test(path) && req.method() === 'DELETE') sent.deleted.push(path)
     else if (path.endsWith('/alerts/history')) data = { items: [], total: 0, page: 1, limit: 20 }
     await route.fulfill({ json: { success: true, data } })
@@ -280,6 +280,8 @@ test('lists that could not be read say so, with a retry, not that they are empty
   const failing = new Set(['/alerts/channels', '/alerts/rules', '/alerts/history'])
   await mock(page, { failing })
   await page.goto('/settings?tab=alerts')
+  // Drawn though it may be that there is nothing: nobody knows.
+  await page.getByText('Sent by these rules').click()
   for (const text of ['Could not load the alert channels', 'Could not load the alert rules', 'Could not load the alert history']) {
     await expect(page.getByText(text, { exact: true }).first()).toBeVisible()
   }
@@ -298,6 +300,41 @@ test('lists that could not be read say so, with a retry, not that they are empty
   await expect(page.getByText('No channels configured', { exact: true })).toBeVisible()
   await expect(page.getByText('No alert history', { exact: true })).toBeVisible()
   await expect(page.getByText('Could not load the alert rules', { exact: true })).toHaveCount(0)
+})
+
+// The panel's own alerts need none of this, so without a rule there is one line
+// and one button. Three empty cards stood here, one of them saying "No alert
+// history" beside a Telegram that had just delivered one.
+test('without a rule there is one way to begin, and it leads to a rule', async ({ page }) => {
+  const channels: unknown[] = []
+  await mock(page, { channels, rules: [] })
+  await page.goto('/settings?tab=alerts')
+  const own = page.getByRole('region', { name: 'Your own rules' })
+  await expect(own.getByText(/Watched on this server only\. For what the built-in alerts leave out/)).toBeVisible()
+  await expect(own.getByRole('button')).toHaveText(['Make a rule'])
+  for (const text of ['No channels configured', 'Sent by these rules', 'Where your rules send']) await expect(own.getByText(text)).toHaveCount(0)
+
+  // A rule needs somewhere to send, so that comes first.
+  await own.getByRole('button', { name: 'Make a rule' }).click()
+  await expect(own.getByLabel('Rule Name')).toHaveCount(0)
+  await own.getByLabel('Channel Name').fill('ops')
+  await own.getByLabel('Webhook URL').fill('https://discord.com/api/webhooks/1/fixture')
+  channels.push(channel)
+  await own.getByRole('button', { name: 'Add Channel', exact: true }).click()
+  await expect(own.getByLabel('Rule Name')).toBeVisible()
+  await expect(own.getByRole('checkbox', { name: channel.name })).toBeVisible()
+})
+
+test('what the rules have sent is asked for once it is opened', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (req) => { if (req.url().includes('/alerts/history')) asked.push(req.url()) })
+  await mock(page, { channels: [channel] })
+  await page.goto('/settings?tab=alerts')
+  const own = page.getByRole('region', { name: 'Your own rules' })
+  await expect(own.getByRole('listitem').first()).toBeVisible()
+  expect(asked).toEqual([])
+  await own.getByText('Sent by these rules').click()
+  await expect(own.getByText('No alert history', { exact: true })).toBeVisible()
 })
 
 // The number fields had no name at all, the others only a placeholder, and a

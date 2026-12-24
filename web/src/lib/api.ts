@@ -1087,15 +1087,17 @@ class ApiClient {
     })
   }
 
-  getTLSStatus() {
-    return this.request<TLSStatus>('/system/tls')
+  /** local: of the panel this page came from, whatever server is selected. */
+  getTLSStatus({ local = false } = {}) {
+    return this.request<TLSStatus>('/system/tls', { local })
   }
 
   // The CA is a PEM, not JSON, so it cannot go through request(). withNode()
   // is what keeps it node-aware: each node runs its own authority, so browsing
   // a remote node must download THAT node's CA, not the local one's.
-  async downloadCACert(): Promise<Blob> {
-    const res = await fetch(this.withNode('/system/tls/ca.crt'), {
+  async downloadCACert({ local = false } = {}): Promise<Blob> {
+    const path = '/system/tls/ca.crt'
+    const res = await fetch(local ? `${this.apiBase}${path}` : this.withNode(path), {
       headers: this.streamHeaders(),
     })
     if (!res.ok) throw await errorFromResponse(res)

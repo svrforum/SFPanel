@@ -1,9 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff, FileUp } from 'lucide-react'
+import { FileUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SecretInput } from '@/components/SecretInput'
 import type { AgentInstallLogin, AgentInstallMethod } from '@/types/api'
 import { EditorCheck, EditorField } from '../TaskStepCard'
 import { methodText, type InstallAccountFields } from './installForm'
@@ -156,9 +157,6 @@ export function AccountFields({ id, value, onChange, problem, stored, disabled }
   )
 }
 
-// A secret typed in: masked unless the operator asks to see it. It is another
-// system's, so it is marked new-password: browsers ignore off on a password
-// field, and would fill in, or offer to save, the panel's own login here.
 function SecretField({ id, label, showLabel, hideLabel, value, onChange, hint, error, disabled }: {
   id: string
   label: string
@@ -170,33 +168,19 @@ function SecretField({ id, label, showLabel, hideLabel, value, onChange, hint, e
   error?: string
   disabled?: boolean
 }) {
-  const [visible, setVisible] = useState(false)
   return (
     <EditorField id={id} label={label} hint={hint} error={error}>
-      <div className="relative">
-        <Input
-          id={id}
-          type={visible ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-invalid={!!error || undefined}
-          // EditorField's note: the field sits inside the toggle's frame.
-          aria-describedby={error || hint ? `${id}-note` : undefined}
-          disabled={disabled}
-          className="pr-10"
-        />
-        <button
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-          className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex size-7 items-center justify-center text-muted-foreground rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={visible ? hideLabel : showLabel}
-        >
-          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-      </div>
+      <SecretInput
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        showLabel={showLabel}
+        hideLabel={hideLabel}
+        aria-invalid={!!error || undefined}
+        // EditorField's note: the field sits inside the toggle's frame.
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        disabled={disabled}
+      />
     </EditorField>
   )
 }

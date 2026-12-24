@@ -1246,6 +1246,8 @@ export interface TLSStatus {
   ca_not_after?: string
   ca_fingerprint?: string
   ca_subject?: string
+  /** That of the certificate the server sends, which the SFPanel app shows. Absent from a server older than the field. */
+  fingerprint?: string
   not_after?: string
   dns_names?: string[]
   ip_addresses?: string[]
@@ -2370,8 +2372,10 @@ export type AlertConnection =
       last_sent_at?: string | null
       failure: { reason: string; since: string } | null
       managers: number
-      /** The server that sends now; '' while the cluster has no leader. */
+      /** The server that sends now; '' while the cluster has no leader, or one that does not send (leader). */
       sender: string
+      /** The server that leads and has not taken the sending over: just elected, or older than it. Only while that is so. */
+      leader?: string
     }
 
 /** PUT /alerts/connection. An empty secret keeps the stored one of the same kind. */

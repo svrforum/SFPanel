@@ -115,7 +115,8 @@
       "savedFleet": "Same on every server",
       "savedBrowser": "Saved in this browser only",
       "savedServer": "Saved on {{name}} only",
-      "notFound": "Server not found"
+      "notFound": "Server not found",
+      "savedMixed": "Connection: every server · your own rules: {{name}} only"
     },
     "cluster": {
       "localNode": "This node",
@@ -2604,8 +2605,6 @@
         "lanDeviceDown": "Network map: watched device gone"
       },
       "channels": {
-        "title": "Channels",
-        "description": "Configure Discord / Telegram destinations for alert delivery",
         "addButton": "Add Channel",
         "addInProgress": "Adding…",
         "empty": "No channels configured",
@@ -2641,11 +2640,8 @@
         "errorToggleFailed": "Failed to update channel"
       },
       "rules": {
-        "title": "Rules",
-        "description": "Define the conditions that trigger alerts",
         "addButton": "Add Rule",
         "addInProgress": "Adding…",
-        "empty": "No rules configured",
         "loadFailed": "Could not load the alert rules",
         "formNameLabel": "Rule Name",
         "formNamePlaceholder": "e.g. CPU Overload Warning",
@@ -2683,8 +2679,6 @@
         "lanDownHint": "Says so when a device marked “Watch” on its card is not found by two scans in a row, and once when it is back. Needs automatic scans on that network."
       },
       "history": {
-        "title": "Alert History",
-        "description": "Review past alert events",
         "clearButton": "Clear History",
         "empty": "No alert history",
         "loadFailed": "Could not load the alert history",
@@ -2706,6 +2700,145 @@
         "info": "Info",
         "warning": "Warning",
         "critical": "Critical"
+      },
+      "connection": {
+        "title": "Where alerts go",
+        "shared": "Same for every server",
+        "intro": "You get a message when a server or a container has a problem, or a terminal session waits for you.",
+        "loadFailed": "Could not load the alert connection",
+        "service": "Service",
+        "webhook": "Webhook",
+        "check": "Check",
+        "edit": "Change",
+        "showSecret": "Show what you typed",
+        "hideSecret": "Hide what you typed",
+        "token": {
+          "step": "Make a bot",
+          "help": "Open a chat with <bot>@BotFather</bot> in Telegram and send /newbot. Once the bot has a name, you get its token.",
+          "label": "Bot token",
+          "missing": "Paste the token BotFather gave you",
+          "bot": "Bot @{{name}}",
+          "keep": "Use the saved token (ends in {{tail}})"
+        },
+        "chat": {
+          "step": "Send the bot any message",
+          "help": "Alerts go to the chat you write from. For a group, invite the bot to it.",
+          "open": "Open the chat with the bot",
+          "waiting": "The chat appears here once you have sent it",
+          "notFound": "Nothing found yet. If you did send a message, another program that uses this bot may have taken it: enter the chat ID instead.",
+          "look": "Look again",
+          "choose": "Chat that gets the alerts",
+          "private": "private chat",
+          "group": "group",
+          "channel": "channel",
+          "chosen": "Chat: {{name}}",
+          "byId": "Enter the chat ID instead",
+          "search": "Find the chat instead",
+          "id": "Chat ID",
+          "idMissing": "Enter the chat ID",
+          "use": "Use this chat"
+        },
+        "url": {
+          "discordStep": "Make a Discord webhook",
+          "discordHelp": "In Discord open Edit Channel › Integrations › Webhooks, make a new webhook, then copy its URL and paste it here.",
+          "webhookStep": "Address that takes the messages",
+          "webhookHelp": "Every alert is sent as JSON with a POST. Incoming webhooks of Slack and Mattermost work as they are.",
+          "label": "Webhook URL",
+          "missing": "Enter the webhook URL",
+          "keep": "Leave it empty for the saved one (ends in {{tail}})"
+        },
+        "send": {
+          "step": "Get a test message",
+          "example": "What a message looks like",
+          "open": "Open",
+          "privacy": "Only names of servers, containers and sessions and their state are sent. A session is named after its folder unless you renamed it. Nothing a terminal shows and nothing you say in one is sent.",
+          "address": "Panel address for the links in a message",
+          "addressOnlyHere": "Only this computer can open this address. Use one your phone can open too.",
+          "addressEmpty": "Without one, the messages have no link.",
+          "button": "Send the test message",
+          "hint": "It is saved once the service has taken the message."
+        },
+        "open": {
+          "title": "The test message is on its way",
+          "body": "On your phone, press Open in the message and see whether this page opens.",
+          "bodyNoLink": "Check that it has arrived on your phone.",
+          "works": "It opens",
+          "arrived": "It arrived",
+          "fails": "It does not open",
+          "trouble": "If the links in a message do not open",
+          "signIn": "If a sign-in form appears, sign in once. Links open in the browser and not in the app, which has a sign-in of its own.",
+          "reach": "If nothing loads, check that your phone can reach {{address}}. Away from home you may need a VPN.",
+          "certificate": "If you get a certificate warning, install the panel’s certificate on the phone. The easiest way is to open this page there and get it.",
+          "certificateElsewhere": "If you get a certificate warning, get the certificate from that server’s Settings › HTTPS Certificate and install it on the phone."
+        },
+        "view": {
+          "sender": "Sent by",
+          "secret": "Token ends in",
+          "secretUrl": "Address ends in",
+          "lastSent": "Last sent",
+          "neverSent": "Nothing yet",
+          "noLeader": "There is no leader now, so no alerts can be sent. They go on once there is one.",
+          "idleLeader": "{{server}} leads now and has not taken over the alerts yet. If that lasts more than a minute, update the panel on that server.",
+          "failing": "No alert has gone out since {{since}}",
+          "test": "Test message",
+          "tested": "The test message is on its way",
+          "change": "Send somewhere else",
+          "cut": "Disconnect",
+          "cutTitle": "Disconnect the alerts?",
+          "cutBody": "No server’s alerts reach you any more, and the saved token or address is deleted.",
+          "cutDone": "The alerts are disconnected",
+          "saveFailed": "Could not save the change"
+        },
+        "kinds": {
+          "title": "What to tell you",
+          "note": "What is over by itself within a few minutes is not sent.",
+          "servers": "A server does not respond",
+          "containers": "A container stops with an error or keeps restarting",
+          "services": "A service fails",
+          "disks": "A disk has a problem",
+          "disksNote": "Over 90% full, a disk missing from RAID or ZFS, or a network drive that is gone.",
+          "backup": "A scheduled backup fails",
+          "certificate": "The HTTPS certificate is about to expire",
+          "sessionAsks": "A session waits for approval or an answer",
+          "sessionAsksNote": "Not if you answer within a minute or are looking at it.",
+          "sessionDone": "A session finishes long work",
+          "doneAfter": "After working for",
+          "minutes": "{{count}} min"
+        },
+        "message": {
+          "title": "Messages",
+          "language": "Language"
+        },
+        "limits": {
+          "title": "What cannot be told",
+          "managers": "With {{lost}} of the {{managers}} managers off at once, you are told that much, and all other alerts stop until they are back. With all of them off, nothing comes.",
+          "oneManager": "There is one manager: while it is off, no alert comes.",
+          "oneServer": "While this server is off or has no internet, it cannot tell you.",
+          "links": "Links in a message open in the browser and not in the app. Once you are signed in there, they open right away."
+        },
+        "reason": {
+          "token": "No bot has this token. Copy it from BotFather again.",
+          "chat": "The bot does not know this chat. Write to it there first.",
+          "blocked": "The bot may not write in this chat. Unblock it, or in a group let it write.",
+          "busy": "Another program reads this bot’s messages, so the chat cannot be found. Enter the chat ID instead.",
+          "link": "The address must start with http:// or https:// and have no path, like https://192.0.2.10:3628",
+          "url": "This address does not take messages. Check it again.",
+          "rate": "{{service}} is holding back messages for a while because there were many. It works again soon.",
+          "network": "{{service}} could not be reached. Check the internet connection of {{server}}.",
+          "networkBare": "{{service}} could not be reached. Check the server’s internet connection.",
+          "other": "{{service}} did not take the message. Try again in a while."
+        },
+        "oldLeader": "The panel on {{server}} is older than this feature. Update that server first.",
+        "oldLeaderBare": "The panel on the leading server is older than this feature. Update that server first.",
+        "noLeaderNow": "There is no leader now, or it has just changed. Try again in a moment."
+      },
+      "own": {
+        "title": "Your own rules",
+        "scope": "Watched on this server only.",
+        "empty": "For what the built-in alerts leave out: a CPU or memory level, a device on the map.",
+        "make": "Make a rule",
+        "channels": "Where your rules send",
+        "history": "Sent by these rules"
       }
     },
     "updateCheckFailed": "Failed to check for updates",
@@ -2716,17 +2849,21 @@
     "auditClearFailed": "Failed to clear audit logs",
     "tls": {
       "title": "HTTPS certificate",
-      "description": "This panel issues its own certificate. Install the authority below on each device once and the browser warning stops for good.",
-      "authority": "Authority",
-      "caExpires": "Authority expires",
-      "certExpires": "Certificate expires",
+      "authority": "Name it goes by on the device",
       "fingerprint": "SHA-256 fingerprint",
-      "validFor": "Valid for",
-      "renewalNote": "The certificate renews itself on restart before it expires, and reissues if this host’s addresses change. The authority does not change, so devices only ever install it once.",
-      "renewPending": "Renewal is due — it happens on the next restart.",
-      "downloadCA": "Download authority (ca.crt)",
-      "downloading": "Downloading…",
-      "loadFailed": "Could not load the certificate status"
+      "validFor": "Names and addresses it is good for",
+      "renewalNote": "The certificate this server sends is made anew every year and when the server’s addresses change. The one you install stays, so once is enough.",
+      "renewPending": "Renewal is due. Run sudo systemctl restart sfpanel on the server.",
+      "loadFailed": "Could not load the certificate status",
+      "app": "The SFPanel app needs no installation. When it first connects, check that the fingerprint it shows is the one under Details below.",
+      "details": "Details",
+      "served": "The certificate this server sends",
+      "servedNote": "What the SFPanel app shows when it first connects.",
+      "authorityFile": "The certificate you install",
+      "expires": "Expires",
+      "http": "This panel is served over HTTP. To turn HTTPS on, put this under server: in /etc/sfpanel/config.yaml and run sudo systemctl restart sfpanel on the server. The address becomes https:// and you sign in again.",
+      "proxied": "The proxy in front of the panel serves HTTPS, and its certificate is managed there.",
+      "own": "You supplied this certificate. The panel does not renew it: replace it before it expires."
     },
     "updateErrors": {
       "inProgress": "An update is already running.",
@@ -5246,5 +5383,28 @@
       "notConfigured": "Save the {{agent}} connection values on the Monitoring Agents page first",
       "settingsInvalid": "A connection value is not valid: {{field}}"
     }
+  },
+  "certificate": {
+    "title": "Stop the browser warning on this device",
+    "body": "The warning goes away once this device has the panel’s certificate. Once per device is enough.",
+    "get": "Get the certificate",
+    "others": "On other devices",
+    "android": {
+      "name": "Android",
+      "steps": "Then search the Settings app for “CA certificate”, press Install anyway and pick the file."
+    },
+    "ios": {
+      "name": "iPhone · iPad",
+      "steps": "Open the file, install it in Settings › General › VPN & Device Management, then turn it on in Settings › General › About › Certificate Trust Settings."
+    },
+    "windows": {
+      "name": "Windows",
+      "steps": "Open the file, then Install Certificate › Local Machine › Place all certificates in the following store › Trusted Root Certification Authorities. Restart the browser afterwards."
+    },
+    "mac": {
+      "name": "Mac",
+      "steps": "Open the file to add it to your keychain, then set its Trust to Always Trust in Keychain Access."
+    },
+    "cluster": "Each server has its own. Install it once for every manager you open in a browser."
   }
 }

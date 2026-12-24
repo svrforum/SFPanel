@@ -94,34 +94,16 @@ export function HistorySection() {
   }
 
   return (
-    <div className="bg-card rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-heading font-semibold">{t('settings.alerts.history.title')}</h2>
-          <p className="text-body text-muted-foreground mt-1">{t('settings.alerts.history.description')}</p>
-        </div>
-        {history.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-destructive hover:text-destructive"
-            onClick={handleClearHistory}
-          >
-            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-            {t('settings.alerts.history.clearButton')}
-          </Button>
-        )}
-      </div>
-
+    <div className="space-y-3 pt-1">
       {(loadError || !loaded) && (
         <ListLoadState loading={!loaded} error={loadError} errorTitle={t('settings.alerts.history.loadFailed')} onRetry={() => { setLoadError(null); loadHistory(historyPage) }} skeletonCount={2} />
       )}
       {!loaded ? null : history.length === 0 ? (
-        <p className="text-body text-muted-foreground py-4">{t('settings.alerts.history.empty')}</p>
+        <p className="text-body text-muted-foreground">{t('settings.alerts.history.empty')}</p>
       ) : (
         <>
           {/* Desktop table */}
-          <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
+          <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -181,7 +163,7 @@ export function HistorySection() {
               const ruleTypeEntry = RULE_TYPES.find(rt => rt.value === entry.type)
               const chans = parseSentChannels(entry.sent_channels)
               return (
-                <div key={entry.id} className="bg-card rounded-xl p-3 space-y-1">
+                <div key={entry.id} className="bg-secondary/30 rounded-xl p-3 space-y-1">
                   <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.alerts.history.colTime')}</span>
                     <span className="text-muted-foreground">{new Date(entry.created_at).toLocaleString(i18n.language)}</span>
@@ -229,6 +211,10 @@ export function HistorySection() {
             label={t('settings.alerts.history.pageIndicator', { page: historyPage, total: Math.ceil(historyTotal / HISTORY_LIMIT) })}
             onPage={(p) => { setHistoryPage(p); loadHistory(p) }}
           />
+          <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={handleClearHistory}>
+            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+            {t('settings.alerts.history.clearButton')}
+          </Button>
         </>
       )}
     </div>

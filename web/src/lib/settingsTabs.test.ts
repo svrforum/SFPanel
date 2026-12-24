@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabScope } from './settingsTabs'
+import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabHasServer, settingsTabScope } from './settingsTabs'
 
 describe('settingsTab', () => {
   it('opens the tab the address names', () => {
@@ -12,8 +12,11 @@ describe('settingsTab', () => {
 })
 
 describe('settingsTabScope', () => {
-  it('keeps the account on every server, the language in the browser, the rest on one server', () => {
-    expect(SETTINGS_TABS.map(settingsTabScope)).toEqual(['fleet', 'browser', 'server', 'server', 'server', 'server'])
+  it('keeps the account on every server, the language in the browser, the alerts on both, the rest on one server', () => {
+    expect(SETTINGS_TABS.map(settingsTabScope)).toEqual(['fleet', 'browser', 'server', 'server', 'mixed', 'server'])
+  })
+  it('names the server for every tab that shows one server\'s values', () => {
+    expect(SETTINGS_TABS.filter(settingsTabHasServer)).toEqual(['system', 'https', 'alerts', 'audit'])
   })
 })
 

@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Trash2, Plus, Send, X } from 'lucide-react'
 import type { AlertChannel } from '@/types/api'
+import type { ReadList } from './useReadList'
 
 type ChannelType = 'discord' | 'telegram' | 'webhook'
 
@@ -18,16 +19,14 @@ const EMPTY_FORM = { name: '', type: 'discord' as ChannelType, webhook_url: '', 
 
 type ChannelField = 'name' | 'type' | 'webhook_url' | 'bot_token' | 'chat_id'
 
-export function ChannelsSection({ channels, loaded, loadError, onRetry, onChanged }: {
-  channels: AlertChannel[]
-  loaded: boolean
-  loadError: string | null
-  onRetry: () => void
-  onChanged: () => void
+export function ChannelsSection({ channels: { items: channels, loaded, error: loadError, reload: onChanged, retry: onRetry }, startOpen }: {
+  channels: ReadList<AlertChannel>
+  /** The form is open from the start: a rule is being made, and it has nowhere to send yet. */
+  startOpen: boolean
 }) {
   const { t } = useTranslation()
   const confirm = useConfirm()
-  const [showAddChannel, setShowAddChannel] = useState(false)
+  const [showAddChannel, setShowAddChannel] = useState(startOpen)
   const [channelForm, setChannelForm] = useState(EMPTY_FORM)
   const [testingId, setTestingId] = useState<number | null>(null)
   // Each label is tied to its field, and a field the form refuses says so
@@ -129,12 +128,9 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
   }
 
   return (
-    <div className="bg-card rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-heading font-semibold">{t('settings.alerts.channels.title')}</h2>
-          <p className="text-body text-muted-foreground mt-1">{t('settings.alerts.channels.description')}</p>
-        </div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h3 className="text-body font-semibold">{t('settings.alerts.own.channels')}</h3>
         <Button
           variant="outline"
           size="sm"
@@ -148,7 +144,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
 
       {/* Add channel form */}
       {showAddChannel && (
-        <div className="bg-secondary/30 rounded-xl p-4 mb-4 space-y-3">
+        <div className="bg-secondary/30 rounded-xl p-4 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor={fieldId('name')} className="text-body">{t('settings.alerts.channels.formNameLabel')}</Label>
@@ -240,7 +236,7 @@ export function ChannelsSection({ channels, loaded, loadError, onRetry, onChange
         <ListLoadState loading={!loaded} error={loadError} errorTitle={t('settings.alerts.channels.loadFailed')} onRetry={onRetry} skeletonCount={2} />
       )}
       {!loaded ? null : channels.length === 0 ? (
-        <p className="text-body text-muted-foreground py-4">{t('settings.alerts.channels.empty')}</p>
+        <p className="text-body text-muted-foreground">{t('settings.alerts.channels.empty')}</p>
       ) : (
         <div className="space-y-2">
           {channels.map(ch => (

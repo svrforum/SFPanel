@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useId } from 'react'
+import { useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/lib/api'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Trash2, Plus, X } from 'lucide-react'
 import type { AlertChannel, AlertRule } from '@/types/api'
 import { RULE_TYPES, SEVERITY_OPTIONS, getSeverityStyle, LAN_RULE_TYPES } from './shared'
+import type { ReadList } from './useReadList'
 
 // Rule types that operate on containers (not host metrics) and use a JSON
 // `condition` payload instead of the simple `threshold` percentage.
@@ -41,11 +42,15 @@ function conditionThreshold(condition: string): number | undefined {
   }
 }
 
-export function RulesSection({ channels, channelsFailed }: { channels: AlertChannel[]; channelsFailed: boolean }) {
+export function RulesSection({ rules: { items: rules, loaded, error: loadError, reload: loadRules, retry }, channels: { items: channels, error: channelsError, loaded: channelsLoaded }, startOpen }: {
+  rules: ReadList<AlertRule>
+  channels: ReadList<AlertChannel>
+  /** The form is open from the start: the operator came to make a rule. */
+  startOpen: boolean
+}) {
   const { t } = useTranslation()
   const confirm = useConfirm()
 
-  const [rules, setRules] = useState<AlertRule[]>([])
   // Each label is tied to its field (the number fields had no name at all),
   // and a field the form refuses says so under itself, not in a toast.
   const formId = useId()
@@ -58,10 +63,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
   const fieldError = (field: RuleField) => formError?.field === field && (
     <p id={`${fieldId(field)}-error`} className="text-caption text-destructive">{formError.message}</p>
   )
-  // Whether the list was read: a failed read showed "No rules configured".
-  const [loaded, setLoaded] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [showAddRule, setShowAddRule] = useState(false)
+  const [showAddRule, setShowAddRule] = useState(startOpen)
   const [ruleForm, setRuleForm] = useState(EMPTY_FORM)
   // Container-rule extra inputs (only used when ruleForm.type is a CONTAINER_RULE_TYPES member)
   const [containerPattern, setContainerPattern] = useState('*')
@@ -69,19 +71,6 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
   const [windowSeconds, setWindowSeconds] = useState(300)
   // container_down only: also alert when a container was stopped on purpose.
   const [includeIntentionalStops, setIncludeIntentionalStops] = useState(false)
-  const loadRules = useCallback(() => {
-    api.getAlertRules()
-      .then((list) => {
-        setRules(list)
-        setLoaded(true)
-        setLoadError(null)
-      })
-      .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : String(err)))
-  }, [])
-
-  useEffect(() => {
-    loadRules()
-  }, [loadRules])
 
   const { run: runAddRule, loading: ruleLoading } = useApiAction(
     api.createAlertRule.bind(api),
@@ -192,26 +181,20 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
   }
 
   return (
-    <div className="bg-card rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-heading font-semibold">{t('settings.alerts.rules.title')}</h2>
-          <p className="text-body text-muted-foreground mt-1">{t('settings.alerts.rules.description')}</p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-body"
-          onClick={() => setShowAddRule(!showAddRule)}
-        >
-          {showAddRule ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-          {showAddRule ? t('common.cancel') : t('settings.alerts.rules.addButton')}
-        </Button>
-      </div>
+    <div className="space-y-3">
+      <Button
+        variant="outline"
+        size="sm"
+        className="text-body"
+        onClick={() => setShowAddRule(!showAddRule)}
+      >
+        {showAddRule ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+        {showAddRule ? t('common.cancel') : t('settings.alerts.rules.addButton')}
+      </Button>
 
       {/* Add rule form */}
       {showAddRule && (
-        <div className="bg-secondary/30 rounded-xl p-4 mb-4 space-y-3">
+        <div className="bg-secondary/30 rounded-xl p-4 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor={fieldId('name')} className="text-body">{t('settings.alerts.rules.formNameLabel')}</Label>
@@ -348,7 +331,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
           </div>
           <div className="space-y-1.5">
             <Label id={`${fieldId('channels')}-label`} className="text-body">{t('settings.alerts.rules.formChannelsLabel')}</Label>
-            {channelsFailed ? (
+            {!channelsLoaded && channelsError ? (
               <p className="text-caption text-destructive">{t('settings.alerts.channels.loadFailed')}</p>
             ) : channels.length === 0 ? (
               <p className="text-caption text-muted-foreground">{t('settings.alerts.rules.formChannelsEmpty')}</p>
@@ -382,11 +365,9 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
 
       {/* Rule list: "none" only once the list has been read. */}
       {(loadError || !loaded) && (
-        <ListLoadState loading={!loaded} error={loadError} errorTitle={t('settings.alerts.rules.loadFailed')} onRetry={() => { setLoadError(null); loadRules() }} skeletonCount={2} />
+        <ListLoadState loading={!loaded} error={loadError} errorTitle={t('settings.alerts.rules.loadFailed')} onRetry={retry} skeletonCount={2} />
       )}
-      {!loaded ? null : rules.length === 0 ? (
-        <p className="text-body text-muted-foreground py-4">{t('settings.alerts.rules.empty')}</p>
-      ) : (
+      {loaded && rules.length > 0 && (
         <ul className="space-y-2">
           {rules.map(rule => {
             const ruleTypeEntry = RULE_TYPES.find(rt => rt.value === rule.type)

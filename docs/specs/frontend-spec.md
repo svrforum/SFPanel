@@ -98,7 +98,7 @@
 | `/terminal` | Terminal | O | Layout | 터미널 — tmux 세션(셸·Claude·Codex·Gemini) 레일 + 큰 패널, tmux가 없으면 PTY 폴백. `?dir=<절대 경로>`가 있으면 그 폴더로 새 세션 창을 한 번 열고 주소에서 `dir`을 replace로 지운다(파일 관리·Docker 스택의 `여기서 터미널 열기`). 바꾸는 것은 작업 디렉터리뿐이고 기억된 계정·도구(`sfpanel_ai_last:<node>`)는 그대로다. tmux가 없으면(PTY 폴백) 폴더는 버리고 `폴더를 열려면 tmux가 있어야 합니다`를 한 번 알린다. 상대 경로, 4096자를 넘는 값, 제어 문자가 든 값은 쓰지 않지만(`dirParam`) 주소에서는 똑같이 지운다. |
 | `/ai` | (redirect) | O | Layout | `/terminal`로 리다이렉트 (v0.76.0 이전 북마크·Android 앱용) |
 | `/settings` | Settings | O | Layout | 계정/시스템 설정 |
-| `/settings` (내장) | AlertSettings | O | Settings 내장 | 알림 채널/규칙 관리 (Discord, Telegram) |
+| `/settings` (내장) | AlertSettings | O | Settings 내장 | 알림 받을 곳(모든 서버 공통)과 직접 만든 규칙(서버마다) |
 
 ### 라우트 가드
 
@@ -548,7 +548,7 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 > | `browser` | 언어·테마 / Language & Theme | `settings/General.tsx` | `browser` — 이 브라우저 | `이 브라우저에만 저장됩니다` |
 > | `system` | 업데이트·백업 / Updates & Backups | `settings/Maintenance.tsx`(`clusterEnabled`) + `settings/MovedSettings.tsx` | `server` | `{이름}에만 저장됩니다` |
 > | `https` | HTTPS 인증서 / HTTPS Certificate | `settings/TLSCertificate.tsx` | `server` | 〃 |
-> | `alerts` | 알림 / Alerts | `settings/AlertSettings.tsx` | `server` — 규칙·채널은 복제되지 않는 로컬 표 | 〃 |
+> | `alerts` | 알림 / Alerts | `settings/AlertSettings.tsx` | `mixed` — 연결은 클러스터에 하나, 규칙·채널은 복제되지 않는 로컬 표 | 〃 (`savedMixed`) |
 > | `audit` | 감사 로그 / Audit Log | `settings/Audit.tsx` | `server` | 〃 |
 >
 > - **주소의 서버**: 클러스터 모드에서 `server` 탭은 `?node=<id>`를 단다(접속 중인 서버도 자기 id, `scopeKind` → `savedServer`라 셸이 replace로 붙인다). 계정·언어·테마 탭은 달지 않는다 — 탭을 바꾸면 `tab` 말고 다른 질의값은 그대로 두되, `server`가 아닌 탭으로 갈 때는 `node`를 지운다(고른 서버는 저장소에 남아 다음 `server` 탭에서 다시 붙는다). 단일 서버는 어느 탭에도 달지 않는다.
@@ -558,8 +558,8 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 > - **Security** (`settings/Security.tsx`, account 탭): 비밀번호 변경, 2FA 설정(QR `QRCodeSVG` from `qrcode.react`)·검증·비활성화(비활성화 시 `usePrompt`로 **비밀번호 + 현재 TOTP 코드** 입력 — `api.disable2FA(password, totpCode)`), **2FA 복구 코드** 생성/재생성·잔여 개수 표시(`api.get2FARecoveryStatus()`, `api.regenerate2FARecoveryCodes()`). (v0.34.0/v0.36.0/v0.38.0)
 > - **Maintenance** (`settings/Maintenance.tsx`, system 탭 상단): 시스템 정보, 패널 업데이트(SSE — 클러스터 모드면 제목·확인 창에 업데이트할 노드 이름, 스트림 전 거부는 코드로 번역(`CLUSTER_QUORUM`은 서버 이유를 함께), `200 {status:'up_to_date'}`는 최신 안내, `complete`도 `error`도 없이 끝난 스트림과 중계의 `event: error`는 오류로, 완료 뒤 `lib/restart.ts`의 `waitForNodeBack`이 고른 노드가 다른 버전으로 답할 때까지 기다림), 백업 다운로드/복원(클러스터 모드면 `getClusterNodes()`로 고른 노드의 종류를 판정 — 에이전트는 `restoreAgentNote` 안내만 보이고 Raft 확인·매니저 백업 경고는 묻지 않음; 업로드 복원과 예약 백업 복원이 같은 클러스터 확인을 묻고 `waitForNodeBack`으로 고른 노드를 기다림; 업로드 복원 거부는 `errorFromResponse`로 코드 번역), **예약 백업 스케줄 폼 + 즉시 실행 + 아카이브 목록(다운로드/삭제)** (v0.26.0). `clusterEnabled` prop 수신.
 > - **MovedSettings** (`settings/MovedSettings.tsx`, system 탭 하단, 한 릴리스 동안만): `옮긴 설정` 구역(`<section aria-labelledby>`)에 문장 셋, 각 문장이 그곳으로 가는 링크 — 성능 튜닝 → `/tuning`, 세션 타임아웃 → `/terminal`(도구·계정의 ‘임시 셸 자동 종료’, 문장이 새 이름을 말한다), 파일 업로드 한도 → `/files`(업로드 ▾). 링크는 `useServerScope().href()`를 거쳐 클러스터에서는 이 탭의 서버(`?node=`)를 단다 — 세 화면 모두 서버 화면이다. 이 탭에 있던 `Performance` 패널은 없어졌다.
-> - **TLSCertificate** (`settings/TLSCertificate.tsx`, https 탭): 패널 HTTPS 상태와 CA 인증서 내려받기(`?node=`의 서버 것).
-> - **Alerts** (`settings/AlertSettings.tsx`, alerts 탭): 알림 채널/규칙/히스토리 (아래 별도 섹션).
+> - **TLSCertificate** (`settings/TLSCertificate.tsx`, https 탭): `?node=`의 서버 것. `components/InstallCertificate.tsx`(받기 단추, `lib/device.ts`가 가린 이 기기의 순서, 접힌 다른 기기들)가 먼저고, 두 인증서의 지문·만료·이름은 ‘자세히’ 안에 있다. ‘이 서버가 보내는 인증서’라는 이름은 Android 앱의 안내문이 가리키므로 바꾸면 앱 문구도 바꾼다. 읽는 중·HTTP·프록시 뒤(이 화면은 https인데 패널은 아님)·직접 넣은 인증서에 각각 할 말이 있다.
+> - **Alerts** (`settings/AlertSettings.tsx`, alerts 탭): 알림 받을 곳과 직접 만든 규칙 (아래 별도 섹션).
 > - **Audit** (`settings/Audit.tsx`, audit 탭): 감사 로그 뷰어(데스크톱 테이블 + **모바일 카드 폴백**, v0.35.0).
 
 ### Settings
@@ -594,20 +594,13 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 - **타입**: `TuningStatus`, `TuningCategory` (`web/src/types/api.ts`)
 
 ### Settings > AlertSettings
-- **파일**: `web/src/pages/settings/AlertSettings.tsx`
-- **기능**: 알림 채널 및 규칙 관리 (Settings 페이지 내에 포함된 컴포넌트)
-  - 알림 채널 관리: Discord (Webhook URL), Telegram (Bot Token + Chat ID), **(v0.25.0) webhook (임의 http(s) URL — Slack/Mattermost 호환 `text` 페이로드)** 채널 추가/삭제/활성화 토글/테스트 전송
-  - **(v0.35.0)** 알림 히스토리는 데스크톱 테이블 + 모바일 카드 폴백
-  - 알림 규칙 관리: 규칙 생성/삭제/활성화 토글
-    - 규칙 타입: CPU, 메모리, 디스크, 컨테이너, 서비스, 로그인, 패키지
-    - 심각도: Info, Warning, Critical (색상별 배지)
-    - 임계값 + 쿨다운(초) 설정
-    - 채널 선택 (다중 선택)
-    - 노드 범위: 전체(all) / 특정 노드 선택
-  - 알림 히스토리 뷰어: 페이지네이션 (20건 단위), 히스토리 전체 삭제
-- **사용 API**: `/alerts/channels` (GET/POST), `/alerts/channels/{id}` (PUT/DELETE), `/alerts/channels/{id}/test` (POST), `/alerts/rules` (GET/POST), `/alerts/rules/{id}` (PUT/DELETE), `/alerts/history` (GET/DELETE)
-- **사용 컴포넌트**: Button, Input, Label, Table, Select, Checkbox (shadcn/ui)
-- **타입**: `AlertChannel`, `AlertRule`, `AlertHistoryEntry` (컴포넌트 내부 정의)
+- **파일**: `web/src/pages/settings/AlertSettings.tsx`, 부품은 `settings/alerts/`
+- **알림 받을 곳** (`ConnectionCard.tsx`): 패널이 스스로 보내는 알림의 연결. 모든 서버에 하나라서 API는 늘 `local: true`로, 고른 서버와 상관없이 접속한 매니저에게 묻는다(`/alerts/connection`).
+  - 연결 전 (`ConnectionSetup.tsx`): 서비스를 고르고(`ChoiceStrip`) 단계를 밟는다(`Steps.tsx`: 끝난 단계는 결과 한 줄, 다음 단계는 제목만. 단계가 열리면 초점이 그 제목으로 간다). Telegram은 토큰 확인 → 대화방 → 시험 메시지. 대화방은 `useChatSearch.ts`가 3초마다, 그리고 화면이 다시 보일 때 바로 찾는다(2분까지, 숨은 화면에서는 쉼). 하나뿐이면 저절로 고르고, 다른 프로그램이 봇의 메시지를 읽고 있으면(`busy`) ID를 직접 넣는 칸을 연다. 거절은 고칠 단계에 적는다(`refusal`). 보내기 전에 실제 메시지의 모양과 무엇이 나가는지를 보인다(`MessageExample.tsx`).
+  - 연결 뒤 (`ConnectionView.tsx`): 받는 곳, 보내는 서버, 마지막으로 보낸 때, 나가지 않는 이유, 종류별 스위치(`kindGroups` — 끈 것의 목록 `off`를 보내며 이 화면이 모르는 종류는 그대로 둔다), 끝남 기준, 언어, 링크 주소, 알릴 수 없는 것(`silence`). 스위치는 바로 움직이고 저장은 누른 순서대로 하나씩 간다. 막 이은 뒤에는 메시지의 링크가 열리는지 먼저 묻고, 안 열리면 이유와 인증서 설치를 보인다(`OpenHelp.tsx`).
+  - 토큰과 웹훅 주소는 `SecretInput`(가림, `new-password`)에 넣기만 한다. 답에는 끝 네 글자뿐이라 화면에 다시 나오지 않는다.
+- **직접 만든 규칙** (`OwnRules.tsx`): 고른 서버의 것(`?node=`). 규칙(`RulesSection`) → 규칙이 보내는 곳(`ChannelsSection`) → 접힌 ‘이 규칙들이 보낸 기록’(`HistorySection`, 열 때 읽음). 둘 다 비어 있으면 한 줄과 [규칙 만들기]뿐이고, 누르면 채널 양식, 채널이 생기면 규칙 양식이 열린다. 읽지 못한 목록은 비었다고 하지 않고 다시 시도와 함께 그린다(`useReadList.ts`).
+- **API 호출**: `getAlertConnection`·`putAlertConnection`·`patchAlertConnection`·`deleteAlertConnection`·`testAlertConnection`·`findTelegramChats`, `getAlertChannels`·`getAlertRules`·`getAlertHistory`와 그 CRUD
 
 ---
 
@@ -628,6 +621,8 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 | ComposeEditor | `web/src/components/ComposeEditor.tsx` | YAML/텍스트 에디터. Monaco Editor 래퍼. 높이 400px, vs-dark 테마, 미니맵 비활성화, 자동 레이아웃. Props: `value`, `onChange`, `language`(기본값 'yaml'). |
 | DockerHubSearch | `web/src/components/DockerHubSearch.tsx` | Docker Hub 이미지 검색 자동완성. 디바운싱된 검색으로 드롭다운에 결과 표시 (이름, 설명, 별점, 공식 여부). Props: `value`, `onChange`, `placeholder`. |
 | DockerPrune | `web/src/components/DockerPrune.tsx` | Docker 리소스 정리 다이얼로그. 컨테이너/이미지/볼륨/네트워크 선택적 또는 전체 정리. 정리 결과(삭제 수, 회수 용량) 토스트 표시. Props: `open`, `onOpenChange`. |
+| InstallCertificate | `web/src/components/InstallCertificate.tsx` | 패널의 CA를 이 기기에 설치하기: 받기 단추, 이 기기의 순서(`lib/device.ts`), 접힌 다른 기기들. HTTPS 인증서 탭과 알림 연결 카드가 같이 쓴다. `local`이면 고른 서버가 아니라 접속한 패널의 것 |
+| SecretInput | `web/src/components/SecretInput.tsx` | 다른 서비스의 비밀을 넣는 칸: 가리고, 눈 단추로 본다. `autocomplete="new-password"` — 브라우저는 비밀번호 칸의 `off`를 무시하고 패널의 비밀번호를 채워 넣는다 |
 | ConfirmDialog | `web/src/components/ConfirmDialog.tsx` | (v0.32.0) 네이티브 `window.confirm` 대체. `ConfirmProvider`(앱 루트 `App.tsx`에 1개 마운트) + `useConfirm()` 훅이 `confirm(opts) => Promise<boolean>`를 반환. `ConfirmOptions`: `title`, `description?`, `confirmLabel?`, `cancelLabel?`, `danger?`(빨강 확인 버튼). ~22개 호출 지점(cluster/disk/docker/files/alerts/security/backup/tuning/audit/WireGuard/compose healthcheck)에서 사용. |
 | PromptDialog | `web/src/components/PromptDialog.tsx` | (v0.36.0) 네이티브 `window.prompt` 대체. `PromptProvider`(`App.tsx` 마운트) + `usePrompt()` 훅이 `prompt(opts) => Promise<string \| null>`를 반환. `PromptOptions`: `title`, `description?`, `placeholder?`, `defaultValue?`, `password?`(마스킹 입력), `confirmLabel?`, `cancelLabel?`. disable-2FA 재인증·appstore 고급 설치 재인증 등 파괴/인증 플로우에서 사용. |
 | TypeToConfirmDialog | `web/src/components/TypeToConfirmDialog.tsx` | (v0.30.0) 비가역 작업 게이트. 정확한 이름(디바이스/배열/클러스터명)을 입력해야 파괴 버튼이 활성화. Props: `open`, `onOpenChange`, `title`, `description?`, `confirmPhrase`(입력해야 할 정확한 문자열), `confirmLabel`, `loading?`, `onConfirm`. 적용: 디스크 포맷, 파티션 삭제, RAID 배열 삭제, 클러스터 disband. |
@@ -656,6 +651,8 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 | Button | `web/src/components/ui/button.tsx` | 범용 버튼 (variant: default/outline/ghost/destructive, size: default/sm/icon-xs/icon-sm/xs/lg) |
 | Card | `web/src/components/ui/card.tsx` | 카드 컨테이너 (현재 직접 사용하지 않고 Tailwind 클래스로 카드 스타일 구현) |
 | Checkbox | `web/src/components/ui/checkbox.tsx` | 체크박스 |
+| ChoiceStrip | `web/src/components/ui/choice-strip.tsx` | 몇 안 되는 값 중 하나(라디오). 탭 줄과 같은 모양이지만 화면이 아니라 값을 바꾼다 |
+| SwitchRow | `web/src/components/ui/switch-row.tsx` | 켜고 끄는 한 줄: 줄 전체가 스위치(`role="switch"`)이고 글이 이름이다 |
 | Input | `web/src/components/ui/input.tsx` | 텍스트 입력 필드 |
 | Label | `web/src/components/ui/label.tsx` | 폼 라벨 |
 | Table | `web/src/components/ui/table.tsx` | 데이터 테이블 (Table, TableHeader, TableBody, TableRow, TableHead, TableCell) |
