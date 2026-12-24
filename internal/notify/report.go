@@ -89,6 +89,9 @@ type Item struct {
 	Since   time.Time `json:"since"`
 	Level   string    `json:"level"`
 	Data    Data      `json:"data"`
+	// Stale: it was more than a day old when this server first saw it, which is
+	// no news to send.
+	Stale bool `json:"stale,omitempty"`
 }
 
 // Data is what there is to say of an Item beside its kind and subject. It has

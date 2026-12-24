@@ -100,27 +100,32 @@ type Sent struct {
 	NodeName string `json:"node_name,omitempty"`
 	Kind     string `json:"kind"`
 	Subject  string `json:"subject,omitempty"`
-	// Since is by the clock of its server, At by that of the one that sent it,
-	// as MissingSince is: the first answer it was not in.
+	// Since is when it began and At when it was told, by the clock of the one
+	// that sent it. MissingSince is the first answer it was not in.
 	Since        time.Time  `json:"since,omitzero"`
 	At           time.Time  `json:"at,omitzero"`
 	MissingSince *time.Time `json:"missing_since,omitempty"`
+	// Again: it had been told to be over earlier that day.
+	Again bool `json:"again,omitempty"`
 }
 
 // Closed is something that is over. Back within a day it makes no sound, and
-// its end is not told again.
+// its end is not told again until it has been well for a day.
 type Closed struct {
 	Key  string    `json:"key"`
 	Node string    `json:"node,omitempty"`
 	At   time.Time `json:"at"`
+	// Untold is what the operator was last told, when that was not its end.
+	Untold *Sent `json:"untold,omitempty"`
 }
 
 // Loud is a message about problems that made a sound. An hour has only so
 // many, and only so many about one server.
 type Loud struct {
 	At    time.Time `json:"at"`
-	Nodes []string  `json:"nodes"` // the servers it was about
-	// Hushed marks the one that said the next ones make no sound.
+	Nodes []string  `json:"nodes,omitempty"` // the servers it was about
+	// Hushed is not one of them, but when it was said that the hour's others
+	// come without a sound.
 	Hushed bool `json:"hushed,omitempty"`
 }
 
