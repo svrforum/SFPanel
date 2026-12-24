@@ -94,17 +94,49 @@ func (h *Handler) CreateArchive(c echo.Context) error {
 	return response.OK(c, map[string]interface{}{"dest": req.Dest})
 }
 
+// commonParent is the deepest folder that holds every path. Entries are named
+// from it: named each from its own parent, files of one name out of several
+// folders (a search for docker-compose.yml, all selected) became one entry
+// name, and extracting left only the last.
+func commonParent(paths []string) string {
+	if len(paths) == 0 {
+		return string(os.PathSeparator)
+	}
+	base := filepath.Dir(paths[0])
+	for _, p := range paths[1:] {
+		for base != string(os.PathSeparator) && !strings.HasPrefix(p, base+string(os.PathSeparator)) {
+			base = filepath.Dir(base)
+		}
+	}
+	return base
+}
+
+// The archive's last blocks (a zip's whole directory) are written when its
+// writers are closed, so those errors are the archive's: dropped, a disk that
+// filled there left a broken file under its final name and a "created" toast.
 func writeTarGz(w io.Writer, paths []string) error {
 	gz := gzip.NewWriter(w)
-	defer gz.Close()
 	tw := tar.NewWriter(gz)
-	defer tw.Close()
+	err := addToTar(tw, paths)
+	if closeErr := tw.Close(); err == nil {
+		err = closeErr
+	}
+	if closeErr := gz.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
 
+func addToTar(tw *tar.Writer, paths []string) error {
+	base := commonParent(paths)
 	for _, root := range paths {
-		base := filepath.Dir(root)
 		err := filepath.Walk(root, func(p string, info os.FileInfo, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
+			}
+			// A socket has no place in an archive and a FIFO would be waited on.
+			if !info.Mode().IsRegular() && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+				return nil
 			}
 			rel, err := filepath.Rel(base, p)
 			if err != nil {
@@ -147,17 +179,24 @@ func writeTarGz(w io.Writer, paths []string) error {
 
 func writeZip(w io.Writer, paths []string) error {
 	zw := zip.NewWriter(w)
-	defer zw.Close()
+	err := addToZip(zw, paths)
+	if closeErr := zw.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
 
+func addToZip(zw *zip.Writer, paths []string) error {
+	base := commonParent(paths)
 	for _, root := range paths {
-		base := filepath.Dir(root)
 		err := filepath.Walk(root, func(p string, info os.FileInfo, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
 			// zip has no portable symlink representation that consumers agree
-			// on, so links are skipped rather than silently dereferenced.
-			if info.Mode()&os.ModeSymlink != 0 {
+			// on, so links are skipped rather than silently dereferenced, as is
+			// anything else that is neither a file nor a folder.
+			if !info.Mode().IsRegular() && !info.IsDir() {
 				return nil
 			}
 			rel, err := filepath.Rel(base, p)
@@ -223,14 +262,14 @@ func (h *Handler) ExtractArchive(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, response.SanitizeOutput(err.Error()))
 	}
 
-	var count int
+	var got extracted
 	var err error
 	lower := strings.ToLower(req.Path)
 	switch {
 	case strings.HasSuffix(lower, ".zip"):
-		count, err = extractZip(req.Path, req.Dest)
+		got, err = extractZip(req.Path, req.Dest)
 	case strings.HasSuffix(lower, ".tar.gz"), strings.HasSuffix(lower, ".tgz"), strings.HasSuffix(lower, ".tar"):
-		count, err = extractTar(req.Path, req.Dest)
+		got, err = extractTar(req.Path, req.Dest)
 	default:
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest,
 			"Only .tar, .tar.gz, .tgz and .zip can be extracted")
@@ -238,7 +277,7 @@ func (h *Handler) ExtractArchive(c echo.Context) error {
 	if err != nil {
 		return response.Fail(c, http.StatusBadRequest, response.ErrFileError, response.SanitizeOutput(err.Error()))
 	}
-	return response.OK(c, map[string]interface{}{"dest": req.Dest, "entries": count})
+	return response.OK(c, map[string]interface{}{"dest": req.Dest, "entries": got.entries, "skipped": got.skipped})
 }
 
 // mkdirAllContained creates a directory chain, refusing to traverse a symlink.
@@ -304,10 +343,15 @@ func safeJoin(dest, name string) (string, error) {
 	return cleaned, nil
 }
 
-func extractTar(archivePath, dest string) (int, error) {
+// extracted counts what an archive left behind: entries written, and entries
+// not made (links and devices, which are refused below), which the answer has
+// to name — they used to be counted as extracted.
+type extracted struct{ entries, skipped int }
+
+func extractTar(archivePath, dest string) (extracted, error) {
 	f, err := os.Open(archivePath)
 	if err != nil {
-		return 0, err
+		return extracted{}, err
 	}
 	defer f.Close()
 
@@ -315,14 +359,16 @@ func extractTar(archivePath, dest string) (int, error) {
 	if strings.HasSuffix(strings.ToLower(archivePath), ".gz") || strings.HasSuffix(strings.ToLower(archivePath), ".tgz") {
 		gz, err := gzip.NewReader(f)
 		if err != nil {
-			return 0, err
+			return extracted{}, err
 		}
 		defer gz.Close()
 		reader = gz
 	}
 
 	tr := tar.NewReader(reader)
-	var count int
+	// seen bounds the archive; got.entries is what was written.
+	var seen int
+	var got extracted
 	var written int64
 	for {
 		header, err := tr.Next()
@@ -330,24 +376,25 @@ func extractTar(archivePath, dest string) (int, error) {
 			break
 		}
 		if err != nil {
-			return count, err
+			return got, err
 		}
-		count++
-		if count > maxArchiveEntries {
-			return count, fmt.Errorf("archive has more than %d entries", maxArchiveEntries)
+		seen++
+		if seen > maxArchiveEntries {
+			return got, fmt.Errorf("archive has more than %d entries", maxArchiveEntries)
 		}
 		target, err := safeJoin(dest, header.Name)
 		if err != nil {
-			return count, err
+			return got, err
 		}
 		switch header.Typeflag {
 		case tar.TypeDir:
 			if err := mkdirAllContained(dest, target); err != nil {
-				return count, err
+				return got, err
 			}
 			if err := os.Chmod(target, os.FileMode(header.Mode).Perm()); err != nil {
-				return count, err
+				return got, err
 			}
+			got.entries++
 		case tar.TypeSymlink, tar.TypeLink:
 			// Refused, not created.
 			//
@@ -367,71 +414,76 @@ func extractTar(archivePath, dest string) (int, error) {
 			// Hard links are refused for the same family of reason: one
 			// pointing at /etc/shadow would expose its contents under a name
 			// inside the destination.
+			got.skipped++
 			continue
 		case tar.TypeReg:
 			if err := mkdirAllContained(dest, filepath.Dir(target)); err != nil {
-				return count, err
+				return got, err
 			}
 			n, err := writeExtracted(target, tr, os.FileMode(header.Mode).Perm(), maxExtractedBytes-written)
 			written += n
 			if err != nil {
-				return count, err
+				return got, err
 			}
+			got.entries++
 		default:
 			// Devices, FIFOs and sockets are skipped: an archive should not be
 			// able to create a device node through a file manager.
+			got.skipped++
 			continue
 		}
 	}
-	return count, nil
+	return got, nil
 }
 
-func extractZip(archivePath, dest string) (int, error) {
+func extractZip(archivePath, dest string) (extracted, error) {
 	r, err := zip.OpenReader(archivePath)
 	if err != nil {
-		return 0, err
+		return extracted{}, err
 	}
 	defer r.Close()
 
 	if len(r.File) > maxArchiveEntries {
-		return 0, fmt.Errorf("archive has more than %d entries", maxArchiveEntries)
+		return extracted{}, fmt.Errorf("archive has more than %d entries", maxArchiveEntries)
 	}
 
-	var count int
+	var got extracted
 	var written int64
 	for _, entry := range r.File {
-		count++
 		target, err := safeJoin(dest, entry.Name)
 		if err != nil {
-			return count, err
+			return got, err
 		}
 		if entry.FileInfo().IsDir() {
 			if err := mkdirAllContained(dest, target); err != nil {
-				return count, err
+				return got, err
 			}
+			got.entries++
 			continue
 		}
 		// A zip entry can also declare a symlink. Writing its body as a plain
 		// file is harmless, but a pre-existing link anywhere in the path is
 		// not, which is what the contained mkdir below checks.
 		if entry.Mode()&os.ModeSymlink != 0 {
+			got.skipped++
 			continue
 		}
 		if err := mkdirAllContained(dest, filepath.Dir(target)); err != nil {
-			return count, err
+			return got, err
 		}
 		rc, err := entry.Open()
 		if err != nil {
-			return count, err
+			return got, err
 		}
 		n, err := writeExtracted(target, rc, entry.Mode().Perm(), maxExtractedBytes-written)
 		rc.Close()
 		written += n
 		if err != nil {
-			return count, err
+			return got, err
 		}
+		got.entries++
 	}
-	return count, nil
+	return got, nil
 }
 
 // writeExtracted copies one entry, bounded.
@@ -461,8 +513,10 @@ func writeExtracted(target string, src io.Reader, mode os.FileMode, budget int64
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
 	written, err := io.Copy(f, io.LimitReader(src, budget))
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		return written, err
 	}

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/labstack/echo/v4"
 	"github.com/svrforum/SFPanel/internal/api/response"
@@ -508,8 +509,11 @@ func (h *Handler) ReadFile(c echo.Context) error {
 	// merely useless: Go replaces the invalid bytes with U+FFFD, the editor
 	// shows mojibake with an enabled Save button, and saving writes the
 	// replacement characters over the original. Two clicks, file destroyed.
+	//
+	// The whole of it, too: the classifier reads the first 8 KB, and a long
+	// config whose one EUC-KR comment came after that opened as text.
 	kind := KindForContent(filePath, content)
-	if kind != KindText {
+	if kind != KindText || !utf8.Valid(content) {
 		return response.Fail(c, http.StatusUnsupportedMediaType, response.ErrNotTextFile,
 			"This file is not text; open a preview or download it instead")
 	}
@@ -580,43 +584,12 @@ func (h *Handler) WriteFile(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, err.Error())
 	}
 
-	// Determine file mode: preserve existing permissions or default to 0644.
-	fileMode := os.FileMode(0644)
+	var was os.FileInfo
 	if info, err := os.Stat(req.Path); err == nil {
-		fileMode = info.Mode().Perm()
-
-		// Copy-first backup: read original and write to .bak, keeping the
-		// original in place. The previous rename-based approach moved the
-		// original away first, so any subsequent write failure left the user
-		// with only .bak as recovery. With copy-first, a write failure leaves
-		// both the original and the .bak intact.
-		backupPath := req.Path + ".bak"
-		// Stream the copy rather than ReadFile-into-memory: the incoming body is
-		// bounded, but the existing on-disk file is not, so a multi-GB original
-		// would OOM the panel. io.Copy uses a small fixed buffer.
-		if src, openErr := os.Open(req.Path); openErr == nil {
-			// Best-effort: a backup failure must not prevent the write itself.
-			_ = os.Remove(backupPath)
-			if dst, createErr := os.OpenFile(backupPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fileMode); createErr == nil {
-				_, _ = io.Copy(dst, src)
-				_ = dst.Close()
-			}
-			_ = src.Close()
-		}
+		was = info
+		keepBackup(req.Path, info)
 	}
-
-	// Atomic write: write to temp file then rename into place. The original
-	// is untouched until the rename succeeds, so a failure in WriteFile
-	// (e.g. ENOSPC, EISDIR on the tmp path) preserves the original.
-	tmpPath := req.Path + ".sfpanel.tmp"
-	if err := os.WriteFile(tmpPath, []byte(req.Content), fileMode); err != nil {
-		if os.IsPermission(err) {
-			return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied, "Permission denied")
-		}
-		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, err.Error())
-	}
-	if err := os.Rename(tmpPath, req.Path); err != nil {
-		_ = os.Remove(tmpPath)
+	if _, err := replaceFile(req.Path, strings.NewReader(req.Content), was); err != nil {
 		if os.IsPermission(err) {
 			return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied, "Permission denied")
 		}
@@ -675,7 +648,8 @@ func (h *Handler) DeletePath(c echo.Context) error {
 			fmt.Sprintf("Refusing to delete '%s': removing it would stop this server immediately", targetPath))
 	}
 
-	if _, err := os.Stat(targetPath); err != nil {
+	// Lstat: a link whose target is gone is deleted as the link it is.
+	if _, err := os.Lstat(targetPath); err != nil {
 		if os.IsNotExist(err) {
 			return response.Fail(c, http.StatusNotFound, response.ErrNotFound, "Path not found")
 		}
@@ -757,7 +731,7 @@ func (h *Handler) RenamePath(c echo.Context) error {
 			fmt.Sprintf("Refusing to move '%s': it would stop this server immediately", req.OldPath))
 	}
 
-	if _, err := os.Stat(req.OldPath); err != nil {
+	if _, err := os.Lstat(req.OldPath); err != nil {
 		if os.IsNotExist(err) {
 			return response.Fail(c, http.StatusNotFound, response.ErrNotFound, "Source path not found")
 		}
@@ -786,6 +760,10 @@ func (h *Handler) RenamePath(c echo.Context) error {
 	}
 
 	if err := os.Rename(req.OldPath, req.NewPath); err != nil {
+		if errors.Is(err, syscall.EXDEV) {
+			return response.Fail(c, http.StatusConflict, response.ErrCrossDevice,
+				"The destination is on another file system; copy it there and delete the original")
+		}
 		if os.IsPermission(err) {
 			return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied, "Permission denied")
 		}
@@ -802,9 +780,9 @@ func (h *Handler) RenamePath(c echo.Context) error {
 // ---------- CopyPath ----------
 
 // copyRecursive copies src to dst. Directories are recreated and their regular
-// file contents copied; non-regular files (symlinks, devices, sockets) are
-// skipped rather than dereferenced, so a copy can't be tricked into reading
-// through a symlink to a critical path.
+// file contents copied. A symlink is copied as the link it is, never read
+// through, so a copy can't be led to a critical path by one; devices and
+// sockets are skipped.
 func copyRecursive(src, dst string, info os.FileInfo, overwrite bool) error {
 	if info.IsDir() {
 		if err := os.MkdirAll(dst, info.Mode().Perm()); err != nil {
@@ -825,8 +803,20 @@ func copyRecursive(src, dst string, info os.FileInfo, overwrite bool) error {
 		}
 		return nil
 	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		target, err := os.Readlink(src)
+		if err != nil {
+			return err
+		}
+		if overwrite {
+			if old, err := os.Lstat(dst); err == nil && !old.IsDir() {
+				_ = os.Remove(dst)
+			}
+		}
+		return os.Symlink(target, dst)
+	}
 	if !info.Mode().IsRegular() {
-		return nil // skip symlinks/devices/etc.
+		return nil // devices, sockets, FIFOs
 	}
 	in, err := os.Open(src)
 	if err != nil {
@@ -844,8 +834,11 @@ func copyRecursive(src, dst string, info os.FileInfo, overwrite bool) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
 	_, err = io.Copy(out, in)
+	// A full disk may only be reported here.
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
 	return err
 }
 
@@ -957,7 +950,10 @@ func (h *Handler) SearchFiles(c echo.Context) error {
 	results := make([]FileEntry, 0, limit)
 	truncated := false
 
-	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, walkErr error) error {
+	// WalkDir does not follow a root that is itself a link (/bin); the
+	// trailing separator names the folder it points to.
+	walkRoot := strings.TrimSuffix(root, string(os.PathSeparator)) + string(os.PathSeparator)
+	_ = filepath.WalkDir(walkRoot, func(p string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil // skip dirs/files we can't read rather than aborting
 		}
@@ -965,7 +961,7 @@ func (h *Handler) SearchFiles(c echo.Context) error {
 			truncated = true
 			return filepath.SkipAll
 		}
-		if p == root {
+		if p == walkRoot {
 			return nil
 		}
 		if matches(d.Name()) {
@@ -1146,33 +1142,9 @@ func (h *Handler) UploadFile(c echo.Context) error {
 			fmt.Sprintf("Refusing to upload server-executable file (%s) into a web-served directory", filename))
 	}
 
-	// Atomic upload: write to temp file then rename into place.
-	tmpPath := destPath + ".sfpanel.tmp"
-
-	// In sticky-bit directories (like /tmp), fs.protected_regular=2 may prevent
-	// overwriting files owned by other users. Remove existing temp file first.
-	if info, err := os.Lstat(tmpPath); err == nil && !info.IsDir() {
-		os.Remove(tmpPath)
-	}
-
-	dst, err := os.Create(tmpPath)
+	was, _ := os.Stat(destPath)
+	written, err := replaceFile(destPath, src, was)
 	if err != nil {
-		if os.IsPermission(err) {
-			return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied, "Permission denied")
-		}
-		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, err.Error())
-	}
-
-	written, err := io.Copy(dst, src)
-	dst.Close()
-	if err != nil {
-		os.Remove(tmpPath)
-		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, err.Error())
-	}
-
-	// Rename temp file to final destination (atomic on same filesystem).
-	if err := os.Rename(tmpPath, destPath); err != nil {
-		os.Remove(tmpPath)
 		if os.IsPermission(err) {
 			return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied, "Permission denied")
 		}

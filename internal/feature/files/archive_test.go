@@ -120,8 +120,8 @@ func TestExtractTarRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("extract: %v", err)
 	}
-	if count != 2 {
-		t.Errorf("entries = %d, want 2", count)
+	if count.entries != 2 || count.skipped != 0 {
+		t.Errorf("extracted %+v, want 2 entries and none skipped", count)
 	}
 	got, err := os.ReadFile(filepath.Join(dest, "conf", "app.conf"))
 	if err != nil {

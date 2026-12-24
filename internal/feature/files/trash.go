@@ -113,10 +113,25 @@ func sanitizeTrashName(name string) string {
 	if len(cleaned) > 100 {
 		cleaned = cleaned[:100]
 	}
+	// The id goes to the page as JSON and comes back: a letter cut in half, or
+	// a name in another encoding, came back as another name, and the entry
+	// could be neither restored nor removed.
+	cleaned = strings.ToValidUTF8(cleaned, "")
 	if cleaned == "" {
 		return "entry"
 	}
 	return cleaned
+}
+
+// isSidecar reports whether a name in the trash is an entry's label rather than
+// an entry. A deleted file may be called app.meta.json too: that one has a
+// label of its own.
+func isSidecar(name string) bool {
+	if !strings.HasSuffix(name, ".meta.json") {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(trashDir(), name+".meta.json"))
+	return err != nil
 }
 
 // ListTrash returns what is recoverable, newest first.
@@ -131,7 +146,7 @@ func (h *Handler) ListTrash(c echo.Context) error {
 
 	out := []TrashEntry{}
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".meta.json") {
+		if isSidecar(e.Name()) {
 			continue
 		}
 		item := TrashEntry{ID: e.Name(), Name: e.Name()}
@@ -249,7 +264,7 @@ func SweepTrash() (int, error) {
 	cutoff := time.Now().Add(-trashRetention)
 	var removed int
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".meta.json") {
+		if isSidecar(e.Name()) {
 			continue
 		}
 		deletedAt := time.Time{}

@@ -838,6 +838,9 @@ const (
 	// ErrDestinationExists is returned (HTTP 409) when a rename, upload or copy
 	// would overwrite something and the caller did not ask for that.
 	ErrDestinationExists = "DESTINATION_EXISTS"
+	// ErrCrossDevice (HTTP 409): a move to another file system, which a rename
+	// cannot make.
+	ErrCrossDevice = "CROSS_DEVICE"
 
 	// ErrDockerUnavailable is returned (HTTP 503) for a /docker or /compose
 	// route on a host where Docker is not reachable. Those routes are not

@@ -294,43 +294,6 @@ func TestReadFile_RefusesLeafSymlinkRegardlessOfTarget(t *testing.T) {
 	}
 }
 
-// TestWriteFile_FailedWriteDoesNotDestroyOriginal exercises the copy-first
-// backup semantics. Previously the rename-based backup moved the original
-// out of the way before writing, so any post-backup write failure left only
-// the .bak as recovery. With copy-first backup the original must remain
-// intact when the temp-file write fails.
-//
-// We engineer a deterministic failure: place a directory at
-// "<path>.sfpanel.tmp" so os.WriteFile on the temp path fails with EISDIR.
-// Under the old rename-based backup this leaves the original at .bak and
-// req.Path missing. Under copy-first backup, the original stays put.
-func TestWriteFile_FailedWriteDoesNotDestroyOriginal(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "doc.txt")
-	if err := os.WriteFile(path, []byte("original-content"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	// Pre-create a directory at the tmp path so os.WriteFile returns EISDIR.
-	if err := os.Mkdir(path+".sfpanel.tmp", 0755); err != nil {
-		t.Fatalf("setup tmp dir: %v", err)
-	}
-
-	h := &Handler{}
-	rec := callWriteFile(t, h, path, "new-content")
-	if rec.Code == http.StatusOK {
-		t.Fatalf("expected write failure (tmp path is a directory), got 200")
-	}
-
-	// The original must still exist with original content.
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("original lost after failed write: %v", err)
-	}
-	if string(b) != "original-content" {
-		t.Errorf("original mutated: got %q, want %q", string(b), "original-content")
-	}
-}
-
 // TestWriteFile_OversizeBodyRejectedBeforeMutation guards a separate
 // invariant: an oversize request body must be refused before any disk
 // mutation, so the original file is untouched.

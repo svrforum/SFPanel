@@ -119,10 +119,13 @@ func (h *Handler) ChangeMode(c echo.Context) error {
 			if info.Mode()&os.ModeSymlink != 0 {
 				return nil
 			}
-			return os.Chmod(p, mode)
+			return chmodKeepingSpecial(p, info, mode)
 		})
 	} else {
-		err = os.Chmod(req.Path, mode)
+		var info os.FileInfo
+		if info, err = os.Stat(req.Path); err == nil {
+			err = chmodKeepingSpecial(req.Path, info, mode)
+		}
 	}
 	if err != nil {
 		if os.IsPermission(err) {
@@ -134,6 +137,13 @@ func (h *Handler) ChangeMode(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, response.SanitizeOutput(err.Error()))
 	}
 	return response.OK(c, map[string]interface{}{"path": req.Path, "mode": fmt.Sprintf("%04o", mode.Perm())})
+}
+
+// chmodKeepingSpecial sets the nine permission bits and leaves setuid, setgid
+// and sticky as they are. The dialog neither shows nor sets those, and chmod
+// clears what it is not given: a changed /tmp lost its sticky bit.
+func chmodKeepingSpecial(path string, info os.FileInfo, mode os.FileMode) error {
+	return os.Chmod(path, mode.Perm()|info.Mode()&specialBits)
 }
 
 // ChangeOwner sets a path's owner and group.
