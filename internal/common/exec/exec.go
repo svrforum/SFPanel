@@ -2,6 +2,7 @@ package exec
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os/exec"
@@ -11,6 +12,12 @@ import (
 
 // DefaultTimeout is the default timeout for shell commands.
 const DefaultTimeout = 5 * time.Minute
+
+// pipeGrace is how long the output of a command is still read once the command
+// has ended or was killed at its limit. A process it leaves behind can hold the
+// other end of the pipe for as long as it lives, and without this the caller
+// would wait for that one: no limit given here would hold.
+const pipeGrace = 2 * time.Second
 
 // Commander abstracts system command execution for testability.
 //
@@ -43,6 +50,22 @@ func NewCommander() Commander {
 	return &SystemCommander{}
 }
 
+func command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = pipeGrace
+	return cmd
+}
+
+// combinedOutput runs cmd. One that ended well and left a process behind that
+// still holds the pipe has ended well.
+func combinedOutput(cmd *exec.Cmd) ([]byte, error) {
+	out, err := cmd.CombinedOutput()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil
+	}
+	return out, err
+}
+
 func (c *SystemCommander) Run(name string, args ...string) (string, error) {
 	return c.RunWithTimeout(DefaultTimeout, name, args...)
 }
@@ -58,8 +81,8 @@ func (c *SystemCommander) RunWithTimeout(timeout time.Duration, name string, arg
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, name, args...)
-	out, err := cmd.CombinedOutput()
+	cmd := command(ctx, name, args...)
+	out, err := combinedOutput(cmd)
 	duration := time.Since(start)
 	if ctx.Err() == context.DeadlineExceeded {
 		slog.Warn("command timeout", "cmd", name, "duration_ms", duration.Milliseconds())
@@ -75,9 +98,9 @@ func (c *SystemCommander) RunWithEnv(env []string, name string, args ...string) 
 	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := command(ctx, name, args...)
 	cmd.Env = append(cmd.Environ(), env...)
-	out, err := cmd.CombinedOutput()
+	out, err := combinedOutput(cmd)
 	if ctx.Err() == context.DeadlineExceeded {
 		return string(out), fmt.Errorf("command timed out after %s", DefaultTimeout)
 	}
@@ -96,9 +119,9 @@ func (c *SystemCommander) RunWithEnvCtx(ctx context.Context, env []string, name 
 		defer cancel()
 	}
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := command(ctx, name, args...)
 	cmd.Env = append(cmd.Environ(), env...)
-	out, err := cmd.CombinedOutput()
+	out, err := combinedOutput(cmd)
 	duration := time.Since(start)
 	if ctx.Err() == context.DeadlineExceeded {
 		slog.Warn("command timeout", "cmd", name, "duration_ms", duration.Milliseconds())
@@ -114,9 +137,9 @@ func (c *SystemCommander) RunWithInput(input string, name string, args ...string
 	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := command(ctx, name, args...)
 	cmd.Stdin = strings.NewReader(input)
-	out, err := cmd.CombinedOutput()
+	out, err := combinedOutput(cmd)
 	if ctx.Err() == context.DeadlineExceeded {
 		return string(out), fmt.Errorf("command timed out after %s", DefaultTimeout)
 	}
@@ -135,8 +158,8 @@ func (c *SystemCommander) RunCtx(ctx context.Context, name string, args ...strin
 		defer cancel()
 	}
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, name, args...)
-	out, err := cmd.CombinedOutput()
+	cmd := command(ctx, name, args...)
+	out, err := combinedOutput(cmd)
 	duration := time.Since(start)
 	switch {
 	case ctx.Err() == context.DeadlineExceeded:

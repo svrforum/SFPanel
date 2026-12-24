@@ -139,3 +139,52 @@ func TestRunWithEnvCtx_NoDeadlineKeepsTheDefault(t *testing.T) {
 		t.Fatalf("RunWithEnvCtx = %q, %v", out, err)
 	}
 }
+
+// A process that a command leaves behind keeps the pipe its output is read
+// from, and used to keep the caller for as long as it lived: a limit of a
+// quarter of a second lasted the twenty of the sleep.
+func TestSystemCommander_AProcessLeftBehindHoldsNobody(t *testing.T) {
+	const limit, left = 250 * time.Millisecond, "sleep 20"
+	cmd := NewCommander()
+	background := func() (context.Context, context.CancelFunc) { return context.WithTimeout(context.Background(), limit) }
+	for _, tc := range []struct {
+		name string
+		run  func() (string, error)
+		out  string
+		err  string // "" for none
+	}{
+		{"killed at its limit", func() (string, error) {
+			return cmd.RunWithTimeout(limit, "sh", "-c", "echo begun; "+left+" & "+left)
+		}, "begun\n", "timed out"},
+		{"killed at the caller's", func() (string, error) {
+			ctx, cancel := background()
+			defer cancel()
+			return cmd.RunCtx(ctx, "sh", "-c", "echo begun; "+left+" & "+left)
+		}, "begun\n", "timed out"},
+		{"killed at the caller's, with an environment", func() (string, error) {
+			ctx, cancel := background()
+			defer cancel()
+			return cmd.RunWithEnvCtx(ctx, []string{"SAID=begun"}, "sh", "-c", "echo $SAID; "+left+" & "+left)
+		}, "begun\n", "timed out"},
+		{"ended well", func() (string, error) { return cmd.Run("sh", "-c", "echo done; "+left+" &") }, "done\n", ""},
+		{"ended well, with input", func() (string, error) { return cmd.RunWithInput("done\n", "sh", "-c", "cat; "+left+" &") }, "done\n", ""},
+		{"ended badly", func() (string, error) {
+			return cmd.RunWithEnv([]string{"SAID=no"}, "sh", "-c", "echo $SAID; "+left+" & exit 3")
+		}, "no\n", "exit status 3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			start := time.Now()
+			out, err := tc.run()
+			if took := time.Since(start); took > 15*time.Second {
+				t.Errorf("took %v: it waited for the process that was left behind", took)
+			}
+			if out != tc.out {
+				t.Errorf("output = %q, want %q", out, tc.out)
+			}
+			if tc.err == "" && err != nil || tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)) {
+				t.Errorf("error = %v, want %q", err, tc.err)
+			}
+		})
+	}
+}
