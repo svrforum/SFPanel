@@ -40,10 +40,23 @@ describe('the menu', () => {
     expect(navTabs('/docker')).toHaveLength(6)
   })
 
-  it('puts the disk setup work last, folded', () => {
-    const tabs = navTabs('/disk')
-    expect(tabs.map((t) => t.to)).toEqual(['/disk/overview', '/disk/usage', '/disk/filesystems', '/disk/swap', '/disk/network-shares', '/disk/partitions', '/disk/lvm', '/disk/raid'])
-    expect(tabs.filter((t) => t.fold === 'setup').map((t) => t.to)).toEqual(['/disk/partitions', '/disk/lvm', '/disk/raid'])
+  it('puts the disk setup work last', () => {
+    expect(navTabs('/disk').map((t) => t.to)).toEqual(['/disk/overview', '/disk/usage', '/disk/filesystems', '/disk/swap', '/disk/network-shares', '/disk/partitions', '/disk/lvm', '/disk/raid'])
+  })
+
+  it('folds the rare tabs into a menu named for what it holds, and performance tuning into none', () => {
+    const folds = Object.fromEntries(NAV_ITEMS.flatMap((e) => e.tabs ?? []).filter((t) => t.fold).map((t) => [t.to, t.fold]))
+    expect(folds).toEqual({
+      '/docker/images': 'resources', '/docker/volumes': 'resources', '/docker/networks': 'resources',
+      '/network/wireguard': 'vpn', '/network/tailscale': 'vpn',
+      '/disk/partitions': 'setup', '/disk/lvm': 'setup', '/disk/raid': 'setup',
+    })
+    // The menu stands where its first tab would, so its tabs stand together.
+    for (const { tabs = [] } of NAV_ITEMS) {
+      const runs = tabs.map((t) => t.fold).filter((fold, i, all) => fold && fold !== all[i - 1])
+      expect(new Set(runs).size).toBe(runs.length)
+    }
+    for (const tree of [ko, en]) expect(Object.values(folds).filter((fold) => typeof at(tree, `layout.tabs.${fold}`) !== 'string')).toEqual([])
   })
 
   it('finds the owner by the longest match', () => {

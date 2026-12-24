@@ -102,7 +102,7 @@ for (const width of [390, 1440]) {
   await page.setViewportSize({width,height:1000})
   for (const menu of ['stacks','containers','images','volumes','networks']) {
    await page.goto(`/docker/${menu}`)
-   await expect(page.getByRole('navigation', {name:'Docker'}).getByRole('link',{name:'Networks'})).toBeVisible()
+   await expect(page.getByRole('navigation', {name:'Docker'}).getByRole('link',{name:'Containers'})).toBeVisible()
    if(menu === 'containers') {
     await expect(page.locator('main').getByText('Unhealthy',{exact:true}).filter({visible:true}).first()).toBeVisible()
     await page.getByRole('button',{name:/Batch/}).click()

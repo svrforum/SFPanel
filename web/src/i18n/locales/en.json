@@ -86,7 +86,9 @@
       "summary": "Summary",
       "runningHere": "Running here",
       "setup": "Setup",
-      "setupCurrent": "Setup: {{tab}}"
+      "vpn": "VPN",
+      "resources": "Resources",
+      "foldCurrent": "{{fold}}: {{tab}}"
     },
     "logout": "Logout",
     "collapse": "Collapse sidebar",

@@ -3,14 +3,14 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 // Every row of tabs is one strip with one raised thumb behind the open tab,
 // whether its tabs are addresses (Docker's) or a state of the page
 // (Settings'). The thumb is placed from the open tab's own box, so it has to
-// follow a tab the page did not render again for, and a strip wrapped onto
-// two rows. Mocked API, standalone node.
+// follow a tab the page did not render again for, and the button of a menu
+// that holds the rarer pages. Mocked API, standalone node.
 
-async function mock(page: Page) {
-  await page.addInitScript(() => {
+async function mock(page: Page, language = 'en') {
+  await page.addInitScript((language) => {
     sessionStorage.setItem('token', 'fixture-token')
-    localStorage.setItem('sfpanel_language', 'en')
-  })
+    localStorage.setItem('sfpanel_language', language)
+  }, language)
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
     let data: unknown = {}
@@ -50,8 +50,8 @@ test.describe('on a desk', () => {
     // The tab draws no fill of its own: the thumb under it is the fill.
     expect(await open.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
 
-    await strip.getByRole('link', { name: 'Networks' }).click()
-    await expect(open).toHaveText('Networks')
+    await strip.getByRole('link', { name: 'App Store' }).click()
+    await expect(open).toHaveText('App Store')
     await thumbIsOn(thumb, open)
     // The strip is as wide as its tabs, not the page: it ends at its last tab.
     const [stripBox, lastBox] = [await box(strip), await box(strip.getByRole('link').last())]
@@ -77,26 +77,55 @@ test.describe('on a desk', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-  test('Docker\'s six tabs are a grid of two rows, and the thumb reaches the second', async ({ page }) => {
+  // Six tabs took two rows here, 44px of the first screen on every Docker page.
+  test('Docker\'s tabs are one row, with the rarer pages behind a menu that names the open one', async ({ page }) => {
     await mock(page)
     await page.goto('/docker/containers')
     const strip = page.getByRole('navigation', { name: 'Docker' })
-    const tabs = strip.getByRole('link')
-    await expect(tabs).toHaveCount(6)
-    const rows = await tabs.evaluateAll(els => [...new Set(els.map(el => Math.round(el.getBoundingClientRect().y)))])
-    expect(rows).toHaveLength(2)
-    // Every tab is in sight, none scrolled past the strip's edge.
-    expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(strip.getByRole('link')).toHaveText(['Stacks', 'Containers', 'App Store'])
+    const rows = () => strip.locator('a, button').evaluateAll(els => [...new Set(els.map(el => Math.round(el.getBoundingClientRect().y)))])
+    expect(await rows()).toHaveLength(1)
+    // The icons are a desk's: here they cost the row a tab.
+    await expect(strip.locator('a svg').first()).toBeHidden()
 
     const thumb = strip.locator('[data-tab-thumb]')
-    const open = strip.locator('a[aria-current="page"]')
-    await thumbIsOn(thumb, open)
-    const first = await box(open)
-    await tabs.last().click()
-    await expect(open).toHaveText(await tabs.last().innerText())
-    await thumbIsOn(thumb, open)
-    expect((await box(open)).y).toBeGreaterThan(first.y)
-    // A tab is 40px under the finger.
-    expect((await box(open)).height).toBe(40)
+    await thumbIsOn(thumb, strip.locator('a[aria-current="page"]'))
+    const menu = strip.getByRole('button', { name: 'Resources', exact: true })
+    // A tab is 40px under the finger, the menu's button too.
+    expect((await box(menu)).height).toBe(40)
+    await menu.tap()
+    await expect(page.getByRole('menuitem')).toHaveText(['Images', 'Volumes', 'Networks'])
+    await page.getByRole('menuitem', { name: 'Networks' }).tap()
+    await expect(page).toHaveURL(/\/docker\/networks$/)
+    const lit = strip.locator('[aria-current="page"]')
+    await expect(lit).toHaveText('Resources: Networks')
+    await thumbIsOn(thumb, lit)
+    expect(await rows()).toHaveLength(1)
   })
+})
+
+// A strip wider than a phone fades where there is more of it, over 32px. The
+// open tab was scrolled only until its edge met the strip's edge, so the tab
+// one had come for lay half under the fade.
+test.describe('at 360px, in Korean', () => {
+  test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: 'ko-KR' })
+
+  for (const path of ['/packages', '/disk/swap', '/network/tailscale', '/settings?tab=alerts']) {
+    test(`the open tab of ${path} stands clear of the fading edge`, async ({ page }) => {
+      await mock(page, 'ko')
+      await page.goto(path)
+      const strip = page.getByRole('main').locator('[data-tab-thumb]').locator('..')
+      const open = strip.locator('[aria-current="page"], [role="tab"][data-state="active"]')
+      await expect(open).toBeVisible()
+      await expect.poll(async () => strip.evaluate((el) => {
+        const row = el.getBoundingClientRect()
+        const tab = el.querySelector('[aria-current="page"], [role="tab"][data-state="active"]')!.getBoundingClientRect()
+        const more = el.getAttribute('data-more')
+        const under = []
+        if ((more === 'start' || more === 'both') && tab.left - row.left < 32) under.push(`left ${Math.round(tab.left - row.left)}`)
+        if ((more === 'end' || more === 'both') && row.right - tab.right < 32) under.push(`right ${Math.round(row.right - tab.right)}`)
+        return under
+      })).toEqual([])
+    })
+  }
 })

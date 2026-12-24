@@ -89,8 +89,8 @@ test.describe('on a desk', () => {
     await expect(page.getByRole('link', { name: 'Containers' })).toBeVisible()
     expect(await asked(page)).toEqual([])
 
-    await page.getByRole('link', { name: 'Images', exact: true }).click()
-    await expect(page).toHaveURL(/\/docker\/images$/)
+    await page.getByRole('link', { name: 'Stacks', exact: true }).click()
+    await expect(page).toHaveURL(/\/docker\/stacks$/)
     expect(await asked(page)).toEqual([])
 
     await menu(page).getByRole('link', { name: 'Settings', exact: true }).click()

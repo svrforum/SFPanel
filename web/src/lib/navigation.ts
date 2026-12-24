@@ -39,6 +39,8 @@ import {
 export type NavGroup = 'server' | 'fleet' | 'tail'
 /** What an entry acts on: one server, all of them, or both (settings holds account and server settings). */
 export type NavScope = 'server' | 'fleet' | 'mixed'
+/** The menu a rarely opened tab stands in; its name is layout.tabs.<fold>. */
+export type NavFold = 'setup' | 'vpn' | 'resources'
 
 export interface NavTab {
   to: string
@@ -50,11 +52,11 @@ export interface NavTab {
    */
   ownTitle?: boolean
   /**
-   * Drawn in the tab strip inside its one Setup menu, which stands where the
-   * first such tab would; its address is its own. Lists that are not the
-   * strip (the Android app's) show it as a tab.
+   * Drawn in the tab strip inside the menu of this name, which stands where
+   * the first of its tabs would; its address is its own. Lists that are not
+   * the strip (the Android app's) show it as a tab.
    */
-  fold?: 'setup'
+  fold?: NavFold
 }
 
 export interface NavEntry {
@@ -92,9 +94,9 @@ export const NAV_ITEMS: NavEntry[] = [
     tabs: [
       { to: '/docker/stacks', labelKey: 'docker.sidebar.stacks', icon: Layers },
       { to: '/docker/containers', labelKey: 'docker.sidebar.containers', icon: Box },
-      { to: '/docker/images', labelKey: 'docker.sidebar.images', icon: Image },
-      { to: '/docker/volumes', labelKey: 'docker.sidebar.volumes', icon: HardDrive },
-      { to: '/docker/networks', labelKey: 'docker.sidebar.networks', icon: Network },
+      { to: '/docker/images', labelKey: 'docker.sidebar.images', icon: Image, fold: 'resources' },
+      { to: '/docker/volumes', labelKey: 'docker.sidebar.volumes', icon: HardDrive, fold: 'resources' },
+      { to: '/docker/networks', labelKey: 'docker.sidebar.networks', icon: Network, fold: 'resources' },
       { to: '/appstore', labelKey: 'layout.nav.appstore', icon: Store, ownTitle: true },
     ],
   },
@@ -114,8 +116,8 @@ export const NAV_ITEMS: NavEntry[] = [
     to: '/network', labelKey: 'layout.nav.networkVpn', icon: Network, group: 'server', scope: 'server',
     tabs: [
       { to: '/network/interfaces', labelKey: 'network.sidebar.interfaces', icon: Cable },
-      { to: '/network/wireguard', labelKey: 'network.sidebar.wireguard', icon: Shield },
-      { to: '/network/tailscale', labelKey: 'network.sidebar.tailscale', icon: Globe },
+      { to: '/network/wireguard', labelKey: 'network.sidebar.wireguard', icon: Shield, fold: 'vpn' },
+      { to: '/network/tailscale', labelKey: 'network.sidebar.tailscale', icon: Globe, fold: 'vpn' },
     ],
   },
   {
@@ -208,7 +210,7 @@ export function pageTitleKey(pathname: string): string | null {
 }
 
 /** An entry's tab strip, in the shape SubNavTabs draws (label is the i18n key). */
-export function navTabs(entryTo: string): { to: string; icon: LucideIcon; label: string; fold?: 'setup' }[] {
+export function navTabs(entryTo: string): { to: string; icon: LucideIcon; label: string; fold?: NavFold }[] {
   const entry = NAV_ITEMS.find((e) => e.to === entryTo)
   return (entry?.tabs ?? []).map((tab) => ({ to: tab.to, icon: tab.icon, label: tab.labelKey, fold: tab.fold }))
 }

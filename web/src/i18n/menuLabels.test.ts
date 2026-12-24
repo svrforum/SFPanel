@@ -24,7 +24,7 @@ const KO: Record<string, string> = {
   'settings.tabBrowser': '언어·테마', 'settings.tabSystem': '업데이트·백업', 'settings.tabHttps': 'HTTPS 인증서',
   'layout.scope.savedBrowser': '이 브라우저에만 저장돼요',
   'layout.nav.tuning': '성능 튜닝',
-  'layout.tabs.setup': '구성',
+  'layout.tabs.setup': '구성', 'layout.tabs.vpn': 'VPN', 'layout.tabs.resources': '리소스', 'layout.tabs.foldCurrent': '{{fold}}: {{tab}}',
   'cluster.tasks.fleet.updateOnMany': '여러 서버에서 업데이트…', 'cluster.tasks.fleet.installOnMany': '여러 서버에 설치…',
   'cluster.tasks.fleet.installOnManyFor': '{{name}}: 여러 서버에 설치…', 'cluster.tasks.fleet.restartOnMany': '여러 서버에서 재시작…',
   'cluster.tasks.fleet.runSnippet': '여러 서버에서 실행',

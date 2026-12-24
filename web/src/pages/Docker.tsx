@@ -56,9 +56,8 @@ export default function Docker() {
         </Button>
       </PageHeader>
 
-      {/* Six tabs: a phone shows them as a grid, three to a row, so none is scrolled out of sight. */}
       <div ref={tabs}>
-        <SubNavTabs items={navTabs('/docker')} label={t('docker.title')} className="grid w-full grid-cols-3 sm:flex sm:w-fit" />
+        <SubNavTabs items={navTabs('/docker')} label={t('docker.title')} />
       </div>
 
       {docker?.installed === false && <DockerStatusCard output={output} onStatus={onStatus} />}

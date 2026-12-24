@@ -86,7 +86,9 @@
       "summary": "요약",
       "runningHere": "실행 중인 항목",
       "setup": "구성",
-      "setupCurrent": "구성: {{tab}}"
+      "vpn": "VPN",
+      "resources": "리소스",
+      "foldCurrent": "{{fold}}: {{tab}}"
     },
     "logout": "로그아웃",
     "collapse": "사이드바 접기",
