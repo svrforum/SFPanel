@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -39,23 +40,28 @@ func TestRuleAllowsPort(t *testing.T) {
 	}
 }
 
-func TestHasAccessRule(t *testing.T) {
-	rulesSSHOnly := []UFWRule{{Action: "ALLOW", To: "22/tcp"}}
-	rulesPanelOnly := []UFWRule{{Action: "ALLOW", To: "3628/tcp"}}
-	rulesNone := []UFWRule{{Action: "ALLOW", To: "80/tcp"}, {Action: "DENY", To: "22/tcp"}}
-	rulesBoth := []UFWRule{{Action: "ALLOW", To: "22/tcp"}, {Action: "ALLOW", To: "3628/tcp"}}
-
-	if !hasAccessRule(rulesSSHOnly, 3628) {
-		t.Error("SSH rule alone should be enough")
+// SSH and the panel are two ways in, and one does not stand for the other:
+// with 22 allowed the firewall went on without a word and the panel was gone.
+func TestWaysInThatWouldClose(t *testing.T) {
+	ssh, panel := UFWRule{Action: "ALLOW", To: "22/tcp"}, UFWRule{Action: "ALLOW", To: "3628/tcp"}
+	for _, tc := range []struct {
+		label string
+		rules []UFWRule
+		want  []int
+	}{
+		{"both allowed", []UFWRule{ssh, panel}, nil},
+		{"only SSH", []UFWRule{ssh}, []int{3628}},
+		{"only the panel", []UFWRule{panel}, []int{22}},
+		{"neither", []UFWRule{{Action: "ALLOW", To: "80/tcp"}, {Action: "DENY", To: "22/tcp"}}, []int{22, 3628}},
+	} {
+		if got := portsMissing(tc.rules, (&Handler{PanelPort: 3628}).waysIn()); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: missing %v, want %v", tc.label, got, tc.want)
+		}
 	}
-	if !hasAccessRule(rulesPanelOnly, 3628) {
-		t.Error("Panel-port rule alone should be enough")
-	}
-	if hasAccessRule(rulesNone, 3628) {
-		t.Error("No matching ALLOW should fail-closed")
-	}
-	if !hasAccessRule(rulesBoth, 3628) {
-		t.Error("Both rules present should pass")
+	// An agent's panel is one of the ports its managers need, and named so.
+	agent := &Handler{PanelPort: 3628, ClusterPorts: func() []int { return []int{3629, 3628} }}
+	if got := portsMissing(nil, agent.waysIn()); !slices.Equal(got, []int{22}) {
+		t.Errorf("an agent: missing %v, want SSH alone", got)
 	}
 }
 

@@ -220,15 +220,14 @@ func (m *ufwArgsCommander) Exists(name string) bool {
 	return m.exists[name]
 }
 
-// TestEnableUFW_AllowsWhenStagedRulesCoverSSH: regression for Task 4.7.
-// `ufw status` says inactive but `ufw show added` lists `ufw allow 22/tcp`
-// — the precheck must consult the staged-rules list and let enable proceed.
-func TestEnableUFW_AllowsWhenStagedRulesCoverSSH(t *testing.T) {
+// `ufw status` says inactive but `ufw show added` lists the allows — the
+// precheck must consult the staged-rules list and let enable proceed.
+func TestEnableUFW_AllowsWhenStagedRulesCoverBothWaysIn(t *testing.T) {
 	platform.SetForTest(t, platform.Info{})
 	m := newUFWArgsCommander()
 	m.setExists("ufw", true)
 	m.set("ufw status numbered", "Status: inactive\n", nil)
-	m.set("ufw show added", "Added user rules (see 'ufw status' for running firewall):\nufw allow 22/tcp\n", nil)
+	m.set("ufw show added", "Added user rules (see 'ufw status' for running firewall):\nufw allow 22/tcp\nufw allow 9443/tcp\n", nil)
 	m.set("ufw --force enable", "Firewall is active and enabled on system startup\n", nil)
 
 	h := &Handler{Cmd: m, PanelPort: 9443}
@@ -258,55 +257,59 @@ func TestEnableUFW_AllowsWhenStagedRulesCoverSSH(t *testing.T) {
 	}
 }
 
-// TestEnableUFW_RefusesWhenInactiveAndNoStagedSSH: the inverse — UFW
-// inactive AND no staged ALLOW for SSH/panel → 409 with the lockout
-// message, no enable invocation.
-func TestEnableUFW_RefusesWhenInactiveAndNoStagedSSH(t *testing.T) {
+// Turning the firewall on closes every port no staged rule allows. The refusal
+// names which of the two ways in that is, so that the page can say it, and
+// nothing is turned on. With SSH allowed it used to go on in silence, and the
+// panel could not be opened again.
+func TestEnableUFW_RefusesToCloseAWayIn(t *testing.T) {
 	platform.SetForTest(t, platform.Info{})
-	m := newUFWArgsCommander()
-	m.setExists("ufw", true)
-	m.set("ufw status numbered", "Status: inactive\n", nil)
-	m.set("ufw show added", "Added user rules (see 'ufw status' for running firewall):\n", nil)
+	for _, tc := range []struct{ label, staged, ports string }{
+		{"nothing allowed", "", "22, 9443"},
+		{"only SSH allowed", "ufw allow 22/tcp\n", "9443"},
+		{"only the panel allowed", "ufw allow 9443/tcp\n", "22"},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			m := newUFWArgsCommander()
+			m.setExists("ufw", true)
+			m.set("ufw status numbered", "Status: inactive\n", nil)
+			m.set("ufw show added", "Added user rules (see 'ufw status' for running firewall):\n"+tc.staged, nil)
+			h := &Handler{Cmd: m, PanelPort: 9443}
 
-	h := &Handler{Cmd: m, PanelPort: 9443}
+			rec := httptest.NewRecorder()
+			if err := h.EnableUFW(echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/firewall/enable", nil), rec)); err != nil {
+				t.Fatal(err)
+			}
+			var resp struct {
+				Error struct {
+					Code    string            `json:"code"`
+					Details map[string]string `json:"details"`
+				} `json:"error"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("unmarshal: %v — body=%s", err, rec.Body.String())
+			}
+			// Its own code, so the page can say it in the panel's language
+			// rather than show this English message (#110).
+			if rec.Code != http.StatusConflict || resp.Error.Code != "UFW_LOCKOUT" {
+				t.Fatalf("answered %d %s, want 409 UFW_LOCKOUT", rec.Code, resp.Error.Code)
+			}
+			if resp.Error.Details["access_ports"] != tc.ports || resp.Error.Details["panel_port"] != "9443" {
+				t.Errorf("details = %v, want access_ports %q and panel_port 9443", resp.Error.Details, tc.ports)
+			}
+			if slices.Contains(m.calls, "ufw --force enable") {
+				t.Errorf("enabled despite the refusal: %v", m.calls)
+			}
 
-	e := echo.New()
-	req := httptest.NewRequest(http.MethodPost, "/firewall/enable", nil)
-	rec := httptest.NewRecorder()
-	c := e.NewContext(req, rec)
-
-	if err := h.EnableUFW(c); err != nil {
-		t.Fatalf("EnableUFW: %v", err)
-	}
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want 409; body=%s", rec.Code, rec.Body.String())
-	}
-	var resp struct {
-		Success bool `json:"success"`
-		Error   struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v — body=%s", err, rec.Body.String())
-	}
-	if resp.Success {
-		t.Errorf("expected success=false, got %+v", resp)
-	}
-	// Its own code, so the page can say it in the panel's language rather
-	// than show this English message (#110).
-	if resp.Error.Code != "UFW_LOCKOUT" {
-		t.Errorf("expected code UFW_LOCKOUT, got %q", resp.Error.Code)
-	}
-	if !strings.Contains(resp.Error.Message, "lock you out") {
-		t.Errorf("expected lockout message, got %q", resp.Error.Message)
-	}
-	// Make sure we did NOT invoke enable.
-	for _, c := range m.calls {
-		if c == "ufw --force enable" {
-			t.Errorf("enable was invoked despite lockout precheck failure: %v", m.calls)
-		}
+			// Told to go on, it goes on.
+			m.set("ufw --force enable", "Firewall is active\n", nil)
+			rec = httptest.NewRecorder()
+			if err := h.EnableUFW(echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/firewall/enable?force=true", nil), rec)); err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != http.StatusOK || !slices.Contains(m.calls, "ufw --force enable") {
+				t.Errorf("forced: %d, calls %v", rec.Code, m.calls)
+			}
+		})
 	}
 }
 
@@ -443,7 +446,7 @@ func TestEnableUFWCountsAStagedAllowWithASource(t *testing.T) {
 		ports  func() []int
 		staged string
 	}{
-		{"SSH from the admin network", nil, "ufw allow from 198.51.100.0/24 to any port 22 proto tcp\n"},
+		{"SSH and the panel from the admin network", nil, "ufw allow from 198.51.100.0/24 to any port 22,3628 proto tcp\n"},
 		{"an agent's ports from its manager", func() []int { return []int{3629, 3628} },
 			"ufw allow 22/tcp\nufw allow from 198.51.100.10 to any port 3628,3629 proto tcp\n"},
 	} {

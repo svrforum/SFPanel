@@ -12,10 +12,10 @@ import (
 
 func TestClusterPortsMissing(t *testing.T) {
 	rules := []UFWRule{{Action: "ALLOW", To: "22/tcp"}, {Action: "ALLOW", To: "3628/tcp"}}
-	if got := clusterPortsMissing(rules, []int{3629, 3628}); !slices.Equal(got, []int{3629}) {
+	if got := portsMissing(rules, []int{3629, 3628}); !slices.Equal(got, []int{3629}) {
 		t.Fatalf("missing %v", got)
 	}
-	if got := clusterPortsMissing(rules, nil); len(got) != 0 {
+	if got := portsMissing(rules, nil); len(got) != 0 {
 		t.Fatal("a standalone node has no cluster ports")
 	}
 	for _, tc := range []struct {
@@ -28,7 +28,7 @@ func TestClusterPortsMissing(t *testing.T) {
 		{"a deny is no allow", []UFWRule{{Action: "DENY IN", To: "3629/tcp"}, {Action: "ALLOW IN", To: "3630/tcp"}}, []int{3629}},
 		{"nothing open, in the order asked", nil, []int{3629, 3630}},
 	} {
-		if got := clusterPortsMissing(tc.rules, []int{3629, 3630}); !slices.Equal(got, tc.want) {
+		if got := portsMissing(tc.rules, []int{3629, 3630}); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: missing %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -97,7 +97,7 @@ func ran(m *ufwArgsCommander, cmdline string) bool { return slices.Contains(m.ca
 
 const stagedRulesHeader = "Added user rules (see 'ufw status' for running firewall):\n"
 
-// Enabling ufw with SSH allowed and nothing else used to pass the guard. An
+// Enabling ufw with SSH and the panel allowed is not enough on a cluster node. An
 // agent is managed through its gRPC port and its panel's, and managers reach
 // each other on gRPC and Raft: with those closed the cluster loses the node.
 func TestEnablingUFWKeepsTheClusterPortsOpen(t *testing.T) {
@@ -110,12 +110,12 @@ func TestEnablingUFWKeepsTheClusterPortsOpen(t *testing.T) {
 	}{
 		{"an agent with only SSH open", agentPorts, "ufw allow 22/tcp\n", "/firewall/enable", "3629, 3628"},
 		{"an agent with SSH and its panel's port open", agentPorts, "ufw allow 22/tcp\nufw allow 3628/tcp\n", "/firewall/enable", "3629"},
-		{"a manager with only SSH open", managerPorts, "ufw allow 22/tcp\n", "/firewall/enable", "3629, 3630"},
+		{"a manager with SSH and its panel open", managerPorts, "ufw allow 22/tcp\nufw allow 3628/tcp\n", "/firewall/enable", "3629, 3630"},
 		{"an agent with both open", agentPorts, "ufw allow 22/tcp\nufw allow 3628,3629/tcp\n", "/firewall/enable", ""},
-		{"a manager with gRPC and Raft open", managerPorts, "ufw allow 22/tcp\nufw allow 3629:3630/tcp\n", "/firewall/enable", ""},
+		{"a manager with gRPC and Raft open too", managerPorts, "ufw allow 22/tcp\nufw allow 3628:3630/tcp\n", "/firewall/enable", ""},
 		{"forced", agentPorts, "ufw allow 22/tcp\n", "/firewall/enable?force=true", ""},
-		{"a standalone panel", nil, "ufw allow 22/tcp\n", "/firewall/enable", ""},
-		{"a node with no cluster ports", portsOf(), "ufw allow 22/tcp\n", "/firewall/enable", ""},
+		{"a standalone panel", nil, "ufw allow 22/tcp\nufw allow 3628/tcp\n", "/firewall/enable", ""},
+		{"a node with no cluster ports", portsOf(), "ufw allow 22/tcp\nufw allow 3628/tcp\n", "/firewall/enable", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			platform.SetForTest(t, platform.Info{})
@@ -197,7 +197,7 @@ func TestDeletingTheLastAllowForAClusterPort(t *testing.T) {
 		{"a manager's only allow for Raft", managerPorts, rules, "/firewall/rules/5", "5", "3630"},
 		{"both of a manager's last allows", managerPorts, header + "[ 1] 22/tcp                     ALLOW IN    Anywhere\n[ 2] 3629:3630/tcp              ALLOW IN    Anywhere\n", "/firewall/rules/2", "2", "3629, 3630"},
 		{"one of two allows for gRPC", managerPorts, rules, "/firewall/rules/2", "2", ""},
-		{"SSH, with the cluster ports still open", agentPorts, rules, "/firewall/rules/1", "1", ""},
+		{"forced SSH, with the cluster ports still open", agentPorts, rules, "/firewall/rules/1?force=true", "1", ""},
 		{"gRPC, while Raft was never open", managerPorts, noRaft, "/firewall/rules/2", "2", ""},
 		{"forced", managerPorts, rules, "/firewall/rules/5?force=true", "5", ""},
 		{"a standalone panel", nil, rules, "/firewall/rules/5", "5", ""},
@@ -215,6 +215,46 @@ func TestDeletingTheLastAllowForAClusterPort(t *testing.T) {
 			}
 			if rec.Code != http.StatusOK || !ran(m, "ufw --force delete "+tc.number) {
 				t.Errorf("got %d %s, ran %q; want the rule deleted", rec.Code, rec.Body.String(), m.calls)
+			}
+		})
+	}
+}
+
+// Deleting the panel's own allow while SSH stays open used to go through: the
+// two stood for each other.
+func TestDeletingTheLastAllowForAWayIn(t *testing.T) {
+	const numbered = `Status: active
+
+     To                         Action      From
+     --                         ------      ----
+[ 1] 22/tcp                     ALLOW IN    Anywhere
+[ 2] 3628/tcp                   ALLOW IN    192.0.2.0/24
+[ 3] 80/tcp                     ALLOW IN    Anywhere
+`
+	for _, tc := range []struct{ name, number, closes string }{
+		{"the panel's, with SSH open", "2", "3628"},
+		{"SSH, with the panel open", "1", "22"},
+		{"another port", "3", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			platform.SetForTest(t, platform.Info{})
+			m := newUFWArgsCommander()
+			m.setExists("ufw", true)
+			m.set("ufw status numbered", numbered, nil)
+			h := &Handler{Cmd: m, PanelPort: 3628}
+			rec := call(t, h.DeleteRule, http.MethodDelete, "/firewall/rules/"+tc.number, "", "number", tc.number)
+			if tc.closes == "" {
+				if rec.Code != http.StatusOK {
+					t.Errorf("got %d %s, want the rule deleted", rec.Code, rec.Body.String())
+				}
+				return
+			}
+			e := decode(t, rec)
+			if rec.Code != http.StatusConflict || e.Error.Code != "UFW_LOCKOUT" || e.Error.Details["access_ports"] != tc.closes {
+				t.Errorf("got %d %s, want 409 UFW_LOCKOUT naming %s", rec.Code, rec.Body.String(), tc.closes)
+			}
+			if ran(m, "ufw --force delete "+tc.number) {
+				t.Error("deleted although it was refused")
 			}
 		})
 	}

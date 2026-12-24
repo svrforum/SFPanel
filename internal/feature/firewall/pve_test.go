@@ -213,7 +213,7 @@ func TestUfwOnProxmoxKeepsTheWebUI(t *testing.T) {
 	t.Run("enable with no allow for 8006", func(t *testing.T) {
 		platform.SetForTest(t, pveHost)
 		m := newCmd()
-		m.set("ufw status numbered", "Status: active\n\n[ 1] 22/tcp                     ALLOW IN    Anywhere\n", nil)
+		m.set("ufw status numbered", "Status: active\n\n[ 1] 22/tcp                     ALLOW IN    Anywhere\n[ 2] 3628/tcp                   ALLOW IN    Anywhere\n", nil)
 		h := &Handler{Cmd: m, PanelPort: 3628}
 		rec := call(t, h.EnableUFW, http.MethodPost, "/firewall/enable", "")
 		wantLockout(t, m, rec, "ufw --force enable")

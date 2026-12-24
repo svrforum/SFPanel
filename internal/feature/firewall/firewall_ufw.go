@@ -117,7 +117,14 @@ func clusterPortLockout(c echo.Context, message string, ports []int) error {
 		map[string]string{"cluster_ports": portList(ports)})
 }
 
-// portList writes ports as the cluster refusals name them: "3629, 3630".
+// accessLockout is the lockout refusal for the ways in to this node. Its
+// details name the ports that would close and the panel's among them.
+func (h *Handler) accessLockout(c echo.Context, message string, ports []int) error {
+	return response.FailWith(c, http.StatusConflict, response.ErrUFWLockout, message,
+		map[string]string{"access_ports": portList(ports), "panel_port": strconv.Itoa(h.PanelPort)})
+}
+
+// portList writes ports as the refusals name them: "3629, 3630".
 func portList(ports []int) string {
 	s := make([]string, len(ports))
 	for i, p := range ports {
@@ -167,8 +174,8 @@ func parseUFWStatus(output string) UFWStatus {
 // EnableUFW enables the UFW firewall.
 // POST /firewall/enable
 // Lockout guard: refuses to enable when the current rule set has no ALLOW
-// for SSH or the panel port, because UFW's default-incoming-deny flip will
-// then immediately disconnect the operator (and the panel itself).
+// for SSH and one for the panel port, because UFW's default-incoming-deny flip
+// closes whichever has none.
 // Pass ?force=true to override. On Proxmox VE the rules must also allow
 // the web UI's port, and the enable is refused unless ufw already runs. On a
 // cluster node they must also allow every one of its ClusterPorts.
@@ -187,16 +194,15 @@ func (h *Handler) EnableUFW(c echo.Context) error {
 		// `ufw allow 22` before flipping enable" workflow) satisfy the
 		// guard instead of triggering a false-positive 409.
 		if rules, err := h.loadUFWRulesForLockoutCheck(); err == nil {
-			if !hasAccessRule(rules, h.PanelPort) {
-				return response.Fail(c, http.StatusConflict, response.ErrUFWLockout,
-					"Enabling UFW with no ALLOW rule for SSH (port 22) or the panel port would lock you out. "+
-						"Add an allow rule first, or pass ?force=true to confirm.")
+			if missing := portsMissing(rules, h.waysIn()); len(missing) > 0 {
+				return h.accessLockout(c, "Enabling UFW with no ALLOW rule for port "+portList(missing)+" would close it: SSH is port 22, this panel is port "+strconv.Itoa(h.PanelPort)+". "+
+					"Add an allow rule first, or pass ?force=true to confirm.", missing)
 			}
 			if platform.Get().PVE && !anyRuleAllowsPort(rules, PVEUIPort) {
 				return pveUILockout(c, "Enabling UFW with no ALLOW rule for the Proxmox web UI (port 8006) would cut this node's management. "+
 					"Add an allow rule first, or pass ?force=true to confirm.")
 			}
-			if missing := clusterPortsMissing(rules, h.clusterPorts()); len(missing) > 0 {
+			if missing := portsMissing(rules, h.clusterPorts()); len(missing) > 0 {
 				return clusterPortLockout(c, "Enabling UFW with no ALLOW rule for cluster port(s) "+portList(missing)+
 					" would cut this node off from the rest of its cluster. Add an allow rule first, or pass ?force=true to confirm.", missing)
 			}
@@ -494,9 +500,8 @@ func buildUFWAddArgs(req AddRuleRequest) []string {
 
 // DeleteRule deletes a UFW rule by its number.
 // DELETE /firewall/rules/:number
-// Lockout guard: refuses to delete an ALLOW rule for SSH (22) or the panel
-// port if removing it would leave no other access rule, or the last ALLOW
-// for one of the node's ClusterPorts. Pass ?force=true to override.
+// Lockout guard: refuses to delete the last ALLOW rule for SSH (22), for the
+// panel port, or for one of the node's ClusterPorts. Pass ?force=true to override.
 func (h *Handler) DeleteRule(c echo.Context) error {
 	numberStr := c.Param("number")
 	number, err := strconv.Atoi(numberStr)
@@ -527,12 +532,18 @@ func (h *Handler) DeleteRule(c echo.Context) error {
 				}
 				remaining = append(remaining, rules[i])
 			}
-			if target != nil &&
-				(ruleAllowsPort(*target, SSHPort) || ruleAllowsPort(*target, h.PanelPort)) &&
-				!hasAccessRule(sameFamilyAs(*target, remaining), h.PanelPort) {
-				return response.Fail(c, http.StatusConflict, response.ErrUFWLockout,
-					"Deleting this rule would leave no ALLOW for SSH or the panel port — you'd be locked out. "+
-						"Pass ?force=true to confirm.")
+			if target != nil {
+				// Only what this delete closes, as for the cluster's ports below.
+				var cut []int
+				for _, p := range portsMissing(sameFamilyAs(*target, remaining), h.waysIn()) {
+					if ruleAllowsPort(*target, p) {
+						cut = append(cut, p)
+					}
+				}
+				if len(cut) > 0 {
+					return h.accessLockout(c, "Deleting this rule would leave no ALLOW for port "+portList(cut)+": SSH is port 22, this panel is port "+strconv.Itoa(h.PanelPort)+". "+
+						"Pass ?force=true to confirm.", cut)
+				}
 			}
 			if target != nil && platform.Get().PVE &&
 				ruleAllowsPort(*target, PVEUIPort) && !anyRuleAllowsPort(remaining, PVEUIPort) {
@@ -543,7 +554,7 @@ func (h *Handler) DeleteRule(c echo.Context) error {
 				// Only what this delete closes: a cluster port no rule
 				// allowed before is not this rule's to keep.
 				var cut []int
-				for _, p := range clusterPortsMissing(remaining, h.clusterPorts()) {
+				for _, p := range portsMissing(remaining, h.clusterPorts()) {
 					if ruleAllowsPort(*target, p) {
 						cut = append(cut, p)
 					}

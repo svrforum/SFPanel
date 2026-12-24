@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -77,16 +78,17 @@ func portSpecCovers(spec string, port int) bool {
 	return false
 }
 
-// hasAccessRule returns true when the rule set contains an ALLOW for SSH
-// (port 22) OR for the panel port. Either is enough to prevent the operator
-// from being locked out by an EnableUFW that flips default-deny.
-func hasAccessRule(rules []UFWRule, panelPort int) bool {
-	for _, r := range rules {
-		if ruleAllowsPort(r, SSHPort) || ruleAllowsPort(r, panelPort) {
-			return true
-		}
+// waysIn is the ports an operator reaches this node on: SSH and the panel. One
+// used to stand for the other: with 22 allowed the firewall went on without a
+// word, and new connections to the panel were dropped — the page the operator
+// was on, the phone and the app. For somebody who has only a browser, SSH is
+// no way in; for somebody at a shell, neither is the panel. An agent's panel
+// is its managers' to reach, so there it is one of the cluster's ports.
+func (h *Handler) waysIn() []int {
+	if slices.Contains(h.clusterPorts(), h.PanelPort) {
+		return []int{SSHPort}
 	}
-	return false
+	return []int{SSHPort, h.PanelPort}
 }
 
 // sameFamilyAs is the rules that can stand in for target once it is gone. ufw
@@ -108,9 +110,7 @@ func sameFamilyAs(target UFWRule, rules []UFWRule) []UFWRule {
 	return out
 }
 
-// anyRuleAllowsPort reports whether some rule allows port. hasAccessRule
-// takes SSH and the panel's port as two ways in, either of which will do;
-// the Proxmox UI is a further thing to keep, not a way in instead of them.
+// anyRuleAllowsPort reports whether some rule allows port.
 func anyRuleAllowsPort(rules []UFWRule, port int) bool {
 	for _, r := range rules {
 		if ruleAllowsPort(r, port) {
@@ -151,10 +151,10 @@ func wouldLockOutOnAdd(req AddRuleRequest, panelPort int) bool {
 	return portSpecCovers(port, SSHPort) || portSpecCovers(port, panelPort)
 }
 
-// clusterPortsMissing returns the ports, in the order given, that no rule
-// allows. Unlike SSH and the panel's port, which are two ways in where either
-// will do, the rest of the cluster needs every one of a node's cluster ports.
-func clusterPortsMissing(rules []UFWRule, ports []int) []int {
+// portsMissing returns the ports, in the order given, that no rule allows: of
+// the ways in (waysIn), and of the ports the rest of the cluster
+// reaches this node on, every one of which it needs.
+func portsMissing(rules []UFWRule, ports []int) []int {
 	var missing []int
 	for _, p := range ports {
 		if !anyRuleAllowsPort(rules, p) {
@@ -218,10 +218,10 @@ var ufwAddedLineRe = regexp.MustCompile(`^ufw allow\s+(.+)$`)
 var ufwAddedPortRe = regexp.MustCompile(`^(\d+)(?:/(?:tcp|udp))?$`)
 
 // parseUFWAddedOutput parses `ufw show added` into UFWRule entries
-// sufficient for hasAccessRule. Only ALLOW rules with a numeric port are
+// sufficient for the lockout checks. Only ALLOW rules with a numeric port are
 // returned — DENY rules don't help against lockout, and rules without a
-// port (e.g. "allow from <CIDR>") are skipped because hasAccessRule
-// matches on the .To port. App-profile names like "OpenSSH" are also
+// port (e.g. "allow from <CIDR>") are skipped because the checks
+// match on the .To port. App-profile names like "OpenSSH" are also
 // preserved verbatim in .To so ruleAllowsPort's profile branch fires.
 func parseUFWAddedOutput(out string) []UFWRule {
 	rules := make([]UFWRule, 0)

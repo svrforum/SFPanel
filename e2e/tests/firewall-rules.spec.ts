@@ -60,6 +60,23 @@ test('a lockout refusal is worded in the panel language', async ({ page }) => {
   await expect(page.getByText(/force=true/)).toHaveCount(0)
 })
 
+// SSH was allowed, so the firewall went on in silence and the panel was gone.
+// The refusal names which way in would close.
+for (const { ports, says } of [
+  { ports: '3628', says: "No rule allows the panel's port (3628)." },
+  { ports: '22', says: 'No rule allows SSH (22).' },
+  { ports: '22, 3628', says: "No rule allows SSH (22) or the panel's port (3628)." },
+]) {
+  test(`turning the firewall on says that ${ports} would close`, async ({ page }) => {
+    await open(page, (path) => path === '/firewall/enable'
+      ? { status: 409, json: { success: false, error: { code: 'UFW_LOCKOUT', message: 'x', details: { access_ports: ports, panel_port: '3628' } } } }
+      : ok)
+    await page.getByRole('button', { name: 'Enable' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Enable' }).click()
+    await expect(page.getByRole('dialog').filter({ hasText: 'This change may lock you out' }).getByText(says)).toBeVisible()
+  })
+}
+
 test('a port list is sent the way ufw takes it', async ({ page }) => {
   const posts = await open(page)
   await page.getByRole('button', { name: 'Add Rule' }).click()

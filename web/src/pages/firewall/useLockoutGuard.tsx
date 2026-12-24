@@ -11,6 +11,13 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 
+/** Which way in would close: "22", "3628" or both, as the refusal names them. */
+function accessText(ports: string, panelPort: string | undefined) {
+  const closed = ports.split(', ')
+  if (panelPort === undefined || !closed.includes(panelPort)) return 'firewall.rules.lockoutBodySsh'
+  return closed.length > 1 ? 'firewall.rules.lockoutBodyBoth' : 'firewall.rules.lockoutBodyPanel'
+}
+
 /**
  * The lockout guard's force-override prompt, shared by every page that changes
  * ufw rules: the rules page and the listening-ports page send the same request
@@ -36,7 +43,8 @@ export function useLockoutGuard() {
       const message = e.details?.cluster_ports
         // "3629, 3630": a denied port names one, enabling every one left closed.
         ? t('firewall.rules.lockoutBodyCluster', { cluster_ports: e.details.cluster_ports, count: e.details.cluster_ports.split(',').length })
-        : e.details?.port === '8006' ? t('firewall.rules.lockoutBodyPve') : e.message
+        : e.details?.port === '8006' ? t('firewall.rules.lockoutBodyPve')
+          : e.details?.access_ports ? t(accessText(e.details.access_ports, e.details.panel_port), { port: e.details.panel_port }) : e.message
       setLockout({ message, cluster: !!e.details?.cluster_ports, busy: false, retry })
       setOpen(true)
       return true
