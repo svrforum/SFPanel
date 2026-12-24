@@ -128,9 +128,9 @@ type ConnectionHandler struct {
 	toLeader func(c echo.Context) (handled bool, err error)
 	now      func() time.Time
 	// Problems is how many things need the operator now, on every server, for
-	// the message a connection is made with. The operator waits for it: it
-	// tells what the last look found, and does not go and look. Nil, or not
-	// known, the message does not mention it.
+	// the message a connection is made with. The operator waits for it, so it
+	// must not take more than some seconds of tryLimit. Nil, or not known, the
+	// message does not mention it.
 	Problems func(ctx context.Context) (n int, known bool)
 	// mu makes the changes one at a time: each starts from what the one before
 	// it left. One that is still trying its message holds the next one up.

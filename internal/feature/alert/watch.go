@@ -201,11 +201,22 @@ func (w *Watch) deliver(ctx context.Context, store connectionStore, conn *notify
 	chat := conn.ChatID
 	err := w.send(ctx, conn, channels.Message(m))
 	if conn.ChatID != chat {
-		if err := store.PutAlertConnection(*conn); err != nil {
+		if err := saveMove(store, conn.ID, chat, conn.ChatID); err != nil {
 			logger().Warn("the new ID of the alerts' chat was not saved", "error", err)
 		}
 	}
 	return err
+}
+
+// saveMove writes the new ID of a chat into the connection as it now is, which
+// the operator may have changed since the round began.
+func saveMove(store connectionStore, id, from, to string) error {
+	c, err := store.AlertConnection()
+	if err != nil || c == nil || c.ID != id || c.ChatID != from {
+		return err
+	}
+	c.ChatID = to
+	return store.PutAlertConnection(*c)
 }
 
 // settle notes in st how the sending went, and when to try again.
@@ -246,9 +257,6 @@ func (w *Watch) load(store connectionStore) (*notify.Connection, notify.State, b
 // which is not stored; or from what could not be stored the last time.
 func (w *Watch) takeUp(stored notify.State) {
 	if w.ahead && w.state.Connection == stored.Connection {
-		if stored.LastSentAt.After(w.state.LastSentAt) { // a test message, meanwhile
-			w.state.LastSentAt, w.state.Failure = stored.LastSentAt, stored.Failure
-		}
 		return
 	}
 	missing := map[string]*time.Time{}
@@ -265,13 +273,23 @@ func (w *Watch) takeUp(stored notify.State) {
 	}
 }
 
-// keep makes next the state, and writes it if it says anything new.
+// keep makes next the state, and writes it if it says anything new. A round
+// takes some seconds, and the operator may be at the settings page for them:
+// what was sent from there meanwhile stays written.
 func (w *Watch) keep(store connectionStore, stored, next notify.State) {
 	w.state = next
 	if !w.ahead && notify.SameRecord(stored, next) {
 		return
 	}
-	err := store.PutAlertState(next)
+	err := store.UpdateAlertState(func(st *notify.State) {
+		if st.Connection != next.Connection {
+			return // that of another chat by now, which was told none of it
+		}
+		if st.LastSentAt.After(next.LastSentAt) {
+			next.LastSentAt, next.Failure = st.LastSentAt, st.Failure
+		}
+		*st, w.state = next, next
+	})
 	w.ahead = err != nil
 	if err != nil {
 		logger().Warn("what the alerts have told could not be saved: it is tried again", "error", err)

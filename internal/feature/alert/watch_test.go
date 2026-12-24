@@ -49,8 +49,12 @@ func (s *memStore) PutAlertState(st notify.State) error {
 	s.state = st
 	return nil
 }
-func (s *memStore) UpdateAlertState(change func(*notify.State)) error { change(&s.state); return nil }
-func (s *memStore) AlertSender() (string, int)                        { return "m1", 3 }
+func (s *memStore) UpdateAlertState(change func(*notify.State)) error {
+	st, _ := s.AlertState()
+	change(&st)
+	return s.PutAlertState(st)
+}
+func (s *memStore) AlertSender() (string, int) { return "m1", 3 }
 
 // world is a cluster of servers as the test says, with one watch on it.
 type world struct {
@@ -310,6 +314,42 @@ func TestWatch_AChatThatMovedIsSaved(t *testing.T) {
 	w.run(time.Minute)
 	if w.store.conn.ChatID != "-1009876" || w.store.conn.ID != "c1" || len(w.store.state.Sent) != 1 {
 		t.Errorf("saved %+v and %+v", w.store.conn, w.store.state)
+	}
+}
+
+// The operator is on the settings page while a round goes on: what they do
+// there is not undone by what the round began with.
+func TestWatch_DoesNotUndoWhatTheOperatorDoesMeanwhile(t *testing.T) {
+	w := newWorld(t)
+	at := watchStart.Add(time.Second)
+	send := w.w.send
+	w.w.send = func(ctx context.Context, conn *notify.Connection, m channels.Message) error {
+		// They switch a kind off and send themselves a test message, which goes
+		// out; the round's own does not, under the chat's new ID.
+		w.store.conn.Off = []string{notify.KindBackupFailed}
+		w.store.state.Connection, w.store.state.LastSentAt, w.store.state.Failure = "c1", at, nil
+		conn.ChatID = "-1009876"
+		_ = send(ctx, conn, m)
+		return &channels.SendError{Reason: channels.ReasonNetwork}
+	}
+	w.run(watchEvery)
+	if c := w.store.conn; c.ChatID != "-1009876" || len(c.Off) != 1 {
+		t.Errorf("the connection is %+v, want the new chat and the kind switched off", c)
+	}
+	if st := w.store.state; !st.LastSentAt.Equal(at) || st.Failure != nil {
+		t.Errorf("the state says %v and %+v, want the test message, which was the last to go out", st.LastSentAt, st.Failure)
+	}
+
+	// They connect another chat: what the old one was told is not the new one's.
+	w = newWorld(t)
+	send = w.w.send
+	w.w.send = func(ctx context.Context, conn *notify.Connection, m channels.Message) error {
+		w.store.conn.ID, w.store.state = "c2", notify.State{Connection: "c2", LastSentAt: at}
+		return send(ctx, conn, m)
+	}
+	w.run(watchEvery)
+	if st := w.store.state; st.Connection != "c2" || len(st.Sent) != 0 {
+		t.Errorf("the new chat's state is %+v", st)
 	}
 }
 
