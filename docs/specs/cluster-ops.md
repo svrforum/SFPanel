@@ -554,6 +554,10 @@ API is `/api/v1/alerts/connection`, described in `api-spec.md`.
 - **Disconnecting, or a new token, does not clean the logs.** The old entries
   stay in the managers' Raft logs until those are compacted. If the token must
   be worthless at once, revoke it in BotFather, or delete the webhook.
+- **Disconnecting leaves one thing: when alerts were first connected.** What
+  was wrong before then is old and is not sent; what broke while nothing was
+  connected, and still is, is sent once something is again. That date goes
+  along on an init, a leave and a disband, as a connection does.
 
 What becomes of it when a server changes what it is:
 
