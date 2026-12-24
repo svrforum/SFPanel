@@ -4174,6 +4174,7 @@ Claude Code · Codex · Gemini CLI를 패널이 관리하는 tmux 세션으로 �
     "touch_scroll": true,
     "touch_history": true,
     "attach_latest": true,
+    "attach_visible": true,
     "session_uploads": true
   }
 }
@@ -4189,6 +4190,7 @@ Claude Code · Codex · Gemini CLI를 패널이 관리하는 tmux 세션으로 �
 | `touch_scroll` | attach가 tmux에 터치 스크롤을 묶는지(websocket-spec §7 터치 스크롤). 페이지는 `true`일 때만 손가락이 지난 줄마다 `Shift 휠 보고 + 휠 보고` 쌍을 보낸다 — 묶지 않는 예전 패널에서는 프로그램이 한 줄에 휠 보고 두 개를 받는다 |
 | `touch_history` | `GET /ai/sessions/:id/scrollback`이 있는지. 폰의 기록 보기는 `touch_scroll`과 이것이 모두 `true`일 때만 사본을 요청하고, 아니면 손가락을 줄 단위로 tmux에 보낸다. 데스크톱을 포함해 검색도 이 사본에서 찾는다 |
 | `attach_latest` | attach가 `{"type":"latest"}` 프레임을 받아 tmux 복사 모드에서 나오는지(websocket-spec §7 최신 출력). 페이지는 `true`일 때만 보낸다 — 모르는 예전 패널은 그 프레임을 세션에 글자로 써 넣는다 |
+| `attach_visible` | attach가 `{"type":"visible","on":true\|false}` 프레임을 받아 누가 그 세션을 보고 있는지 아는지(websocket-spec §7 보고 있음). `attach_latest`와 같은 이유로 `true`일 때만 보낸다 |
 | `session_uploads` | `POST /ai/sessions/:id/upload`이 있는지. 페이지는 `true`일 때만 첨부(작성창의 첨부 버튼, 이미지 붙여넣기, 터미널에 파일 끌어놓기)를 내놓는다 |
 
 | 코드 | HTTP | 조건 |
@@ -4330,7 +4332,8 @@ Codex/Gemini가 쓰는 npm:
   "data": [
     { "id": "3f9a1c2b7d4e", "tool": "claude", "title": "Claude · app", "run_as": "root", "cwd": "/opt/stacks/app", "profile": "work",
       "launch": { "continue": "last", "permission": "acceptEdits" },
-      "state": "waiting", "persistence": "service", "attached": false, "created_at": "2026-09-14T01:02:03Z" }
+      "state": "waiting", "reason": "permission", "since": "2026-09-14T01:12:40Z", "seen": false, "reports": true,
+      "persistence": "service", "attached": false, "created_at": "2026-09-14T01:02:03Z" }
   ]
 }
 ```
@@ -4339,10 +4342,32 @@ Codex/Gemini가 쓰는 npm:
 |------|------|
 | `profile` | 그 세션이 쓰는 도구 설정 디렉터리(프로파일) 이름. 기본 프로파일이면 **필드 없음** — 탭 막대가 기본이 아닌 프로파일만 칩으로 보이고, 프로파일 삭제가 어떤 프로파일이 쓰이고 있는지 알기 위해 세션에 실려 있다 |
 | `launch` | 그 세션을 시작할 때 고른 실행 옵션 (필드 구성은 아래 POST 참고). 아무것도 고르지 않았으면 **필드 없음** — 기능 이전에 만든 모든 행이 이미 그것이고, 저장 컬럼도 빈 문자열이다. argv 문자열이 아니라 고른 값이므로 UI가 그대로 말로 풀어 보여준다 |
-| `state` | `working`(도구 실행 중, 5초 내 출력) · `waiting`(도구가 5초 이상 조용하거나 벨) · `shell`(도구 종료, 셸 프롬프트) · `ended`(tmux 세션 없음) |
+| `state` | `working` · `waiting` · `shell`(도구 종료, 셸 프롬프트) · `ended`(tmux 세션 없음). 낱말은 예전 그대로 넷이라 옛 페이지도 이것만으로 동작한다. 어떻게 정하는지는 아래 |
+| `reason` | 왜 그 상태인지. `waiting`과 함께: `permission`(승인을 기다림) · `question`(물어보고 기다림) · `error`(API 오류로 차례가 끝남) · `done`(차례를 마침) · `attention`(벨만 울림 — Codex가 차례를 마쳤거나 승인을 기다리는데 어느 쪽인지는 모름) · `stalled`(뒤에서 도는 작업만 남은 채 30분) · `quiet`(조용하고 이유를 모름 — 짐작). `working`과 함께: `background`(차례는 마쳤고 뒤에서 도는 작업이나 예약이 남음). 그냥 `working`, `shell`, `ended`에는 **필드 없음**. `waiting`인데 이 필드가 없으면 옛 서버의 답이고, 그 `waiting`은 `quiet`와 같은 짐작이다 |
+| `since` | 그 상태가 된 때. RFC 3339 UTC, 모르면 필드 없음 |
+| `seen` | 그 뒤로 누군가 이 세션을 보았는지(websocket-spec §7 보고 있음). `done`·`attention`·`error`·`stalled`는 보면 풀린 것이고 `permission`·`question`은 답할 때까지 남는다 — 그렇게 다루는 것은 페이지의 몫이고, 서버는 상태를 그대로 보낸다 |
+| `reports` | 도구가 자기 상태를 알려 주는 세션인지. `false`면 상태는 짐작이다: 이 기능 전에 시작한 세션, 훅 없이 시작한 Claude Code(아래 POST), Gemini. 도구가 없는 `shell`·`ended`도 `false` |
 | `persistence` | `service`(계정의 tmux 서버가 `systemd-run`이 만든 transient 서비스 = PID 1 소유, 패널 재시작 생존) · `process`(setsid만, 패널 재시작 시 종료) |
 | `unknown` | tmux 소켓에는 있으나 표에 없는 세션 (DB 유실, 그 세션보다 오래된 백업 복원). 목록은 패널 계정과 행이 가리키는 계정만이 아니라 소켓 디렉터리(`/run/sfpanel/ai/<uid>`)가 있는 허용 계정의 소켓을 모두 묻고, `run_as`는 그 세션을 찾은 소켓의 계정이다 — 접속(`/ws/ai/attach`)·텍스트·종료도 그 소켓에서 그 계정으로 한다 |
 | `created_at` · `last_attached_at` · `ended_at` | RFC 3339 UTC (`2026-09-14T01:02:03Z`). 표의 컬럼이 `DATETIME`이라 드라이버가 이 형식으로 돌려준다 — 서버가 직접 만드는 값(생성 응답의 `created_at`, 방금 종료로 표시한 `ended_at`)도 같은 형식 |
+
+**상태를 정하는 순서** (`deriveState`). 도구가 말한 것이 있으면 그것이고, 없을 때만 짐작한다.
+
+1. 창의 명령이 셸이면 `shell` — 도구가 끝난 뒤 남은 표시는 믿지 않는다.
+2. Claude Code의 훅이 적은 상태(`@sfpanel_state`). 시간과 사람이 앞지른 것만 고친다: `working`인데 30초 동안 출력이 없으면 `quiet`(놓친 사건, 2.1.335 전의 Esc), `background`가 30분이면 `stalled`, `permission`·`question`인데 그 뒤로 누가 세션을 만졌고(tmux `session_activity` — 키, 클릭, 접속) **그리고** 5초 안에 출력이 있으면 `working`. 출력만으로 답했다고 보지 않는 이유: 하위 에이전트의 승인 창은 같은 창에서 다른 일이 계속 그려지는 동안 뜬다.
+3. 벨이 울렸고(`@sfpanel_bell`) 그 뒤로 아무도 만지지 않았으면 `attention`.
+4. 나머지는 짐작: 5초 안에 출력이 있으면 `working`, 없으면 `quiet`.
+
+표시는 표(`ai_sessions`)가 아니라 tmux 옵션에 있다. 목록이 어차피 하는 `list-windows` 한 번에 함께 읽히고, 행이 없는 세션에도 있으며, 패널이 재시작해도 남고 세션과 함께 사라진다.
+
+| tmux 옵션 | 누가 적나 | 값 |
+|------|------|------|
+| `@sfpanel_state` (pane) | Claude Code 훅(`sfpanel session-event`) | `<상태> <epoch>` — `ready` `working` `background` `permission` `question` `error` `done` |
+| `@sfpanel_turn` (pane) | 〃 `UserPromptSubmit` | 일을 시작한 때. 앞 상태가 `working`·`background`면 그대로 둔다 — 뒤에서 돌던 작업이 끝나 스스로 잇는 차례는 같은 일의 계속이다 |
+| `@sfpanel_bell` (pane) | tmux의 `alert-bell` 훅 | 마지막 벨의 epoch. `0`은 적히고는 있으나 아직 울리지 않은 창(`rerun` 직후) |
+| `@sfpanel_seen` (session) | 패널 | 마지막으로 본 때의 epoch |
+
+계정은 자기 tmux 서버의 주인이라 이 옵션에 무엇이든 쓸 수 있다. 그래서 아는 낱말과 정수만 받고, 미래의 시각은 지금으로 자른다. 프롬프트·답변·명령은 어디에도 적지 않는다.
 
 ---
 
@@ -4370,6 +4395,12 @@ Codex/Gemini가 쓰는 npm:
 
 Codex는 고른 값과 별개로 **인라인**으로 띄운다: argv 맨 앞, 어떤 서브커맨드보다 앞에 `-c tui.alternate_screen=never`. 대화가 Codex의 대체 화면 안이 아니라 tmux 기록에 쌓여야 폰의 기록 보기(`GET /ai/sessions/:id/scrollback`)가 그것을 매끄럽게 스크롤할 수 있다 — 대체 화면의 Codex는 Codex만 스크롤할 수 있고, 폰에서는 휠 보고 하나·왕복 한 번에 한 행씩이었다. `--no-alt-screen` 플래그가 아니라 설정 덮어쓰기인 이유: 그 플래그는 Codex 0.81.0(openai/codex#8555)부터라 옛 Codex는 모르는 플래그에 바로 죽고, 0.81~0.148은 `resume` 뒤에 둔 그 플래그를 버린다. 설정 키는 옛 Codex가 모르는 키로 지나치고(0.80의 설정 구조체에 `deny_unknown_fields`가 없다), 루트의 `-c`는 `resume`에도 전달되므로 버전을 조사하지 않고 모든 버전에 붙인다. `extra`의 `-c tui.alternate_screen=always`는 그 뒤에 오므로 그것이 이긴다 — 데스크톱에서 대체 화면을 원하는 운영자의 길이다. `create`·`restart`·`rerun` 모두 같고, 이미 떠 있는 Codex는 다시 시작해야 인라인이 된다.
 
+같은 자리에서 Codex의 **벨**도 켠다: `-c tui.notifications=true -c tui.notification_method=bel -c tui.notification_condition=always`. Codex는 차례가 끝날 때와 승인을 기다릴 때 벨을 울리고, 패널이 계정의 tmux 서버에 거는 `alert-bell` 훅(`set-option -pF @sfpanel_bell '#{window_activity}'`)이 그 시각을 적는다. tmux 자신의 `window_bell_flag`는 누가 붙어 있으면 켜지지 않아서, 이 훅이 없던 서버에서만 대신 쓴다. 훅은 그 서버의 모든 세션에 걸리므로 Claude Code가 울리는 자기 벨도 적히지만, 훅이 적은 상태가 있으면 벨은 보지 않는다.
+
+Claude Code에는 `--settings <소켓 루트>/claude-hooks.json`(root 패널이면 `/run/sfpanel/ai/claude-hooks.json`, 0644, 비밀값 없음)을 고른 옵션 앞에 붙인다. 그 파일은 사건마다 `SFPANEL_PORT=0 '<패널 실행 파일>' session-event <사건> >/dev/null 2>&1 || :`를 동기 훅(제한 5초)으로 건다: `SessionStart`(startup·resume·clear) · `UserPromptSubmit` · `Stop` · `StopFailure` · `PermissionRequest` · `PreToolUse`·`PostToolUse`(AskUserQuestion) · `SessionEnd`, 그리고 2.1.335부터는 `Interrupt`까지(그 파일은 `claude-hooks-interrupt.json`). 훅은 세션의 계정으로 돌면서 자기 pane의 옵션만 쓰고, 무엇이 잘못돼도 출력 없이 0으로 끝난다. JSON을 명령줄에 넘기지 않는 이유는 `rerun`이 명령을 셸에 타자로 치기 때문이고, `SFPANEL_PORT=0`은 이 하위 명령을 모르는 옛 실행 파일로 되돌렸을 때 그것이 낱말을 설정 경로로 알고 패널을 띄우지 못하게 한다. 파일은 쓰기 직전마다 있는지·맞는지 확인하고, 다르면 이름 바꾸기로 갈아 끼운다.
+
+다음이면 훅 없이 시작하고(세션은 그대로 뜨고 상태는 짐작한다 — `reports: false`) 이유를 로그에 남긴다: Claude Code가 2.1.145보다 오래됐거나 버전을 모름 — 모르는 사건이 하나라도 있으면 Claude Code가 시작할 때 경고 창을 띄우고 키를 기다린다 · `extra`에 `--settings`나 `--settings=…`가 있음 · 패널 실행 파일이나 그 위의 어느 디렉터리를 그 계정이 실행할 수 없음 · 파일을 쓸 수 없음. 버전은 도구 카드와 같은 조사(로그인 셸, 10분 캐시)로 알고, 세션을 시작하면서 네트워크에 묻지 않는다.
+
 `model`은 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`, `extra`는 최대 8개·각 64자·`^-{0,2}[A-Za-z0-9][A-Za-z0-9=._,:/@-]*$`이다. 문자 집합에 공백이 없으므로 따옴표가 필요한 값은 애초에 표현할 수 없다. 거절 메시지는 어긋난 규칙(`model`·`argument` …)을 지목하되 짧다 — 대화상자가 같은 규칙을 먼저 검사해 필드 옆에 그 언어의 문장을 띄우므로, 서버 문장은 로그 줄이자 최후의 대체 텍스트다. 옵션은 `bash -lic '<~/.local/bin을 PATH 맨 앞에>; command "$0" "$@"; exec bash -l' <도구> <인자…>`의 `"$@"`로 **한 원소당 한 단어씩** 전달되어 셸이 다시 파싱하지 않는다 — 이것이 `extra`를 받을 수 있는 근거이므로, 래퍼를 하나의 문자열로 "단순화"하면 안 된다. 행에는 argv가 아니라 **고른 값**이 JSON으로 남는다(마이그레이션 38).
 
 검증은 도구 → 계정 → 프로파일 → **실행 옵션** → `cwd` 순서다: 거절된 옵션 집합이 이미 세션을 띄운 뒤여서는 안 된다.
@@ -4391,7 +4422,7 @@ Codex는 고른 값과 별개로 **인라인**으로 띄운다: argv 맨 앞, �
 `{ "title": "새 이름" }` — 표에만 반영(최대 64자). `INVALID_BODY`(400, 빈 제목) · `AI_SESSION_NOT_FOUND`(404).
 
 ### POST /api/v1/ai/sessions/:id/rerun
-`shell` 상태의 창에 도구 이름 + 그 행의 실행 옵션 argv를 다시 입력한다(`send-keys` 한 인자 — tmux는 인접 인자 사이에 아무것도 넣지 않으므로 나누면 `claude--continue`가 타이핑된다). 여기서는 옵션이 그 pane의 셸을 한 번 거치는데, 이것이 `extra` 토큰에서 공백과 셸 메타문자를 금지하는 이유다. `AI_SESSION_NOT_FOUND`(404, 없는 id) · `AI_SESSION_STATE`(409, shell 상태가 아니거나 셸 세션) · `COMMAND_FAILED`(500, `send-keys` 자체가 실패) · `INTERNAL_ERROR`(500, 저장된 실행 옵션을 읽을 수 없거나 이 패널이 만들 수 없는 값 — 더 새로운 패널이 쓴 행). 생성 시점의 root 규칙(`AI_LAUNCH_ROOT_DANGER`)은 다시 적용하지 않는다 — `restart` 항목에 이유를 적었다.
+`shell` 상태의 창에 도구 이름 + 그 행의 실행 옵션 argv를 다시 입력한다(`send-keys` 한 인자 — tmux는 인접 인자 사이에 아무것도 넣지 않으므로 나누면 `claude--continue`가 타이핑된다). 여기서는 옵션이 그 pane의 셸을 한 번 거치는데, 이것이 `extra` 토큰에서 공백과 셸 메타문자를 금지하는 이유다. 패널이 붙이는 말(Claude Code의 `--settings <파일>`, Codex의 `-c …`)도 함께 친다 — 이 기능 전에 시작한 세션은 이렇게 도구를 다시 실행하면 상태를 알려 주기 시작한다. 치기 전에 tmux 호출 한 번으로 앞 실행이 남긴 표시 넷을 지우고 벨 훅을 건다: 옵션은 그것을 적은 프로그램보다 오래 남고, 옛 패널이 띄운 tmux 서버에는 훅이 없다. `AI_SESSION_NOT_FOUND`(404, 없는 id) · `AI_SESSION_STATE`(409, shell 상태가 아니거나 셸 세션) · `COMMAND_FAILED`(500, `send-keys` 자체가 실패) · `INTERNAL_ERROR`(500, 저장된 실행 옵션을 읽을 수 없거나 이 패널이 만들 수 없는 값 — 더 새로운 패널이 쓴 행). 생성 시점의 root 규칙(`AI_LAUNCH_ROOT_DANGER`)은 다시 적용하지 않는다 — `restart` 항목에 이유를 적었다.
 
 ### POST /api/v1/ai/sessions/:id/restart
 `ended` 세션을 같은 도구·디렉터리·계정·프로파일·실행 옵션으로 다시 만든다 — 만들 때의 로그인으로, 만들 때 고른 방식으로 돌아온다. `AI_SESSION_NOT_FOUND`(404, 없는 id) · `AI_SESSION_STATE`(409, 아직 살아있음) · `INVALID_PATH`(400, 디렉터리가 사라짐) · `TMUX_MISSING`(503, 미설치 또는 3.2 미만) · `AI_SESSION_LIMIT`(409, 살아있는 세션 20개 — 다시 시작도 생성과 똑같이 살아있는 세션을 하나 늘리므로 같은 상한을 지킨다. 그러지 않으면 끝난 탭 20개가 공짜 세션 20개다) · `COMMAND_FAILED`(500, 다시 만드는 명령 자체가 실패) · `INTERNAL_ERROR`(500, 저장된 실행 옵션을 읽을 수 없거나 이 패널이 만들 수 없는 값 — `rerun`과 같은 답이다. 이 경우엔 아무 명령도 실행되지 않았으므로 `COMMAND_FAILED`와 구분한다).
