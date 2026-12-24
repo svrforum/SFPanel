@@ -85,6 +85,8 @@ func (h *Handler) brokeredPreflight(ctx context.Context, src, project, targetNod
 		HasExternalVolume:    info.HasExternalVolume,
 		HasAbsBind:           info.HasAbsBind,
 		HasDevice:            info.HasDevice,
+		UnnamedVolumes:       info.UnnamedVolumes,
+		LeftFiles:            info.LeftFiles,
 		EstimatedBytes:       info.EstimatedBytes,
 		EstimatedDockerBytes: info.EstimatedDockerBytes,
 		OverwriteAcked:       overwriteAcked,
@@ -130,8 +132,8 @@ func sourceVersionBlocked() PreflightReport {
 	}
 }
 
-// blocksDetail is blocksSummary with each block's reason: a block here may be
-// a version to upgrade, which its code alone does not say.
+// blocksDetail is each block's code and reason: one may be about a server the
+// person at the page is not looking at.
 func blocksDetail(b []PreflightFinding) string {
 	parts := make([]string, 0, len(b))
 	for _, f := range b {
@@ -195,6 +197,7 @@ func (h *Handler) brokeredMigrate(c echo.Context, mgr *cluster.Manager, src, pro
 		send(PhaseError, response.SanitizeOutput("pre-flight failed: "+err.Error()), true)
 		return nil
 	}
+	refuseLosing(&report, disp)
 	if len(report.Blocks) > 0 {
 		send(PhaseError, response.SanitizeOutput("pre-flight blocked: "+blocksDetail(report.Blocks)), true)
 		return nil

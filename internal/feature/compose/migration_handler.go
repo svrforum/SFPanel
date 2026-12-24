@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -561,6 +562,8 @@ func (h *Handler) localMigrationFacts(ctx context.Context, project string) (Pref
 		HasExternalVolume: facts.HasExternalVolume,
 		HasAbsBind:        facts.HasAbsBind,
 		HasDevice:         facts.HasDevice,
+		UnnamedVolumes:    h.unnamedVolumes(ctx, project, facts),
+		LeftFiles:         h.leftFiles(ctx, project, facts),
 	}
 	// Real estimate, split by destination filesystem: volume+image data lands on
 	// the docker storage FS, stack files + bind data on the stacks FS — so the
@@ -569,6 +572,64 @@ func (h *Handler) localMigrationFacts(ctx context.Context, project string) (Pref
 	in.EstimatedDockerBytes = dockerBytes
 	in.EstimatedBytes = int64(len(cfgJSON)) + stacksBytes + (16 << 20)
 	return in, nil
+}
+
+// unnamedVolumes adds to what the compose file shows what only the containers
+// do: a VOLUME of the image itself, which the file need not mention.
+func (h *Handler) unnamedVolumes(ctx context.Context, project string, facts stackConfigFacts) []string {
+	found := slices.Clone(facts.UnnamedVolumes)
+	dc := h.Compose.DockerClient()
+	if dc == nil {
+		return found
+	}
+	containers, err := dc.ListContainers(ctx)
+	if err != nil {
+		slog.Warn("preflight: containers' volumes could not be read", "component", "compose", "error", err)
+		return found
+	}
+	named := map[string]bool{}
+	for _, v := range facts.Volumes {
+		named[v.Docker] = true
+	}
+	dir := filepath.Join(h.ComposePath, project)
+	for _, ct := range containers {
+		if at := ct.Labels["com.docker.compose.project.working_dir"]; at != dir && !strings.HasPrefix(at, dir+string(filepath.Separator)) {
+			continue
+		}
+		for _, m := range ct.Mounts {
+			if m.Type != "volume" || named[m.Name] {
+				continue
+			}
+			if at := ct.Labels["com.docker.compose.service"] + ": " + m.Destination; !slices.Contains(found, at) {
+				found = append(found, at)
+			}
+		}
+	}
+	return found
+}
+
+// leftFiles are the entries of the stack's folder a bundle leaves behind: not
+// a compose file, not the .env, and not under a mounted folder. A Dockerfile,
+// a dump, a script kept beside the stack.
+func (h *Handler) leftFiles(ctx context.Context, project string, facts stackConfigFacts) []string {
+	dir := filepath.Join(h.ComposePath, project)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	main, _ := h.Compose.ResolveComposeFile(ctx, project)
+	carried := append(h.Compose.ExtraComposeFiles(ctx, project), filepath.Base(main), ".env", ".sfpanel-rollback.json")
+	var left []string
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		mounted := slices.ContainsFunc(facts.Binds, func(b MountSpec) bool {
+			return b.Copy && (b.Host == dir || b.Host == path || strings.HasPrefix(b.Host, path+string(filepath.Separator)))
+		})
+		if !mounted && !slices.Contains(carried, e.Name()) {
+			left = append(left, e.Name())
+		}
+	}
+	return left
 }
 
 // gatherPreflight runs the source-side dry-run: it resolves the stack's compose
@@ -744,8 +805,9 @@ func (h *Handler) Migrate(c echo.Context) error {
 		send(PhaseError, response.SanitizeOutput("pre-flight failed: "+perr.Error()), true)
 		return nil
 	}
+	refuseLosing(&report, disp)
 	if len(report.Blocks) > 0 {
-		send(PhaseError, "pre-flight blocked: "+blocksSummary(report.Blocks), true)
+		send(PhaseError, response.SanitizeOutput("pre-flight blocked: "+blocksDetail(report.Blocks)), true)
 		return nil
 	}
 	// The target must take the bundle before the source stops: finding out
@@ -872,17 +934,24 @@ func (h *Handler) quiesceAndPackage(ctx context.Context, project, targetID strin
 		hasEnv = true
 	}
 	manifest := buildDefinitionManifest(project, composeFile, hasEnv, h.localNodeID(), runtime.GOARCH, targetID, disp, overwrite)
-	// Populate data sections from the resolved config. A parse failure falls back
-	// to a definition-only migration rather than aborting the run.
-	if cfgJSON, cerr := h.Compose.GetResolvedConfig(ctx, project); cerr == nil {
-		if facts, ferr := parseStackConfig(cfgJSON, filepath.Join(h.ComposePath, project)); ferr == nil {
-			manifest.Volumes = facts.Volumes
-			manifest.Binds = facts.Binds
-			manifest.Images = facts.Images
-			manifest.Devices = facts.Devices
-			manifest.Ports = facts.HostPorts
-		}
+	manifest.ExtraFiles = h.Compose.ExtraComposeFiles(ctx, project)
+	// The data sections come from the resolved config. Without it the bundle
+	// would hold the definition alone, the target would come up empty and
+	// healthy, and the source could be deleted after it: so not without it.
+	cfgJSON, err := h.Compose.GetResolvedConfig(ctx, project)
+	var facts stackConfigFacts
+	if err == nil {
+		facts, err = parseStackConfig(cfgJSON, filepath.Join(h.ComposePath, project))
 	}
+	if err != nil {
+		h.reportRollback(send, project, "packaging failed", err.Error())
+		return "", "", "", err
+	}
+	manifest.Volumes = facts.Volumes
+	manifest.Binds = facts.Binds
+	manifest.Images = facts.Images
+	manifest.Devices = facts.Devices
+	manifest.Ports = facts.HostPorts
 	tmpDir, err = os.MkdirTemp(h.ComposePath, ".mig-pkg-*")
 	if err != nil {
 		h.reportRollback(send, project, "packaging failed", err.Error())
@@ -947,18 +1016,12 @@ func (h *Handler) migrateFinalize(ctx context.Context, project string, d Disposi
 		if _, err := h.Compose.DownWithVolumes(ctx, project); err != nil {
 			return fmt.Errorf("source teardown failed (still running): %w", err)
 		}
-		return os.RemoveAll(filepath.Join(h.ComposePath, project))
+		// To the trash, as deleting a stack does: what the bundle did not
+		// carry (leftFiles) is in there.
+		return h.Compose.RemoveProjectFiles(project)
 	case DispositionClone:
 		_, err := h.Compose.Start(ctx, project)
 		return err
 	}
 	return fmt.Errorf("unknown disposition %q", d)
-}
-
-func blocksSummary(b []PreflightFinding) string {
-	parts := make([]string, 0, len(b))
-	for _, f := range b {
-		parts = append(parts, f.Code)
-	}
-	return strings.Join(parts, ", ")
 }

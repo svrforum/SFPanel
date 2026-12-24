@@ -1,5 +1,7 @@
 package compose
 
+import "strings"
+
 // PreflightInput are the facts the orchestrator gathers (target queried over the
 // cluster) and feeds to the pure report builder.
 type PreflightInput struct {
@@ -24,6 +26,11 @@ type PreflightInput struct {
 	HasAbsBind            bool
 	HasDevice             bool
 	Disposition           Disposition
+	// UnnamedVolumes and LeftFiles are what a bundle does not carry: data in a
+	// volume without a name ("service: /path") and files of the stack's folder
+	// that nothing in the compose file mounts.
+	UnnamedVolumes []string
+	LeftFiles      []string
 }
 
 // largeTransferThreshold is the estimated size above which the operator is
@@ -33,6 +40,8 @@ const largeTransferThreshold int64 = 5 << 30 // 5 GiB
 type PreflightFinding struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Detail names what the finding is about; the page words the rest.
+	Detail string `json:"detail,omitempty"`
 }
 
 type PreflightReport struct {
@@ -60,8 +69,8 @@ func BuildPreflightReport(in PreflightInput) PreflightReport {
 	// Non-nil slices so JSON emits [] not null — the UI's "no blocks && no
 	// warnings" success check relies on length, not presence.
 	r := PreflightReport{Blocks: []PreflightFinding{}, Warnings: []PreflightFinding{}}
-	block := func(code, msg string) { r.Blocks = append(r.Blocks, PreflightFinding{code, msg}) }
-	warn := func(code, msg string) { r.Warnings = append(r.Warnings, PreflightFinding{code, msg}) }
+	block := func(code, msg string) { r.Blocks = append(r.Blocks, PreflightFinding{Code: code, Message: msg}) }
+	warn := func(code, msg string) { r.Warnings = append(r.Warnings, PreflightFinding{Code: code, Message: msg}) }
 
 	if in.SourceNodeID == in.TargetNodeID {
 		block("same-node", "source and target are the same node")
@@ -108,5 +117,32 @@ func BuildPreflightReport(in PreflightInput) PreflightReport {
 	if in.HasDevice {
 		warn("device-required", "stack requests devices/GPU; the target must have equivalent hardware")
 	}
+	if len(in.UnnamedVolumes) > 0 {
+		names := strings.Join(in.UnnamedVolumes, ", ")
+		r.Warnings = append(r.Warnings, PreflightFinding{Code: unnamedVolume, Detail: names,
+			Message: "data in volumes without a name is NOT copied, and the stack starts empty there: " + names})
+	}
+	if len(in.LeftFiles) > 0 {
+		names := strings.Join(in.LeftFiles, ", ")
+		r.Warnings = append(r.Warnings, PreflightFinding{Code: "left-files", Detail: names,
+			Message: "these files in the stack's folder are NOT copied: " + names})
+	}
 	return r
+}
+
+const unnamedVolume = "unnamed-volume"
+
+// refuseLosing blocks a move that would delete the only copy of something. The
+// pre-flight runs before the disposition is settled, so a volume that is not
+// copied is a warning there; deleting the source removes it for good.
+func refuseLosing(r *PreflightReport, d Disposition) {
+	if d != DispositionDelete {
+		return
+	}
+	for _, w := range r.Warnings {
+		if w.Code == unnamedVolume {
+			r.Blocks = append(r.Blocks, PreflightFinding{Code: "unnamed-volume-delete", Detail: w.Detail,
+				Message: "deleting the source would destroy data that is not copied: " + w.Detail + " (keep the source, or give the volume a name)"})
+		}
+	}
 }

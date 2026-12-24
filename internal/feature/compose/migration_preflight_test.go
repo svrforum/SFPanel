@@ -128,3 +128,38 @@ func TestPreflightSplitFilesystemDiskCheck(t *testing.T) {
 		t.Fatalf("each portion fits its own FS; should not block: %+v", r3.Blocks)
 	}
 }
+
+// A database on an anonymous volume was neither copied nor mentioned; with
+// "Delete" its only copy went with the source.
+func TestPreflightNamesWhatIsNotCopied(t *testing.T) {
+	r := BuildPreflightReport(PreflightInput{
+		SourceNodeID: "a", TargetNodeID: "b",
+		UnnamedVolumes: []string{"db: /var/lib/postgresql/data"},
+		LeftFiles:      []string{"Dockerfile"},
+	})
+	codes := map[string]string{}
+	for _, w := range r.Warnings {
+		codes[w.Code] = w.Detail
+	}
+	if codes["unnamed-volume"] != "db: /var/lib/postgresql/data" || codes["left-files"] != "Dockerfile" {
+		t.Errorf("warnings = %+v", r.Warnings)
+	}
+	for d, blocked := range map[Disposition]bool{DispositionRetain: false, DispositionClone: false, DispositionDelete: true} {
+		got := r
+		got.Blocks = nil
+		refuseLosing(&got, d)
+		if (len(got.Blocks) > 0) != blocked {
+			t.Errorf("%s: blocks = %+v, want blocked = %v", d, got.Blocks, blocked)
+		}
+	}
+}
+
+func TestParseStackConfigKeepsVolumesWithoutAName(t *testing.T) {
+	facts, err := parseStackConfig([]byte(`{"services":{"db":{"image":"postgres","volumes":[{"type":"volume","target":"/data"},{"type":"volume","source":"named","target":"/x"}]}},"volumes":{"named":{"name":"app_named"}}}`), "/opt/stacks/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(facts.UnnamedVolumes) != 1 || facts.UnnamedVolumes[0] != "db: /data" || len(facts.Volumes) != 1 {
+		t.Errorf("unnamed %v, named %v", facts.UnnamedVolumes, facts.Volumes)
+	}
+}

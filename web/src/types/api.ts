@@ -2076,10 +2076,12 @@ export interface MigratePreflightFinding {
   // Codes the dialog acts on: the warnings 'target-unreachable' (the
   // migration refuses it) and 'compose-risky' (an agent stack's host access,
   // whose lines go back as acknowledgedRisks; an older agent or manager
-  // sends none). A block, 'compose-forbidden' among them, is shown by its
-  // message.
+  // sends none). Shown in the panel's own words where there are any
+  // (docker.migrate.finding.<code>), by its message otherwise.
   code: string
   message: string
+  /** What it is about: names of volumes or files. */
+  detail?: string
 }
 
 export interface MigratePreflightReport {

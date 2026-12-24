@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { KindBadge } from '@/pages/cluster/components/KindBadge'
 import { nodeRoleKind, sortNodes, type NodeRoleKind } from '@/lib/clusterNodes'
 import { migrationRiskLines } from '@/lib/composeRisk'
-import type { ClusterNode, MigratePreflightReport, MigratePhaseEvent, MigrateDisposition } from '@/types/api'
+import type { ClusterNode, MigratePreflightReport, MigratePhaseEvent, MigrateDisposition, MigratePreflightFinding } from '@/types/api'
 
 const DISPOSITIONS: MigrateDisposition[] = ['retain', 'delete', 'clone']
 
@@ -98,7 +98,12 @@ export function MigrateStackDialog({
   // disk/arch/port blocks and binds/large-transfer/external-volume warnings are
   // only enforced server-side, after the source is already stopped. Changing the
   // target or overwrite ack clears `report`, forcing a fresh pre-flight.
-  const canStart = !!targetId && !running && !blocked && !unreachable && report !== null && (riskLines.length === 0 || risksAck)
+  // Data that is not copied is a warning until the source is to be deleted.
+  const losing = disposition === 'delete' ? report?.warnings?.find((w) => w.code === 'unnamed-volume') : undefined
+  const canStart = !!targetId && !running && !blocked && !unreachable && !losing && report !== null && (riskLines.length === 0 || risksAck)
+
+  const findingText = (f: MigratePreflightFinding) =>
+    t(`docker.migrate.finding.${f.code}`, { defaultValue: f.message, detail: f.detail ?? '' })
 
   const runPreflight = async () => {
     if (!targetId) return
@@ -264,15 +269,20 @@ export function MigrateStackDialog({
                   <div className="text-destructive">
                     <div className="font-semibold">{t('docker.migrate.blocked')}</div>
                     {report.blocks.map((b, i) => (
-                      <div key={i}>• {b.message}</div>
+                      <div key={i}>• {findingText(b)}</div>
                     ))}
                   </div>
+                )}
+                {losing && (
+                  <p role="alert" className="font-semibold text-destructive">
+                    {findingText({ ...losing, code: 'unnamed-volume-delete' })}
+                  </p>
                 )}
                 {otherWarnings.length > 0 && (
                   <div className="text-warning">
                     <div className="font-semibold">{t('docker.migrate.warnings')}</div>
                     {otherWarnings.map((w, i) => (
-                      <div key={i}>• {w.message}</div>
+                      <div key={i}>• {findingText(w)}</div>
                     ))}
                   </div>
                 )}

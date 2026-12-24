@@ -111,11 +111,35 @@ func (m *ComposeManager) SetTrash(fn func(string) (bool, error)) {
 // worth failing a stack deletion over.
 func (m *ComposeManager) removeProjectDir(dir string) error {
 	if m.trash != nil {
-		if _, err := m.trash(dir); err == nil {
+		// Only when it says it moved: "false, nil" is a trash on another file
+		// system, and taken for done, the folder stayed behind "deleted".
+		if moved, err := m.trash(dir); err == nil && moved {
 			return nil
 		}
 	}
 	return os.RemoveAll(dir)
+}
+
+// RemoveProjectFiles deletes a project's directory as DeleteProject does, for a
+// caller that has taken its containers down itself.
+func (m *ComposeManager) RemoveProjectFiles(name string) error {
+	if err := m.validateProjectName(name); err != nil {
+		return err
+	}
+	return m.removeProjectDir(filepath.Join(m.baseDir, name))
+}
+
+// ExtraComposeFiles are the project's compose files after the main one (its
+// override), relative to its directory.
+func (m *ComposeManager) ExtraComposeFiles(ctx context.Context, name string) []string {
+	files, dir := m.resolveComposeFiles(ctx, name)
+	var extra []string
+	for _, f := range files[min(1, len(files)):] {
+		if rel, err := filepath.Rel(dir, f); err == nil && filepath.IsLocal(rel) {
+			extra = append(extra, rel)
+		}
+	}
+	return extra
 }
 
 // ValidateProjectName is the stack-name rule every project call applies,

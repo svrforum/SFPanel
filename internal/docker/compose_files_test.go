@@ -180,3 +180,18 @@ func TestAStackWithNoContainersAnswersAnEmptyUpdateList(t *testing.T) {
 		t.Errorf("%+v (%v): the page maps over images", got, err)
 	}
 }
+
+// A trash on another file system answers "not moved" without an error. Taken
+// for done, the folder of a stack reported as deleted stayed where it was.
+func TestAFolderTheTrashCannotTakeIsRemoved(t *testing.T) {
+	base := t.TempDir()
+	dir := stackDir(t, base, "app", "docker-compose.yml")
+	m := NewComposeManager(base, nil)
+	m.SetTrash(func(string) (bool, error) { return false, nil })
+	if err := m.RemoveProjectFiles("app"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("the folder is still there (%v)", err)
+	}
+}

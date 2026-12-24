@@ -22,6 +22,9 @@ type stackConfigFacts struct {
 	HasExternalVolume bool
 	HasAbsBind        bool
 	HasDevice         bool
+	// UnnamedVolumes are where the stack keeps data in a volume no name in the
+	// compose file leads to, as "service: /path". It is not in the bundle.
+	UnnamedVolumes []string
 }
 
 // composeConfig mirrors the subset of `docker compose config --format json` we
@@ -44,6 +47,7 @@ type composeConfig struct {
 		Volumes []struct {
 			Type   string `json:"type"`
 			Source string `json:"source"`
+			Target string `json:"target"`
 		} `json:"volumes"`
 		Devices []struct {
 			Source string `json:"source"`
@@ -72,7 +76,7 @@ func parseStackConfig(configJSON []byte, workingDir string) (stackConfigFacts, e
 	devSeen := map[string]bool{}
 	imgSeen := map[string]bool{}
 
-	for _, svc := range cfg.Services {
+	for name, svc := range cfg.Services {
 		if svc.Image != "" && !imgSeen[svc.Image] {
 			imgSeen[svc.Image] = true
 			facts.Images = append(facts.Images, ImageSpec{Ref: svc.Image, SaveLoad: true})
@@ -103,7 +107,11 @@ func parseStackConfig(configJSON []byte, workingDir string) (stackConfigFacts, e
 					facts.HasAbsBind = true
 				}
 			case "volume":
-				if v.Source == "" || volSeen[v.Source] {
+				if v.Source == "" {
+					facts.UnnamedVolumes = append(facts.UnnamedVolumes, name+": "+v.Target)
+					continue
+				}
+				if volSeen[v.Source] {
 					continue
 				}
 				volSeen[v.Source] = true

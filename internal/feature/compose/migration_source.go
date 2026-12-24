@@ -156,6 +156,8 @@ type migrateSourceInfo struct {
 	HasExternalVolume    bool     `json:"has_external_volume"`
 	HasAbsBind           bool     `json:"has_abs_bind"`
 	HasDevice            bool     `json:"has_device"`
+	UnnamedVolumes       []string `json:"unnamed_volumes,omitempty"`
+	LeftFiles            []string `json:"left_files,omitempty"`
 	EstimatedBytes       int64    `json:"estimated_bytes"`
 	EstimatedDockerBytes int64    `json:"estimated_docker_bytes"`
 	RiskyFindings        []string `json:"risky_findings,omitempty"`
@@ -187,6 +189,8 @@ func (h *Handler) MigrateSourceInfo(c echo.Context) error {
 		HasExternalVolume:    in.HasExternalVolume,
 		HasAbsBind:           in.HasAbsBind,
 		HasDevice:            in.HasDevice,
+		UnnamedVolumes:       in.UnnamedVolumes,
+		LeftFiles:            in.LeftFiles,
 		EstimatedBytes:       in.EstimatedBytes,
 		EstimatedDockerBytes: in.EstimatedDockerBytes,
 		RiskyFindings:        risky,
