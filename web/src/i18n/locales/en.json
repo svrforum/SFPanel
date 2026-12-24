@@ -1,5 +1,6 @@
 {
   "common": {
+    "valueFrom": "from {{ago}}",
     "refresh": "Refresh",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -277,7 +278,7 @@
     "backupNever": "never run",
     "backupDisabled": "off",
     "backupFailed": "failed",
-    "refreshFailed": "Refresh failed · showing last known data",
+    "refreshFailed": "Could not refresh",
     "loadFailed": "Unable to load data",
     "retry": "Retry",
     "updatedAt": "Updated {{time}}",
@@ -2230,6 +2231,7 @@
     }
   },
   "settings": {
+    "weakPassword": "This password cannot be used. Choose one of at least 12 characters and at most 72 Latin letters (24 in Korean) that is not too common.",
     "notRestoredTitle": "Some stack files were not restored",
     "notRestored": "The panel's data and settings are restored. The files below are as they were. Check the folder's permissions and free space, then restore again.",
     "notRestoredSeen": "Got it",

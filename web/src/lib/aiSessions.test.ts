@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AISession, AITools } from '@/types/api'
-import { LAUNCH_CATALOGUE, PROFILE_TOOLS, aiErrorMessage, aiPrefill, dangerousBlocked, dangerousFlagFor, defaultTitle, formatTimestamp, keepTitlePrefix, launchKey, launchModel, launchSummary, loginCommandFor, parseLaunch, profileErrorMessage, relativeSince, sessionInfoLine, stateDotClass, stripTitlePrefix, supportsLaunch, supportsProfiles, titlePrefix, toolInstalledFor, toolsFor, untouchedPrefill, validateExtra, validateModel, waitingCount } from './aiSessions'
+import { LAUNCH_CATALOGUE, PROFILE_TOOLS, aiErrorMessage, aiPrefill, dangerousBlocked, dangerousFlagFor, defaultTitle, formatTimestamp, keepTitlePrefix, launchKey, launchModel, launchSummary, loginCommandFor, parseLaunch, profileErrorMessage, sessionInfoLine, stateDotClass, stripTitlePrefix, supportsLaunch, supportsProfiles, titlePrefix, toolInstalledFor, toolsFor, untouchedPrefill, validateExtra, validateModel, waitingCount } from './aiSessions'
 
 const bundle = (account: string, installed: Partial<Record<'claude' | 'codex' | 'gemini', boolean>>): AITools => ({
   tmux: { installed: true, version: '3.6', supported: true, min_version: '3.2' },
@@ -254,41 +254,6 @@ describe('profile support', () => {
     // No profile, so no hint is ever rendered for these.
     expect(loginCommandFor('gemini')).toBe('')
     expect(loginCommandFor('shell')).toBe('')
-  })
-})
-
-describe('relativeSince', () => {
-  const now = Date.parse('2026-09-17T12:00:00Z')
-
-  it('says how long ago a profile was last used, in the operator\'s language', () => {
-    expect(relativeSince('2026-09-17T11:59:10Z', 'en', now)).toBe('50 seconds ago')
-    expect(relativeSince('2026-09-17T11:30:00Z', 'en', now)).toBe('30 minutes ago')
-    expect(relativeSince('2026-09-16T12:00:00Z', 'en', now)).toBe('1 day ago')
-    expect(relativeSince('2026-09-16T12:00:00Z', 'ko', now)).toBe('1일 전')
-  })
-
-  // A profile that has never been started carries last_used_at: '' (the
-  // server omits it), and the picker must show no hint at all rather than
-  // "56 years ago" from a zero date.
-  it('says nothing for a value that is missing or will not parse', () => {
-    expect(relativeSince('', 'en', now)).toBe('')
-    expect(relativeSince('not a date', 'en', now)).toBe('')
-  })
-
-  // "Last used" is a row the host wrote, so a value ahead of the browser's
-  // clock is the two disagreeing, not a future use. Unclamped, a profile the
-  // operator had just started read "0초 후", and a browser a few minutes
-  // behind its host read "in 3 minutes".
-  it('never reads as the future when the browser clock is behind the host', () => {
-    expect(relativeSince('2026-09-17T12:00:01Z', 'en', now)).toBe('0 seconds ago')
-    // Exactly now is the same case: Intl reads the sign, so +0 would still
-    // have formatted as "in 0 seconds".
-    expect(relativeSince('2026-09-17T12:00:00Z', 'en', now)).toBe('0 seconds ago')
-    expect(relativeSince('2026-09-17T12:00:00Z', 'ko', now)).toBe('0초 전')
-    expect(relativeSince('2026-09-17T12:03:00Z', 'en', now)).toBe('0 seconds ago')
-    expect(relativeSince('2026-09-17T12:03:00Z', 'ko', now)).toBe('0초 전')
-    // The past still reads as the past, at the same granularity as before.
-    expect(relativeSince('2026-09-17T11:59:59Z', 'en', now)).toBe('1 second ago')
   })
 })
 

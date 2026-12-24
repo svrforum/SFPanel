@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { ServerSwitcher } from '@/components/server/ServerSwitcher'
 import { serverRole } from '@/components/server/serverRole'
 import { useServerScope } from '@/hooks/useServerScope'
+import { isSilent } from '@/lib/clusterNodes'
 import { isTerminalRoute } from '@/lib/navigation'
 import { scopeKind } from '@/lib/serverScope'
 import { cn } from '@/lib/utils'
@@ -47,7 +48,7 @@ export function ScopeBar() {
     )
   } else if (kind === 'fleet') {
     // Counted from the node list; before it comes, only what the page is about.
-    const online = nodes.filter((n) => n.status === 'online').length
+    const online = nodes.filter((n) => n.status === 'online' && !isSilent(n)).length
     scope = <p>{nodes.length > 0 ? t('layout.scope.fleet', { total: nodes.length, online }) : t('layout.groups.fleet')}</p>
   } else {
     scope = (

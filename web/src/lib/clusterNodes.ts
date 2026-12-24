@@ -1,5 +1,5 @@
 import type { ClusterNode, ClusterOverview } from '@/types/api'
-import { relativeSince } from '@/lib/aiSessions'
+import { relativeSince } from '@/lib/relativeTime'
 
 // The one place the cluster screens decide what a node is: its kind, role,
 // group and whether its version is behind. Keeping it here means the table,
@@ -20,6 +20,22 @@ export function isAgent(n: Pick<ClusterNode, 'kind'>): boolean {
 
 export function isManager(n: Pick<ClusterNode, 'kind'>): boolean {
   return !isAgent(n)
+}
+
+/**
+ * A server that does not answer. The leader says so itself with silent_since;
+ * an older one only by the status, which turns 'suspect' at the same three
+ * minutes and 'offline' three later. A server that is joining has not been
+ * heard yet and is not silent. Every count and every mark asks here: the menu
+ * counted 'offline', the line above the page everything but 'online', and for
+ * three minutes the two named different numbers.
+ */
+export function isSilent(n: Pick<ClusterNode, 'status' | 'silent_since'>): boolean {
+  return !!n.silent_since || n.status === 'suspect' || n.status === 'offline'
+}
+
+export function serversOff(nodes: Pick<ClusterNode, 'status' | 'silent_since'>[]): number {
+  return nodes.filter(isSilent).length
 }
 
 export function nodeGroup(n: Pick<ClusterNode, 'labels'>): string {

@@ -246,15 +246,21 @@ test('loading, failure, empty and recovery differ; a later error retains last su
   mode = 'healthy'
   await page.clock.fastForward(30001)
   await expect(panel(page).getByText('api-service')).toBeVisible()
+  // A value that is read again every half minute needs no time beside it.
+  await expect(panel(page).getByText(/ago/)).toHaveCount(0)
   mode = 'failed'
-  const lastUpdate = await panel(page).locator('time').getAttribute('datetime')
   await page.clock.fastForward(30001)
-  await expect(panel(page).getByText('Refresh failed · showing last known data')).toBeVisible()
+  await expect(panel(page).getByText('Could not refresh')).toBeVisible()
   await expect(panel(page).getByText('api-service')).toBeVisible()
-  await expect(panel(page).locator('time')).toHaveAttribute('datetime', lastUpdate!)
+  await expect(panel(page).getByText(/ago/)).toHaveCount(0)
+  // Past three minutes the value kept says how old it is.
+  await page.clock.runFor(180_000)
+  await expect(panel(page).getByText('from 3 minutes ago')).toBeVisible()
+  await expect(panel(page).getByText('api-service')).toBeVisible()
   mode = 'healthy'
   await panel(page).getByRole('button', { name: 'Retry' }).click()
-  await expect(panel(page).getByText('Refresh failed · showing last known data')).toHaveCount(0)
+  await expect(panel(page).getByText('Could not refresh')).toHaveCount(0)
+  await expect(panel(page).getByText(/ago/)).toHaveCount(0)
 })
 
 test('customized shortcuts persist across reloads', async ({ page }) => {

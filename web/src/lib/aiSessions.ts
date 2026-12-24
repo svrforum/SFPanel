@@ -320,41 +320,6 @@ export function defaultTitle(tool: AITool, cwd: string): string {
 }
 
 /**
- * Coarse-to-fine units for relativeSince. The last entry ends the walk, so
- * its divisor is 0.
- */
-const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ['second', 60], ['minute', 60], ['hour', 24], ['day', 30], ['month', 12], ['year', 0],
-]
-
-/**
- * "30분 전" / "30 minutes ago" for a profile's last use, in the operator's
- * own language. A value that will not parse — including the '' the server
- * sends for a profile no session has ever run on — produces nothing, because
- * a zero date would otherwise read as "56 years ago".
- *
- * Clamped to the past. "Last used" is a row the host wrote, so a value ahead
- * of Date.now() means the two clocks disagree, not that a profile will be
- * used later: a profile used a moment ago read "0초 후", and a browser a few
- * minutes behind its host read "in 3 minutes". -0 rather than 0, and >= not
- * >, because Intl reads the *sign* of the value: +0 formats as "in 0
- * seconds", which is the same defect for a profile used this very second.
- */
-export function relativeSince(value: string, lang: string, now = Date.now()): string {
-  const ms = new Date(value).getTime()
-  if (Number.isNaN(ms)) return ''
-  const delta = Math.round((ms - now) / 1000)
-  let n = delta >= 0 ? -0 : delta
-  for (const [unit, per] of RELATIVE_UNITS) {
-    if (per === 0 || Math.abs(n) < per) {
-      return new Intl.RelativeTimeFormat(lang, { numeric: 'always' }).format(n, unit)
-    }
-    n = Math.round(n / per)
-  }
-  return ''
-}
-
-/**
  * The bundle that answers for `account`, or null when none of the ones at hand
  * does. A `/ai/tools` response is resolved *as one account*, so the page's
  * bundle says nothing about the account the dialog switched to — a tool root

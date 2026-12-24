@@ -7,6 +7,11 @@ import en from './locales/en.json'
 
 const LANGUAGE_KEY = 'sfpanel_language'
 
+// index.html says Korean until something says otherwise. A screen reader takes
+// its voice from this, and a browser its offer to translate.
+const setPageLanguage = (lng: string) => { document.documentElement.lang = lng.split('-')[0] }
+i18n.on('languageChanged', setPageLanguage)
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)

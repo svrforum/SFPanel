@@ -6,6 +6,7 @@ import { notReadyText } from './clusterRotation'
 // The error's details (unit, vmid, device…) fill in the message's placeholders.
 export const CODE_MESSAGES: Record<string, string> = {
   DOCKER_UNAVAILABLE: 'docker.unavailable',
+  WEAK_PASSWORD: 'settings.weakPassword',
   COMPOSE_FOLDER_SHARED: 'docker.compose.folderShared',
   DEVICE_IN_USE: 'disk.deviceInUse',
   DISK_NO_PARTITION_TABLE: 'disk.partitions.noTableError',

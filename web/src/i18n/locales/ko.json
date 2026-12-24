@@ -1,5 +1,6 @@
 {
   "common": {
+    "valueFrom": "{{ago}} 값",
     "refresh": "새로고침",
     "cancel": "취소",
     "delete": "삭제",
@@ -277,7 +278,7 @@
     "backupNever": "실행된 적 없음",
     "backupDisabled": "꺼짐",
     "backupFailed": "실패",
-    "refreshFailed": "갱신 실패 · 마지막 데이터 표시 중",
+    "refreshFailed": "새로 받지 못했어요",
     "loadFailed": "정보를 불러오지 못했어요",
     "retry": "다시 시도",
     "updatedAt": "갱신 {{time}}",
@@ -2216,6 +2217,7 @@
     }
   },
   "settings": {
+    "weakPassword": "쓸 수 없는 비밀번호예요. 12자 이상, 영문 72자(한글 24자)까지로, 너무 흔하지 않은 것으로 정하세요.",
     "notRestoredTitle": "스택 파일 일부를 되돌리지 못했어요",
     "notRestored": "패널 데이터와 설정은 복원했어요. 아래 파일은 지금 있는 그대로예요. 폴더 권한과 남은 공간을 확인한 뒤 다시 복원하세요.",
     "notRestoredSeen": "알겠어요",

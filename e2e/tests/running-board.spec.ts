@@ -269,11 +269,12 @@ test('a first load that fails is said to have failed, in the header too', async 
   const header = main.locator('div').filter({ has: page.getByRole('heading', { name: 'Running here', level: 1 }) }).last()
   await expect(header.getByRole('status')).toContainText('Unable to load data')
   await expect(header).not.toContainText('Loading…')
-  // Its retry asks again, and then it says when it was read.
+  // Its retry asks again, and then there is nothing left to say.
   state.bravoFails = false
   await header.getByRole('button', { name: 'Retry' }).click()
   await expect(main.getByRole('link', { name: 'cloud', exact: true })).toBeVisible()
-  await expect(header).toContainText('Updated')
+  await expect(header.getByRole('status')).toHaveCount(0)
+  await expect(header).not.toContainText('Loading…')
 })
 
 test('a node list that answers after the page was left asks no node', async ({ page }) => {

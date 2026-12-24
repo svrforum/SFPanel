@@ -245,6 +245,14 @@
     body {
         @apply bg-background text-foreground font-sans antialiased;
     }
+    /* Korean breaks between words here as English does: a browser may break it
+       inside any word, and a phone showed "대시보|드로". A word longer than its
+       box still breaks (break-word, not anywhere: that one would let a flex
+       item or a table column shrink to one letter). */
+    :lang(ko) {
+        word-break: keep-all;
+        overflow-wrap: break-word;
+    }
     /* Subtle, theme-aware scrollbar so the chrome reads calm in both themes
        (Firefox + WebKit). Token-driven, so it flips with the palette. */
     * {

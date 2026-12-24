@@ -1019,6 +1019,8 @@ export interface ClusterNode {
   labels?: Record<string, string>
   joined_at: string
   last_seen: string
+  // Since when the leader has heard nothing, once that counts as offline. Absent from an older leader.
+  silent_since?: string
 }
 
 export interface ClusterNodeMetrics {

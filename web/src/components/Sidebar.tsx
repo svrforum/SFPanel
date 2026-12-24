@@ -9,6 +9,7 @@ import { ServerSwitcher } from '@/components/server/ServerSwitcher'
 import { serverRole } from '@/components/server/serverRole'
 import { useActiveThumb } from '@/hooks/useActiveThumb'
 import { useServerScope } from '@/hooks/useServerScope'
+import { serversOff } from '@/lib/clusterNodes'
 import { navFor, navOwner, type NavEntry } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
@@ -50,7 +51,7 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
 
   const role = serverRole(current, t)
   const attached = localId !== '' && currentId === localId
-  const offline = nodes.filter((n) => n.status === 'offline').length
+  const offline = serversOff(nodes)
   const detail = [role, attached ? t('layout.server.attached') : ''].filter(Boolean).join(' · ')
   const offlineText = offline > 0 ? t('layout.server.offline', { count: offline }) : ''
   // What the head shows besides the name, for a screen reader: the name is
