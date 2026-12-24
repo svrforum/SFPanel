@@ -4363,7 +4363,7 @@ Codex/Gemini가 쓰는 npm:
 | tmux 옵션 | 누가 적나 | 값 |
 |------|------|------|
 | `@sfpanel_state` (pane) | Claude Code 훅(`sfpanel session-event`) | `<상태> <epoch>` — `ready` `working` `background` `permission` `question` `error` `done` |
-| `@sfpanel_turn` (pane) | 〃 `UserPromptSubmit` | 일을 시작한 때. 앞 상태가 `working`·`background`면 그대로 둔다 — 뒤에서 돌던 작업이 끝나 스스로 잇는 차례는 같은 일의 계속이다 |
+| `@sfpanel_turn` (pane) | 〃 `UserPromptSubmit` | 일을 시작한 때. 앞 상태가 `working`이면 그대로 둔다. `background`면 방금(10초 안에) 누가 세션을 만지지 않았을 때만 그대로 둔다 — 뒤에서 돌던 작업이 끝나 Claude Code가 스스로 잇는 차례는 같은 일의 계속이지만, 뒤에 개발 서버를 띄워 둔 채 친 프롬프트는 새 일이다(아니면 오후의 짧은 부탁이 아침부터 일한 것이 된다). 사건은 둘을 구분해 주지 않지만, 친 사람은 방금 Enter를 눌렀고 tmux의 `session_activity`가 그때를 안다 |
 | `@sfpanel_pid` (pane) | 〃 | 위 둘을 적은 도구: `<pid> <시작한 때>`(부팅부터의 클록 틱, `/proc/<pid>/stat`). 번호는 다시 쓰이므로 둘이 함께여야 한 프로세스다. 훅은 터미널 없는 자기 세션에서 셸을 거쳐 돌므로, 위로 올라가며 처음 만나는 터미널의 작업(프로세스 그룹의 첫째)이 도구다. 같은 줄의 터미널 그룹으로 그것이 지금 앞에 나와 있는지도 안다. 찾지 못했으면 비고, 그때는 묻지 않고 읽는다 |
 | `@sfpanel_bell` (pane) | tmux의 `alert-bell` 훅 | 마지막 벨의 epoch. `0`은 적히고는 있으나 아직 울리지 않은 창(`rerun` 직후) |
 | `@sfpanel_seen` (session) | 패널 | 마지막으로 본 때의 epoch |

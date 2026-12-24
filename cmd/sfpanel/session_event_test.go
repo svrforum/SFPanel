@@ -161,39 +161,108 @@ func TestSessionEvent_AQuestionIsNotAPermission(t *testing.T) {
 	}
 }
 
-// The turn starts with the prompt and lasts until the work does: one that
-// Claude Code starts by itself when a background task has ended, or that comes
-// while it is still at work, goes on with it. Anything else starts a new one.
+// touched is when tmux last saw anybody at the pane's session.
+func (p hookPane) touched() time.Time {
+	p.t.Helper()
+	at, err := strconv.ParseInt(p.run("display-message", "-p", "-t", p.id, "#{session_activity}"), 10, 64)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return time.Unix(at, 0)
+}
+
+// promptAt is what a prompt that comes at the given time makes of the marks:
+// the turn it finds is one from before.
+func (p hookPane) promptAt(now time.Time) (turn string) {
+	p.t.Helper()
+	i := slices.IndexFunc(featureAI.ClaudeEvents, func(ev featureAI.ClaudeEvent) bool { return ev.Name == "UserPromptSubmit" })
+	p.set(featureAI.MarkTurn, "80")
+	p.run(sessionEventMarks(featureAI.ClaudeEvents[i], sessionEventInput{}, p.id, "", now)...)
+	if got, want := p.mark(featureAI.MarkState), "working "+strconv.FormatInt(now.Unix(), 10); got != want {
+		p.t.Errorf("a prompt at %d: state is %q, want %q", now.Unix(), got, want)
+	}
+	return p.mark(featureAI.MarkTurn)
+}
+
+// The turn starts with the prompt and lasts until the work does. A prompt that
+// comes while Claude Code is still at work goes on with it, and so does the one
+// it sends itself when what it left running has ended. What somebody types
+// while a dev server runs behind the session is new work, or every small thing
+// asked for in the afternoon would have worked since the morning.
 func TestSessionEvent_ATurnStartsOnceForOneStretchOfWork(t *testing.T) {
 	p := newHookPane(t)
 	for _, tc := range []struct {
-		before string
-		fresh  bool
+		before    string
+		untouched time.Duration // when the prompt came, nobody had touched the session for this long
+		fresh     bool
 	}{
-		{"", true},
-		{"ready 90", true},
-		{"done 90", true},
-		{"error 90", true},
-		{"permission 90", true},
-		{"working 90", false},
-		{"background 90", false},
+		{"", time.Hour, true},
+		{"ready 90", time.Hour, true},
+		{"done 90", time.Hour, true},
+		{"error 90", time.Hour, true},
+		{"permission 90", time.Hour, true},
+		{"working 90", time.Hour, false},
+		{"working 90", 0, false},
+		{"background 90", time.Hour, false},
+		{"background 90", typedWithin + time.Second, false},
+		{"background 90", typedWithin, true},
+		{"background 90", 0, true},
 	} {
 		p.run("set-option", "-p", "-u", "-t", p.id, featureAI.MarkState)
 		if tc.before != "" {
 			p.set(featureAI.MarkState, tc.before)
 		}
-		p.set(featureAI.MarkTurn, "80")
-		p.event("UserPromptSubmit", `{"prompt":"go on"}`)
-		state, turn := p.mark(featureAI.MarkState), p.mark(featureAI.MarkTurn)
-		if word, _, _ := strings.Cut(state, " "); word != "working" {
-			t.Errorf("after %q: state is %q, want working", tc.before, state)
-		}
-		if tc.fresh && (turn == "80" || "working "+turn != state) {
-			t.Errorf("after %q: the turn started at %q, want when the prompt came (%q)", tc.before, turn, state)
+		now := p.touched().Add(tc.untouched)
+		turn := p.promptAt(now)
+		if want := strconv.FormatInt(now.Unix(), 10); tc.fresh && turn != want {
+			t.Errorf("after %q, untouched for %v: the turn started at %q, want when the prompt came (%s)", tc.before, tc.untouched, turn, want)
 		}
 		if !tc.fresh && turn != "80" {
-			t.Errorf("after %q: the turn started at %q, want the 80 it had: the same work goes on", tc.before, turn)
+			t.Errorf("after %q, untouched for %v: the turn started at %q, want the 80 it had: the same work goes on", tc.before, tc.untouched, turn)
 		}
+	}
+}
+
+// Who has touched the session is tmux's to say: somebody who types does, and
+// neither what a program sends to the pane nor what is drawn there.
+func TestSessionEvent_OnlySomebodyWhoTypesStartsNewWork(t *testing.T) {
+	p := newHookPane(t)
+	// Another tmux plays the terminal: what is sent to it arrives here as keys.
+	somebody := startPane(t, filepath.Join(t.TempDir(), "s"), "tmux", "-f", "/dev/null", "-S", p.sock, "attach-session")
+	within := func(what string, ok func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
+	}
+	screen := func() string { return p.run("capture-pane", "-p", "-t", p.id) }
+	within("nobody attached", func() bool { return p.run("list-clients") != "" })
+	before := p.touched()
+	later := before.Add(typedWithin + time.Second) // of a session nobody touches from here on
+
+	time.Sleep(1100 * time.Millisecond) // tmux's clock is in seconds
+	p.run("send-keys", "-t", p.id, "sent by a program", "Enter")
+	within("the pane draws nothing", func() bool { return strings.Contains(screen(), "sent by a program") })
+	p.set(featureAI.MarkState, "background 90")
+	if turn := p.promptAt(later); turn != "80" {
+		t.Errorf("nobody typed: the turn started at %q, want the 80 it had", turn)
+	}
+
+	somebody.run("send-keys", "-t", somebody.id, "typed", "Enter")
+	within("the keys did not arrive", func() bool { return strings.Contains(screen(), "typed") })
+	p.set(featureAI.MarkState, "background 90")
+	if turn := p.promptAt(later); turn == "80" {
+		t.Error("somebody typed the prompt, and it still counts from before")
+	}
+
+	// The same through the command, as Claude Code runs it.
+	p.set(featureAI.MarkState, "background 90")
+	p.set(featureAI.MarkTurn, "80")
+	p.event("UserPromptSubmit", `{"prompt":"a small thing"}`)
+	if state, turn := p.mark(featureAI.MarkState), p.mark(featureAI.MarkTurn); state != "working "+turn {
+		t.Errorf("state %q, turn %q: want both from when the prompt came", state, turn)
 	}
 }
 

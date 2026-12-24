@@ -21,12 +21,23 @@ const sessionEventLimit = 3 * time.Second
 // tmuxPane is the form of $TMUX_PANE. It goes into a command tmux parses.
 var tmuxPane = regexp.MustCompile(`^%[0-9]+$`)
 
+// typedWithin is how long ago somebody has touched the session, at the most,
+// when a prompt is one they typed. Their Enter is a fraction of a second old by
+// the time the hook runs; the rest is for a machine that swaps.
+const typedWithin = 10 * time.Second
+
 // newWork is a tmux condition: "1" where the prompt that has just come starts
-// work of its own, "0" where the pane is still at some. Claude Code sends one
-// itself when what ran in the background has ended, and that goes on with what
-// was asked for: its beginning stays the beginning.
-const newWork = "#{?#{||:#{m:" + featureAI.SaidWorking + " *,#{" + featureAI.MarkState + "}}," +
-	"#{m:" + featureAI.ReasonBackground + " *,#{" + featureAI.MarkState + "}}},0,1}"
+// work of its own, "0" where it goes on with what the pane is at. That is one
+// that comes while Claude Code works, and one that it sends itself when what ran
+// in the background has ended: its beginning stays the beginning. The event does
+// not say which prompts those are. But whoever types one has touched the session
+// just now, and tmux knows: session_activity is the last key, click or attach of
+// a client, and nothing a program does.
+func newWork(now time.Time) string {
+	at := func(word string) string { return "#{m:" + word + " *,#{" + featureAI.MarkState + "}}" }
+	untouched := "#{e|<|:#{session_activity}," + strconv.FormatInt(now.Add(-typedWithin).Unix(), 10) + "}"
+	return "#{?#{||:" + at(featureAI.SaidWorking) + ",#{&&:" + at(featureAI.ReasonBackground) + "," + untouched + "}},0,1}"
+}
 
 // sessionEventInput is all that is looked at of a hook's input, which also
 // holds the prompt, the answer or the command.
@@ -65,7 +76,7 @@ func sessionEventCommand(args []string, stdin io.Reader) {
 	if i < 0 || os.Getenv("TMUX") == "" || !tmuxPane.MatchString(pane) {
 		return
 	}
-	argv := sessionEventMarks(featureAI.ClaudeEvents[i], input, pane, featureAI.ToolPID(), strconv.FormatInt(time.Now().Unix(), 10))
+	argv := sessionEventMarks(featureAI.ClaudeEvents[i], input, pane, featureAI.ToolPID(), time.Now())
 	if argv == nil {
 		return
 	}
@@ -79,7 +90,7 @@ func sessionEventCommand(args []string, stdin io.Reader) {
 
 // sessionEventMarks is what tmux is told for an event of tool's, one command
 // line for all of it: nil for one that changes nothing.
-func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, tool, now string) []string {
+func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, tool string, now time.Time) []string {
 	if ev.State == "" {
 		return featureAI.ClearMarks(pane)
 	}
@@ -96,11 +107,12 @@ func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, 
 			return nil
 		}
 	}
+	at := strconv.FormatInt(now.Unix(), 10)
 	var argv []string
 	if ev.Name == "UserPromptSubmit" {
-		argv = append(argv, "if-shell", "-F", "-t", pane, newWork, "set-option -p -t "+pane+" "+featureAI.MarkTurn+" "+now, ";")
+		argv = append(argv, "if-shell", "-F", "-t", pane, newWork(now), "set-option -p -t "+pane+" "+featureAI.MarkTurn+" "+at, ";")
 	}
 	return append(argv,
 		"set-option", "-p", "-t", pane, featureAI.MarkPID, tool, ";",
-		"set-option", "-p", "-t", pane, featureAI.MarkState, state+" "+now)
+		"set-option", "-p", "-t", pane, featureAI.MarkState, state+" "+at)
 }
