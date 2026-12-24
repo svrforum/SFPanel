@@ -3,7 +3,9 @@ package middleware
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -54,7 +56,7 @@ func AuditMiddleware(writer *sfdb.AsyncWriter, localNodeIDFn func() string) echo
 				return err
 			}
 
-			status := c.Response().Status
+			status := answeredStatus(c, err)
 			// The alerts page looks for the operator's chat every few seconds,
 			// which changes nothing: forty rows of it would push what did off
 			// the first page. One that is refused stays.
@@ -85,6 +87,21 @@ func AuditMiddleware(writer *sfdb.AsyncWriter, localNodeIDFn func() string) echo
 			return err
 		}
 	}
+}
+
+// answeredStatus is the status a request ends with. A handler, or a middleware
+// after this one, may return an error instead of writing its answer, which
+// Echo writes from the error once this middleware is done: until then the
+// response says 200, and a body over its limit was in the log as taken.
+func answeredStatus(c echo.Context, err error) int {
+	if err == nil || c.Response().Committed {
+		return c.Response().Status
+	}
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		return he.Code
+	}
+	return http.StatusInternalServerError
 }
 
 // StartAuditRetention runs a background goroutine that prunes audit_logs

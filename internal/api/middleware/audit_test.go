@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -70,7 +71,7 @@ func TestAuditLeavesOutTheSearchForTheAlertsChat(t *testing.T) {
 	}
 	want := []string{
 		"POST " + connection + "/telegram 400",
-		"POST " + connection + "/telegram 0", // echo writes the 413 after the row
+		"POST " + connection + "/telegram 413",
 		"PUT " + connection + " 200",
 		"PATCH " + connection + " 200",
 		"POST " + connection + "/test 200",
@@ -78,5 +79,30 @@ func TestAuditLeavesOutTheSearchForTheAlertsChat(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("the log has %q, want %q", got, want)
+	}
+}
+
+// A handler may leave its answer to Echo by returning an error, and Echo writes
+// it after the row and the log line are made: a body over its limit was logged
+// as taken.
+func TestAnAnswerLeftToEchoIsLoggedWithItsStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		answer echo.HandlerFunc
+		want   int
+	}{
+		{"written", func(c echo.Context) error { return c.NoContent(http.StatusCreated) }, http.StatusCreated},
+		{"an error with a status", func(echo.Context) error { return echo.ErrStatusRequestEntityTooLarge }, http.StatusRequestEntityTooLarge},
+		{"the same, wrapped", func(echo.Context) error { return fmt.Errorf("upload: %w", echo.ErrStatusRequestEntityTooLarge) }, http.StatusRequestEntityTooLarge},
+		{"any other error", func(echo.Context) error { return errors.New("broken") }, http.StatusInternalServerError},
+		{"written, and then an error", func(c echo.Context) error {
+			_ = c.NoContent(http.StatusAccepted)
+			return errors.New("the client went away")
+		}, http.StatusAccepted},
+	} {
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), httptest.NewRecorder())
+		if got := answeredStatus(c, tc.answer(c)); got != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, got, tc.want)
+		}
 	}
 }

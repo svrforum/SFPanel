@@ -44,7 +44,7 @@ func RequestLogger() echo.MiddlewareFunc {
 			slog.Info("request",
 				"method", c.Request().Method,
 				"path", path,
-				"status", c.Response().Status,
+				"status", answeredStatus(c, err),
 				"duration_ms", time.Since(start).Milliseconds(),
 				"ip", c.RealIP(),
 			)
