@@ -287,6 +287,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 // goes ahead when the request carries that name back as ?confirm=<unit>.
 const confirmQuery = (unit?: string) => (unit ? `?confirm=${encodeURIComponent(unit)}` : '')
 
+// Under /auth/ a 401 is also how a wrong password or 2FA code is answered.
+// Only the middleware's own codes say the access token was refused.
+async function tokenRefused(res: Response): Promise<boolean> {
+  const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null
+  return body?.error?.code === 'INVALID_TOKEN' || body?.error?.code === 'MISSING_TOKEN'
+}
+
 class ApiClient {
   private token: string | null = null
   private refreshToken: string | null = null
@@ -609,7 +616,7 @@ class ApiClient {
       clearTimeout(timer)
     }
 
-    if (res.status === 401 && !path.startsWith('/auth/')) {
+    if (res.status === 401 && (!path.startsWith('/auth/') || (await tokenRefused(res)))) {
       // Try silent refresh once. _retried guards against an infinite loop if
       // the new access token also gets 401 immediately (e.g. user deleted
       // mid-refresh).
@@ -3058,9 +3065,10 @@ class ApiClient {
   // mints a 60s ticket on demand; that ticket lands in the URL, never the
   // JWT. Callers must await.
   //
-  // Falls back to the legacy ?token= path if the ticket endpoint is
-  // unreachable (older backend / network blip) so existing flows don't break
-  // mid-upgrade.
+  // Without a ticket the address carries no credential at all: the panel
+  // refuses the socket and the caller's own close handling tries again. The
+  // JWT is never put there instead — a remote panel refuses ?token= anyway, and
+  // a reverse proxy in front of it writes the address to its access log.
   //
   // `path` must NOT carry a query string — this appends `?${params}`
   // unconditionally, so an inline query would swallow the ticket into its last
@@ -3092,9 +3100,8 @@ class ApiClient {
       // validate — a 401 on every remote-node WS (metrics, logs, terminal, exec).
       const t = await this.request<{ ticket: string }>('/auth/ws-ticket', { method: 'POST', local: true })
       if (t?.ticket) params.set('ticket', t.ticket)
-      else if (this.token) params.set('token', this.token)
     } catch {
-      if (this.token) params.set('token', this.token)
+      // Said above: the refused socket is what the caller already handles.
     }
     if (this._currentNode && !opts?.local) params.set('node', this._currentNode)
     if (extraParams) {
