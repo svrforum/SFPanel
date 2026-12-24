@@ -259,25 +259,43 @@ func keepLiveClusterBlock(staged, live []byte) ([]byte, error) {
 // for a node of the other role. A manager's archive holds
 // the cluster's admin account and JWT key, which an agent must not hold; an
 // agent's would boot a manager or standalone panel as that agent, which needs
-// a key only that agent has, so the panel would exit at every start. An
-// unreadable file is left to validateStagedConfig, which says what is wrong
+// a key only that agent has, so the panel would exit at every start.
+//
+// Another manager's archive is refused by a manager that is in a cluster: its
+// config.yaml carries that server's ID, name and address, so this one would
+// wait at its next start for an address it does not have and then run outside
+// the cluster, as a second copy of the other. Every download is named
+// sfpanel-backup-<date>, so the two are easily mixed up. A server that is in
+// no cluster may take it: that is how a lost manager is brought back.
+//
+// An unreadable file is left to validateStagedConfig, which says what is wrong
 // with it.
-func archiveRoleRefusal(path string, agentMode bool) (code, msg string) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", ""
-	}
-	var cfg config.Config
-	if yaml.Unmarshal(data, &cfg) != nil {
-		return "", ""
+func archiveRoleRefusal(path, livePath string, agentMode bool) (code, msg string, details map[string]string) {
+	cfg, ok := readConfigFile(path)
+	if !ok {
+		return "", "", nil
 	}
 	switch {
 	case agentMode && cfg.Cluster.Enabled && !cfg.Cluster.IsAgent():
-		return response.ErrRestoreManagerBackupOnAgent, "Refusing to restore: this backup is a cluster manager's. It holds the cluster's admin account and JWT key, which an agent must not hold — restore it on a manager"
+		return response.ErrRestoreManagerBackupOnAgent, "Refusing to restore: this backup is a cluster manager's. It holds the cluster's admin account and JWT key, which an agent must not hold — restore it on a manager", nil
 	case !agentMode && cfg.Cluster.IsAgent():
-		return response.ErrRestoreAgentBackupOnManager, "Refusing to restore: this backup is an agent's. Its settings would start this server as that agent, which needs keys only that agent has — restore it on that agent"
+		return response.ErrRestoreAgentBackupOnManager, "Refusing to restore: this backup is an agent's. Its settings would start this server as that agent, which needs keys only that agent has — restore it on that agent", nil
 	}
-	return "", ""
+	live, ok := readConfigFile(livePath)
+	if !agentMode && ok && live.Cluster.Enabled && cfg.Cluster.Enabled &&
+		live.Cluster.NodeID != "" && cfg.Cluster.NodeID != "" && live.Cluster.NodeID != cfg.Cluster.NodeID {
+		return response.ErrRestoreOtherServersBackup, "Refusing to restore: this backup is another server's (" + cfg.Cluster.NodeName + "), and this one would start with its identity",
+			map[string]string{"name": cfg.Cluster.NodeName}
+	}
+	return "", "", nil
+}
+
+func readConfigFile(path string) (cfg config.Config, ok bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return cfg, false
+	}
+	return cfg, yaml.Unmarshal(data, &cfg) == nil
 }
 
 // keepLiveClusterBlockAt rewrites the staged config.yaml at stagedPath with
@@ -953,11 +971,29 @@ func writeBackupArchive(w io.Writer, dbPath, configPath, composePath string) (er
 				}
 				for _, cf := range composeFiles {
 					filePath := filepath.Join(composePath, entry.Name(), cf)
-					if _, statErr := os.Stat(filePath); statErr == nil {
-						archiveName := filepath.Join("compose", entry.Name(), cf)
-						if err := addFileToTar(tw, filePath, archiveName); err != nil {
-							slog.Warn("backup: skipping file", "path", filePath, "error", err)
-						}
+					// A folder by that name (Docker makes one for a bind mount
+					// whose file is not there) is no compose file.
+					info, statErr := os.Stat(filePath)
+					if statErr != nil || !info.Mode().IsRegular() {
+						continue
+					}
+					// Read whole before its header is written: a file that could
+					// not be read to its end, or grew meanwhile, left the archive
+					// an entry shorter than its header said, and the backup of
+					// everything else failed with it.
+					data, err := os.ReadFile(filePath)
+					if err != nil {
+						slog.Warn("backup: skipping file", "path", filePath, "error", err)
+						continue
+					}
+					if err := tw.WriteHeader(&tar.Header{
+						Name: filepath.Join("compose", entry.Name(), cf), Size: int64(len(data)),
+						Mode: int64(info.Mode()), ModTime: info.ModTime(),
+					}); err != nil {
+						return err
+					}
+					if _, err := tw.Write(data); err != nil {
+						return err
 					}
 				}
 			}
@@ -1206,8 +1242,8 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 
 	// A backup of another role is refused before any live file is touched.
 	if cfgEntry, ok := stagedByName["config.yaml"]; ok {
-		if code, msg := archiveRoleRefusal(cfgEntry.path, h.AgentMode); msg != "" {
-			return response.Fail(c, http.StatusBadRequest, code, msg)
+		if code, msg, details := archiveRoleRefusal(cfgEntry.path, h.ConfigPath, h.AgentMode); msg != "" {
+			return response.FailWith(c, http.StatusBadRequest, code, msg, details)
 		}
 	}
 
@@ -1234,6 +1270,23 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 			return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed,
 				"Refusing to restore: the archive's config.yaml is not usable — "+err.Error())
 		}
+	}
+
+	// The state that is about to be replaced goes into an ordinary backup
+	// first. A restore writes over every compose file and .env the archive has,
+	// and those had no copy at all: only the database and config.yaml did. It
+	// is made after the last check, so a refused restore leaves nothing behind,
+	// and nothing is pruned for it.
+	saved := ""
+	if c.QueryParam("save_first") != "0" {
+		name, err := createBackupFile(h.DB, h.backupDir(), h.DBPath, h.ConfigPath, h.ComposePath)
+		if err != nil {
+			slog.Warn("restore: the present state could not be backed up", "component", "system", "error", err)
+			return response.FailWith(c, http.StatusConflict, response.ErrRestoreSaveFirstFailed,
+				"The present state could not be backed up first: "+response.SanitizeOutput(err.Error()),
+				map[string]string{"reason": response.SanitizeOutput(err.Error())})
+		}
+		saved = name
 	}
 
 	// Bring the WAL's pages into the main file first, so the .bak below is the
@@ -1270,6 +1323,7 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to stage database")
 	}
 	defer os.Remove(dbNew)
+	recordRestore(dbNew, c)
 	// The config goes in before the database: nothing holds it open, so it can
 	// be put back. A database swapped in cannot be — the running panel goes on
 	// writing to the old file, and those writes are gone at the restart.
@@ -1334,7 +1388,7 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 					"component", "system", "error", rErr)
 				exitProcess()
 			})
-			return response.OK(c, restoreAnswer("Backup restored. Service restarting...", notRestored))
+			return response.OK(c, restoreAnswer("Backup restored. Service restarting...", saved, notRestored))
 		}
 	}
 
@@ -1345,5 +1399,5 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		slog.Info("backup restored, exiting for external supervisor restart", "component", "system")
 		exitProcess()
 	})
-	return response.OK(c, restoreAnswer("Backup restored. The panel process is exiting — your supervisor (Docker entrypoint, etc.) must restart sfpanel to load the new database.", notRestored))
+	return response.OK(c, restoreAnswer("Backup restored. The panel process is exiting — your supervisor (Docker entrypoint, etc.) must restart sfpanel to load the new database.", saved, notRestored))
 }

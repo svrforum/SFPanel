@@ -472,6 +472,13 @@ const (
 	// standalone panel is given an agent's backup, which would start it as
 	// that agent without the keys only that agent has.
 	ErrRestoreAgentBackupOnManager = "RESTORE_AGENT_BACKUP_ON_MANAGER"
+	// ErrRestoreOtherServersBackup is returned (HTTP 400) when a cluster member
+	// is asked to restore the backup of another one, whose identity it would
+	// take over.
+	ErrRestoreOtherServersBackup = "RESTORE_OTHER_SERVERS_BACKUP"
+	// ErrRestoreSaveFirstFailed is returned (HTTP 409) when the present state
+	// could not be backed up before a restore; ?save_first=0 goes on without.
+	ErrRestoreSaveFirstFailed = "RESTORE_SAVE_FIRST_FAILED"
 )
 
 // Command execution error codes

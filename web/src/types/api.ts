@@ -149,6 +149,15 @@ export interface BackupScheduleConfig {
   last_error: string
 }
 
+// What a restore that went through answers.
+export interface RestoreAnswer {
+  message?: string
+  /** The backup of the state it replaced; absent from an older server, which made none. */
+  saved?: string
+  /** Stack files that could not be written. The rest is in. */
+  not_restored?: string[]
+}
+
 export interface BackupFile {
   name: string
   size: number

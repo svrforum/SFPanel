@@ -96,8 +96,7 @@ import type {
   AgentInstallLoginBody,
   AgentStatus,
   AgentSettingsInput,
-  AgentSettingsView,
-} from '@/types/api'
+  AgentSettingsView, RestoreAnswer } from '@/types/api'
 import type { TFunction } from 'i18next'
 import { CODE_DEFAULTS, CODE_DETAIL_FORMATS, CODE_MESSAGES } from './codeMessages'
 import type { ApiWarning } from './warnings'
@@ -1066,8 +1065,10 @@ class ApiClient {
 
   // Restore from an archive the panel already holds. The upload path stays
   // for archives kept elsewhere.
-  restoreBackupFile(name: string) {
-    return this.request<{ message: string; not_restored?: string[] }>('/system/restore/file', {
+  // saveFirst=false restores although the present state could not be backed up
+  // (RESTORE_SAVE_FIRST_FAILED). An older server ignores it and never backs up.
+  restoreBackupFile(name: string, saveFirst = true) {
+    return this.request<RestoreAnswer>(`/system/restore/file${saveFirst ? '' : '?save_first=0'}`, {
       method: 'POST',
       body: JSON.stringify({ name }),
       timeout: LONG_OP_TIMEOUT,
@@ -1080,11 +1081,10 @@ class ApiClient {
     })
   }
 
-  // not_restored: stack files that could not be written. The rest is in.
-  async restoreBackup(file: File): Promise<{ not_restored?: string[] }> {
+  async restoreBackup(file: File, saveFirst = true): Promise<RestoreAnswer> {
     const formData = new FormData()
     formData.append('backup', file)
-    const res = await fetch(this.withNode('/system/restore'), {
+    const res = await fetch(this.withNode(`/system/restore${saveFirst ? '' : '?save_first=0'}`), {
       method: 'POST',
       headers: this.streamHeaders(),
       body: formData,

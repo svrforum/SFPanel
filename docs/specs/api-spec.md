@@ -3570,10 +3570,13 @@ data: {"step":"complete","message":"Updated to v0.5.6. Restarting..."}
   "success": true,
   "data": {
     "message": "Backup restored. Service restarting...",
+    "saved": "sfpanel-backup-20261225-010203.tar.gz",
     "not_restored": []
   }
 }
 ```
+
+확인을 모두 통과한 뒤, 살아 있는 파일을 바꾸기 전에 지금 상태를 보통 백업(`backups/`)으로 먼저 남기고 그 이름을 `saved`로 답합니다. 남기지 못하면 아무것도 바꾸지 않고 409 `RESTORE_SAVE_FIRST_FAILED`로 멈추며, `?save_first=0`으로 다시 부르면 남기지 않고 복원합니다. 복원은 새로 들어가는 데이터베이스의 감사 기록에 남습니다.
 
 `not_restored`는 쓰지 못한 스택 파일(`<스택>/<파일>`)입니다. 데이터베이스와 설정은 이미 복원된 뒤이므로 복원 자체는 성공입니다.
 
@@ -3583,6 +3586,8 @@ data: {"step":"complete","message":"Updated to v0.5.6. Restarting..."}
 | `RESTORE_FAILED` | 400 | 백업 파일 미제공, 유효하지 않은 gzip/tar, sfpanel.db 누락 |
 | `RESTORE_MANAGER_BACKUP_ON_AGENT` | 400 | 에이전트에 클러스터 매니저의 백업 — 클러스터의 관리자 계정과 JWT 키가 들어 있어 에이전트가 가지면 안 됩니다. 아카이브는 온전하며 매니저에서 복원합니다. 아카이브를 다 받은 뒤 아무 파일도 바꾸기 전에 거부합니다 |
 | `RESTORE_AGENT_BACKUP_ON_MANAGER` | 400 | 매니저나 단독 패널에 에이전트의 백업 — 그 설정은 이 서버를 그 에이전트로 띄우는데, 그 에이전트만 가진 키가 없습니다. 그 에이전트에서 복원합니다 |
+| `RESTORE_OTHER_SERVERS_BACKUP` | 400 | 클러스터에 든 매니저에 다른 매니저의 백업(`details.name`) — 그 서버의 ID·이름·주소로 켜지게 됩니다. 클러스터에 들지 않은 서버에는 복원합니다(잃어버린 매니저를 되살리는 길) |
+| `RESTORE_SAVE_FIRST_FAILED` | 409 | 지금 상태를 먼저 백업하지 못함(`details.reason`). 아무것도 바뀌지 않았음 |
 | `RESTORE_FAILED` | 500 | DB 또는 설정 파일 복원 실패 |
 
 `POST /api/v1/system/restore/file`(서버에 있는 아카이브로 복원)도 같은 복원을 거치므로 같은 코드로 거부합니다.

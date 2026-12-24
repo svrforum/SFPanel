@@ -17,6 +17,8 @@ import { installReasonText } from '@/pages/cluster/components/tasks/install/inst
 // operator reads "{{name}}".
 const SERVER_DETAILS: Record<string, string[]> = {
   RECOVERY_NEEDS_LEADER: ['name'],
+  RESTORE_OTHER_SERVERS_BACKUP: ['name'],
+  RESTORE_SAVE_FIRST_FAILED: ['reason'],
   COMPOSE_FOLDER_SHARED: ['projects'],
   SERVICE_PROTECTED: ['unit', 'hint'],
   SERVICE_CONFIRM_REQUIRED: ['unit'],

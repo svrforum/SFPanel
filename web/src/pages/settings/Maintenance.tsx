@@ -5,7 +5,8 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { formatUptime, formatBytes, downloadBlob } from '@/lib/utils'
 import { waitForNodeBack } from '@/lib/restart'
 import { isAgent } from '@/lib/clusterNodes'
-import type { HostInfo, BackupScheduleConfig, BackupFile } from '@/types/api'
+import { formatWhen } from '@/lib/relativeTime'
+import type { HostInfo, BackupScheduleConfig, BackupFile, RestoreAnswer } from '@/types/api'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ListLoadState } from '@/components/ListLoadState'
@@ -43,6 +44,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   // Backup state
   const [backupLoading, setBackupLoading] = useState(false)
   const [restoreLoading, setRestoreLoading] = useState(false)
+  const [restoreProblem, setRestoreProblem] = useState('')
 
   // Scheduled backup state
   const [schedule, setSchedule] = useState<BackupScheduleConfig | null>(null)
@@ -209,35 +211,65 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   }
 
   async function handleRestoreBackup(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const input = e.target
+    const file = input.files?.[0]
+    if (file) await restore(t('settings.restoreFileTitle', { name: file.name }), (saveFirst) => api.restoreBackup(file, saveFirst))
+    input.value = ''
+  }
+
+  // One question for a restore, whichever way the archive comes, that names
+  // everything it changes. It used to speak of the database and the settings
+  // alone, and wrote over every stack's compose file and .env.
+  async function restore(title: string, send: (saveFirst: boolean) => Promise<RestoreAnswer>) {
     if (!(await confirm({
-      title: t('settings.restore'),
-      description: t('settings.restoreConfirm', { name: file.name }),
+      title,
+      description: (
+        <>
+          <span className="block">{t(selectedIsAgent ? 'settings.restoreLines.agent' : clusterEnabled ? 'settings.restoreLines.cluster' : 'settings.restoreLines.panel')}</span>
+          <span className="mt-2 block">{t('settings.restoreLines.stacks')}</span>
+          <span className="mt-2 block">{t('settings.restoreLines.savedFirst')}</span>
+          <span className="mt-2 block">{t('settings.restoreLines.away')}</span>
+          {clusterEnabled && !selectedIsAgent && <span className="mt-2 block font-medium text-foreground">{t('settings.restoreLines.manager')}</span>}
+        </>
+      ),
       confirmLabel: t('settings.restoreAction'),
       danger: true,
-    }))) {
-      e.target.value = ''
-      return
-    }
-    if (!(await confirmClusterRestore())) {
-      e.target.value = ''
-      return
-    }
+    }))) return
     setRestoreLoading(true)
+    setRestoreProblem('')
     try {
-      await tellNotRestored(await api.restoreBackup(file))
+      const answer = await sendRestore(send)
+      if (!answer) {
+        setRestoreLoading(false)
+        return
+      }
+      await tellNotRestored(answer)
       toast.success(t('settings.restoreSuccess'))
+      // Loading stays on until the node is back: a reload ends it, or the
+      // wait's own limit.
       waitForRestoredNode()
     } catch (err: unknown) {
       setRestoreLoading(false)
-      const message = err instanceof Error ? err.message : t('settings.restoreFailed')
-      toast.error(message)
-    } finally {
-      e.target.value = ''
-      // Don't clear restoreLoading here — after a success the polling loop
-      // is still in flight. Its timeout clears it, a reload makes it moot,
-      // and a refusal (nothing restarts) cleared it above.
+      toast.error(err instanceof Error ? err.message : t('settings.restoreFailed'))
+    }
+  }
+
+  // The state about to be replaced could not be backed up — a full disk, or the
+  // broken database that is the reason for restoring. Asked once more, with
+  // what that costs; null when the answer is no.
+  async function sendRestore(send: (saveFirst: boolean) => Promise<RestoreAnswer>): Promise<RestoreAnswer | null> {
+    try {
+      return await send(true)
+    } catch (err: unknown) {
+      const failure = err as ApiError
+      if (failure.code !== 'RESTORE_SAVE_FIRST_FAILED') throw err
+      if (!(await confirm({
+        title: t('settings.restoreSaveFailedTitle'),
+        description: t('settings.restoreSaveFailed', { reason: failure.details?.reason ?? '' }),
+        confirmLabel: t('settings.restoreAnyway'),
+        danger: true,
+      }))) return null
+      return send(false)
     }
   }
 
@@ -257,18 +289,6 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
     })
   }
 
-  // Restoring a manager's single-node backup desyncs replicated state. An
-  // agent has none; the note beside the restore button says what it refuses.
-  async function confirmClusterRestore(): Promise<boolean> {
-    if (!clusterEnabled || selectedIsAgent) return true
-    return confirm({
-      title: t('settings.restore'),
-      description: t('settings.restoreClusterWarn'),
-      confirmLabel: t('settings.restoreAnyway'),
-      danger: true,
-    })
-  }
-
   // The node restarts once the archive is in. Wait for that node — not this
   // manager, which answers all along — capped at 60 attempts (≈2 min) so a
   // corrupted DB doesn't leave the user staring at a spinner forever.
@@ -277,7 +297,8 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
       nodeId: api.currentNode,
       maxAttempts: 60,
       onTimeout: () => {
-        toast.error(t('settings.restoreNoReturn'))
+        // Kept on the page: a toast is gone by the time someone is at the server.
+        setRestoreProblem(t('settings.restoreNoReturn'))
         setRestoreLoading(false)
       },
     })
@@ -337,24 +358,8 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   // Restore straight from the archive the panel is already holding. Before
   // this, the only entry point was an upload, so recovering from a scheduled
   // backup meant downloading it out and posting the same bytes back in.
-  async function handleRestoreBackupFile(name: string) {
-    if (!(await confirm({
-      title: t('settings.backupSchedule.restoreConfirmTitle'),
-      description: t('settings.backupSchedule.restoreConfirm', { name }),
-      confirmLabel: t('settings.restoreAction'),
-      danger: true,
-    }))) return
-    // The same question and the same wait as an upload: it is the same restore.
-    if (!(await confirmClusterRestore())) return
-    setRestoreLoading(true)
-    try {
-      await tellNotRestored(await api.restoreBackupFile(name))
-      toast.success(t('settings.restoreSuccess'))
-      waitForRestoredNode()
-    } catch (err: unknown) {
-      setRestoreLoading(false)
-      toast.error(err instanceof Error ? err.message : String(err))
-    }
+  function handleRestoreBackupFile(file: BackupFile) {
+    return restore(t('settings.restoreTitle', { date: formatWhen(file.mod_time, i18n.language) }), (saveFirst) => api.restoreBackupFile(file.name, saveFirst))
   }
 
   async function handleDeleteBackupFile(name: string) {
@@ -505,6 +510,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
             disabled={restoreLoading}
           />
         </div>
+        {restoreProblem && <p role="alert" className="mt-3 text-body text-destructive">{restoreProblem}</p>}
       </div>
 
       {/* Scheduled Backups */}
@@ -610,7 +616,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
                     {t('settings.backupSchedule.download')}
                   </Button>
                   <Button
-                    onClick={() => handleRestoreBackupFile(file.name)}
+                    onClick={() => handleRestoreBackupFile(file)}
                     disabled={restoreLoading}
                     variant="outline"
                     size="sm"

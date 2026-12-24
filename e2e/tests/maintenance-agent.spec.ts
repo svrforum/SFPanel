@@ -71,7 +71,7 @@ async function mock(page: Page, selected: string, restore: Reply = restored): Pr
 }
 
 const agentNote = "This node is an agent: only its own backups restore here. A manager's backup is refused, and it holds the cluster's JWT key — do not upload one."
-const raftWarn = /desyncs replicated state/
+const managerWarn = /The cluster's server list and keys do not go back with it/
 
 async function openSystem(page: Page) {
   await page.goto('/settings?scope=node&tab=system')
@@ -90,11 +90,13 @@ test('an agent says which backups restore on it, and asks nothing about Raft', a
   await expect(page.getByText(agentNote)).toBeVisible()
 
   await upload(page)
-  await confirmDialog(page).getByRole('button', { name: 'Restore this backup' }).click()
-  // One question, then the upload: no Raft warning in between.
+  // One question, which says what is replaced and nothing of a manager.
+  await expect(confirmDialog(page)).toContainText('Its link to the cluster stays.')
+  await expect(confirmDialog(page)).toContainText("Stacks' compose files and .env are overwritten")
+  await expect(confirmDialog(page).getByText(managerWarn)).toHaveCount(0)
+  await confirmDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect.poll(() => m.restores.length).toBe(1)
   expect(m.restores[0]).toEqual({ path: '/system/restore', node: 'agent-1' })
-  await expect(page.getByText(raftWarn)).toHaveCount(0)
 })
 
 test('a manager shows no agent note', async ({ page }) => {
@@ -113,7 +115,7 @@ test("a manager's backup refused on an agent is worded", async ({ page }) => {
   // The node list says agent-1 is an agent; before it, the screen asks as for a manager.
   await expect(page.getByText(agentNote)).toBeVisible()
   await upload(page)
-  await confirmDialog(page).getByRole('button', { name: 'Restore this backup' }).click()
+  await confirmDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByText("A manager's backup holds the cluster's secrets and does not go on an agent.")).toBeVisible()
   await expect(page.getByText(/Refusing to restore/)).toHaveCount(0)
   // Nothing restarts after a refusal: the button comes back. It used to stay
@@ -126,12 +128,12 @@ test('a scheduled backup restore asks the cluster question and waits for the nod
   const m = await mock(page, 'm-2')
   await openSystem(page)
   await page.getByRole('button', { name: 'Restore', exact: true }).click()
-  await confirmDialog(page).getByRole('button', { name: 'Restore this backup' }).click()
-  // The same Raft question the upload path asks, before anything is sent.
-  await expect(confirmDialog(page).getByText(raftWarn)).toBeVisible()
+  // The same question the upload path asks, before anything is sent.
+  await expect(confirmDialog(page).getByText(managerWarn)).toBeVisible()
+  await expect(confirmDialog(page)).toContainText('The present state is backed up first')
   expect(m.restores).toHaveLength(0)
   m.setDown(true)
-  await confirmDialog(page).getByRole('button', { name: 'Restore anyway' }).click()
+  await confirmDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect.poll(() => m.restores.length).toBe(1)
   expect(m.restores[0]).toEqual({ path: '/system/restore/file', node: 'm-2' })
   await page.evaluate(() => { (window as unknown as { before: boolean }).before = true })
@@ -156,10 +158,9 @@ test('an upload restore waits for the selected node, not this one', async ({ pag
   const m = await mock(page, 'm-2')
   await openSystem(page)
   await upload(page)
-  await confirmDialog(page).getByRole('button', { name: 'Restore this backup' }).click()
+  await confirmDialog(page).getByText(managerWarn).waitFor()
   m.setDown(true)
-  await confirmDialog(page).getByText(raftWarn).waitFor()
-  await confirmDialog(page).getByRole('button', { name: 'Restore anyway' }).click()
+  await confirmDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect.poll(() => m.restores.length).toBe(1)
   await page.evaluate(() => { (window as unknown as { before: boolean }).before = true })
 
@@ -199,4 +200,24 @@ test.describe('a phone', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(320)
     }
   })
+})
+
+// No room for the backup that comes first, or a database too broken to copy:
+// asked once more with what going on costs, and sent again without it.
+test('a restore whose first step fails is asked again', async ({ page }) => {
+  await mock(page, 'agent-1')
+  const asked: string[] = []
+  await page.route('**/api/v1/system/restore?**', async (route) => {
+    const q = new URL(route.request().url()).searchParams
+    asked.push(q.get('save_first') ?? 'yes')
+    await route.fulfill(q.get('save_first') === '0'
+      ? { status: 200, json: { success: true, data: { message: 'ok', saved: '' } } }
+      : { status: 409, json: { success: false, error: { code: 'RESTORE_SAVE_FIRST_FAILED', message: 'x', details: { reason: 'no space left on device' } } } })
+  })
+  await openSystem(page)
+  await upload(page)
+  await confirmDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(confirmDialog(page)).toContainText('no space left on device')
+  await confirmDialog(page).getByRole('button', { name: 'Restore anyway' }).click()
+  await expect.poll(() => asked).toEqual(['yes', '0'])
 })

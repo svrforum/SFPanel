@@ -52,6 +52,8 @@ export const CODE_MESSAGES: Record<string, string> = {
   CLUSTER_MANAGER_BACKUPS: 'cluster.warnings.managerBackups',
   RESTORE_MANAGER_BACKUP_ON_AGENT: 'settings.restoreErrors.managerBackupOnAgent',
   RESTORE_AGENT_BACKUP_ON_MANAGER: 'settings.restoreErrors.agentBackupOnManager',
+  RESTORE_OTHER_SERVERS_BACKUP: 'settings.restoreErrors.otherServersBackup',
+  RESTORE_SAVE_FIRST_FAILED: 'settings.restoreErrors.saveFirstFailed',
   // CLUSTER_CONVERT_REFUSED, CLUSTER_PROMOTE_REFUSED and CLUSTER_ROTATION_REFUSED
   // carry their reason in the server's message, so they stay unworded here;
   // so does FILE_TOO_LARGE, whose message gives the file's size and the limit.
