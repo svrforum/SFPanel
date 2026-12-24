@@ -343,7 +343,9 @@ test.describe('signing in', () => {
   test('goes on to the address that asked for it, the whole of it', async ({ page }) => {
     const requests = await mock(page, { signedOut: true })
     await page.goto('/settings?tab=https&node=agent-1')
+    // Not in the address, where a link from elsewhere could write it; kept over a reload of the form.
     await expect(page).toHaveURL(/\/login$/)
+    await page.reload()
     await signIn(page)
     await expect(page).toHaveTitle('Settings · agent-1 · SFPanel')
     await expect(page).toHaveURL(/\/settings\?tab=https&node=agent-1$/)
