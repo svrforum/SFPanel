@@ -298,6 +298,7 @@ async function tokenRefused(res: Response): Promise<boolean> {
 class ApiClient {
   private token: string | null = null
   private refreshToken: string | null = null
+  private turnPromise: Promise<boolean> | null = null
   private _currentNode: string | null = null
   private _serverUrl: string | null = null
   // refreshPromise dedupes concurrent 401s into a single /auth/refresh call.
@@ -418,16 +419,21 @@ class ApiClient {
   bootstrapSession(): Promise<boolean> {
     if (this.token) return Promise.resolve(true)
     if (!this.bootstrapPromise) {
-      this.bootstrapPromise = this.bootRefresh().catch(() => false)
+      this.bootstrapPromise = this.refreshInTurn().catch(() => false)
     }
     return this.bootstrapPromise
   }
 
-  // bootRefresh runs the boot-time refresh under the cross-tab lock described
-  // at BOOT_LOCK_NAME. Only this path takes the lock: a refresh driven by a
-  // 401 belongs to a tab that is already running, and the browser sends those
-  // whenever they happen.
-  private async bootRefresh(): Promise<boolean> {
+  // refreshInTurn runs a refresh under the cross-tab lock described at
+  // BOOT_LOCK_NAME, at boot and after a 401 alike. Two tabs woken together
+  // after the token ran out sent the same refresh token at once; the server
+  // reads a second use as theft and ends the session of both.
+  private refreshInTurn(): Promise<boolean> {
+    this.turnPromise ??= this.takeTurn().finally(() => { this.turnPromise = null })
+    return this.turnPromise
+  }
+
+  private async takeTurn(): Promise<boolean> {
     const locks: LockManager | undefined = globalThis.navigator?.locks
     if (!locks) return this.leasedRefresh()
 
@@ -622,7 +628,7 @@ class ApiClient {
       // the new access token also gets 401 immediately (e.g. user deleted
       // mid-refresh).
       if (!_retried && this.refreshToken) {
-        const ok = await this.tryRefresh()
+        const ok = await this.refreshInTurn()
         if (ok) {
           return this.request<T>(path, { ...options, _retried: true })
         }
@@ -1061,7 +1067,7 @@ class ApiClient {
   // Restore from an archive the panel already holds. The upload path stays
   // for archives kept elsewhere.
   restoreBackupFile(name: string) {
-    return this.request<{ message: string }>('/system/restore/file', {
+    return this.request<{ message: string; not_restored?: string[] }>('/system/restore/file', {
       method: 'POST',
       body: JSON.stringify({ name }),
       timeout: LONG_OP_TIMEOUT,
@@ -1074,7 +1080,8 @@ class ApiClient {
     })
   }
 
-  async restoreBackup(file: File): Promise<void> {
+  // not_restored: stack files that could not be written. The rest is in.
+  async restoreBackup(file: File): Promise<{ not_restored?: string[] }> {
     const formData = new FormData()
     formData.append('backup', file)
     const res = await fetch(this.withNode('/system/restore'), {
@@ -1084,6 +1091,7 @@ class ApiClient {
     })
     // Read like request(): a refusal for the node's role is worded by its code.
     if (!res.ok) throw await errorFromResponse(res)
+    return (await res.json()).data ?? {}
   }
 
   listProcesses() {

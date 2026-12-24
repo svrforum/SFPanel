@@ -66,3 +66,9 @@ export function compareForSummary(
 export function containerNeedsAttention(state: string, status = '') {
   return state.toLowerCase() === 'dead' || needsAttention(containerHealth(state, status))
 }
+
+/** Docker's routes absent (404), or there and saying Docker is not: no Docker, which is not a failure. */
+export function noDocker(err: unknown): boolean {
+  const e = err as { status?: number; code?: string } | undefined
+  return e?.status === 404 || e?.code === 'DOCKER_UNAVAILABLE'
+}

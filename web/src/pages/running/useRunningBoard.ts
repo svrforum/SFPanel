@@ -5,6 +5,7 @@ import {
   attention, guestKey, guestServers, linkHost, nodeContents, readRunningView, runningGuests, totals,
   type AttentionItem, type BoardNode, type GuestHost, type RunningGuest, type Totals,
 } from '@/lib/running'
+import { noDocker } from '@/lib/containerState'
 import type { ClusterNode, ClusterOverview, ClusterStatus, ComposeProjectWithStatus, Container, Metrics, PveGuest } from '@/types/api'
 
 /** How many nodes are asked at once: a large cluster is not asked all together. */
@@ -83,12 +84,6 @@ export interface BoardModel {
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
-
-/** Docker's routes absent (404), or there and saying Docker is not: no Docker, which is not a failure. */
-function noDocker(err: unknown): boolean {
-  const e = err as ApiError | undefined
-  return e?.status === 404 || e?.code === 'DOCKER_UNAVAILABLE'
-}
 
 /** The host name this browser reaches the panel by: the desktop app's server, or the page's own. */
 function browserHost(): string {

@@ -235,24 +235,19 @@ test('an OOM rule shows the Critical it always fires with, instead of a choice',
   await expect.poll(() => sent.rules.map(r => [r.type, r.severity])).toEqual([['container_oom', 'critical']])
 })
 
-test('a rule scoped to specific nodes is not sent until a node is picked', async ({ page }) => {
-  // A cluster node: the picker offers this node only.
+test('a rule says it is this server\'s, and offers no other', async ({ page }) => {
+  // Rules are kept and evaluated by the server they are made on. "All Nodes"
+  // was the default here and watched this one alone.
   const sent = await mock(page, { channels: [channel], nodes: { nodes: [{ id: 'node-a', name: 'node-a' }], local_id: 'node-a' } })
   await page.goto('/settings?tab=alerts')
 
   await page.getByRole('button', { name: 'Add Rule', exact: true }).click()
-  await page.getByPlaceholder('e.g. CPU Overload Warning').fill('scoped')
+  await expect(page.getByText(/A rule is checked on the server it is made on/)).toBeVisible()
+  await expect(page.getByText('All Nodes', { exact: true })).toHaveCount(0)
+  await page.getByPlaceholder('e.g. CPU Overload Warning').fill('here')
   await page.getByRole('checkbox', { name: channel.name }).click()
-  // The form's comboboxes, in order: Type, Severity, Node Scope.
-  await page.getByRole('combobox').nth(2).click()
-  await page.getByRole('option', { name: 'Specific Nodes', exact: true }).click()
   await page.getByRole('button', { name: 'Add Rule', exact: true }).click()
-  await expect(page.getByText('Select a node, or apply the rule to all nodes', { exact: true })).toBeVisible()
-  expect(sent.rules).toEqual([])
-
-  await page.getByRole('button', { name: 'node-a', exact: true }).click()
-  await page.getByRole('button', { name: 'Add Rule', exact: true }).click()
-  await expect.poll(() => sent.rules.map(r => [r.node_scope, r.node_ids])).toEqual([['specific', '["node-a"]']])
+  await expect.poll(() => sent.rules.map(r => [r.node_scope, r.node_ids])).toEqual([['all', '[]']])
 })
 
 // The down rule's "also alert on intentional stops" box is a key in the

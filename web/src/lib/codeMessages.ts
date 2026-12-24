@@ -222,6 +222,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   SOURCE_EXISTS: 'apiErrors.sourceExists',
   INVALID_SCHEDULE: 'apiErrors.invalidSchedule',
   CRON_CONFLICT: 'apiErrors.cronConflict',
+  TUNING_NOT_PENDING: 'apiErrors.tuningNotPending',
   MISSING_QUERY: 'apiErrors.missingQuery',
   INVALID_QUERY: 'apiErrors.invalidQuery',
   STACK_ALREADY_EXISTS: 'apiErrors.stackAlreadyExists',

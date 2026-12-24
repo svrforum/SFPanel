@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { api } from '@/lib/api'
+import { api, type ApiError } from '@/lib/api'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { useServerScope } from '@/hooks/useServerScope'
 import { ListLoadState } from '@/components/ListLoadState'
@@ -41,19 +41,22 @@ export default function Tuning() {
 
   const startCountdown = useCallback((seconds: number) => {
     if (countdownRef.current) clearInterval(countdownRef.current)
+    // To a moment, not by ticks: a phone that was locked runs no timers, and
+    // came back to seconds that had long passed on the server.
+    const deadline = Date.now() + seconds * 1000
     setCountdown(seconds)
     countdownRef.current = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          if (countdownRef.current) clearInterval(countdownRef.current)
-          countdownRef.current = null
-          // Rollback happened on server — reload status
-          loadStatus()
-          toast.error(t('settings.tuning.rollbackTriggered'))
-          return 0
-        }
-        return prev - 1
-      })
+      const left = Math.ceil((deadline - Date.now()) / 1000)
+      if (left > 0) {
+        setCountdown(left)
+        return
+      }
+      if (countdownRef.current) clearInterval(countdownRef.current)
+      countdownRef.current = null
+      setCountdown(0)
+      // Rollback happened on server — reload status
+      loadStatus()
+      toast.error(t('settings.tuning.rollbackTriggered'))
     }, 1000)
     // Empty deps pin the first-render closure on purpose. loadStatus is NOT
     // module-scope — it is re-declared every render, so the pinned copy is the
@@ -124,6 +127,12 @@ export default function Tuning() {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('settings.tuning.confirmFailed')
       toast.error(message)
+      if ((err as ApiError).code === 'TUNING_NOT_PENDING') {
+        if (countdownRef.current) clearInterval(countdownRef.current)
+        countdownRef.current = null
+        setCountdown(0)
+        await loadStatus()
+      }
     } finally {
       setConfirming(false)
     }

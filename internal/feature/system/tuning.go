@@ -348,11 +348,30 @@ func (h *TuningHandler) ApplyTuning(c echo.Context) error {
 		}
 	}
 
+	// What each key held before the panel's first touch, carried over from the
+	// file being replaced. Only the categories applied now were recorded, so
+	// Memory after Filesystem forgot Filesystem's originals and a reset left it
+	// tuned; and a category applied twice recorded its own tuned values. A key
+	// the old file sets without a record (one written before there were any)
+	// stays without: what it holds now is the panel's.
+	originals := parsePreviousValues(string(preApplyConfFile))
+	for key, value := range preApplyValues {
+		_, recorded := originals[key]
+		if _, ours := existingParams[key]; !recorded && !ours {
+			originals[key] = value
+		}
+	}
+
 	for _, cat := range categories {
 		if len(req.Categories) > 0 && !selectedCategories[cat.Name] {
 			continue
 		}
 		for _, p := range cat.Params {
+			// A setting this kernel does not have (IPv6 switched off at boot)
+			// makes `sysctl -p` fail as a whole.
+			if preApplyValues[p.Key] == "" {
+				continue
+			}
 			existingParams[p.Key] = p.Recommended
 		}
 	}
@@ -393,7 +412,7 @@ func (h *TuningHandler) ApplyTuning(c echo.Context) error {
 	// the file it describes — it needs no storage of its own and survives a
 	// restart, and if someone deletes the file by hand there is correctly
 	// nothing left to restore.
-	lines = append(lines, previousValueComments(preApplyValues, keys)...)
+	lines = append(lines, previousValueComments(originals, keys)...)
 	lines = append(lines, "")
 	for _, k := range keys {
 		lines = append(lines, fmt.Sprintf("%s = %s", k, existingParams[k]))
@@ -416,6 +435,9 @@ func (h *TuningHandler) ApplyTuning(c echo.Context) error {
 		} else {
 			_ = os.Remove(sysctlConfPath)
 		}
+		// sysctl sets what it can before it fails, and nothing was left to put
+		// that back: no file, no countdown, a page that said "failed".
+		writeSysctls(h.Cmd, preApplyValues)
 		return response.Fail(c, http.StatusInternalServerError, response.ErrTuningError,
 			"Failed to apply tuning: "+err.Error())
 	}
@@ -434,6 +456,18 @@ func (h *TuningHandler) ApplyTuning(c echo.Context) error {
 	})
 }
 
+// writeSysctls sets each key back to a value read earlier.
+func writeSysctls(cmd commonExec.Commander, values map[string]string) {
+	for _, key := range sortedKeys(values) {
+		if values[key] == "" {
+			continue // not there to begin with
+		}
+		if _, err := runTuningCommand(cmd, "sysctl", "-w", key+"="+values[key]); err != nil {
+			slog.Error("rollback failed", "component", "tuning", "key", key, "error", err)
+		}
+	}
+}
+
 func performRollback() {
 	rollbackMu.Lock()
 	defer rollbackMu.Unlock()
@@ -444,11 +478,7 @@ func performRollback() {
 
 	slog.Info("auto-rollback: no confirmation received, reverting changes", "component", "tuning")
 
-	for key, val := range rollbackValues {
-		if _, err := runTuningCommand(rollbackCmd, "sysctl", "-w", key+"="+val); err != nil {
-			slog.Error("rollback failed", "component", "tuning", "key", key, "error", err)
-		}
-	}
+	writeSysctls(rollbackCmd, rollbackValues)
 
 	if rollbackHadFile && rollbackConfFile != nil {
 		if err := os.WriteFile(sysctlConfPath, rollbackConfFile, 0644); err != nil {
@@ -473,10 +503,11 @@ func (h *TuningHandler) ConfirmTuning(c echo.Context) error {
 	rollbackMu.Lock()
 	defer rollbackMu.Unlock()
 
+	// Not a success: the changes were most likely undone a moment ago, and the
+	// page answered "saved permanently".
 	if rollbackValues == nil {
-		return response.OK(c, map[string]interface{}{
-			"message": "No pending changes to confirm",
-		})
+		return response.Fail(c, http.StatusConflict, response.ErrTuningNotPending,
+			"There is nothing to keep: the changes were rolled back or already confirmed")
 	}
 
 	if rollbackTimer != nil {

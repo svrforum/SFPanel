@@ -8,6 +8,7 @@ import { isAgent } from '@/lib/clusterNodes'
 import type { HostInfo, BackupScheduleConfig, BackupFile } from '@/types/api'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ListLoadState } from '@/components/ListLoadState'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Download, Upload, RefreshCw, AlertCircle, Clock, Play, RotateCcw, Trash2, Info } from 'lucide-react'
@@ -56,7 +57,12 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   const intervalId = useId()
   const retentionId = useId()
 
+  // Why the list could not be read. It is empty then too, and "No backups yet"
+  // is not what somebody looking for one should be told.
+  const [scheduleLoadError, setScheduleLoadError] = useState<string | null>(null)
+
   async function loadBackupSchedule() {
+    setScheduleLoadError(null)
     try {
       const data = await api.getBackupSchedule()
       setSchedule(data.schedule)
@@ -65,7 +71,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
       setIntervalHours(String(data.schedule.interval_hours))
       setRetention(String(data.schedule.retention))
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      setScheduleLoadError(err instanceof Error ? err.message : String(err))
     }
   }
 
@@ -220,7 +226,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
     }
     setRestoreLoading(true)
     try {
-      await api.restoreBackup(file)
+      await tellNotRestored(await api.restoreBackup(file))
       toast.success(t('settings.restoreSuccess'))
       waitForRestoredNode()
     } catch (err: unknown) {
@@ -233,6 +239,22 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
       // is still in flight. Its timeout clears it, a reload makes it moot,
       // and a refusal (nothing restarts) cleared it above.
     }
+  }
+
+  // The panel is back with its data, and these stacks are as they were: said
+  // before the page reloads, which would take a toast with it.
+  async function tellNotRestored(answer: { not_restored?: string[] }) {
+    if (!answer.not_restored?.length) return
+    await confirm({
+      title: t('settings.notRestoredTitle'),
+      description: (
+        <>
+          <span className="block">{t('settings.notRestored')}</span>
+          <span className="mt-2 block break-all font-mono text-caption">{answer.not_restored.join(', ')}</span>
+        </>
+      ),
+      confirmLabel: t('settings.notRestoredSeen'),
+    })
   }
 
   // Restoring a manager's single-node backup desyncs replicated state. An
@@ -326,7 +348,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
     if (!(await confirmClusterRestore())) return
     setRestoreLoading(true)
     try {
-      await api.restoreBackupFile(name)
+      await tellNotRestored(await api.restoreBackupFile(name))
       toast.success(t('settings.restoreSuccess'))
       waitForRestoredNode()
     } catch (err: unknown) {
@@ -560,7 +582,9 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
         </div>
 
         <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">{t('settings.backupSchedule.existingTitle')}</p>
-        {backupFiles.length === 0 ? (
+        {scheduleLoadError ? (
+          <ListLoadState loading={false} error={scheduleLoadError} errorTitle={t('settings.backupSchedule.loadFailed')} onRetry={() => void loadBackupSchedule()} />
+        ) : backupFiles.length === 0 ? (
           <p className="text-body text-muted-foreground">{t('settings.backupSchedule.empty')}</p>
         ) : (
           <div className="flex flex-col gap-2">

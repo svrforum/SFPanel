@@ -415,6 +415,9 @@ const (
 // Tuning error codes
 const (
 	ErrTuningError = "TUNING_ERROR"
+	// ErrTuningNotPending (HTTP 409): "Keep changes" came after the rollback,
+	// or after another tab had kept them.
+	ErrTuningNotPending = "TUNING_NOT_PENDING"
 )
 
 // App Store error codes

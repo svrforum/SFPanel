@@ -76,3 +76,39 @@ it('leaves a wrong password as what it is: no refresh, no logout', async () => {
   expect(calls).toHaveLength(1)
   expect(api.getToken()).toBe('stale')
 })
+
+// Two tabs share the refresh cookie. Woken together after the token ran out,
+// both sent it at once; the server takes a second use for theft and ends the
+// session of both.
+it('refreshes one tab at a time', async () => {
+  let queue: Promise<unknown> = Promise.resolve()
+  vi.stubGlobal('navigator', {
+    locks: {
+      request: (_name: string, _opts: unknown, run: () => Promise<unknown>) => {
+        const mine = queue.then(run)
+        queue = mine.catch(() => {})
+        return mine
+      },
+    },
+  })
+  let cookie = 1
+  const spent = new Set<number>()
+  let revoked = false
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    if (url.endsWith('/auth/refresh')) {
+      const sent = cookie // as the browser attaches it, when the request leaves
+      await new Promise((done) => setTimeout(done, 20))
+      if (spent.has(sent)) revoked = true
+      if (revoked) return answer(401, { success: false, error: { code: 'INVALID_TOKEN' } })
+      spent.add(sent)
+      cookie++
+      return answer(200, { success: true, data: { token: `t${cookie}`, refresh_token: `r${cookie}` } })
+    }
+    return (init.headers as Record<string, string>)?.Authorization === 'Bearer stale' ? expired() : answer(200, { success: true, data: 'ok' })
+  }))
+  vi.resetModules()
+  const other = (await import('./api')).api
+  other.setTokenPair('stale', 'r1')
+  expect(await Promise.all([api.request('/system/info'), other.request('/system/info')])).toEqual(['ok', 'ok'])
+  expect(revoked).toBe(false)
+})

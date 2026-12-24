@@ -24,10 +24,10 @@ const FIXED_SEVERITY = new Map<string, 'critical'>([['container_oom', 'critical'
 
 const EMPTY_FORM = {
   name: '', type: 'cpu', threshold: 90, severity: 'warning' as 'info' | 'warning' | 'critical',
-  cooldown: 300, channels: [] as number[], node_scope: 'all', nodes: [] as string[],
+  cooldown: 300, channels: [] as number[],
 }
 
-type RuleField = 'name' | 'type' | 'threshold' | 'pattern' | 'count' | 'window' | 'severity' | 'cooldown' | 'channels' | 'scope' | 'nodes'
+type RuleField = 'name' | 'type' | 'threshold' | 'pattern' | 'count' | 'window' | 'severity' | 'cooldown' | 'channels'
 
 // A rule row carries its threshold inside `condition`, the JSON text it was
 // created with ({operator, threshold} for host metrics). The summary used to
@@ -69,32 +69,6 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
   const [windowSeconds, setWindowSeconds] = useState(300)
   // container_down only: also alert when a container was stopped on purpose.
   const [includeIntentionalStops, setIncludeIntentionalStops] = useState(false)
-  // Cluster nodes for the specific-scope multi-select (empty in single-node mode).
-  const [clusterNodes, setClusterNodes] = useState<{ id: string; name: string }[]>([])
-  // The node whose rules these are. Rules live in the local database of
-  // whichever node the request reached — nothing replicates alert_rules — and
-  // the evaluator only ever reads its own. A rule scoped to a different node
-  // is therefore stored where nothing will evaluate it and never fires, while
-  // still listing itself as Active. The picker offers this node only.
-  const [localNodeId, setLocalNodeId] = useState<string | null>(null)
-
-  useEffect(() => {
-    // The node list is the cluster's, and only managers serve /cluster/*: with
-    // an agent selected, ?node= is refused. So this manager answers, and its
-    // local_id is its own — the node being edited is the one selected.
-    api.getClusterNodes()
-      .then((res) => {
-        setClusterNodes((res.nodes ?? []).map((n) => ({ id: n.id, name: n.name || n.id })))
-        setLocalNodeId(api.currentNode ?? res.local_id ?? null)
-      })
-      .catch(() => setClusterNodes([]))
-  }, [])
-
-  // Restricted to the node being edited, for the reason above.
-  const selectableNodes = localNodeId
-    ? clusterNodes.filter((n) => n.id === localNodeId)
-    : clusterNodes
-
   const loadRules = useCallback(() => {
     api.getAlertRules()
       .then((list) => {
@@ -179,8 +153,6 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
   async function handleAddRule() {
     if (!ruleForm.name.trim()) { refuse('name', t('settings.alerts.rules.errorNameRequired')); return }
     if (ruleForm.channels.length === 0) { refuse('channels', t('settings.alerts.rules.errorChannelsRequired')); return }
-    // Scoped to no node, a rule is skipped on every node of a cluster.
-    if (ruleForm.node_scope === 'specific' && ruleForm.nodes.length === 0) { refuse('nodes', t('settings.alerts.rules.errorNodesRequired')); return }
     setFormError(null)
     await runAddRule({
       name: ruleForm.name,
@@ -189,8 +161,10 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
       channel_ids: JSON.stringify(ruleForm.channels),
       severity: FIXED_SEVERITY.get(ruleForm.type) ?? ruleForm.severity,
       cooldown: ruleForm.cooldown,
-      node_scope: ruleForm.node_scope,
-      node_ids: JSON.stringify(ruleForm.nodes),
+      // A rule is kept and evaluated by the server it is made on, and nowhere
+      // else: "All servers" was a choice here that watched this one.
+      node_scope: 'all',
+      node_ids: '[]',
       enabled: true,
     })
   }
@@ -399,50 +373,7 @@ export function RulesSection({ channels, channelsFailed }: { channels: AlertChan
             )}
             {fieldError('channels')}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={fieldId('scope')} className="text-body">{t('settings.alerts.rules.formNodeScopeLabel')}</Label>
-            <Select value={ruleForm.node_scope} onValueChange={v => setRuleForm(f => ({ ...f, node_scope: v }))}>
-              <SelectTrigger id={fieldId('scope')} className="rounded-xl w-full max-w-[200px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t('settings.alerts.rules.nodeScopeAll')}</SelectItem>
-                <SelectItem value="specific">{t('settings.alerts.rules.nodeScopeSpecific')}</SelectItem>
-              </SelectContent>
-            </Select>
-            {ruleForm.node_scope === 'specific' && (
-              <div
-                id={fieldId('nodes')}
-                role="group"
-                aria-label={t('settings.alerts.rules.nodeScopeSpecific')}
-                aria-describedby={formError?.field === 'nodes' ? `${fieldId('nodes')}-error` : undefined}
-                className="flex flex-wrap gap-1.5 pt-1"
-              >
-                {selectableNodes.length === 0 ? (
-                  <span className="text-caption text-muted-foreground">{t('settings.alerts.rules.noNodes')}</span>
-                ) : (
-                  selectableNodes.map((n) => {
-                    const selected = ruleForm.nodes.includes(n.id)
-                    return (
-                      <button
-                        key={n.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setRuleForm((f) => ({
-                          ...f,
-                          nodes: selected ? f.nodes.filter((x) => x !== n.id) : [...f.nodes, n.id],
-                        }))}
-                        className={`px-2 py-1 rounded-lg text-caption border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${selected ? 'bg-primary/10 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:bg-accent'}`}
-                      >
-                        {n.name}
-                      </button>
-                    )
-                  })
-                )}
-              </div>
-            )}
-            {fieldError('nodes')}
-          </div>
+          <p className="text-caption text-muted-foreground">{t('settings.alerts.rules.thisServerOnly')}</p>
           <Button onClick={handleAddRule} disabled={ruleLoading}>
             {ruleLoading ? t('settings.alerts.rules.addInProgress') : t('settings.alerts.rules.addButton')}
           </Button>

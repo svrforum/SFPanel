@@ -3,6 +3,9 @@ package portmap
 import (
 	"context"
 	"log/slog"
+	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,7 +75,7 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 			slog.Warn("portmap: ufw status failed", "error", err)
 			return
 		}
-		parsed := parseUFWForPortMap(out)
+		parsed := parseUFWForPortMap(out, readUFWProfiles(ufwProfilesDir))
 		mu.Lock()
 		ufwRules = parsed
 		mu.Unlock()
@@ -128,7 +131,12 @@ func (r UFWPortRule) covers(port int, proto string) bool {
 // dropped and a range kept only its first port, so a listener they covered was
 // marked as having no rule; a tcp rule was shown on the udp listener of the
 // same number; and an outbound rule was shown as letting connections in.
-func parseUFWForPortMap(output string) []UFWPortRule {
+//
+// A rule may also name an application profile ("OpenSSH", "Nginx Full"), whose
+// ports are in profiles; an address of this host before the port; or no port
+// at all ("Anywhere"). All three were skipped, and port 22 of a server that
+// lets OpenSSH in was marked as having no rule.
+func parseUFWForPortMap(output string, profiles map[string][]string) []UFWPortRule {
 	var out []UFWPortRule
 	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimSpace(line)
@@ -152,7 +160,6 @@ func parseUFWForPortMap(output string) []UFWPortRule {
 		if len(fields) < 2 {
 			continue
 		}
-		toField := fields[0]
 		var action, scope string
 		actionIdx := -1
 		for i, f := range fields {
@@ -183,26 +190,103 @@ func parseUFWForPortMap(output string) []UFWPortRule {
 		}
 		v6 := strings.Contains(body, "(v6)")
 		info := FirewallInfo{Action: action, Scope: scope, RuleID: ruleID, Source: "ufw"}
-		spec, proto := toField, ""
-		if slash := strings.Index(spec, "/"); slash >= 0 {
-			spec, proto = spec[:slash], spec[slash+1:]
-		}
-		for _, part := range strings.Split(spec, ",") {
-			first, last, isRange := strings.Cut(part, ":")
-			lo, err := strconv.Atoi(first)
-			if err != nil || lo == 0 {
-				continue
-			}
-			hi := lo
-			if isRange {
-				if hi, err = strconv.Atoi(last); err != nil {
+		for _, spec := range targetPorts(fields[:actionIdx], profiles) {
+			for _, r := range parsePortSpec(spec) {
+				// "Deny everything from 203.0.113.9" is over every port, and
+				// about none of them.
+				if spec == anyPort && (action == "DENY" || action == "REJECT") && !strings.HasPrefix(scope, "Anywhere") {
 					continue
 				}
+				r.V6, r.Info = v6, info
+				out = append(out, r)
 			}
-			out = append(out, UFWPortRule{Lo: lo, Hi: hi, Proto: proto, V6: v6, Info: info})
 		}
 	}
 	return out
+}
+
+const anyPort = "1:65535"
+
+// targetPorts reads a rule's "To" column into port specs ("80,443/tcp").
+func targetPorts(to []string, profiles map[string][]string) []string {
+	var words []string
+	for i, w := range to {
+		if w == "on" && i > 0 { // "on eth0"
+			break
+		}
+		if w != "(v6)" {
+			words = append(words, w)
+		}
+	}
+	if len(words) == 0 {
+		return nil
+	}
+	name := strings.Join(words, " ")
+	if ports, ok := profiles[name]; ok {
+		return ports
+	}
+	if name == "Anywhere" {
+		return []string{anyPort}
+	}
+	// An address of this host, alone or with a port after it.
+	if net.ParseIP(strings.SplitN(words[0], "/", 2)[0]) != nil {
+		if len(words) == 1 {
+			return []string{anyPort}
+		}
+		if ports, ok := profiles[strings.Join(words[1:], " ")]; ok {
+			return ports
+		}
+		return words[1:2]
+	}
+	return words[:1]
+}
+
+func parsePortSpec(spec string) []UFWPortRule {
+	proto := ""
+	if slash := strings.Index(spec, "/"); slash >= 0 {
+		spec, proto = spec[:slash], spec[slash+1:]
+	}
+	var out []UFWPortRule
+	for _, part := range strings.Split(spec, ",") {
+		first, last, isRange := strings.Cut(part, ":")
+		lo, err := strconv.Atoi(first)
+		if err != nil || lo == 0 {
+			continue
+		}
+		hi := lo
+		if isRange {
+			if hi, err = strconv.Atoi(last); err != nil {
+				continue
+			}
+		}
+		out = append(out, UFWPortRule{Lo: lo, Hi: hi, Proto: proto})
+	}
+	return out
+}
+
+const ufwProfilesDir = "/etc/ufw/applications.d"
+
+// readUFWProfiles reads ufw's application profiles: sections named after the
+// profile, with a line such as "ports=80,443/tcp|443/udp".
+func readUFWProfiles(dir string) map[string][]string {
+	profiles := map[string][]string{}
+	files, _ := filepath.Glob(filepath.Join(dir, "*"))
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		name := ""
+		for _, line := range strings.Split(string(raw), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+				name = line[1 : len(line)-1]
+			} else if ports, ok := strings.CutPrefix(line, "ports="); ok && name != "" {
+				profiles[name] = strings.Split(ports, "|")
+			}
+		}
+	}
+	return profiles
 }
 
 // collectDockerBindings flattens container port bindings into PortBinding slice.

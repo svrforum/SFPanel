@@ -14,7 +14,7 @@ import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
 import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
 import type { Metrics } from '@/types/api'
 import { worstFilesystem, rootFilesystem } from '@/lib/filesystems'
-import { containerHealth, compareForSummary, needsAttention, type ContainerHealth } from '@/lib/containerState'
+import { containerHealth, compareForSummary, needsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
 import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
 import { raidNeedsAttention } from '@/lib/raid'
@@ -32,7 +32,16 @@ type ChartRange = '1h' | '4h' | '12h' | '24h'
 const CHART_RANGE_MS: Record<ChartRange, number> = {
   '1h': 3600000, '4h': 14400000, '12h': 43200000, '24h': 86400000,
 }
-const loadContainers = async () => (await api.getContainers()) ?? []
+// A server without Docker has no containers to report either: read as a failure,
+// it kept "needs attention" on that dashboard for good.
+const loadContainers = async () => {
+  try {
+    return (await api.getContainers()) ?? []
+  } catch (e) {
+    if (noDocker(e)) return []
+    throw e
+  }
+}
 const loadFilesystems = async () => (await api.getFilesystems()) ?? []
 const loadBackup = async () => (await api.getBackupSchedule())?.schedule ?? null
 const loadProcesses = async () => (await api.getTopProcesses()) ?? []
