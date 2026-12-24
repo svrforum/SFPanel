@@ -55,6 +55,12 @@ func AuditMiddleware(writer *sfdb.AsyncWriter, localNodeIDFn func() string) echo
 			}
 
 			status := c.Response().Status
+			// The alerts page looks for the operator's chat every few seconds,
+			// which changes nothing: forty rows of it would push what did off
+			// the first page. One that is refused stays.
+			if path == "/api/v1/alerts/connection/telegram" && err == nil && status < 400 {
+				return err
+			}
 			username, _ := c.Get("username").(string)
 			ip := c.RealIP()
 			// Stamp the row with the LOCAL node that processed the request.

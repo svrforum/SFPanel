@@ -206,11 +206,21 @@ func DecodeState(stored string, c Connection) State {
 // LoadLocal is this panel's connection and what was sent over it; nil when it
 // has none.
 func LoadLocal(db *sql.DB) (*Connection, State, error) {
-	c, state, err := loadRow(db)
+	c, st, err := StoredLocal(db)
 	if err != nil || c.Kind == "" {
 		return nil, State{}, err
 	}
-	return &c, DecodeState(state, c), nil
+	return &c, st, nil
+}
+
+// StoredLocal is the two as they are stored, for a move to another store: a
+// connection with no Kind is what a cut one left (Cut), or nothing at all.
+func StoredLocal(db *sql.DB) (Connection, State, error) {
+	c, state, err := loadRow(db)
+	if err != nil {
+		return Connection{}, State{}, err
+	}
+	return c, DecodeState(state, c), nil
 }
 
 func loadRow(db *sql.DB) (c Connection, state string, err error) {

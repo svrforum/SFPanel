@@ -358,6 +358,18 @@ func TestAConnectionWithNothingSwitchedOff(t *testing.T) {
 	}
 }
 
+// The chat is shown by its title, in one line and cut short; by its ID when
+// that was typed in and nobody knows the title.
+func TestTheNameOfTheChat(t *testing.T) {
+	f := newConnectionFixture(t)
+	if got := f.connect("chat_title", " Ser\nvers  "+strings.Repeat("x", 300))["chat"]; got != "Ser vers "+strings.Repeat("x", 119) {
+		t.Errorf("a long title in two lines is %q", got)
+	}
+	if got := f.connect("chat_title", "", "chat_id", "@alpha_channel")["chat"]; got != "@alpha_channel" {
+		t.Errorf("a chat without a title is %q, want its ID", got)
+	}
+}
+
 func TestTheOtherTwoServices(t *testing.T) {
 	f := newConnectionFixture(t)
 	for _, tc := range []struct{ kind, url, path, tail string }{
@@ -468,6 +480,25 @@ func TestThePanelsAddress(t *testing.T) {
 		"https://a b":                     "refused",
 		"https://panel.example.com\nx":    "refused",
 		"https:panel.example.com":         "refused",
+
+		// No browser opens these, though url.Parse takes most of them: another
+		// key hit for the ':', what is no name, and numbers that are no address.
+		"https://192.0.2.10;3628":   "refused",
+		"https://192.0.2.10,3628":   "refused",
+		"https://192.0.2.10.3628":   "refused",
+		"https://192.0.2.310:3628":  "refused",
+		"https://2001:db8::1":       "refused",
+		"https://[alpha-node]:3628": "refused",
+		"http://alpha-node&x=1":     "refused",
+		`https://a"b<c>`:            "refused",
+		"https://(none)":            "refused",
+		"https://a..b":              "refused",
+
+		"http://alpha-node:3628":         "http://alpha-node:3628",
+		"http://alpha_node.example.com.": "http://alpha_node.example.com.",
+		"https://9.example.com":          "https://9.example.com",
+		"https://xn--9n2bp8q.example":    "https://xn--9n2bp8q.example",
+		"https://예시.example.com":         "https://예시.example.com",
 	} {
 		got, ok := panelAddress(in)
 		if !ok {
@@ -478,13 +509,15 @@ func TestThePanelsAddress(t *testing.T) {
 		}
 	}
 	f := newConnectionFixture(t)
-	code, ans := f.call(http.MethodPut, "", putBody("base_url", "https://panel.example.com/x"))
-	wantFailure(t, "PUT with a path", code, ans, 400, response.ErrAlertConnectionRefused, "link")
+	for _, wrong := range []string{"https://panel.example.com/x", "https://192.0.2.10;3628"} {
+		code, ans := f.call(http.MethodPut, "", putBody("base_url", wrong))
+		wantFailure(t, "PUT with "+wrong, code, ans, 400, response.ErrAlertConnectionRefused, "link")
+	}
 	if n := len(f.svc.messages()); n != 0 {
-		t.Errorf("%d messages were sent with it", n)
+		t.Errorf("%d messages were sent with them", n)
 	}
 	f.connect()
-	code, ans = f.call(http.MethodPatch, "", `{"base_url":"ftp://x"}`)
+	code, ans := f.call(http.MethodPatch, "", `{"base_url":"ftp://x"}`)
 	wantFailure(t, "PATCH with another scheme", code, ans, 400, response.ErrAlertConnectionRefused, "link")
 	if c, _ := f.stored(); c.BaseURL != panelURL {
 		t.Errorf("the address is now %q", c.BaseURL)
@@ -604,6 +637,104 @@ func TestAChatThatMovedIsFollowed(t *testing.T) {
 	f.connect("chat_id", "")
 	if c, _ := f.stored(); c.ChatID != "-1009876" || c.ID != "c9" {
 		t.Fatalf("a stored chat that has moved since: %s with the chat %s, want c9 with the ID the chat has now", c.ID, c.ChatID)
+	}
+}
+
+// A message that arrives has to be followed by the connection being saved,
+// also when the operator has left the page meanwhile. One that nobody takes is
+// given up while the page still waits.
+func TestWhatIsTriedIsTriedToTheEnd(t *testing.T) {
+	f := newConnectionFixture(t)
+	ctx, leave := context.WithCancel(context.Background())
+	f.svc.refuse = func(c serviceCall) (int, string) {
+		if c.method == "sendMessage" {
+			leave()
+		}
+		return 0, ""
+	}
+	r := httptest.NewRequestWithContext(ctx, http.MethodPut, "/api/v1/alerts/connection", strings.NewReader(putBody()))
+	r.Header.Set("Content-Type", "application/json")
+	f.e.ServeHTTP(httptest.NewRecorder(), r)
+	if c, st := f.stored(); c == nil || !st.LastSentAt.Equal(christmas) {
+		t.Fatalf("the message arrived, and stored are %+v, %+v", c, st)
+	}
+
+	old := tryLimit
+	t.Cleanup(func() { tryLimit = old })
+	tryLimit = 200 * time.Millisecond
+	release := make(chan struct{})
+	defer close(release)
+	f.svc.refuse = func(serviceCall) (int, string) { <-release; return 0, "" }
+	start := time.Now()
+	code, ans := f.call(http.MethodPost, "/test", "")
+	wantFailure(t, "a service that does not answer", code, ans, http.StatusBadGateway, response.ErrAlertConnectionUnreachable, "network")
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("it took %v", took)
+	}
+}
+
+// B keeps the token by leaving it empty, and is still trying its message when
+// A replaces it. A has to wait, or B writes back the token A has replaced.
+func TestAChangeStartsFromWhatTheOneBeforeItLeft(t *testing.T) {
+	f := newConnectionFixture(t)
+	f.connect()
+	var once sync.Once
+	a := make(chan int, 1)
+	f.svc.refuse = func(c serviceCall) (int, string) {
+		if c.method != "sendMessage" || c.secret != tokenA {
+			return 0, ""
+		}
+		once.Do(func() {
+			go func() {
+				r := httptest.NewRequest(http.MethodPut, "/api/v1/alerts/connection", strings.NewReader(putBody("bot_token", tokenA2)))
+				r.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				f.e.ServeHTTP(rec, r)
+				a <- rec.Code
+			}()
+			// Without an order between the two, A is saved in this window.
+			select {
+			case code := <-a:
+				a <- code
+			case <-time.After(200 * time.Millisecond):
+			}
+		})
+		return 0, ""
+	}
+	f.connect("bot_token", "", "lang", "ko")
+	select {
+	case code := <-a:
+		if code != http.StatusOK {
+			t.Fatalf("A: %d", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("A never ended")
+	}
+	if c, _ := f.stored(); c.BotToken != tokenA2 {
+		t.Fatalf("stored …%s, want A's token …%s", secretTail(c.BotToken), secretTail(tokenA2))
+	}
+}
+
+// The panel's own store, as the cluster's: what a request notes down of its
+// message must not take what the alerts have sent meanwhile.
+func TestUpdatesOfAPanelsStateDoNotOverwriteEachOther(t *testing.T) {
+	st := &panelStore{db: openMigratedDB(t)}
+	if err := st.PutAlertConnection(notify.Connection{ID: "c1", Kind: notify.ViaTelegram}); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() {
+			if err := st.UpdateAlertState(func(s *notify.State) {
+				s.Sent = append(s.Sent, notify.Sent{Key: fmt.Sprint(i), Kind: "disk_full"})
+			}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if s, err := st.AlertState(); err != nil || len(s.Sent) != 20 {
+		t.Fatalf("%d of 20 updates are there (%v)", len(s.Sent), err)
 	}
 }
 
@@ -1045,9 +1176,11 @@ func tablesOf(t *testing.T, db *sql.DB) map[string]string {
 }
 
 // On a manager the connection is the cluster's: in its replicated state, and
-// not in the server's own table. The sender is the leader, by its name.
+// not in the server's own table. The sender is the leader, by its name; with
+// most managers gone there is none, and what the connection is can still be
+// read.
 func TestAClustersConnectionIsInItsReplicatedState(t *testing.T) {
-	newFakeServices(t)
+	svc := newFakeServices(t)
 	db := openMigratedDB(t)
 	var mgr *cluster.Manager
 	running := true
@@ -1101,6 +1234,28 @@ func TestAClustersConnectionIsInItsReplicatedState(t *testing.T) {
 	}
 	if keys := slices.Sorted(maps.Keys(mgr.GetRaft().GetFSM().ConfigWithPrefix("alerts/"))); !slices.Equal(keys, []string{"alerts/connection", "alerts/state"}) {
 		t.Fatalf("replicated: %v", keys)
+	}
+
+	// A second voter that is not there: the leader steps down for good.
+	_ = mgr.GetRaft().PromoteToVoter("ghost", "127.0.0.1:1")
+	for deadline := time.Now().Add(20 * time.Second); mgr.IsLeader() || mgr.GetRaft().LeaderID() != ""; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the leader did not step down")
+		}
+	}
+	sent := len(svc.messages())
+	if code, ans = do(http.MethodPut, putBody("lang", "ko")); code != http.StatusServiceUnavailable || ans.Error.Code != response.ErrInternalError || !strings.Contains(ans.Error.Message, "No cluster leader") {
+		t.Fatalf("PUT without a leader: %d %+v, want 503 saying so", code, ans.Error)
+	}
+	if n := len(svc.messages()); n != sent {
+		t.Fatalf("%d messages went out for a connection nobody could save", n-sent)
+	}
+	code, ans = do(http.MethodGet, "")
+	if code != http.StatusOK {
+		t.Fatalf("GET without a leader: %d %+v", code, ans.Error)
+	}
+	if v := ans.fields(t); v["connected"] != true || v["sender"] != "" || v["lang"] != "en" {
+		t.Fatalf("read without a leader: %v, want the connection, and nobody who sends", v)
 	}
 }
 

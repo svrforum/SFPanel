@@ -137,7 +137,7 @@ WebSocket 중계는 업그레이드 전에 같은 이유로 거부하며, 이때
 
 ### 감사 로그 제외
 
-AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/auth/login`, `/api/v1/auth/setup`은 비밀번호 보호를 위해 제외됩니다.
+AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/auth/login`, `/api/v1/auth/setup`은 비밀번호 보호를 위해 제외됩니다. `POST /api/v1/alerts/connection/telegram`은 거절된 것만 기록합니다: 알림을 연결하는 화면이 대화방을 찾는 동안 몇 초마다 부르고, 바꾸는 것이 없습니다.
 
 ---
 
@@ -7461,7 +7461,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 ## 알림 연결 API (`/api/v1/alerts/connection`)
 
-패널이 스스로 보내는 알림이 가는 곳: Telegram 대화방, Discord 웹훅, 또는 다른 웹훅 하나. 클러스터에 하나, 클러스터에 속하지 않은 패널에 하나입니다. 아래의 채널·규칙(`/alerts/channels`, `/alerts/rules`)과는 따로입니다 — 그쪽은 서버마다 자기 것이고 스스로 보냅니다.
+패널이 스스로 보내는 알림이 가는 곳: Telegram 대화방, Discord 웹훅, 또는 다른 웹훅 하나. 클러스터에 하나, 클러스터에 속하지 않은 패널에 하나입니다. 직접 만든 규칙과 그 채널(`/alerts/rules`, `/alerts/channels`)은 따로입니다 — 그쪽은 서버마다 자기 것이고 스스로 보냅니다.
 
 - **인증 필요**: 예 (모두). 매니저에만 있습니다(에이전트는 `404`).
 - `GET`은 받은 매니저가 자기 복제 상태에서 답하므로 리더가 없어도 됩니다. 나머지는 리더가 합니다: 실제로 보낼 서버가 시험도 해야 하기 때문입니다. 다른 매니저가 받으면 리더로 넘깁니다. `?node=`는 붙이지 않습니다.
@@ -7539,7 +7539,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 |------|------|
 | `bot_token`, `chat_id`, `chat_title` | Telegram일 때. `chat_id`는 숫자 ID나 공개 채널의 `@이름` |
 | `url` | Discord(`https://discord.com/api/webhooks/…`)나 웹훅(http·https)일 때 |
-| `base_url` | `http(s)://호스트[:포트]`만. 경로·쿼리·사용자 정보가 있으면 거절(`link`). 비우면 링크 없는 메시지 |
+| `base_url` | `http(s)://호스트[:포트]`만. 경로·쿼리·사용자 정보가 있거나 호스트가 IP 주소도 이름도 아니면(`:` 자리에 `;`을 친 것 등) 거절(`link`). 비우면 링크 없는 메시지 |
 | `lang` | `ko` · `en` (없으면 `en`) |
 | `off` | 끌 종류. 이 버전이 모르는 종류도 받아 둠 |
 | `done_after_min` | 2 · 10 · 30 (없으면 10) |
@@ -7594,9 +7594,9 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 ```json
 {
-  "text": "`web`이 비정상 종료했어요\n열기: https://192.0.2.10:3628/…",
+  "text": "컨테이너가 비정상 종료했어요 · `web`\n열기: https://192.0.2.10:3628/…",
   "title": "SFPanel",
-  "message": "`web`이 비정상 종료했어요",
+  "message": "컨테이너가 비정상 종료했어요 · `web`",
   "severity": "warning",
   "source": "SFPanel",
   "timestamp": "2026-12-25T09:00:00Z",

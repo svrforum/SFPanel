@@ -540,9 +540,9 @@ API is `/api/v1/alerts/connection`, described in `api-spec.md`.
 
 - **Only the leader sends.** So whatever tries the connection runs on the
   leader too: finding the chat, the message that must be taken before anything
-  is saved, and the test. It is the leader that needs to reach
-  `api.telegram.org` or the webhook, from wherever the leader is. Every manager
-  answers what the connection is from its own copy, without a leader as well.
+  is saved, and the test. Any manager can become the leader, so each needs to
+  reach `api.telegram.org` or the webhook. Every manager answers what the
+  connection is from its own copy, without a leader as well.
 - **While there is no leader** nothing can be changed (`503`), and nothing is
   sent but one word about just that: a manager that has seen no leader for five
   minutes tells the operator, by its own copy of the connection, that it is cut
@@ -566,6 +566,10 @@ API is `/api/v1/alerts/connection`, described in `api-spec.md`.
 - **Disconnecting, or a new token, does not clean the logs.** The old entries
   stay in the managers' Raft logs until those are compacted. If the token must
   be worthless at once, revoke it in BotFather, or delete the webhook.
+- **Disconnecting leaves one thing: when alerts were first connected.** What
+  was wrong before then is old and is not sent; what broke while nothing was
+  connected, and still is, is sent once something is again. That date goes
+  along on an init, a leave and a disband, as a connection does.
 
 ### What is sent, and when
 
@@ -620,9 +624,14 @@ not the Raft data, so a manager's has no alert connection in it. The backup of a
 panel that is in no cluster has its own, token included, like the channels of
 its rules.
 
-**Mixed versions.** A leader on a release from before the connection answers
-its routes `404`: update that server first, or hand the leadership to one that
-is updated (`sudo sfpanel cluster leader-transfer <node-id>`).
+**Mixed versions.** While a manager on a release from before the connection
+leads, no alert goes out, about any server, and its routes answer `404`: update
+that server first, or hand the leadership to one that is updated (`sudo sfpanel
+cluster leader-transfer <node-id>`). The role can go back to an older manager by
+itself, in an election or because that one reaches more agents (§ The leader
+goes to the manager that reaches the most agents), and then the alerts stop
+again. The settings page of a manager that is updated says so while it lasts;
+nothing else does. So update all the managers.
 
 ---
 

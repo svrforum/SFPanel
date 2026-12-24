@@ -173,39 +173,44 @@ func (m *Manager) AlertSender() (id, name string, managers int) {
 }
 
 // SeedAlertsFromDB gives a new cluster the alert connection of the panel it is
-// made from, and what that has sent (leader only). For that one moment: at a
-// later boot the panel's row, if one is left, is older than the cluster's word,
-// and would bring back a connection the operator has cut. The row stays: the
-// caller drops it (notify.DropLocal) once the cluster is certain.
+// made from, with what that has sent; of one that was cut, when it was first
+// made (leader only). For that one moment: at a later boot the panel's row, if
+// one is left, is older than the cluster's word, and would bring back a
+// connection the operator has cut. The row stays: the caller drops it
+// (notify.DropLocal) once the cluster is certain.
 func (m *Manager) SeedAlertsFromDB(db *sql.DB) error {
 	if db == nil {
 		return nil
 	}
-	c, st, err := notify.LoadLocal(db)
-	if err != nil || c == nil {
+	c, st, err := notify.StoredLocal(db)
+	if err != nil || (c.Kind == "" && c.FirstAt.IsZero()) {
 		return err
 	}
-	if err := m.PutAlertConnection(*c); err != nil {
+	if err := m.PutAlertConnection(c); err != nil {
 		return err
 	}
 	return m.PutAlertState(st.Moved("", m.nodeID, m.nodeName))
 }
 
 // KeepAlertsInDB leaves the cluster's alert connection to this server, which
-// is about to be on its own, with what was sent about it; the cluster having
-// none, the server has none either. panelURL is the address of its own panel,
-// for the links, unless they lead to it already: the operator chose which of
-// a server's addresses is the one to use.
+// is about to be on its own, with what was sent about it; of one that was cut,
+// when it was first made; the cluster having had none, the server has none
+// either. panelURL is the address of its own panel, for the links, unless they
+// lead to it already: the operator chose which of a server's addresses is the
+// one to use.
 func (m *Manager) KeepAlertsInDB(db *sql.DB, panelURL string) error {
 	if db == nil {
 		return nil
 	}
-	c, err := m.AlertConnection()
+	c, err := m.storedAlertConnection()
 	if err != nil {
 		return err
 	}
-	if c == nil {
-		return notify.DropLocal(db)
+	if c.Kind == "" {
+		if err := notify.DropLocal(db); err != nil || c.FirstAt.IsZero() {
+			return err
+		}
+		return notify.SaveLocal(db, c)
 	}
 	st, err := m.AlertState()
 	if err != nil {
@@ -214,7 +219,7 @@ func (m *Manager) KeepAlertsInDB(db *sql.DB, panelURL string) error {
 	if c.BaseURL != "" && !m.servesAt(c.BaseURL) {
 		c.BaseURL = panelURL
 	}
-	if err := notify.SaveLocal(db, *c); err != nil {
+	if err := notify.SaveLocal(db, c); err != nil {
 		return err
 	}
 	return notify.SaveLocalState(db, st.Moved(m.nodeID, "", ""))

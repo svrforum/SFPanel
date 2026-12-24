@@ -29,6 +29,25 @@ func testAlertConnection() notify.Connection {
 	}
 }
 
+// connectedLater is what the operator connects two days after the first.
+func connectedLater() notify.Connection {
+	c := testAlertConnection()
+	c.ID, c.FirstAt = "c2", alertNoon.Add(48*time.Hour)
+	return c
+}
+
+// wantTheFirstDate fails unless c is connectedLater's connection, and knows
+// that it was not the first.
+func wantTheFirstDate(t *testing.T, c *notify.Connection) {
+	t.Helper()
+	if c == nil || c.ID != "c2" {
+		t.Fatalf("connected again: %+v, want c2", c)
+	}
+	if !c.FirstAt.Equal(alertNoon) {
+		t.Fatalf("connected again, the first time was %v, want %v: that does not change", c.FirstAt, alertNoon)
+	}
+}
+
 func sentAbout(node, subject string) notify.Sent {
 	return notify.Sent{Key: notify.KindDiskFull + " " + subject, Node: node, NodeName: node, Kind: notify.KindDiskFull, Subject: subject, Since: alertNoon, At: alertNoon}
 }
@@ -154,14 +173,14 @@ func TestADisconnectedClusterKeepsNoToken(t *testing.T) {
 		}
 	}
 
-	again := testAlertConnection()
-	again.ID, again.FirstAt = "c2", alertNoon.Add(48*time.Hour)
-	if err := m.PutAlertConnection(again); err != nil {
+	if err := m.PutAlertConnection(connectedLater()); err != nil {
 		t.Fatal(err)
 	}
-	if c, err := m.AlertConnection(); err != nil || c == nil || c.ID != "c2" || !c.FirstAt.Equal(alertNoon) {
-		t.Fatalf("connected again: %+v, %v; want c2, first connected at %v", c, err, alertNoon)
+	c, err := m.AlertConnection()
+	if err != nil {
+		t.Fatal(err)
 	}
+	wantTheFirstDate(t, c)
 	// What a crash between the two writes of a new connection leaves.
 	if err := m.putAlertValue(configKeyAlertState, sent); err != nil {
 		t.Fatal(err)
@@ -276,6 +295,72 @@ func TestANewClusterTakesThePanelsAlertConnection(t *testing.T) {
 	}
 	if keys := fresh.raft.GetFSM().ConfigWithPrefix("alerts"); len(keys) != 0 {
 		t.Fatalf("a panel with no connection wrote %v", keys)
+	}
+}
+
+// A panel that was disconnected before it makes a cluster has been connected
+// all the same: what broke since the cut is news to whatever is connected
+// next. When that was is all that goes along.
+func TestANewClusterKnowsWhenItsPanelWasFirstConnected(t *testing.T) {
+	database := connectedPanel(t)
+	if err := notify.CutLocal(database); err != nil {
+		t.Fatal(err)
+	}
+	m := taskLeader(t)
+	if err := m.SeedAlertsFromDB(database); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := m.AlertConnection(); err != nil || c != nil {
+		t.Fatalf("the cluster has %+v, %v; want none: the panel's was cut", c, err)
+	}
+	if got, want := m.raft.GetFSM().ConfigWithPrefix("alerts"), map[string]string{"alerts/connection": `{"first_at":"2026-12-25T12:00:00Z"}`}; !maps.Equal(got, want) {
+		t.Fatalf("the cluster took %v, want %v", got, want)
+	}
+	if err := m.PutAlertConnection(connectedLater()); err != nil {
+		t.Fatal(err)
+	}
+	c, err := m.AlertConnection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTheFirstDate(t, c)
+}
+
+// The other way round, a server that leaves a cluster that was disconnected.
+// Nothing stays of what it had itself before the cluster, nor when the cluster
+// was never connected.
+func TestAServerThatLeavesKnowsWhenItsClusterWasFirstConnected(t *testing.T) {
+	const own = "https://192.0.2.10:3628"
+	m := taskLeader(t)
+	if err := m.PutAlertConnection(testAlertConnection()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.DeleteAlertConnection(); err != nil {
+		t.Fatal(err)
+	}
+	database := connectedPanel(t)
+	if err := m.KeepAlertsInDB(database, own); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := localConnection(t, database); c != nil {
+		t.Fatalf("the server has %+v, want none: the cluster's was cut", c)
+	}
+	var settings, state string
+	if err := database.QueryRow(`SELECT settings, state FROM alert_connection`).Scan(&settings, &state); err != nil || settings != `{"first_at":"2026-12-25T12:00:00Z"}` || state != "{}" {
+		t.Fatalf("the server is left with %s, %s (%v); want when the cluster was first connected and nothing else", settings, state, err)
+	}
+	if err := notify.SaveLocal(database, connectedLater()); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := localConnection(t, database)
+	wantTheFirstDate(t, c)
+
+	never, rows := connectedPanel(t), 0
+	if err := taskLeader(t).KeepAlertsInDB(never, own); err != nil {
+		t.Fatal(err)
+	}
+	if err := never.QueryRow(`SELECT COUNT(*) FROM alert_connection`).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("%d rows (%v) left by a cluster that was never connected, want none", rows, err)
 	}
 }
 
