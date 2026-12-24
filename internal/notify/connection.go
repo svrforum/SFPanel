@@ -150,6 +150,7 @@ func (st State) About(c Connection) bool { return c.Kind != "" && st.Connection 
 // servers' is left out.
 func (st State) Moved(from, to, name string) State {
 	next := st
+	next.Keeper = to // whoever has it now is the one that sends
 	next.Sent, next.Over, next.Loud = nil, nil, nil
 	for _, s := range st.Sent {
 		if s.Node == from {

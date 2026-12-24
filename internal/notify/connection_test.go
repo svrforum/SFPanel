@@ -220,6 +220,10 @@ func TestStateMoved(t *testing.T) {
 		t.Fatalf("moved to %+v, want the rest as it was", in)
 	}
 
+	if in.Keeper != "n1" || in.Moved("n1", "", "").Keeper != "" {
+		t.Fatalf("kept by %q in the cluster and by %q out of it, want n1 and nobody", in.Keeper, in.Moved("n1", "", "").Keeper)
+	}
+
 	in.Sent = append(in.Sent, Sent{Key: "server_offline ", Node: "n2", Kind: KindServerOffline})
 	in.Over = append(in.Over, Closed{Key: "raid_degraded md0", Node: "n2"})
 	in.Loud = append(in.Loud, Loud{At: noon, Nodes: []string{"n2"}}, Loud{At: noon, Nodes: []string{"n2", "n1"}})
