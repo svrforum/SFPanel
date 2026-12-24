@@ -743,6 +743,42 @@ func TestTheMessageSaysHowMuchNeedsTheOperator(t *testing.T) {
 	}
 }
 
+// What Home says of the alerts: they cannot say it themselves.
+func TestHomeKnowsWhetherTheAlertsWork(t *testing.T) {
+	f := newConnectionFixture(t)
+	now := time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
+	f.h.now = func() time.Time { return now }
+	if f.h.Connected() {
+		t.Error("connected before anybody did it")
+	}
+	f.connect()
+	if !f.h.Connected() {
+		t.Error("not connected afterwards")
+	}
+	since := now.Add(-59 * time.Minute)
+	fail := func(st *notify.State) { st.Failure = &notify.Failure{Reason: channels.ReasonNetwork, Since: since} }
+	st, _ := f.h.where()
+	if err := st.UpdateAlertState(fail); err != nil {
+		t.Fatal(err)
+	}
+	if at, ok := f.h.Failing(); ok {
+		t.Errorf("failing since %v, which is less than an hour", at)
+	}
+	since = now.Add(-time.Hour)
+	if err := st.UpdateAlertState(fail); err != nil {
+		t.Fatal(err)
+	}
+	if at, ok := f.h.Failing(); !ok || !at.Equal(since) {
+		t.Errorf("failing: %v, %v; want since %v", at, ok, since)
+	}
+	// A cluster that did not start keeps its connection out of reach: that is
+	// no reason to advise making one.
+	f.h.where = func() (connectionStore, place) { return nil, place{down: true} }
+	if _, ok := f.h.Failing(); ok || !f.h.Connected() {
+		t.Error("out of reach is taken for not connected, or for failing")
+	}
+}
+
 func TestTheChatsABotCanWriteTo(t *testing.T) {
 	f := newConnectionFixture(t)
 	want := map[string]any{"bot": "alpha_alerts_bot", "chats": []any{map[string]any{"id": "-1001", "title": "Servers", "type": "supergroup"}}}

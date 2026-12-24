@@ -266,6 +266,35 @@ func (h *ConnectionHandler) Get(c echo.Context) error {
 	return h.answer(c, st)
 }
 
+// failingAfter is how long the alerts have to have been failing before Home
+// says so: a service that is away for some minutes is its own affair.
+const failingAfter = time.Hour
+
+// Connected reports whether there is an alert connection, for Home's advice to
+// make one. One that cannot be read, or not from here, is no reason to advise.
+func (h *ConnectionHandler) Connected() bool {
+	st, p := h.where()
+	if p.down {
+		return true
+	}
+	conn, err := st.AlertConnection()
+	return err != nil || conn != nil
+}
+
+// Failing reports since when no alert has gone out, once that is an hour: the
+// alerts cannot say it themselves, so Home has to.
+func (h *ConnectionHandler) Failing() (since time.Time, ok bool) {
+	st, p := h.where()
+	if p.down {
+		return time.Time{}, false
+	}
+	sent, err := st.AlertState()
+	if err != nil || sent.Failure == nil || h.now().Sub(sent.Failure.Since) < failingAfter {
+		return time.Time{}, false
+	}
+	return sent.Failure.Since, true
+}
+
 // connectionBody is PUT /alerts/connection's body.
 type connectionBody struct {
 	Kind         string   `json:"kind"`
