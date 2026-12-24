@@ -596,6 +596,32 @@ func TestDecide_WhatCouldNotBeSentIsSentLater(t *testing.T) {
 	r.want("0s: +n1/disk_full", "40m0s: +n1/backup_failed -n1/disk_full")
 }
 
+// A round is two messages at the most. When the first has gone out and the
+// second has not, only the second is still to be sent.
+func TestDecide_WhatHasRungDoesNotRingAgain(t *testing.T) {
+	c := newRounds(t, nil).c
+	long := start.Add(-time.Hour)
+	st := State{Connection: "c1", Sent: []Sent{{Key: problemKey(KindBackupFailed, ""), Node: "n1", Kind: KindBackupFailed, At: long, MissingSince: &long}},
+		Loud: []Loud{{At: start.Add(-time.Minute), Nodes: []string{"n1"}}}}
+	trailing := session("done", time.Hour, long)
+	trailing.Trailing = true
+	servers := []Server{at(start, "n1", item(KindDiskFull, "/data", long), trailing)}
+	r := Decide(start, c, st, servers)
+	if len(r.Add) != 2 || len(r.Over) != 1 || r.Add[0].Silent || !r.Add[1].Silent {
+		t.Fatalf("the round is %+v, %+v", r.Add, r.Over)
+	}
+	next := Decide(start.Add(round), c, r.Rung, servers)
+	if len(next.Add) != 1 || next.Add[0].Kind != KindSessionDone || len(next.Over) != 1 {
+		t.Errorf("after the first message the next round is %+v, %+v, want what the second was to say", next.Add, next.Over)
+	}
+	if len(r.Rung.Loud) != 2 || !SameRecord(next.Told, State{Connection: "c1", Sent: next.Told.Sent, Over: next.Told.Over, Loud: r.Rung.Loud}) {
+		t.Errorf("its sound counts %d times: %+v", len(next.Told.Loud), next.Told.Loud)
+	}
+	if again := Decide(start.Add(2*round), c, next.Told, servers); !again.Empty() {
+		t.Errorf("and after both: %+v, %+v", again.Add, again.Over)
+	}
+}
+
 // An agent's answer is somebody else's word.
 func TestDecide_AnAgentCannotClaimOrFloodWhatItLikes(t *testing.T) {
 	r := newRounds(t, func(now time.Time) []Server {

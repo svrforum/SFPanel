@@ -44,6 +44,7 @@ type Alert struct {
 
 	key   string
 	asked time.Time // the server's clock when it said so
+	sent  Sent      // what is kept of it once it is told
 }
 
 // Round is what a round comes to.
@@ -52,8 +53,10 @@ type Round struct {
 	// Hush: something is told without a sound for no better reason than that
 	// the hour has had its sounds, and nobody has said so yet.
 	Hush bool
-	// Kept is the state as long as nothing has been sent, Told once it has.
-	Kept, Told State
+	// Kept is the state as long as nothing has been sent, and Told once it all
+	// has. Rung is in between: the message with a sound has gone out, and the
+	// one without has not.
+	Kept, Rung, Told State
 }
 
 // Empty is that there is nothing to send.
@@ -291,6 +294,7 @@ func Decide(now time.Time, c Connection, st State, servers []Server) Round {
 				a.Again, a.Silent = true, true
 			}
 			told.Sent = append(told.Sent, sent)
+			a.sent = sent
 			fresh = append(fresh, a)
 		}
 	}
@@ -329,14 +333,22 @@ func Decide(now time.Time, c Connection, st State, servers []Server) Round {
 			loud = append(loud, a.Node)
 		}
 	}
+	rung := kept
+	rung.Sent, rung.Loud = slices.Clone(kept.Sent), slices.Clone(kept.Loud)
+	for _, a := range fresh {
+		if !a.Silent {
+			rung.Sent = append(rung.Sent, a.sent)
+		}
+	}
 	if len(loud) > 0 {
 		told.Loud = append(told.Loud, Loud{At: now, Nodes: loud})
+		rung.Loud = append(rung.Loud, Loud{At: now, Nodes: loud})
 	}
 	if r.Hush {
 		told.Loud = append(told.Loud, Loud{At: now, Hushed: true})
 	}
 
-	r.Add, r.Kept, r.Told = fresh, kept, told
+	r.Add, r.Kept, r.Rung, r.Told = fresh, kept, rung, told
 	return r
 }
 
