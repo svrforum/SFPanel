@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -617,6 +618,11 @@ func checkSettings(c echo.Context, conn *notify.Connection, base string) (handle
 	return false, nil
 }
 
+// hostName is a host that is a name, and no IP address: letters, digits, '-'
+// and '_' in parts, of which the last is no number. One that ends in a number
+// is an address to a browser, or nothing it opens.
+var hostName = regexp.MustCompile(`^([\pL\pM\pN_-]+\.)*[\pL\pM\pN_-]*[\pL\pM_-][\pL\pM\pN_-]*\.?$`)
+
 // panelAddress is s as the start of a link: http(s)://host[:port], and nothing
 // that would make the path behind it something else. Empty is no address,
 // which is fine: the messages have no link then.
@@ -626,7 +632,12 @@ func panelAddress(s string) (string, bool) {
 		return "", true
 	}
 	u, err := url.Parse(s)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", false
+	}
+	// url.Parse lets most punctuation be part of a host, so that a ';' typed
+	// for the ':' before the port would make a link that leads nowhere.
+	if host := u.Hostname(); net.ParseIP(host) == nil && !hostName.MatchString(host) {
 		return "", false
 	}
 	if p := u.Port(); p != "" {

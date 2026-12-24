@@ -480,6 +480,25 @@ func TestThePanelsAddress(t *testing.T) {
 		"https://a b":                     "refused",
 		"https://panel.example.com\nx":    "refused",
 		"https:panel.example.com":         "refused",
+
+		// No browser opens these, though url.Parse takes most of them: another
+		// key hit for the ':', what is no name, and numbers that are no address.
+		"https://192.0.2.10;3628":   "refused",
+		"https://192.0.2.10,3628":   "refused",
+		"https://192.0.2.10.3628":   "refused",
+		"https://192.0.2.310:3628":  "refused",
+		"https://2001:db8::1":       "refused",
+		"https://[alpha-node]:3628": "refused",
+		"http://alpha-node&x=1":     "refused",
+		`https://a"b<c>`:            "refused",
+		"https://(none)":            "refused",
+		"https://a..b":              "refused",
+
+		"http://alpha-node:3628":         "http://alpha-node:3628",
+		"http://alpha_node.example.com.": "http://alpha_node.example.com.",
+		"https://9.example.com":          "https://9.example.com",
+		"https://xn--9n2bp8q.example":    "https://xn--9n2bp8q.example",
+		"https://예시.example.com":         "https://예시.example.com",
 	} {
 		got, ok := panelAddress(in)
 		if !ok {
@@ -490,13 +509,15 @@ func TestThePanelsAddress(t *testing.T) {
 		}
 	}
 	f := newConnectionFixture(t)
-	code, ans := f.call(http.MethodPut, "", putBody("base_url", "https://panel.example.com/x"))
-	wantFailure(t, "PUT with a path", code, ans, 400, response.ErrAlertConnectionRefused, "link")
+	for _, wrong := range []string{"https://panel.example.com/x", "https://192.0.2.10;3628"} {
+		code, ans := f.call(http.MethodPut, "", putBody("base_url", wrong))
+		wantFailure(t, "PUT with "+wrong, code, ans, 400, response.ErrAlertConnectionRefused, "link")
+	}
 	if n := len(f.svc.messages()); n != 0 {
-		t.Errorf("%d messages were sent with it", n)
+		t.Errorf("%d messages were sent with them", n)
 	}
 	f.connect()
-	code, ans = f.call(http.MethodPatch, "", `{"base_url":"ftp://x"}`)
+	code, ans := f.call(http.MethodPatch, "", `{"base_url":"ftp://x"}`)
 	wantFailure(t, "PATCH with another scheme", code, ans, 400, response.ErrAlertConnectionRefused, "link")
 	if c, _ := f.stored(); c.BaseURL != panelURL {
 		t.Errorf("the address is now %q", c.BaseURL)

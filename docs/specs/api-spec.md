@@ -7520,7 +7520,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 |------|------|
 | `bot_token`, `chat_id`, `chat_title` | Telegram일 때. `chat_id`는 숫자 ID나 공개 채널의 `@이름` |
 | `url` | Discord(`https://discord.com/api/webhooks/…`)나 웹훅(http·https)일 때 |
-| `base_url` | `http(s)://호스트[:포트]`만. 경로·쿼리·사용자 정보가 있으면 거절(`link`). 비우면 링크 없는 메시지 |
+| `base_url` | `http(s)://호스트[:포트]`만. 경로·쿼리·사용자 정보가 있거나 호스트가 IP 주소도 이름도 아니면(`:` 자리에 `;`을 친 것 등) 거절(`link`). 비우면 링크 없는 메시지 |
 | `lang` | `ko` · `en` (없으면 `en`) |
 | `off` | 끌 종류. 이 버전이 모르는 종류도 받아 둠 |
 | `done_after_min` | 2 · 10 · 30 (없으면 10) |
