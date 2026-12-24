@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import ko from '../i18n/locales/ko.json'
 import en from '../i18n/locales/en.json'
+import addresses from './addresses.json'
 import { BOTTOM_NAV_ITEMS, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenuGroups, navFor, navOwner, navTabs, pageTitleKey } from './navigation'
 
 const at = (tree: unknown, key: string): unknown =>
@@ -78,6 +79,26 @@ describe('the menu', () => {
   it('resolves every label key in ko and en', () => {
     const keys = NAV_ITEMS.flatMap((e) => [e.labelKey, ...(e.mobileLabelKey ? [e.mobileLabelKey] : []), ...(e.tabs ?? []).map((t) => t.labelKey)])
     for (const tree of [ko, en]) expect(keys.filter((key) => typeof at(tree, key) !== 'string')).toEqual([])
+  })
+})
+
+// Bookmarks, links in messages and the pages an Android app remembers hold
+// these addresses. The list is frozen: an address may come to lead somewhere
+// else (its value is where it lands) and is never taken out. A page the menu
+// gains joins it, and the count goes up with it, never down.
+// e2e/tests/server-url.spec.ts opens every one of them.
+describe('the addresses that have to go on opening', () => {
+  const registry = [...new Set(NAV_ITEMS.flatMap((e) => [e.to, ...(e.tabs ?? []).map((t) => t.to)]))]
+  const kept = Object.keys(addresses)
+
+  it('are the 45 of 0.108, and none of the menu is missing', () => {
+    expect(kept).toHaveLength(45)
+    expect(registry.filter((to) => !kept.includes(to))).toEqual([])
+  })
+
+  it('belong to an entry of the menu, and land on a page it still has', () => {
+    expect(kept.filter((to) => navOwner(to) === null)).toEqual([])
+    expect(Object.entries(addresses).filter(([, lands]) => !registry.includes(lands))).toEqual([])
   })
 })
 
