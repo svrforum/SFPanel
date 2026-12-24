@@ -305,6 +305,12 @@ func TestJudgeContainers(t *testing.T) {
 			want:   verdict{trouble: TroubleRestarting, since: 23 * time.Hour},
 		},
 		{
+			// The first of the six is older than a day, and the seventh is due.
+			name: "out of memory every 4 h 5 min", state: "running", status: "Up 4 hours",
+			events: slices.Concat(crash(24*time.Hour+25*m), crash(20*time.Hour+20*m), crash(16*time.Hour+15*m), crash(12*time.Hour+10*m), crash(8*time.Hour+5*m), crash(4*time.Hour)),
+			want:   verdict{trouble: TroubleRestarting, since: 24*time.Hour + 25*m},
+		},
+		{
 			name: "running since its database came up", state: "running", status: "Up 3 minutes",
 			events: slices.Concat(crash(3*m+4*s), crash(3*m+3*s), crash(3*m+2*s), crash(3*m)),
 			want:   none,

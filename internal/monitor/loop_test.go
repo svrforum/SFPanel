@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// Every timeline is looked at once a second, as the home and the messages may
-// at any: a loop that is there at one look and gone at the next is a message
-// for each.
+// Every timeline is looked at once a second, or a minute where it is long, as
+// the home and the messages may at any: a loop that is there at one look and
+// gone at the next is a message for each.
 func TestLoopSince(t *testing.T) {
 	const (
 		ms = time.Millisecond
@@ -25,12 +25,16 @@ func TestLoopSince(t *testing.T) {
 		}
 		return ends
 	}
+	from := func(start time.Duration, ends []time.Duration) []time.Duration {
+		out := slices.Clone(ends)
+		for i := range out {
+			out[i] += start
+		}
+		return out
+	}
 	// again is ends, and the same once more after a while.
 	again := func(ends []time.Duration, after time.Duration) []time.Duration {
-		out := slices.Clone(ends)
-		for _, at := range ends {
-			out = append(out, at+after)
-		}
+		out := slices.Concat(ends, from(after, ends))
 		slices.Sort(out)
 		return out
 	}
@@ -65,6 +69,24 @@ func TestLoopSince(t *testing.T) {
 		{name: "a loop, and one crash fifteen hours later", ends: append(every(4*m, 40*m), 15*h), until: 16 * h, want: []loop{{from: 8 * m, to: 50 * m}}},
 		{name: "every 5 hours", ends: every(5*h, 25*h), until: 26 * h},
 
+		// Only quiet ends a loop: not that the first of the six is a day old,
+		// nor that there are five in a day by now. An end counts for two days.
+		{
+			name: "every 4 h 5 min for two days", ends: every(4*h+5*m, 2*24*h), until: 54 * h,
+			want: []loop{{from: 20*h + 25*m, to: 48 * h}, {from: 48 * h, to: 52*h + 5*m, since: 4*h + 5*m}, {from: 52*h + 5*m, to: 53*h + 5*m, since: 8*h + 10*m}},
+		},
+		{name: "every 4 hours, and then every 5", ends: slices.Concat(every(4*h, 20*h), []time.Duration{25 * h, 30 * h, 35 * h, 40 * h}), until: 50 * h, want: []loop{{from: 20 * h, to: 48 * h}, {from: 48 * h, to: 49*h + 36*m, since: 4 * h}}},
+		// Over for the hour it is late, and on again: six in the last day are
+		// six, whatever quiet there was between them.
+		{name: "every hour, and then every 3", ends: slices.Concat(every(h, 5*h), []time.Duration{8 * h, 11 * h, 14 * h}), until: 21 * h, want: []loop{{from: 5 * h, to: 7 * h}, {from: 8 * h, to: 10 * h}, {from: 11 * h, to: 20 * h}}},
+		// Quiet is twice what it has been twice: the 57 minutes between two
+		// pairs are of the loop, and the nine hours before one are not.
+		{name: "every hour, and again 3 minutes later", ends: again(every(h, 5*h), 3*m), until: 8 * h, want: []loop{{from: 2*h + 3*m, to: 6*h + 57*m}}},
+		{
+			name: "once, and for half an hour nine hours later", ends: slices.Concat([]time.Duration{0}, from(9*h, every(3*m, 30*m))),
+			until: 20 * h, want: []loop{{from: 9*h + 6*m, to: 9*h + 12*m, since: 9 * h}, {from: 9*h + 12*m, to: 9*h + 40*m}},
+		},
+
 		// A command that is wrong often ends with 0, and at once.
 		{name: "ended with 0 at once, over and over", clean: []time.Duration{0, s, 3 * s, 7 * s, 15 * s, 31 * s, 62 * s, 122 * s, 182 * s}, until: h, want: []loop{{from: 122 * s, to: 182*s + 10*m}}},
 		{name: "a job that ends with 0 every hour", clean: every(h, 6*h), until: 7 * h},
@@ -83,7 +105,11 @@ func TestLoopSince(t *testing.T) {
 				}
 				return out
 			}
-			for now := time.Duration(0); now <= tc.until; now += s {
+			step := s
+			if tc.until > 24*h {
+				step = m // what happens in one of these happens on the minute
+			}
+			for now := time.Duration(0); now <= tc.until; now += step {
 				var want *loop
 				for i := range tc.want {
 					if l := &tc.want[i]; l.from <= now && now < l.to {
@@ -99,6 +125,23 @@ func TestLoopSince(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Most loops are of this kind: Docker waits a minute at most before it starts
+// the container again, so its ends are one time after another without a pause.
+func TestLoopSince_EveryMinuteForMoreThanADay(t *testing.T) {
+	start := time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC)
+	var ends []time.Time
+	for at := time.Duration(0); at <= 30*time.Hour; at += time.Minute {
+		ends = append(ends, start.Add(at))
+	}
+	last := ends[len(ends)-1]
+	if since, ok := LoopSince(ends, last); !ok || !since.Equal(start) {
+		t.Errorf("a loop %v, since %v; want one since %v", ok, since, start)
+	}
+	if since, ok := LoopSince(ends, last.Add(loopQuiet)); ok {
+		t.Errorf("ten quiet minutes later still a loop, since %v", since)
 	}
 }
 

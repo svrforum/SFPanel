@@ -232,7 +232,7 @@ type inspectFunc func(id string) (container.InspectResponse, error)
 // An error means that not all of them could be judged, not that nothing is
 // wrong with the rest. The verdicts that come with it are true.
 func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, list []container.Summary, now time.Time) ([]ContainerVerdict, error) {
-	ended, err := unaskedEnds(ctx, db, now.Add(-loopWindow).UnixMilli(), "")
+	ended, err := unaskedEnds(ctx, db, now.Add(-LoopMemory).UnixMilli(), "")
 	if err != nil {
 		return nil, err
 	}
