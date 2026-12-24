@@ -66,6 +66,8 @@ type Client struct {
 
 	containersCache cache[[]container.Summary]
 	imagesCache     cache[[]ImageWithUsage]
+
+	cpu cpuBaselines
 }
 
 // NewClient creates a new Docker client connected to the given host
@@ -392,17 +394,42 @@ func (c *Client) Events(ctx context.Context, opts events.ListOptions) (<-chan ev
 	return c.cli.Events(ctx, opts)
 }
 
-// ContainerStats returns a one-shot stats snapshot for the given container.
+// ContainerStats returns a stats snapshot for the given container, with the
+// previous CPU sample in it (see cpuBaselines). The first reading of a
+// container takes one more, a window later, to be measured against.
 func (c *Client) ContainerStats(ctx context.Context, id string) (*container.StatsResponse, error) {
+	stats, err := c.oneShotStats(ctx, id)
+	if err != nil || c.cpu.fill(id, stats, time.Now()) {
+		return stats, err
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(cpuMinWindow):
+	}
+	if stats, err = c.oneShotStats(ctx, id); err != nil {
+		return nil, err
+	}
+	if !c.cpu.fill(id, stats, time.Now()) {
+		// Restarted in between: nothing to compare, so no rate rather than the
+		// average since boot.
+		stats.PreCPUStats = stats.CPUStats
+	}
+	return stats, nil
+}
+
+func (c *Client) oneShotStats(ctx context.Context, id string) (*container.StatsResponse, error) {
 	resp, err := c.cli.ContainerStatsOneShot(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	return decodeStats(resp)
+}
 
+func decodeStats(resp container.StatsResponseReader) (*container.StatsResponse, error) {
+	defer resp.Body.Close()
 	var stats container.StatsResponse
-	decoder := json.NewDecoder(resp.Body)
-	if err := decoder.Decode(&stats); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&stats); err != nil {
 		return nil, err
 	}
 	return &stats, nil
@@ -417,9 +444,9 @@ type ContainerStatsResult struct {
 	MemLimit   uint64  `json:"mem_limit"`
 }
 
-// calcMemUsage returns the actual memory usage by subtracting cache.
+// MemUsage returns the actual memory usage by subtracting cache.
 // cgroups v1 uses stats["cache"], cgroups v2 uses stats["inactive_file"].
-func calcMemUsage(stats *container.StatsResponse) uint64 {
+func MemUsage(stats *container.StatsResponse) uint64 {
 	usage := stats.MemoryStats.Usage
 	if cache, ok := stats.MemoryStats.Stats["inactive_file"]; ok && cache > 0 {
 		// cgroups v2
@@ -449,7 +476,7 @@ func (c *Client) CalcContainerStats(ctx context.Context, id string) (*ContainerS
 		cpuPercent = (cpuDelta / systemDelta) * float64(stats.CPUStats.OnlineCPUs) * 100.0
 	}
 
-	memUsage := calcMemUsage(stats)
+	memUsage := MemUsage(stats)
 	memLimit := stats.MemoryStats.Limit
 	memPercent := 0.0
 	if memLimit > 0 {
@@ -516,7 +543,7 @@ func (c *Client) ContainerStatsBatch(ctx context.Context) ([]ContainerStatsResul
 				cpuPercent = (cpuDelta / systemDelta) * float64(stats.CPUStats.OnlineCPUs) * 100.0
 			}
 
-			memUsage := calcMemUsage(stats)
+			memUsage := MemUsage(stats)
 			memLimit := stats.MemoryStats.Limit
 			memPercent := 0.0
 			if memLimit > 0 {

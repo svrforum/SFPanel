@@ -9,6 +9,7 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/svrforum/SFPanel/internal/common/safe"
+	"github.com/svrforum/SFPanel/internal/docker"
 )
 
 const (
@@ -53,7 +54,8 @@ func collectOnce(ctx context.Context, client DockerStatsClient, db *sql.DB) {
 			continue
 		}
 		cpu := computeCPUPercent(stats)
-		memBytes := stats.MemoryStats.Usage
+		// Without the page cache, as the live figures are.
+		memBytes := docker.MemUsage(stats)
 		memPercent := 0.0
 		if stats.MemoryStats.Limit > 0 {
 			memPercent = (float64(memBytes) / float64(stats.MemoryStats.Limit)) * 100
