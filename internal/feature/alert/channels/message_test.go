@@ -212,6 +212,7 @@ func TestWhyTelegramDidNotTakeAMessage(t *testing.T) {
 		{"a bot blocked by the user", 403, `{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}`, ReasonBlocked, 0, ""},
 		{"a bot that may not write", 400, `{"ok":false,"error_code":400,"description":"Bad Request: not enough rights to send text messages to the chat"}`, ReasonBlocked, 0, ""},
 		{"too many messages", 429, `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 17","parameters":{"retry_after":17}}`, ReasonRate, 17 * time.Second, ""},
+		{"far too many", 429, `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 90000","parameters":{"retry_after":90000}}`, ReasonRate, time.Hour, ""},
 		{"Telegram out of order", 502, `{"ok":false,"error_code":502,"description":"Bad Gateway"}`, ReasonNetwork, 0, ""},
 		{"a proxy's page in between", 200, `<html>sign in to the network</html>`, ReasonNetwork, 0, ""},
 		{"a refusal nobody knows", 400, `{"ok":false,"error_code":400,"description":"Bad Request: ` + long + `"}`, ReasonOther, 0, ""},
@@ -455,6 +456,9 @@ func TestWhyAWebhookDidNotTakeAMessage(t *testing.T) {
 		{400, nil, `{"message":"Webhooks posted to forum channels must have a thread_name or thread_id","code":220001}`, ReasonURL, 0},
 		{429, map[string]string{"Retry-After": "3"}, `{"message":"You are being rate limited.","retry_after":2.4,"global":false}`, ReasonRate, 3 * time.Second},
 		{429, nil, ``, ReasonRate, 0},
+		{429, map[string]string{"Retry-After": "1e300"}, ``, ReasonRate, time.Hour},
+		{429, map[string]string{"Retry-After": "NaN"}, ``, ReasonRate, 0},
+		{429, map[string]string{"Retry-After": "Fri, 25 Dec 2026 12:00:00 GMT"}, ``, ReasonRate, 0},
 		{500, nil, `oops`, ReasonNetwork, 0},
 	} {
 		for name, conn := range map[string]func(*fakeService) notify.Connection{

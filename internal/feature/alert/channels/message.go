@@ -59,11 +59,21 @@ const (
 // address in it, which has the secret: the token, or the webhook's own.
 type SendError struct {
 	Reason     string
-	RetryAfter time.Duration // with ReasonRate, how long the service asks to wait
+	RetryAfter time.Duration // with ReasonRate, how long to wait, if the service says
 	MovedTo    string        // with ReasonChat, the ID the chat has now
 }
 
 func (e *SendError) Error() string { return "the service did not take the alert: " + e.Reason }
+
+// tooMany is ReasonRate with the wait the service asks for, but an hour at
+// most: whatever it says, the alerts are not to stop for days.
+func tooMany(seconds float64) *SendError {
+	e := &SendError{Reason: ReasonRate}
+	if seconds > 0 {
+		e.RetryAfter = time.Duration(min(seconds, 3600) * float64(time.Second))
+	}
+	return e
+}
 
 // sendLimit is how long one call to a service may take.
 const sendLimit = 10 * time.Second
@@ -203,8 +213,8 @@ type telegramAnswer struct {
 	Description string          `json:"description"`
 	Result      json.RawMessage `json:"result"`
 	Parameters  struct {
-		RetryAfter      int   `json:"retry_after"`
-		MigrateToChatID int64 `json:"migrate_to_chat_id"`
+		RetryAfter      float64 `json:"retry_after"`
+		MigrateToChatID int64   `json:"migrate_to_chat_id"`
 	} `json:"parameters"`
 }
 
@@ -248,7 +258,7 @@ func telegramRefusal(status int, ans telegramAnswer) error {
 	case status == http.StatusConflict:
 		return &SendError{Reason: ReasonBusy}
 	case status == http.StatusTooManyRequests:
-		return &SendError{Reason: ReasonRate, RetryAfter: time.Duration(ans.Parameters.RetryAfter) * time.Second}
+		return tooMany(ans.Parameters.RetryAfter)
 	case status >= 500:
 		return &SendError{Reason: ReasonNetwork}
 	case has("button"):
@@ -443,7 +453,7 @@ func webhookAnswer(status int, header http.Header, _ []byte, err error) error {
 		return nil
 	case status == http.StatusTooManyRequests:
 		seconds, _ := strconv.ParseFloat(header.Get("Retry-After"), 64)
-		return &SendError{Reason: ReasonRate, RetryAfter: time.Duration(seconds * float64(time.Second))}
+		return tooMany(seconds)
 	case status >= 500:
 		return &SendError{Reason: ReasonNetwork}
 	}
