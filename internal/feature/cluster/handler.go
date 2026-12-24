@@ -1146,7 +1146,7 @@ func (h *Handler) proxyToLeaderRead(c echo.Context) (*pb.APIResponse, error) {
 		return nil, fmt.Errorf("leader unreachable (recent attempt failed)")
 	}
 	resp, err := h.proxyToLeaderTimeout(c, leaderReadTimeout)
-	h.recordLeaderRead(leaderAddr, err, time.Now())
+	h.recordLeaderRead(c.Request().Context(), leaderAddr, err, time.Now())
 	return resp, err
 }
 
@@ -1162,8 +1162,13 @@ func (h *Handler) leaderReadBlocked(addr string, now time.Time) bool {
 	return now.Sub(h.leaderReadFail) < leaderReadCooldown
 }
 
-// recordLeaderRead opens the breaker on failure and clears it on success.
-func (h *Handler) recordLeaderRead(addr string, err error, now time.Time) {
+// recordLeaderRead opens the breaker on failure and clears it on success. A
+// read that failed because its reader left the page (reader has ended) says
+// nothing of the leader, and must not refuse the next page.
+func (h *Handler) recordLeaderRead(reader context.Context, addr string, err error, now time.Time) {
+	if err != nil && reader.Err() != nil {
+		return
+	}
 	h.leaderReadMu.Lock()
 	defer h.leaderReadMu.Unlock()
 	if err == nil {
@@ -1177,15 +1182,9 @@ func (h *Handler) recordLeaderRead(addr string, err error, now time.Time) {
 
 func (h *Handler) proxyToLeaderTimeout(c echo.Context, timeout time.Duration) (*pb.APIResponse, error) {
 	mgr := h.getManager()
-	pool := mgr.GetConnPool()
 	leaderAddr := mgr.GetLeaderGRPCAddress()
 	if leaderAddr == "" {
 		return nil, fmt.Errorf("no leader")
-	}
-
-	client, err := pool.Get(leaderAddr)
-	if err != nil {
-		return nil, fmt.Errorf("dial leader: %w", err)
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request().Context(), timeout)
@@ -1208,30 +1207,13 @@ func (h *Handler) proxyToLeaderTimeout(c echo.Context, timeout time.Duration) (*
 		Path:   proxyPath,
 		Body:   bodyBytes,
 	}
-	resp, err := client.ProxyRequest(ctx, apiReq)
+	resp, err := mgr.GetConnPool().Proxy(ctx, leaderAddr, apiReq)
 	if err != nil {
-		// First attempt may have hit a stale pooled connection (peer restart,
-		// idle-timeout, ephemeral RST). Mirror the proxyToNodeGRPC retry path:
-		// drop the dead conn, reconnect, retry once. Without this the cluster
-		// status poll every 60s alternates 503/200 whenever the pool's cached
-		// connection died between calls — the UI showed the cluster as
-		// "leader unreachable" repeatedly even on a perfectly healthy peer.
-		slog.Warn("cluster proxy: first attempt failed, retrying",
-			"component", "cluster", "addr", leaderAddr,
-			"path", proxyPath, "error", err)
-		client, dialErr := pool.Redial(leaderAddr, client)
-		if dialErr != nil {
-			slog.Error("cluster proxy: reconnect failed", "component", "cluster",
-				"addr", leaderAddr, "path", proxyPath, "error", dialErr)
-			return nil, fmt.Errorf("proxy reconnect: %w", dialErr)
+		if c.Request().Context().Err() == nil {
+			slog.Error("cluster proxy: request to the leader failed", "component", "cluster",
+				"addr", leaderAddr, "path", c.Request().URL.Path, "error", err)
 		}
-		resp, err = client.ProxyRequest(ctx, apiReq)
-		if err != nil {
-			slog.Error("cluster proxy: retry failed", "component", "cluster",
-				"addr", leaderAddr, "path", proxyPath, "error", err)
-			pool.Discard(leaderAddr, client)
-			return nil, fmt.Errorf("proxy: %w", err)
-		}
+		return nil, fmt.Errorf("proxy: %w", err)
 	}
 	return resp, nil
 }

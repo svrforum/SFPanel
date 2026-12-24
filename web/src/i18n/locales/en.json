@@ -1416,6 +1416,7 @@
       "agentAuthFailed": "This manager could not sign its request to the agent. Check that the agent is still in the cluster and that its clock is right.",
       "agentPanelInsecure": "The agent's panel certificate has not reached the cluster yet, so nothing is relayed to it unencrypted. Wait a minute, or restart the agent.",
       "nodeUnreachable": "This manager cannot reach {{name}}. Open the panel on a manager on its network (LAN or Tailscale).",
+      "answerLost": "The connection to {{name}} broke before it answered. It may have been done: check before you try again.",
       "thatNode": "that node",
       "tokenKind": "This join token was made for another kind of node.",
       "maxAgents": "The cluster already has as many agents as cluster.max_agents allows.",

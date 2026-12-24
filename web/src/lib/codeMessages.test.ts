@@ -35,6 +35,7 @@ const SERVER_DETAILS: Record<string, string[]> = {
   APT_REPO_FAILED: ['uri'],
   ALERT_RULE_TYPE_NOT_EVALUATED: ['type'],
   CLUSTER_NODE_UNREACHABLE: ['name'],
+  CLUSTER_ANSWER_LOST: ['name'],
   CLUSTER_LEAVE_UNACKNOWLEDGED: ['node_id'],
   CLUSTER_AGENTS_NOT_REACHED: ['agents'],
   TASK_TOO_LARGE: ['max_kib', 'input'],

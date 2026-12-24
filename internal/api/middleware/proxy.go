@@ -894,35 +894,19 @@ func proxyToNodeGRPC(c echo.Context, targetNode *cluster.Node, mgr *cluster.Mana
 	ctx, cancel := context.WithTimeout(c.Request().Context(), proxyTimeout)
 	defer cancel()
 
-	pool := mgr.GetConnPool()
-	client, err := pool.Get(targetNode.GRPCAddress)
+	resp, err := mgr.GetConnPool().Proxy(ctx, targetNode.GRPCAddress, apiReq)
 	if err != nil {
-		slog.Error("cluster proxy: connect failed", "component", "cluster",
-			"target", targetNode.Name, "addr", targetNode.GRPCAddress,
-			"path", req.URL.Path, "error", err)
-		return response.Fail(c, http.StatusBadGateway, response.ErrInternalError, "Failed to connect to node: "+targetNode.Name)
-	}
-
-	resp, err := client.ProxyRequest(ctx, apiReq)
-	if err != nil {
-		slog.Warn("cluster proxy: first attempt failed, retrying",
-			"component", "cluster", "target", targetNode.Name,
-			"addr", targetNode.GRPCAddress, "path", req.URL.Path, "error", err)
-		client, err = pool.Redial(targetNode.GRPCAddress, client)
-		if err != nil {
-			slog.Error("cluster proxy: reconnect failed", "component", "cluster",
+		if c.Request().Context().Err() == nil { // else the operator left the page
+			slog.Error("cluster proxy: request failed", "component", "cluster",
 				"target", targetNode.Name, "addr", targetNode.GRPCAddress,
 				"path", req.URL.Path, "error", err)
-			return response.Fail(c, http.StatusBadGateway, response.ErrInternalError, "Failed to reconnect to node: "+targetNode.Name)
 		}
-		resp, err = client.ProxyRequest(ctx, apiReq)
-		if err != nil {
-			slog.Error("cluster proxy: retry failed", "component", "cluster",
-				"target", targetNode.Name, "addr", targetNode.GRPCAddress,
-				"path", req.URL.Path, "error", err)
-			pool.Discard(targetNode.GRPCAddress, client)
-			return response.Fail(c, http.StatusGatewayTimeout, response.ErrInternalError, "Proxy request failed: "+err.Error())
+		if errors.Is(err, cluster.ErrAnswerLost) {
+			return response.FailWith(c, http.StatusGatewayTimeout, response.ErrClusterAnswerLost,
+				"the connection to "+targetNode.Name+" broke before it answered: it may have done this",
+				map[string]string{"name": targetNode.Name})
 		}
+		return response.Fail(c, http.StatusGatewayTimeout, response.ErrInternalError, "Proxy request failed: "+err.Error())
 	}
 
 	// An agent's 401 is the agent refusing the request, not the operator's

@@ -306,24 +306,9 @@ func (m *Manager) ProxyToNode(ctx context.Context, nodeID, method, path string, 
 	}
 	req := &pb.APIRequest{Method: method, Path: path, Body: body, Headers: proxyToNodeHeaders(username, body)}
 
-	pool := m.GetConnPool()
-	client, err := pool.Get(node.GRPCAddress)
+	resp, err := m.GetConnPool().Proxy(ctx, node.GRPCAddress, req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("dial node %q: %w", nodeID, err)
-	}
-	resp, err := client.ProxyRequest(ctx, req)
-	if err != nil {
-		// One retry on a fresh connection (mirror the cluster handler's pattern):
-		// the first attempt may have hit a stale pooled connection (peer restart,
-		// idle-timeout, ephemeral RST).
-		client, derr := pool.Redial(node.GRPCAddress, client)
-		if derr != nil {
-			return 0, nil, fmt.Errorf("redial node %q: %w", nodeID, err)
-		}
-		resp, err = client.ProxyRequest(ctx, req)
-		if err != nil {
-			return 0, nil, fmt.Errorf("proxy to node %q: %w", nodeID, err)
-		}
+		return 0, nil, fmt.Errorf("proxy to node %q: %w", nodeID, err)
 	}
 	return int(resp.StatusCode), resp.Body, nil
 }

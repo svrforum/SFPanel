@@ -71,11 +71,11 @@ func TestConnPoolRedialLeavesAnotherRetrysConnectionOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := pool.Redial(addr, shared)
+	first, err := pool.redial(addr, shared)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := pool.Redial(addr, shared)
+	second, err := pool.redial(addr, shared)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,16 +3,22 @@ package cluster
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/status"
 
 	pb "github.com/svrforum/SFPanel/internal/cluster/proto"
 )
@@ -21,6 +27,10 @@ import (
 type GRPCClient struct {
 	conn   *grpc.ClientConn
 	client pb.ClusterServiceClient
+
+	mu       sync.Mutex // guards what follows
+	inFlight int        // requests that wait for the node's answer
+	retired  bool       // to be closed once there are none
 }
 
 // clusterKeepaliveDialOption arms HTTP/2 keepalive so a connection that died
@@ -199,7 +209,49 @@ func (c *GRPCClient) OpenAgentHeartbeat(ctx context.Context) (pb.ClusterService_
 
 // ProxyRequest forwards an API request to the remote node.
 func (c *GRPCClient) ProxyRequest(ctx context.Context, req *pb.APIRequest) (*pb.APIResponse, error) {
-	return c.client.ProxyRequest(ctx, req)
+	resp, _, err := c.proxyRequest(ctx, req)
+	return resp, err
+}
+
+// proxyRequest is ProxyRequest that also says whether req was put on a
+// connection to the node. If it was, the node may have begun it, or done it,
+// whatever became of the answer.
+func (c *GRPCClient) proxyRequest(ctx context.Context, req *pb.APIRequest) (resp *pb.APIResponse, sent bool, err error) {
+	c.mu.Lock()
+	c.inFlight++
+	c.mu.Unlock()
+	defer c.finished()
+	var node peer.Peer // stays empty for a request that never had a stream
+	resp, err = c.client.ProxyRequest(ctx, req, grpc.Peer(&node))
+	return resp, node.Addr != nil, err
+}
+
+func (c *GRPCClient) finished() {
+	c.mu.Lock()
+	c.inFlight--
+	last := c.retired && c.inFlight == 0
+	c.mu.Unlock()
+	if last {
+		_ = c.Close()
+	}
+}
+
+// retire closes the connection once the requests on it have their answers.
+// Closing it under them cuts them off from work the node goes on with.
+func (c *GRPCClient) retire() {
+	c.mu.Lock()
+	c.retired = true
+	idle := c.inFlight == 0
+	c.mu.Unlock()
+	if idle {
+		_ = c.Close()
+	}
+}
+
+func (c *GRPCClient) busy() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.inFlight > 0
 }
 
 // Close releases the gRPC connection.
@@ -269,9 +321,9 @@ func (p *ConnPool) Get(address string) (*GRPCClient, error) {
 		client.Close()
 		return cur.client, nil
 	}
-	// Close the idle connection this one replaces
+	// The idle connection this one replaces
 	if old, ok := p.conns[address]; ok {
-		old.client.Close()
+		old.client.retire()
 	}
 	entry := &poolEntry{client: client}
 	entry.lastUsed.Store(time.Now().UnixNano())
@@ -291,24 +343,77 @@ func (p *ConnPool) Remove(address string) {
 	}
 }
 
-// Discard closes and removes the pooled connection to address if it is still
+// discard takes the pooled connection to address out of the pool if it is still
 // failed, the one a request did not go through on. Requests that failed
 // together each discard it; by the time the later ones do, the pool may hold
 // the connection an earlier one re-dialed, and that one stays.
-func (p *ConnPool) Discard(address string, failed *GRPCClient) {
+func (p *ConnPool) discard(address string, failed *GRPCClient) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if entry, ok := p.conns[address]; ok && entry.client == failed {
-		entry.client.Close()
+		entry.client.retire()
 		delete(p.conns, address)
 	}
 }
 
-// Redial is the retry after a request on failed did not go through: a fresh
+// redial is the retry after a request on failed did not go through: a fresh
 // connection, or the one another retry already dialed in its place.
-func (p *ConnPool) Redial(address string, failed *GRPCClient) (*GRPCClient, error) {
-	p.Discard(address, failed)
+func (p *ConnPool) redial(address string, failed *GRPCClient) (*GRPCClient, error) {
+	p.discard(address, failed)
 	return p.Get(address)
+}
+
+// ErrAnswerLost is what Proxy ends with when the connection broke under a
+// request that changes something: the node may have done it, or be at it still.
+var ErrAnswerLost = errors.New("the connection broke before the node answered")
+
+// Proxy sends an API request to the node at address. The pooled connection may
+// be one that the node's restart has cut, so a request that finds none is sent
+// once more, on a fresh one.
+//
+// One that was on its way when the connection broke may have reached the node,
+// and only what reads is asked again then: a second POST is a second container,
+// and a firewall rule is deleted by a number that is the next rule's by the
+// time the DELETE comes again. A request that ended because its caller left, or
+// ran out of time, says nothing about the connection, which stays for the
+// others that are on it.
+func (p *ConnPool) Proxy(ctx context.Context, address string, req *pb.APIRequest) (*pb.APIResponse, error) {
+	client, err := p.Get(address)
+	if err != nil {
+		return nil, fmt.Errorf("connect: %w", err)
+	}
+	resp, sent, err := client.proxyRequest(ctx, req)
+	if err == nil || !cutOff(ctx, err) {
+		return resp, err
+	}
+	reads := req.Method == http.MethodGet || req.Method == http.MethodHead
+	if !sent || reads {
+		path, _, _ := strings.Cut(req.Path, "?")
+		slog.Warn("cluster proxy: first attempt failed, retrying",
+			"component", "cluster", "addr", address, "path", path, "error", err)
+		if client, err = p.redial(address, client); err != nil {
+			return nil, fmt.Errorf("connect: %w", err)
+		}
+		resp, sent, err = client.proxyRequest(ctx, req)
+		if err == nil || !cutOff(ctx, err) {
+			return resp, err
+		}
+	}
+	p.discard(address, client)
+	if sent && !reads {
+		return nil, fmt.Errorf("%w: %w", ErrAnswerLost, err)
+	}
+	return nil, err
+}
+
+// cutOff tells an error of the connection from one of the request. Canceled
+// under a caller who is still there is a connection closed on this side.
+func cutOff(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	code := status.Code(err)
+	return code == codes.Unavailable || code == codes.Canceled
 }
 
 // Close closes all pooled connections and stops the cleanup goroutine.
@@ -334,15 +439,24 @@ func (p *ConnPool) cleanup() {
 		case <-p.stopCh:
 			return
 		case <-ticker.C:
+			p.closeIdle()
 		}
-		p.mu.Lock()
-		for addr, entry := range p.conns {
-			if time.Since(time.Unix(0, entry.lastUsed.Load())) > connIdleTimeout {
-				entry.client.Close()
-				delete(p.conns, addr)
-				slog.Debug("pool: closed idle conn", "component", "cluster", "addr", addr)
-			}
+	}
+}
+
+func (p *ConnPool) closeIdle() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for addr, entry := range p.conns {
+		if entry.client.busy() {
+			// Some requests take longer than an idle connection is kept.
+			entry.lastUsed.Store(time.Now().UnixNano())
+			continue
 		}
-		p.mu.Unlock()
+		if time.Since(time.Unix(0, entry.lastUsed.Load())) > connIdleTimeout {
+			entry.client.Close()
+			delete(p.conns, addr)
+			slog.Debug("pool: closed idle conn", "component", "cluster", "addr", addr)
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package featurecluster
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -158,12 +159,20 @@ func TestLeaderReadBreaker(t *testing.T) {
 	}
 
 	// A success must leave the breaker closed.
-	h.recordLeaderRead(addr, nil, base)
+	h.recordLeaderRead(context.Background(), addr, nil, base)
 	if h.leaderReadBlocked(addr, base) {
 		t.Fatal("a successful read must not open the breaker")
 	}
 
-	h.recordLeaderRead(addr, errors.New("deadline exceeded"), base)
+	// Nor may a page that was left while it read.
+	left, leave := context.WithCancel(context.Background())
+	leave()
+	h.recordLeaderRead(left, addr, context.Canceled, base)
+	if h.leaderReadBlocked(addr, base) {
+		t.Fatal("a reader who left the page made the leader count as unreachable")
+	}
+
+	h.recordLeaderRead(context.Background(), addr, errors.New("deadline exceeded"), base)
 	if !h.leaderReadBlocked(addr, base.Add(leaderReadCooldown-time.Millisecond)) {
 		t.Fatal("a repeat attempt inside the cooldown must be short-circuited")
 	}
@@ -173,13 +182,13 @@ func TestLeaderReadBreaker(t *testing.T) {
 
 	// A new leader address deserves its own probe rather than inheriting the
 	// previous leader's failure.
-	h.recordLeaderRead(addr, errors.New("deadline exceeded"), base)
+	h.recordLeaderRead(context.Background(), addr, errors.New("deadline exceeded"), base)
 	if h.leaderReadBlocked("10.0.0.10:3629", base) {
 		t.Fatal("a failure against one leader must not block a different leader address")
 	}
 
 	// Recovery clears the record entirely.
-	h.recordLeaderRead(addr, nil, base)
+	h.recordLeaderRead(context.Background(), addr, nil, base)
 	if h.leaderReadBlocked(addr, base) {
 		t.Fatal("a success must clear a previously-opened breaker")
 	}

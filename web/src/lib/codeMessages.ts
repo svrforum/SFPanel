@@ -39,6 +39,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   CLUSTER_AGENT_AUTH_FAILED: 'cluster.errors.agentAuthFailed',
   CLUSTER_AGENT_PANEL_INSECURE: 'cluster.errors.agentPanelInsecure',
   CLUSTER_NODE_UNREACHABLE: 'cluster.errors.nodeUnreachable',
+  CLUSTER_ANSWER_LOST: 'cluster.errors.answerLost',
   CLUSTER_TOKEN_KIND: 'cluster.errors.tokenKind',
   CLUSTER_MAX_AGENTS: 'cluster.errors.maxAgents',
   CLUSTER_CA_ROTATING: 'cluster.errors.caRotating',
@@ -244,6 +245,7 @@ export const CODE_DEFAULTS: Record<string, Record<string, string>> = {
   // No leader at all: there is no name to give.
   RECOVERY_NEEDS_LEADER: { name: 'login.theLeader' },
   CLUSTER_NODE_UNREACHABLE: { name: 'cluster.errors.thatNode' },
+  CLUSTER_ANSWER_LOST: { name: 'cluster.errors.thatNode' },
   // GitHub names when the allowance resets only when it said so.
   GIT_RATE_LIMITED: { reset_at: 'common.git.rateLimitReset' },
   // GitHub's own words for a failure it gave no code to.
