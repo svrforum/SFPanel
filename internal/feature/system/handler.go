@@ -1085,20 +1085,18 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 	defer restoreMu.Unlock()
 
 	const (
-		maxEntrySize int64 = 100 * 1024 * 1024      // per-entry cap (unchanged)
+		maxEntrySize int64 = 100 * 1024 * 1024      // per-entry cap, the database aside
 		maxTotalSize int64 = 2 * 1024 * 1024 * 1024 // 2 GiB cumulative cap
 	)
 
 	// Fix 2: stream entries to disk in a staging directory rather than
-	// buffering every entry in memory. Sibling of the DB so the final
-	// os.Rename steps are same-filesystem (and therefore atomic).
+	// buffering every entry in memory. Beside the DB, the one place known to
+	// have room for it; stageBeside carries the rest to their file systems.
 	stagingDir, err := os.MkdirTemp(filepath.Dir(h.DBPath), ".sfpanel-restore-*")
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to create staging directory")
 	}
-	// Best-effort cleanup. The DB/config rename paths move files OUT of
-	// this dir; what's left after success is just compose files (already
-	// written to their final location via Rename) and any unused entries.
+	// Best-effort cleanup of whatever was not moved out.
 	defer os.RemoveAll(stagingDir)
 
 	type stagedEntry struct {
@@ -1151,12 +1149,18 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		// LimitReader at maxEntrySize+1 so a written count > maxEntrySize
 		// proves the entry exceeded the cap (LimitReader at exactly the cap
 		// would not let us distinguish "exactly cap" from "overflowed").
-		written, copyErr := io.Copy(f, io.LimitReader(tr, maxEntrySize+1))
+		entryCap := maxEntrySize
+		if clean == "sfpanel.db" {
+			// Two months of container metrics is past 100 MB: the schedule
+			// recorded those backups as good and no restore would take them.
+			entryCap = maxTotalSize
+		}
+		written, copyErr := io.Copy(f, io.LimitReader(tr, entryCap+1))
 		_ = f.Close()
 		if copyErr != nil {
 			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to read archive entry")
 		}
-		if written > maxEntrySize {
+		if written > entryCap {
 			return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed, "Archive entry exceeds size cap")
 		}
 		totalBytes += written
@@ -1231,30 +1235,9 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		}
 	}
 
-	// Create backups of current files (copy via ReadFile is fine — these are
-	// small; the staged uploads above are what we worry about for RAM).
-	if data, readErr := os.ReadFile(h.DBPath); readErr == nil {
-		if err := os.WriteFile(h.DBPath+".bak", data, 0o600); err != nil {
-			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to create database backup")
-		}
-	}
-	if data, readErr := os.ReadFile(h.ConfigPath); readErr == nil {
-		if err := os.WriteFile(h.ConfigPath+".bak", data, 0o600); err != nil {
-			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to create config backup")
-		}
-	}
-
-	// Fix 4: force WAL pages back into the main DB file before we yank the
-	// inode out from under the live *sql.DB handle. Without this, any
-	// uncommitted-to-main pages in sfpanel.db-wal would be paired with the
-	// FRESH inode after rename — which SQLite would either treat as
-	// corruption or, worse, silently apply WAL frames to the wrong DB.
-	//
-	// Nil-safe for the unit-test handler, which has no real DB connection.
-	// Best-effort: if the checkpoint fails we proceed anyway — the next
-	// process startup will rebuild WAL state from the restored DB, and
-	// the existing -wal file will be discarded as belonging to a different
-	// generation of the database.
+	// Bring the WAL's pages into the main file first, so the .bak below is the
+	// database as it is now and not as it was at the last checkpoint. Nil-safe
+	// for the unit-test handler, which has no real DB connection.
 	if h.DB != nil {
 		if _, cpErr := h.DB.Exec("PRAGMA wal_checkpoint(TRUNCATE)"); cpErr != nil {
 			slog.Warn("wal checkpoint before restore failed (continuing)",
@@ -1262,38 +1245,53 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		}
 	}
 
-	// Rename the staged DB into place. Same-filesystem rename is atomic.
-	dbEntry := stagedByName["sfpanel.db"]
-	dbNewPath := h.DBPath + ".new"
-	if err := os.Rename(dbEntry.path, dbNewPath); err != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to stage database")
+	// Create backups of current files (copy via ReadFile is fine — these are
+	// small; the staged uploads above are what we worry about for RAM).
+	if data, readErr := os.ReadFile(h.DBPath); readErr == nil {
+		if err := os.WriteFile(h.DBPath+".bak", data, 0o600); err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to create database backup")
+		}
 	}
-	// DB is always 0o600 regardless of header mode.
-	_ = os.Chmod(dbNewPath, 0o600)
-	if err := os.Rename(dbNewPath, h.DBPath); err != nil {
-		_ = os.Remove(dbNewPath)
-		return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to restore database")
+	oldConfig, oldConfigErr := os.ReadFile(h.ConfigPath)
+	if oldConfigErr == nil {
+		if err := os.WriteFile(h.ConfigPath+".bak", oldConfig, 0o600); err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to create config backup")
+		}
 	}
 
+	// Everything that can fail for want of space or permission happens beside
+	// its destination now, while nothing live has changed. The staging
+	// directory sits beside the database, which need not be the file system
+	// the config or the stacks are on (/var on its own partition, stacks on a
+	// data disk), and a rename cannot cross that line.
+	dbNew, err := stageBeside(stagedByName["sfpanel.db"].path, h.DBPath, 0o600)
+	if err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to stage database")
+	}
+	defer os.Remove(dbNew)
+	// The config goes in before the database: nothing holds it open, so it can
+	// be put back. A database swapped in cannot be — the running panel goes on
+	// writing to the old file, and those writes are gone at the restart.
 	if cfgEntry, ok := stagedByName["config.yaml"]; ok {
-		cfgNewPath := h.ConfigPath + ".new"
-		if err := os.Rename(cfgEntry.path, cfgNewPath); err != nil {
-			// Rollback DB to the .bak we made above.
-			if bakData, bakErr := os.ReadFile(h.DBPath + ".bak"); bakErr == nil {
-				_ = os.WriteFile(h.DBPath, bakData, 0o600)
-			}
+		cfgNew, err := stageBeside(cfgEntry.path, h.ConfigPath, 0o600)
+		if err != nil {
 			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to stage config")
 		}
-		_ = os.Chmod(cfgNewPath, 0o600)
-		if err := os.Rename(cfgNewPath, h.ConfigPath); err != nil {
-			_ = os.Remove(cfgNewPath)
-			if bakData, bakErr := os.ReadFile(h.DBPath + ".bak"); bakErr == nil {
-				_ = os.WriteFile(h.DBPath, bakData, 0o600)
-			}
+		defer os.Remove(cfgNew)
+		if err := os.Rename(cfgNew, h.ConfigPath); err != nil {
 			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to restore config")
 		}
 	}
+	if err := swapDatabase(dbNew, h.DBPath); err != nil {
+		if oldConfigErr == nil {
+			_ = os.WriteFile(h.ConfigPath, oldConfig, 0o600)
+		}
+		return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to restore database")
+	}
 
+	// The database is in: a stack file that cannot be written no longer stops
+	// the restore, but the answer names it. These were skipped in silence.
+	notRestored := []string{}
 	if h.ComposePath != "" {
 		composePath := filepath.Clean(h.ComposePath)
 		for _, e := range staged {
@@ -1305,18 +1303,10 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 			if !strings.HasPrefix(filepath.Clean(destPath), composePath+string(os.PathSeparator)) {
 				continue
 			}
-			destDir := filepath.Dir(destPath)
-			if err := os.MkdirAll(destDir, 0o755); err != nil {
-				continue
+			if err := installBeside(e.path, destPath, e.mode); err != nil {
+				slog.Error("restore: stack file not restored", "component", "system", "file", relPath, "error", err)
+				notRestored = append(notRestored, relPath)
 			}
-			// Rename from staging (same FS) into the destination, then chmod
-			// to the header-derived mode. Rename over an existing file is
-			// atomic on POSIX, so an interrupted restore can't leave a
-			// half-written compose file in place.
-			if err := os.Rename(e.path, destPath); err != nil {
-				continue
-			}
-			_ = os.Chmod(destPath, e.mode)
 		}
 	}
 
@@ -1343,7 +1333,7 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 					"component", "system", "error", rErr)
 				exitProcess()
 			})
-			return response.OK(c, map[string]string{"message": "Backup restored. Service restarting..."})
+			return response.OK(c, restoreAnswer("Backup restored. Service restarting...", notRestored))
 		}
 	}
 
@@ -1354,5 +1344,5 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		slog.Info("backup restored, exiting for external supervisor restart", "component", "system")
 		exitProcess()
 	})
-	return response.OK(c, map[string]string{"message": "Backup restored. The panel process is exiting — your supervisor (Docker entrypoint, etc.) must restart sfpanel to load the new database."})
+	return response.OK(c, restoreAnswer("Backup restored. The panel process is exiting — your supervisor (Docker entrypoint, etc.) must restart sfpanel to load the new database.", notRestored))
 }
