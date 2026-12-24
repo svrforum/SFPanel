@@ -15,6 +15,13 @@ import type { ClusterNode, ClusterNodeMetrics } from '@/types/api'
  */
 const CONCURRENCY = 6
 
+/**
+ * How soon a list that was refused is asked for again. An election, or a
+ * leader restarting for its update, is over in seconds. No sooner: for five
+ * seconds after a read that failed the panel refuses without asking the leader.
+ */
+const LEADER_RETRY_MS = 5_000
+
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 interface List {
@@ -28,8 +35,8 @@ interface ListFailure {
   message: string
   /** When, by this browser's clock. */
   at: number
-  /** A 503 of the panel's own: it has no leader to ask. */
-  noLeader: boolean
+  /** A 503 of the panel's own: it has no leader, or one read to it failed. */
+  refused: boolean
 }
 
 /** The servers there is something to ask: one that is joining answers for no one yet. */
@@ -57,7 +64,7 @@ export interface FleetAttention extends AttentionActions {
  * the client asks the server picked last, and every line would be that one's.
  */
 export function useFleetAttention(): FleetAttention {
-  const { localId, nodes: shell } = useServerScope()
+  const { localId, nodes: shell, nodesError } = useServerScope()
   const { answers, now, ask, moment, dismissItem, hideItem, restoreItem } = useAttentionAnswers(CONCURRENCY)
   const [read, setRead] = useState<List | null>(null)
   const [lastFailure, setLastFailure] = useState<ListFailure | null>(null)
@@ -94,7 +101,7 @@ export function useFleetAttention(): FleetAttention {
     } catch (err) {
       const { status, code } = err as ApiError
       // A 503 of the panel's own, which has a code. One without is a proxy's page.
-      if (!overtaken()) setLastFailure({ message: message(err), at: Date.now(), noLeader: status === 503 && code !== undefined })
+      if (!overtaken()) setLastFailure({ message: message(err), at: Date.now(), refused: status === 503 && code !== undefined })
       return null
     }
   }, [moment])
@@ -112,6 +119,17 @@ export function useFleetAttention(): FleetAttention {
     void loadList().then((listed) => askOnce(listed ?? known.current))
   }, [ask, loadList])
   useVisibleInterval(refresh, ATTENTION_REFRESH_MS)
+
+  // A list that comes after a refusal can name servers no one has asked yet:
+  // without one there was the attached server alone. Out of sight nothing is
+  // asked; the page asks again when it is back.
+  useEffect(() => {
+    if (!lastFailure?.refused) return
+    const timer = setTimeout(() => {
+      if (!document.hidden) void loadList().then((listed) => ask((listed ?? []).map((id) => ({ id, node: id }))))
+    }, LEADER_RETRY_MS)
+    return () => clearTimeout(timer)
+  }, [lastFailure, loadList, ask])
 
   // The leader keeps this one: the server itself cannot be told.
   const dismissOff = useCallback(async (id: string) => {
@@ -147,7 +165,9 @@ export function useFleetAttention(): FleetAttention {
   return {
     servers,
     now,
-    list: failure?.noLeader ? 'noLeader' : nodes ? 'ready' : failure ? 'failed' : 'loading',
+    // The shell's list is read from the same leader. While that one comes, a
+    // refusal here is one read that failed: "no alerts are sent" needs both.
+    list: failure?.refused && nodesError ? 'noLeader' : nodes ? 'ready' : failure ? 'failed' : 'loading',
     listError: failure?.message ?? null,
     refresh, retry, dismiss, hide, restore,
   }

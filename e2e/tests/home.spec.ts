@@ -32,11 +32,12 @@ interface Opts {
 }
 
 /**
- * Mocks the panel; hands back the node= of every attention request, and how
- * many were out at once at most. Set down, it answers nothing any more.
+ * Mocks the panel; hands back the node= of every attention request, how many
+ * were out at once at most, and how often a list was refused. Set down, it
+ * answers nothing any more.
  */
 async function mock(page: Page, { nodes = FOUR, answers = {}, refused = [], standalone }: Opts = {}) {
-  const seen = { asked: [] as string[], most: 0, down: false }
+  const seen = { asked: [] as string[], most: 0, refusals: 0, down: false }
   const out = new Set<Request>()
   // Let go by the page: no longer waited for.
   page.on('requestfailed', (request) => out.delete(request))
@@ -56,7 +57,7 @@ async function mock(page: Page, { nodes = FOUR, answers = {}, refused = [], stan
     else if (path === '/auth/ws-ticket') data = { ticket: 'fixture-ticket' }
     else if (path === '/cluster/status') data = standalone ? { enabled: false } : { enabled: true, name: 'lab', node_count: nodes.length, leader_id: 'm-1', local_id: 'm-1', is_leader: refused.length === 0 }
     else if (LISTS.includes(path)) {
-      if (refused.includes(path)) return fail(503, 'INTERNAL_ERROR')
+      if (refused.includes(path)) { seen.refusals++; return fail(503, 'INTERNAL_ERROR') }
       data = { name: 'lab', node_count: nodes.length, leader_id: 'm-1', nodes, metrics: [], local_id: 'm-1', is_leader: true }
     } else if (path === '/system/attention') {
       const node = url.searchParams.get('node') ?? ''
@@ -85,6 +86,9 @@ const inSight = (page: Page, yes: boolean) => page.evaluate((hidden) => {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
   document.dispatchEvent(new Event('visibilitychange'))
 }, !yes)
+
+/** Seconds pass on the page, one by one: a timer that one of them sets has the next ones to run out in. */
+const pass = async (page: Page, seconds: number) => { for (let s = 0; s < seconds; s++) await page.clock.runFor(1_000) }
 
 test('asks every server for itself, six at a time: the attached one by its id, one the leader calls off too', async ({ page }) => {
   const nodes = [...FOUR, agent('a-3'), agent('a-4', { status: 'offline', silent_since: '2026-12-24T12:50:00Z' }), agent('a-5'), agent('a-6'), agent('a-7', { status: 'joining' })]
@@ -127,6 +131,54 @@ test('without a leader says so, and still asks the server it is attached to', as
   await page.goto('/home')
   await expect(headline(page)).toHaveText(CUT_OFF)
   await expect.poll(() => [...new Set(seen.asked)]).toEqual(['m-1'])
+})
+
+// The shell reads its list from the same leader every fifteen seconds. One
+// refused read of the page's own stood there for half a minute as "cut off,
+// no alerts are sent", beside a menu that had just heard from the leader.
+test('does not take one refused list for a cluster without a leader, and asks for it again soon', async ({ page }) => {
+  await page.clock.install()
+  const refused: string[] = []
+  const seen = await mock(page, { refused })
+  await page.goto('/home')
+  await expect(headline(page)).toHaveText(NOTHING)
+
+  refused.push('/cluster/overview')
+  await page.clock.runFor(30_000)
+  await expect.poll(() => seen.refusals).toBeGreaterThanOrEqual(1)
+  // Some seconds, not the thirty to the next round.
+  await pass(page, 8)
+  await expect.poll(() => seen.refusals).toBeGreaterThanOrEqual(2)
+  await expect(headline(page)).toHaveText(NOTHING)
+})
+
+// An election, or a leader that restarts for its update, is over in seconds.
+test('is back with every server seconds after there is a leader again', async ({ page }) => {
+  await page.clock.install()
+  const refused = [...LISTS]
+  const seen = await mock(page, { refused })
+  await page.goto('/home')
+  await expect(headline(page)).toHaveText(CUT_OFF)
+  refused.length = 0
+  await pass(page, 8)
+  await expect(headline(page)).toHaveText(NOTHING)
+  expect([...new Set(seen.asked)].sort()).toEqual(['a-1', 'a-2', 'm-1', 'm-2'])
+})
+
+test('goes on asking for a refused list while it is looked at, and not out of sight', async ({ page }) => {
+  await page.clock.install()
+  const seen = await mock(page, { refused: LISTS })
+  await page.goto('/home')
+  await expect(headline(page)).toHaveText(CUT_OFF)
+  const first = seen.refusals
+  await pass(page, 8)
+  await expect.poll(() => seen.refusals).toBeGreaterThan(first)
+  await inSight(page, false)
+  // One already on its way is answered.
+  await pass(page, 1)
+  const until = seen.refusals
+  await pass(page, 12)
+  expect(seen.refusals).toBe(until)
 })
 
 // Looked at again after an hour, on a network that is not up yet: while the
