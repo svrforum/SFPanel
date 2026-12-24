@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, GitBranch, History, ListChecks, Plus, RefreshCw, Search } from 'lucide-react'
+import { ChevronDown, GitBranch, History, ListChecks, Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { taskSections, type ListedTask } from './taskListModel'
 import { pullSources, type ImportFrom } from './taskImport'
+import { SearchInput } from '@/components/SearchInput'
 
 /** What the right pane shows, as far as the list marks it chosen. */
 export interface TaskListChoice {
@@ -66,18 +66,15 @@ export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
   return (
     <nav aria-label={t('cluster.tasks.list.label')} className="space-y-2">
       <div className="flex items-center gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            ref={search}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('cluster.tasks.list.search')}
-            aria-label={t('cluster.tasks.list.search')}
-            className="pl-9 rounded-xl"
-          />
-        </div>
+        <SearchInput
+          className="flex-1 min-w-0"
+          ref={search}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('cluster.tasks.list.search')}
+          aria-label={t('cluster.tasks.list.search')}
+        />
         <Link
           to="/cluster/tasks/new"
           onClick={onPick}

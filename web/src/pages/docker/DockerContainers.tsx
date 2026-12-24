@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
-import { Play, Square, RotateCw, Trash2, RefreshCw, Terminal, Info, Cpu, MemoryStick, Search, ChevronRight, ChevronDown, Layers, Pause, CheckSquare, Loader2, Activity, Box, AlertCircle, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
+import { Play, Square, RotateCw, Trash2, RefreshCw, Terminal, Info, Cpu, MemoryStick, ChevronRight, ChevronDown, Layers, Pause, CheckSquare, Loader2, Activity, Box, AlertCircle, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { containerNeedsAttention } from '@/lib/containerState'
 import { relativeSince } from '@/lib/aiSessions'
@@ -17,7 +17,6 @@ import { CreateContainerDialog } from '@/pages/docker/components/CreateContainer
 import type { Container, ContainerStatsResult } from '@/types/api'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -41,6 +40,7 @@ import ContainerShell from '@/components/docker/ContainerShell'
 import { ContainerSparkline } from '@/components/docker/ContainerSparkline'
 import { ContainerHistoryTab } from '@/components/docker/ContainerHistoryTab'
 import { EmptyState } from '@/components/EmptyState'
+import { SearchInput } from '@/components/SearchInput'
 
 function formatPorts(ports: Container['Ports']): string {
   if (!ports || ports.length === 0) return '-'
@@ -67,12 +67,12 @@ function ContainerStatsCell({ containerId, stats, state }: { containerId: string
     <div className="flex items-center gap-2 text-caption whitespace-nowrap pr-2">
       <span className="inline-flex items-center gap-1">
         <Cpu className="h-3 w-3 text-blue-500" />
-        <span className={stats.cpu_percent > 80 ? 'text-red-500 font-medium' : ''}>{stats.cpu_percent.toFixed(1)}%</span>
+        <span className={stats.cpu_percent >= 85 ? 'text-destructive font-medium' : ''}>{stats.cpu_percent.toFixed(1)}%</span>
       </span>
       <ContainerSparkline containerId={containerId} metric="cpu" width={40} height={16} />
       <span className="inline-flex items-center gap-1">
         <MemoryStick className="h-3 w-3 text-purple-500" />
-        <span className={stats.mem_percent > 80 ? 'text-red-500 font-medium' : ''}>{stats.mem_percent.toFixed(1)}%</span>
+        <span className={stats.mem_percent >= 85 ? 'text-destructive font-medium' : ''}>{stats.mem_percent.toFixed(1)}%</span>
       </span>
     </div>
   )
@@ -289,11 +289,11 @@ function MobileContainerCard({
         <div className="flex items-center gap-3 text-caption mt-2">
           <span className="flex items-center gap-1">
             <Cpu className="h-3 w-3 text-blue-500" />
-            <span className={stats.cpu_percent > 80 ? 'text-red-500 font-medium' : ''}>{stats.cpu_percent.toFixed(1)}%</span>
+            <span className={stats.cpu_percent >= 85 ? 'text-destructive font-medium' : ''}>{stats.cpu_percent.toFixed(1)}%</span>
           </span>
           <span className="flex items-center gap-1">
             <MemoryStick className="h-3 w-3 text-purple-500" />
-            <span className={stats.mem_percent > 80 ? 'text-red-500 font-medium' : ''}>{stats.mem_percent.toFixed(1)}%</span>
+            <span className={stats.mem_percent >= 85 ? 'text-destructive font-medium' : ''}>{stats.mem_percent.toFixed(1)}%</span>
           </span>
         </div>
       )}
@@ -858,16 +858,13 @@ export default function DockerContainers() {
   return (
     <div className="space-y-4">
       {/* Search first: this screen is for finding a container and acting on it. */}
-      <div className="relative sm:max-w-xs">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          aria-label={t('docker.containers.search')}
-          placeholder={t('docker.containers.searchPlaceholder')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
-        />
-      </div>
+      <SearchInput
+        className="sm:max-w-xs"
+        aria-label={t('docker.containers.search')}
+        placeholder={t('docker.containers.searchPlaceholder')}
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+      />
 
       <div className="grid grid-cols-4 gap-2 md:gap-3">
         {filters.map((f) => (

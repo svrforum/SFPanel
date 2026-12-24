@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatDate } from '@/lib/utils'
 
 // apt update check + full/selective upgrade. An upgrade is a package
 // transaction (useAptTransaction): apt runs in a unit of its own on the node
@@ -120,7 +121,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
         <p className="text-body text-muted-foreground mt-1">
           {lastChecked
             ? t('packages.lastChecked', {
-                time: new Date(lastChecked).toLocaleString(),
+                time: formatDate(lastChecked),
               })
             : t('packages.neverChecked')}
         </p>

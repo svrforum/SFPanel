@@ -4,7 +4,6 @@ import {
   formatBytes,
   formatDate,
   formatUptime,
-  getUsageColor,
   nodeStatusColor,
   pathBasename,
   pathJoin,
@@ -74,26 +73,6 @@ describe('formatUptime', () => {
 
   it.each(cases)('%s', (_name, input, want) => {
     expect(formatUptime(input)).toBe(want)
-  })
-})
-
-describe('getUsageColor', () => {
-  const cases: [name: string, percent: number, variant: 'cpu' | 'mem' | 'swap' | undefined, want: string][] = [
-    ['above 80 is red', 80.1, undefined, '#f04452'],
-    // Both thresholds are strict >, so a value sitting exactly on one stays in
-    // the band below it.
-    ['exactly 80 is still amber', 80, undefined, '#f59e0b'],
-    ['above 50 is amber', 50.1, undefined, '#f59e0b'],
-    ['exactly 50 is not yet amber', 50, undefined, '#3182f6'],
-    ['low cpu is blue', 10, 'cpu', '#3182f6'],
-    ['low mem is green', 10, 'mem', '#00c471'],
-    ['low swap is blue', 10, 'swap', '#3182f6'],
-    // The threshold colors win over the variant color.
-    ['high mem is red, not green', 90, 'mem', '#f04452'],
-  ]
-
-  it.each(cases)('%s', (_name, percent, variant, want) => {
-    expect(getUsageColor(percent, variant)).toBe(want)
   })
 })
 

@@ -42,6 +42,12 @@ export function formatDate(value: string | number): string {
   return date.toLocaleString(i18next.language)
 }
 
+/** The day alone, for a column too narrow for the hour. */
+export function formatDay(value: string | number): string {
+  const date = new Date(typeof value === 'number' ? value * 1000 : value)
+  return isNaN(date.getTime()) ? '-' : date.toLocaleDateString(i18next.language)
+}
+
 export function formatUptime(seconds: number): string {
   const d = Math.floor(seconds / 86400)
   const h = Math.floor((seconds % 86400) / 3600)
@@ -49,13 +55,6 @@ export function formatUptime(seconds: number): string {
   if (d > 0) return `${d}d ${h}h ${m}m`
   if (h > 0) return `${h}h ${m}m`
   return `${m}m`
-}
-
-export function getUsageColor(percent: number, variant?: 'cpu' | 'mem' | 'swap'): string {
-  if (percent > 80) return '#f04452'
-  if (percent > 50) return '#f59e0b'
-  if (variant === 'mem') return '#00c471'
-  return '#3182f6'
 }
 
 // copyText copies text to the clipboard and returns whether it succeeded.

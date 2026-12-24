@@ -19,7 +19,7 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { copyText } from '@/lib/utils'
+import { copyText, formatDay } from '@/lib/utils'
 import { usePrompt } from '@/components/PromptDialog'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { api } from '@/lib/api'
@@ -482,7 +482,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                   {detail.installed && detail.installed_at ? (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-caption font-medium bg-secondary/60 text-muted-foreground">
-                      {t('appStore.installedOn', { date: new Date(detail.installed_at).toLocaleDateString() })}
+                      {t('appStore.installedOn', { date: formatDay(detail.installed_at) })}
                     </span>
                   ) : null}
                   {detail.app.category && (

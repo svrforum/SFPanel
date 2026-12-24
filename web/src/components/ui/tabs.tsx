@@ -4,6 +4,7 @@ import { Tabs as TabsPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { useActiveThumb } from "@/hooks/useActiveThumb"
+import { useScrollHint } from "@/hooks/useScrollHint"
 import { tabItem, tabThumb } from "./tab-strip"
 import { tabsListVariants } from "./tabs-variants"
 
@@ -39,6 +40,7 @@ function TabsList({
   // One thumb behind the open tab, which slides to the next one opened. The
   // open tab is the library's to say, so it is read from the list itself.
   const { list: listRef, thumb } = useActiveThumb<HTMLDivElement>('[data-state="active"]')
+  useScrollHint(listRef)
   const setList = (node: HTMLDivElement | null) => {
     listRef.current = node
     if (typeof ref === "function") ref(node)

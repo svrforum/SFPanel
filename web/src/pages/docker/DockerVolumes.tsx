@@ -7,7 +7,7 @@ import { ResourceFilters } from '@/pages/docker/components/ResourceFilters'
 import { useDockerResource } from '@/hooks/useDockerResource'
 import ResourceStatus from '@/components/ResourceStatus'
 import { api } from '@/lib/api'
-import { formatDate, formatBytes } from '@/lib/utils'
+import { formatDate, formatDay, formatBytes } from '@/lib/utils'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { UsagePill } from '@/pages/docker/components/UsagePill'
 import type { DockerVolume } from '@/types/api'
@@ -133,7 +133,7 @@ export default function DockerVolumes() {
         </div>
       </div>
 
-      <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedVolumes.length} />
+      <ResourceFilters of="volumes" query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedVolumes.length} />
       {sortedVolumes.length === 0 && volumes.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
       <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchVolumes }} />
       {/* Load error / loading skeleton (first load only) */}
@@ -243,7 +243,7 @@ export default function DockerVolumes() {
                   <span className="text-muted-foreground">{t('docker.volumes.measuring', 'Measuring…')}</span>
                 )}
               </TableCell>
-              <TableCell className="text-muted-foreground truncate" title={formatDate(v.CreatedAt)}>{formatDate(v.CreatedAt)}</TableCell>
+              <TableCell className="text-muted-foreground truncate" title={formatDate(v.CreatedAt)}>{formatDay(v.CreatedAt)}</TableCell>
               <TableCell className="text-right">
                 <Button
                   variant="ghost"

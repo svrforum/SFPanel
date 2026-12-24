@@ -12,6 +12,7 @@ import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { usePrompt } from '@/components/PromptDialog'
 import { cn } from '@/lib/utils'
+import { usageFill } from '@/lib/usage'
 import { waitForServerBack } from '@/lib/restart'
 import { ALL_NODES, filterNodes, isAgent, isManager, nodeRoleKind, nodesToUpdate, sortNodes } from '@/lib/clusterNodes'
 import { warningText, type ApiWarning } from '@/lib/warnings'
@@ -361,9 +362,9 @@ export default function ClusterOverview() {
     ...(agents.length > 0
       ? [{ key: 'agents', label: t('cluster.overview.agents'), value: `${online(agents)}/${agents.length}`, icon: Boxes, color: online(agents) < agents.length ? 'var(--warning)' : 'var(--primary)' }]
       : []),
-    { key: 'cpu', label: t('cluster.overview.avgCpu'), value: `${avgCpu.toFixed(1)}%`, icon: Cpu, color: avgCpu > 80 ? 'var(--destructive)' : avgCpu > 50 ? 'var(--warning)' : 'var(--primary)' },
-    { key: 'memory', label: t('cluster.overview.avgMemory'), value: `${avgMem.toFixed(1)}%`, icon: MemoryStick, color: avgMem > 80 ? 'var(--destructive)' : avgMem > 50 ? 'var(--warning)' : 'var(--success)' },
-    { key: 'disk', label: t('cluster.overview.avgDisk'), value: `${avgDisk.toFixed(1)}%`, icon: HardDrive, color: avgDisk > 80 ? 'var(--destructive)' : avgDisk > 50 ? 'var(--warning)' : 'var(--primary)' },
+    { key: 'cpu', label: t('cluster.overview.avgCpu'), value: `${avgCpu.toFixed(1)}%`, icon: Cpu, color: usageFill(avgCpu) },
+    { key: 'memory', label: t('cluster.overview.avgMemory'), value: `${avgMem.toFixed(1)}%`, icon: MemoryStick, color: usageFill(avgMem) },
+    { key: 'disk', label: t('cluster.overview.avgDisk'), value: `${avgDisk.toFixed(1)}%`, icon: HardDrive, color: usageFill(avgDisk) },
     { key: 'containers', label: t('cluster.overview.containers'), value: String(totalContainers), icon: Container, color: 'var(--primary)' },
   ]
 
@@ -504,7 +505,8 @@ export default function ClusterOverview() {
             // one line the row needs some 700px, and this card clips it.
             return (
               <div key={node.id} className="px-5 py-4 flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-3">
-                <div className="flex items-center gap-3 flex-1 min-w-0 lg:flex-initial lg:min-w-[200px]">
+                {/* One width for every server, so the bars stand in columns. */}
+                <div className="flex items-center gap-3 flex-1 min-w-0 lg:flex-none lg:w-72 xl:w-80">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="text-body font-medium break-all">{node.name}</span>
@@ -635,7 +637,7 @@ export default function ClusterOverview() {
 const asText = (fill: string) => fill.replace('--warning)', '--warning-text)').replace('--success)', '--success-text)')
 
 function MetricBar({ label, value }: { label: string; value: number }) {
-  const color = value > 80 ? 'var(--destructive)' : value > 50 ? 'var(--warning)' : 'var(--primary)'
+  const color = usageFill(value)
   return (
     <div className="min-w-0 flex-1 lg:flex-initial lg:min-w-[100px]">
       <div className="flex justify-between text-caption mb-1">

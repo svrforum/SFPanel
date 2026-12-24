@@ -5,6 +5,7 @@ import { Plus, PowerOff, MemoryStick, Save, Maximize2, AlertTriangle } from 'luc
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/utils'
+import { usageFill } from '@/lib/usage'
 import { useApiAction } from '@/hooks/useApiAction'
 import { useServerScope } from '@/hooks/useServerScope'
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,11 @@ import { FieldNote } from './components/FieldNote'
 import { focusFirst } from './focusFirst'
 
 import type { SwapEntry, SwapInfo } from '@/types/api'
+
+// The kernel takes 0–200 (100 weighs swap and file cache alike), and a server
+// swapping to compressed memory is tuned above 100: a slider that ended there
+// showed 180 at its end and could only ever lower it.
+const SWAPPINESS_MAX = 200
 
 export default function DiskSwap() {
   const { t } = useTranslation()
@@ -250,7 +256,7 @@ export default function DiskSwap() {
                 className="h-full rounded-full transition-[width] duration-500"
                 style={{
                   width: `${Math.min(usedPercent, 100)}%`,
-                  backgroundColor: usedPercent > 80 ? 'var(--destructive)' : usedPercent > 50 ? 'var(--warning)' : 'var(--primary)',
+                  backgroundColor: usageFill(usedPercent),
                 }}
               />
             </div>
@@ -269,11 +275,11 @@ export default function DiskSwap() {
       <div className="bg-card rounded-2xl p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 id="swappiness-title" className="text-body font-semibold">{t('disk.swap.swappiness')}</h3>
+            <h2 id="swappiness-title" className="text-body font-semibold">{t('disk.swap.swappiness')}</h2>
             <p className="text-caption text-muted-foreground mt-0.5">{t('disk.swap.swappinessDescription')}</p>
             <p className="text-caption text-muted-foreground mt-0.5">
               {t('disk.swap.alsoInTuning')}{' '}
-              <Link to={href('/tuning')} className="text-primary hover:underline">{t('disk.swap.openTuning')}</Link>
+              <Link to={href('/tuning')} className="text-primary underline underline-offset-2">{t('disk.swap.openTuning')}</Link>
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -296,12 +302,12 @@ export default function DiskSwap() {
             type="range"
             aria-labelledby="swappiness-title"
             min={0}
-            max={100}
+            max={SWAPPINESS_MAX}
             value={swappiness}
             onChange={(e) => setSwappiness(parseInt(e.target.value, 10))}
             className="flex-1 h-2 bg-secondary rounded-full appearance-none cursor-pointer accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
           />
-          <span className="text-caption text-muted-foreground w-7">100</span>
+          <span className="text-caption text-muted-foreground w-7">{SWAPPINESS_MAX}</span>
         </div>
         <div className="flex items-center justify-between mt-1 text-caption text-muted-foreground">
           <span>{t('disk.swap.preferRAM')}</span>

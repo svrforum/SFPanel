@@ -7,7 +7,7 @@ import { ResourceFilters } from '@/pages/docker/components/ResourceFilters'
 import { useDockerResource } from '@/hooks/useDockerResource'
 import ResourceStatus from '@/components/ResourceStatus'
 import { api } from '@/lib/api'
-import { formatBytes, formatDate } from '@/lib/utils'
+import { formatBytes, formatDate, formatDay } from '@/lib/utils'
 import { useConfirm } from '@/components/ConfirmDialog'
 import DockerHubSearch from '@/components/docker/DockerHubSearch'
 import { UsagePill } from '@/pages/docker/components/UsagePill'
@@ -191,7 +191,7 @@ export default function DockerImages() {
         </div>
       </div>
 
-      <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedImages.length} />
+      <ResourceFilters of="images" query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedImages.length} />
       {sortedImages.length === 0 && images.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
       <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchImages }} />
       {/* Load error / loading skeleton (first load only) */}
@@ -300,7 +300,7 @@ export default function DockerImages() {
               </TableCell>
               <TableCell className="text-muted-foreground truncate">{formatBytes(img.Size)}</TableCell>
               <TableCell className="text-muted-foreground truncate" title={formatDate(img.Created)}>
-                {new Date(img.Created * 1000).toLocaleDateString()}
+                {formatDay(img.Created)}
               </TableCell>
               <TableCell className="text-right">
                 <Button

@@ -168,7 +168,7 @@ export default function DiskOverview() {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
-                          <h3 className="font-semibold text-heading truncate min-w-0">{disk.name}</h3>
+                          <h2 className="font-semibold text-heading truncate min-w-0">{disk.name}</h2>
                           {diskTypeBadge(disk.type, disk.rotational)}
                         </div>
                         <div className="text-body text-muted-foreground mt-0.5 truncate" title={disk.model || undefined}>
@@ -206,9 +206,9 @@ export default function DiskOverview() {
                 {/* Partition Tree */}
                 {disk.children && disk.children.length > 0 && (
                   <div className="px-5 py-3">
-                    <h4 className="text-caption font-medium text-muted-foreground mb-2">
+                    <h3 className="text-caption font-medium text-muted-foreground mb-2">
                       {t('disk.overview.partitions')} ({disk.children.length})
-                    </h4>
+                    </h3>
                     <div className="space-y-1">
                       {disk.children.map((child) => (
                         <div
@@ -238,10 +238,10 @@ export default function DiskOverview() {
                 {/* I/O Stats */}
                 {iostat && (
                   <div className="px-5 py-3 border-t border-border/50 bg-muted/20">
-                    <h4 className="text-caption font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <h3 className="text-caption font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
                       <Activity className="h-3 w-3" aria-hidden="true" />
                       {t('disk.overview.ioStats')}
-                    </h4>
+                    </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-body">
                       <div>
                         <div className="text-muted-foreground text-caption">{t('disk.overview.readOps')}</div>

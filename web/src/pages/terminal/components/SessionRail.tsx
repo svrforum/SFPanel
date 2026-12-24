@@ -126,7 +126,7 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
                       title={collapsed ? `${title}${noteText ? ' · ' + noteText : ''}` : undefined}
                       className={cn(ROW, collapsed ? 'justify-center px-0' : 'px-3',
                         isActive ? 'bg-console-foreground/10' : 'hover:bg-console-foreground/5',
-                        s?.state === 'ended' && 'opacity-50')}
+                        s?.state === 'ended' && 'text-console-muted')}
                       onClick={() => onSelect(key)}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(key) } }}
                       onDoubleClick={() => { if (!s?.unknown) startRename(item) }}>

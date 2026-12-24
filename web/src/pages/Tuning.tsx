@@ -240,7 +240,7 @@ export default function Tuning() {
             }}
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => handleApply()}
             disabled={applying !== null || countdown > 0 || status.applied === status.total_params}

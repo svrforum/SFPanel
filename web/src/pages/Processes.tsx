@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import {
   Activity,
-  Search,
   RefreshCw,
   Skull,
   Loader2,
@@ -22,6 +21,7 @@ import { toast } from 'sonner'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/utils'
+import { usageFill } from '@/lib/usage'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { Button } from '@/components/ui/button'
@@ -45,6 +45,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { SearchInput } from '@/components/SearchInput'
 
 type SortField = 'cpu' | 'memory' | 'pid' | 'name'
 type ViewMode = 'list' | 'tree'
@@ -313,7 +314,7 @@ export default function Processes() {
           )}
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5">
-              <span className="font-medium">{proc.name}</span>
+              <span className="block max-w-[400px] truncate font-medium" title={proc.name}>{proc.name}</span>
               {guardBadge(proc)}
             </span>
             {proc.command !== proc.name && (
@@ -397,7 +398,7 @@ export default function Processes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-heading font-semibold flex items-center gap-2">
             <Activity className="h-5 w-5" />
@@ -422,7 +423,7 @@ export default function Processes() {
               label: t('processes.cpuUsage'),
               value: `${sysMetrics.cpu.toFixed(1)}%`,
               percent: Math.min(100, sysMetrics.cpu),
-              barColor: sysMetrics.cpu > 80 ? 'var(--destructive)' : sysMetrics.cpu > 50 ? 'var(--warning)' : 'var(--primary)',
+              barColor: usageFill(sysMetrics.cpu),
               sub: null as string | null,
             },
             {
@@ -433,7 +434,7 @@ export default function Processes() {
               label: t('processes.memUsage'),
               value: `${sysMetrics.mem_percent.toFixed(1)}%`,
               percent: Math.min(100, sysMetrics.mem_percent),
-              barColor: sysMetrics.mem_percent > 80 ? 'var(--destructive)' : sysMetrics.mem_percent > 50 ? 'var(--warning)' : 'var(--success)',
+              barColor: usageFill(sysMetrics.mem_percent),
               sub: `${formatBytes(sysMetrics.mem_used)} / ${formatBytes(sysMetrics.mem_total)}${sysMetrics.mem_arc ? ` · ${t('dashboard.zfsCache', { size: formatBytes(sysMetrics.mem_arc) })}` : ''}`,
             },
             {
@@ -444,7 +445,7 @@ export default function Processes() {
               label: t('processes.swapUsage'),
               value: sysMetrics.swap_total > 0 ? `${sysMetrics.swap_percent.toFixed(1)}%` : t('processes.swapDisabled'),
               percent: Math.min(100, sysMetrics.swap_total > 0 ? sysMetrics.swap_percent : 0),
-              barColor: sysMetrics.swap_percent > 80 ? 'var(--destructive)' : sysMetrics.swap_percent > 50 ? 'var(--warning)' : 'var(--primary)',
+              barColor: usageFill(sysMetrics.swap_percent),
               sub: sysMetrics.swap_total > 0 ? `${formatBytes(sysMetrics.swap_used)} / ${formatBytes(sysMetrics.swap_total)}` : null,
             },
           ].map((card) => (
@@ -476,15 +477,12 @@ export default function Processes() {
 
       {/* Search and controls */}
       <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t('processes.searchPlaceholder')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
-          />
-        </div>
+        <SearchInput
+          className="flex-1"
+          placeholder={t('processes.searchPlaceholder')}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
         <div role="group" aria-label={t('processes.viewMode')} className="inline-flex items-center rounded-xl bg-secondary/50 p-0.5">
           <Button
             variant={viewMode === 'list' ? 'default' : 'ghost'}

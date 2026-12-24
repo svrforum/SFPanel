@@ -179,7 +179,7 @@ export default function DockerNetworks() {
         </div>
       </div>
 
-      <ResourceFilters sizeSort={false} query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedNetworks.length} />
+      <ResourceFilters of="networks" sizeSort={false} query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedNetworks.length} />
       {sortedNetworks.length === 0 && networks.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
       <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchNetworks }} />
       {/* Load error / loading skeleton (first load only) */}

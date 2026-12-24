@@ -12,7 +12,7 @@ import { MigrateStackDialog } from '@/pages/docker/components/MigrateStackDialog
 import { useStackProgress } from '@/pages/docker/useStackProgress'
 import { toast } from 'sonner'
 import ResourceStatus from '@/components/ResourceStatus'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/SearchInput'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useServerScope } from '@/hooks/useServerScope'
 import { terminalDirHref } from '@/lib/serverLinks'
@@ -655,8 +655,8 @@ export default function DockerStacks() {
         </div>
 
         <ResourceStatus resource={{ loading, error: !!listError, updatedAt, retry: () => { void fetchProjects(false) } }} />
-        <Input aria-label={t('docker.improvements.search')} placeholder={t('docker.improvements.search')} value={stackSearch} onChange={e => setStackSearch(e.target.value)} />
-        <select className="min-h-11 w-full rounded-xl bg-secondary px-3 text-base md:text-sm" aria-label={t('common.status')} value={stackFilter} onChange={e => setStackFilter(e.target.value as StackFilter)}>
+        <SearchInput aria-label={t('docker.improvements.searchStacks')} placeholder={t('docker.improvements.searchStacks')} value={stackSearch} onChange={e => setStackSearch(e.target.value)} />
+        <select className="h-9 w-full rounded-xl bg-secondary/50 px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body" aria-label={t('common.status')} value={stackFilter} onChange={e => setStackFilter(e.target.value as StackFilter)}>
           <option value="all">{t('docker.improvements.all')}</option><option value="running">{t('docker.stacks.running')}</option><option value="partial">{t('docker.stacks.partial')}</option><option value="stopped">{t('docker.stacks.stopped')}</option>
         </select>
         {/* Load failure */}

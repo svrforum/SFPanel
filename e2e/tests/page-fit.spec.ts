@@ -1,0 +1,109 @@
+import { test, expect, type Locator, type Page } from '@playwright/test'
+
+// What a page holds has to fit the width it is given: on the panels these were
+// measured on, one long process name pushed CPU, memory and the kill button
+// 8,000px off the table, a tablet stacked the partition note one letter per
+// line, and a phone cut every service's name to "accounts-…". REST is a
+// fixture; each test names the width it was seen at.
+test.use({ locale: 'ko-KR' })
+
+const answers: Record<string, unknown> = {
+  '/auth/setup-status': { setup_required: false },
+  '/cluster/status': { enabled: false },
+  '/system/processes/list': {
+    processes: [{
+      pid: 4100, ppid: 1, name: `chrome-headless-shell --type=renderer ${'--field-trial-handle=3,i,1 '.repeat(60)}`,
+      cpu: 12, memory: 1, rss: 1 << 20, nice: 0, status: 'sleep', user: 'root', command: 'x',
+    }],
+    total: 1,
+  },
+  '/system/services': {
+    services: [{ name: 'accounts-daemon.service', description: 'Accounts Service', load_state: 'loaded', active_state: 'active', sub_state: 'running', enabled: 'enabled' }],
+    total: 1,
+  },
+  '/disks/overview': [{
+    name: 'sda', size: 512110190592, type: 'disk', fstype: '', mountpoint: '', model: 'Example SSD', serial: 'X1',
+    rotational: false, readonly: false, transport: 'sata', state: 'live', vendor: '',
+    children: [{ name: 'sda1', size: 1073741824, type: 'part', fstype: 'vfat', mountpoint: '/boot/efi', parttype_name: 'EFI System' }],
+  }],
+  '/disks/iostat': [],
+  '/docker/volumes': [],
+  '/filesystems': [
+    { source: '/dev/sda2', fstype: 'ext4', size: 501809635328, used: 326846283776, available: 149434339328, use_percent: 69, mount_point: '/' },
+    { source: 'none', fstype: 'tmpfs', size: 1048576, used: 0, available: 1048576, use_percent: 0, mount_point: '/run/credentials/systemd-journald.service' },
+  ],
+  '/files': [],
+  '/firewall/status': { active: false, rules: [] },
+  '/network/status': { dns: { servers: [], search: [] }, routes: [], bonds: [], interfaces: [{
+    name: 'enp2s0', type: 'ethernet', state: 'up', mac_address: '02:42:ac:11:00:02', mtu: 1500, speed: 1000, is_default: true,
+    addresses: [{ address: '192.0.2.10', prefix: 24, family: 'ipv4' }], tx_bytes: 1, rx_bytes: 1,
+  }] },
+}
+
+async function open(page: Page, path: string, width: number, height = 900) {
+  await page.setViewportSize({ width, height })
+  await page.addInitScript(() => {
+    sessionStorage.setItem('token', 'fixture-token')
+    localStorage.setItem('i18nextLng', 'ko')
+    localStorage.setItem('sfpanel_language', 'ko')
+  })
+  await page.route('**/api/v1/**', async (route) => {
+    const at = new URL(route.request().url()).pathname.replace('/api/v1', '')
+    await route.fulfill({ json: { success: true, data: answers[at] ?? {} } })
+  })
+  await page.routeWebSocket(/\/ws\//, () => {})
+  await page.goto(path)
+}
+
+const box = async (of: Locator) => (await of.boundingBox())!
+
+test('a program that writes its whole command line into its name keeps its CPU column in sight', async ({ page }) => {
+  await open(page, '/processes', 1440)
+  const cpu = await box(page.getByRole('columnheader', { name: 'CPU %' }))
+  expect(cpu.x + cpu.width).toBeLessThan(1440)
+})
+
+test('a phone shows the whole name of a service, and its badges on one line each', async ({ page }) => {
+  await open(page, '/services', 360, 740)
+  const name = page.locator('[data-row="accounts-daemon.service"] p').first()
+  await expect(name).toHaveText('accounts-daemon.service')
+  expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  expect((await box(page.locator('div[data-row]').getByText('실행 중', { exact: true }))).height).toBeLessThan(30)
+})
+
+for (const width of [360, 820]) {
+  test(`the partition note reads as a line, not a column of letters, at ${width}px`, async ({ page }) => {
+    await open(page, '/disk/partitions', width)
+    expect((await box(page.getByRole('row', { name: /sda1/ }))).height).toBeLessThan(80)
+  })
+
+  test(`a filesystem's source is not broken into pairs of letters at ${width}px`, async ({ page }) => {
+    await open(page, '/disk/filesystems', width)
+    expect((await box(page.getByRole('row', { name: /\/dev\/sda2/ }))).height).toBeLessThan(80)
+  })
+}
+
+test('the tabs past the edge of a phone are hinted at, and the hint goes at the end', async ({ page }) => {
+  await open(page, '/firewall/rules', 360, 740)
+  const strip = page.getByRole('link', { name: '열린 포트' }).locator('xpath=..')
+  await expect(strip).toHaveAttribute('data-more', 'end')
+  await strip.evaluate((el) => { el.scrollLeft = el.scrollWidth })
+  await expect(strip).toHaveAttribute('data-more', 'start')
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true })
+  test('both halves of the upload button are the same height', async ({ page }) => {
+    await open(page, '/files', 360, 740)
+    const upload = await box(page.getByRole('button', { name: '업로드', exact: true }))
+    const more = await box(page.getByRole('button', { name: '업로드 설정' }))
+    expect(more.height).toBe(upload.height)
+  })
+})
+
+test('an interface keeps its name beside its badges on a tablet', async ({ page }) => {
+  await open(page, '/network/interfaces', 820)
+  const name = page.getByText('enp2s0', { exact: true })
+  await expect(name).toBeVisible()
+  expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+})

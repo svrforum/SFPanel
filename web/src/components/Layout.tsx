@@ -47,9 +47,17 @@ export interface LayoutOutletContext {
 export default function Layout() {
   const navigate = useNavigate()
   const { t, i18n } = useTranslation()
+  // As it was left, or folded where it would take a third of a tablet's width
+  // from the page. Kept only once chosen: a visit from a narrow window must not
+  // decide for the wide one.
   const [collapsed, setCollapsed] = useState(() => {
-    return localStorage.getItem(SIDEBAR_KEY) === 'true'
+    const chosen = localStorage.getItem(SIDEBAR_KEY)
+    return chosen === null ? window.matchMedia('(max-width: 1023px)').matches : chosen === 'true'
   })
+  const toggleCollapsed = () => {
+    localStorage.setItem(SIDEBAR_KEY, String(!collapsed))
+    setCollapsed(!collapsed)
+  }
   const [updateAvailable, setUpdateAvailable] = useState(false)
   const [panelVersion, setPanelVersion] = useState('')
   const [overview, setOverview] = useState<LayoutOutletContext['overview']>(null)
@@ -207,10 +215,6 @@ export default function Layout() {
   }, [loadClusterStatus])
 
   useEffect(() => {
-    localStorage.setItem(SIDEBAR_KEY, String(collapsed))
-  }, [collapsed])
-
-  useEffect(() => {
     // The dashboard overview already carries panel version + update info,
     // so this one call covers what Layout used to do with two: getSystemInfo
     // + checkUpdate. Eliminates one GitHub round-trip per dashboard mount
@@ -299,7 +303,7 @@ export default function Layout() {
         <div className={cn('hidden h-full shrink-0', !sidebarHidden && 'md:flex')}>
           <Sidebar
             collapsed={collapsed}
-            onToggleCollapsed={() => setCollapsed((c) => !c)}
+            onToggleCollapsed={toggleCollapsed}
             version={panelVersion}
             update={update}
             versionTo={versionTo}

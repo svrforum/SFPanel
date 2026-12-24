@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import type { PackageSearchResult } from '@/types/api'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/StatusPill'
 import { useConfirm } from '@/components/ConfirmDialog'
 import type { SSEOutput } from '@/components/OutputDialog'
@@ -21,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { SearchInput } from '@/components/SearchInput'
 
 // apt search, install and remove. An install is a package transaction
 // (useAptTransaction): apt runs in a unit of its own on the node and its
@@ -123,20 +123,17 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
       <div className="px-6 pb-5 space-y-4">
         {/* Search bar */}
         <div className="flex items-center gap-2 max-w-xl">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input
-              className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
-              placeholder={t('packages.searchPlaceholder')}
-              aria-label={t('packages.searchLabel')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !searching) handleSearch()
-              }}
-              disabled={searching}
-            />
-          </div>
+          <SearchInput
+            className="flex-1"
+            placeholder={t('packages.searchPlaceholder')}
+            aria-label={t('packages.searchLabel')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !searching) handleSearch()
+            }}
+            disabled={searching}
+          />
           <Button
            
             onClick={handleSearch}

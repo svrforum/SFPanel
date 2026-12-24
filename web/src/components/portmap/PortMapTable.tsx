@@ -1,9 +1,8 @@
 import { useEffect, useState, useCallback, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ExternalLink, RefreshCw, Search } from 'lucide-react'
+import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +11,7 @@ import { api } from '@/lib/api'
 import type { PortMapRow } from '@/types/api'
 import { filterPortRows, portRisk, type ProtoFilter } from './portRows'
 import { EmptyState } from '@/components/EmptyState'
+import { SearchInput } from '@/components/SearchInput'
 
 // Risk shared by the desktop table and the mobile cards:
 // anywhere = firewall opens the port to Anywhere in front of a container,
@@ -178,16 +178,13 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
       {/* The search has a row of its own on a phone, where its placeholder
           would otherwise be cut short. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-auto sm:min-w-48 sm:flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('firewall.ports.search')}
-            aria-label={t('firewall.ports.search')}
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
-          />
-        </div>
+        <SearchInput
+          className="w-full sm:w-auto sm:min-w-48 sm:flex-1"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('firewall.ports.search')}
+          aria-label={t('firewall.ports.search')}
+        />
         <Select value={proto} onValueChange={(v) => setProto(v as ProtoFilter)}>
           <SelectTrigger aria-label={t('firewall.ports.protocol')} className="w-28 h-9 rounded-xl text-body">
             <SelectValue />
@@ -232,7 +229,8 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
             </div>
           )}
           {/* Desktop table */}
-          <Table className="hidden md:table">
+          <div className="hidden overflow-hidden rounded-2xl bg-card md:block">
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-20">{t('firewall.portmap.port')}</TableHead>
@@ -268,7 +266,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
                   </TableCell>
                   <TableCell className="text-caption">
                     <Badge
-                      variant={r.state === 'listening' ? 'default' : 'secondary'}
+                      variant="secondary"
                       className="text-caption"
                     >
                       {stateLabel(r.state)}
@@ -299,6 +297,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
               ))}
             </TableBody>
           </Table>
+          </div>
           {/* Mobile cards */}
           <div className="md:hidden space-y-2">
             {shown.length === 0 && (
@@ -319,7 +318,7 @@ export function PortMapTable({ rowAction, reloadKey }: { rowAction?: (row: PortM
                 <div className="flex justify-between text-caption">
                   <span className="text-muted-foreground">{t('firewall.portmap.state')}</span>
                   <Badge
-                    variant={r.state === 'listening' ? 'default' : 'secondary'}
+                    variant="secondary"
                     className="text-caption"
                   >
                     {stateLabel(r.state)}

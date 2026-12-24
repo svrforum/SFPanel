@@ -5,6 +5,7 @@ import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { tabItem, tabItemOpen, tabStrip, tabThumb } from '@/components/ui/tab-strip'
 import { useActiveThumb } from '@/hooks/useActiveThumb'
+import { useScrollHint } from '@/hooks/useScrollHint'
 import { useServerScope } from '@/hooks/useServerScope'
 import { cn } from '@/lib/utils'
 
@@ -37,6 +38,8 @@ export function SubNavTabs({ items, label, className, children }: { items: SubNa
   const { pathname } = useLocation()
   const { href } = useServerScope()
   const { list: row, thumb } = useActiveThumb<HTMLDivElement>('[aria-current="page"]')
+
+  useScrollHint(row)
 
   // The strip hides its scrollbar, so a tab opened from a link or a bookmark
   // could sit cut off past the edge on a phone. Same as the cluster tabs.

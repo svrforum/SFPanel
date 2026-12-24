@@ -270,7 +270,7 @@ export default function DiskPartitions() {
                         title reaches no touch, keyboard or screen reader. */}
                     <div className="flex items-center justify-end gap-2">
                       {blocked && (
-                        <span className="text-caption text-muted-foreground whitespace-normal text-right">
+                        <span className="text-caption text-muted-foreground whitespace-nowrap text-right">
                           {blocked === 'mounted' ? t('disk.partitions.blockedMounted') : blocked === 'boot' ? t('disk.partitions.blockedBoot') : t('disk.partitions.extendedNoDelete')}
                         </span>
                       )}

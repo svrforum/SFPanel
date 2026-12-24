@@ -186,7 +186,14 @@ export default function FirewallDocker() {
   }
 
   // Pieces shared by the tables and their phone cards.
-  const portState = (blocked: boolean) => blocked ? (
+  // Published on loopback, a port is out of reach from outside whatever the
+  // rules say: it read "Open" beside those that are.
+  const isLocal = (port: DockerPublishedPort) => port.host_ip === '::1' || port.host_ip.startsWith('127.')
+  const portState = (blocked: boolean, local: boolean) => local ? (
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
+      {t('firewall.docker.localOnly')}
+    </span>
+  ) : blocked ? (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-destructive/10 text-destructive">
       {t('firewall.docker.blocked')}
     </span>
@@ -328,9 +335,9 @@ export default function FirewallDocker() {
                       <span className="text-muted-foreground">:{port.container_port}</span>
                     </TableCell>
                     <TableCell className="text-body font-mono text-muted-foreground">{port.host_ip}</TableCell>
-                    <TableCell>{portState(blocked)}</TableCell>
+                    <TableCell>{portState(blocked, isLocal(port))}</TableCell>
                     <TableCell className="text-right">
-                      {!blocked && blockButton(port, 'opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity')}
+                      {!blocked && !isLocal(port) && blockButton(port, 'opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity')}
                     </TableCell>
                   </TableRow>
                 )
@@ -346,7 +353,7 @@ export default function FirewallDocker() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-body font-medium">{port.host_port}</span>
                       <span className="text-caption uppercase text-muted-foreground">{port.protocol}</span>
-                      {portState(blocked)}
+                      {portState(blocked, isLocal(port))}
                     </div>
                     <p className="text-caption text-muted-foreground break-words">
                       <span className="font-medium text-foreground">{port.container_name}</span>:{port.container_port}
@@ -354,7 +361,7 @@ export default function FirewallDocker() {
                       <span className="font-mono">{port.host_ip}</span>
                     </p>
                   </div>
-                  {!blocked && blockButton(port, 'shrink-0')}
+                  {!blocked && !isLocal(port) && blockButton(port, 'shrink-0')}
                 </li>
               )
             })}

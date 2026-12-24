@@ -5,7 +5,6 @@ import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useFleetRunHref } from '@/hooks/useServerLinks'
 import {
   Cog,
-  Search,
   RefreshCw,
   Play,
   Square,
@@ -22,7 +21,6 @@ import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import type { ServiceAction, ServiceInfo } from '@/types/api'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { ListLoadState } from '@/components/ListLoadState'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
@@ -46,6 +44,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/EmptyState'
 import { useListMotion } from '@/hooks/useListMotion'
+import { SearchInput } from '@/components/SearchInput'
 
 type Action = 'start' | 'enable' | ServiceAction
 
@@ -330,16 +329,13 @@ export default function Services() {
 
       {/* Search and controls */}
       <div className="flex items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t('services.search')}
-            aria-label={t('services.searchLabel')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
-          />
-        </div>
+        <SearchInput
+          className="flex-1"
+          placeholder={t('services.search')}
+          aria-label={t('services.searchLabel')}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
         <Button variant="outline" size="sm" onClick={fetchServices} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
@@ -397,18 +393,21 @@ export default function Services() {
           <div key={svc.name} data-row={svc.name} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-body font-medium truncate" title={svc.name}>{svc.name}</p>
+                <p className="text-body font-medium break-all">{svc.name}</p>
                 {svc.description && (
-                  <p className="text-caption text-muted-foreground truncate mt-0.5" title={svc.description}>
-                    {svc.description}
-                  </p>
+                  <p className="text-caption text-muted-foreground mt-0.5 break-words">{svc.description}</p>
                 )}
-                <div className="flex items-center gap-2 mt-2">
-                  {stateBadge(svc)}
-                  {bootBadge(svc)}
-                </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              {renderActionsMenu(svc)}
+            </div>
+            {/* The state and what changes it: beside the name, four buttons
+                left it "accounts-…". */}
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
+                {stateBadge(svc)}
+                {bootBadge(svc)}
+              </div>
+              <div className="flex items-center shrink-0">
                 <Button
                   variant="ghost"
                   size="icon-xs"
@@ -439,7 +438,6 @@ export default function Services() {
                 >
                   <RotateCw className="h-4 w-4" />
                 </Button>
-                {renderActionsMenu(svc)}
               </div>
             </div>
           </div>

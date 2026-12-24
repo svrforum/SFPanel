@@ -450,7 +450,7 @@ export default function NetworkTailscale() {
       <>
         <div className="bg-card rounded-2xl p-8 text-center max-w-lg mx-auto">
           <Globe className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-heading font-semibold mb-2">{t('network.tailscale.notInstalled')}</h3>
+          <h2 className="text-heading font-semibold mb-2">{t('network.tailscale.notInstalled')}</h2>
           <p className="text-body text-muted-foreground mb-6">{t('network.tailscale.notInstalledDesc')}</p>
           {/* `loading` matters here as much as `installing`: after a successful
               install the refresh runs when the output dialog is dismissed, and
@@ -499,7 +499,7 @@ export default function NetworkTailscale() {
         <div className="bg-card rounded-2xl p-6 max-w-lg mx-auto">
           <div className="text-center mb-6">
             <Globe className="h-10 w-10 text-primary mx-auto mb-3" />
-            <h3 className="text-heading font-semibold mb-1">{t('network.tailscale.notConnected')}</h3>
+            <h2 className="text-heading font-semibold mb-1">{t('network.tailscale.notConnected')}</h2>
             <p className="text-body text-muted-foreground">
               {status?.backend_state === 'NeedsLogin'
                 ? t('network.tailscale.needsLogin')
@@ -589,9 +589,9 @@ export default function NetworkTailscale() {
         {/* Self Info Card */}
         {status?.self && (
           <div className="bg-card rounded-2xl p-5">
-            <h3 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
+            <h2 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
               {t('network.tailscale.thisDevice')}
-            </h3>
+            </h2>
             <div className="space-y-2 text-body">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="text-muted-foreground shrink-0">{t('network.tailscale.hostname')}</span>
@@ -647,9 +647,9 @@ export default function NetworkTailscale() {
 
         {/* Network Settings Card */}
         <div className="bg-card rounded-2xl p-5">
-          <h3 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
+          <h2 className="text-caption text-muted-foreground uppercase tracking-wider mb-3">
             {t('network.tailscale.networkSettings')}
-          </h3>
+          </h2>
           <div className="space-y-3">
             {/* Accept Routes */}
             <ToggleSettingRow
@@ -733,13 +733,13 @@ export default function NetworkTailscale() {
 
       {/* Peers Table */}
       <div>
-        <h3 className="text-heading font-semibold mb-3 flex items-center gap-2">
+        <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
           <Monitor className="h-4 w-4" />
           {t('network.tailscale.peers')}
           <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
             {peers.length}
           </span>
-        </h3>
+        </h2>
 
         {peers.length === 0 ? (
           <div className="bg-card rounded-2xl p-8 text-center">

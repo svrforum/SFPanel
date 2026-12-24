@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import ComposeEditor from '@/components/compose/ComposeEditor'
 import { tabItem, tabItemOpen, tabStrip, tabThumb } from '@/components/ui/tab-strip'
 import { useActiveThumb } from '@/hooks/useActiveThumb'
+import { useScrollHint } from '@/hooks/useScrollHint'
 import { cn } from '@/lib/utils'
 
 /**
@@ -52,6 +53,7 @@ export function StackEditorPanel({
   const confirm = useConfirm()
   // The compose file and .env, as the strip every row of tabs shares.
   const { list: strip, thumb } = useActiveThumb<HTMLDivElement>('[aria-pressed="true"]')
+  useScrollHint(strip)
   const [saving, setSaving] = useState(false)
   const [envSaving, setEnvSaving] = useState(false)
   const [validating, setValidating] = useState(false)

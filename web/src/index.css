@@ -143,7 +143,8 @@
     --secondary: rgba(0, 27, 55, 0.1);
     --secondary-foreground: #333d4b;
     --muted: rgba(2, 32, 71, 0.05);
-    --muted-foreground: #56606d;
+    /* 4.5:1 on the tinted badge of a selected row too, its darkest ground. */
+    --muted-foreground: #4e5865;
     --accent: rgba(2, 32, 71, 0.05);
     --accent-foreground: #333d4b;
     --destructive: #c20d1c;
@@ -167,7 +168,7 @@
        is too light to be read as text: #00c471 is 2.3:1 on white. These are the
        same hues darkened until they clear 4.5:1 on the card, the page and their
        own 10% tint (index.css @theme maps text-success / text-warning to them). */
-    --success-text: #007745;
+    --success-text: #007242;
     --warning-text: #925e06;
     --info: #0a5dd6;
     --info-foreground: #ffffff;
@@ -201,10 +202,11 @@
     --secondary: rgba(217, 217, 255, 0.11);
     --secondary-foreground: #e4e4e9;
     --muted: rgba(217, 217, 255, 0.07);
-    --muted-foreground: #9c9ca6;
+    --muted-foreground: #a4a4ae;
     --accent: rgba(217, 217, 255, 0.07);
     --accent-foreground: #e4e4e9;
-    --destructive: #f85149;
+    /* Read as text on the neutral fill of a button (4.6:1), not on the card alone. */
+    --destructive: #ff6b63;
     --border: #2c2c35;
     --input: #6e6e7a;
     --ring: #4c9aff;
@@ -336,11 +338,16 @@
    dialogs and sheets they open. This was the Docker pages' rule alone, and a
    phone showed 32px buttons, 36px fields and 24px row icons everywhere else.
    The terminal keeps its own sizes: its rail and key bar are laid out to the
-   pixel around the keyboard. */
+   pixel around the keyboard.
+   A button that opens a menu is found by its variant and size: the menu's
+   trigger puts its own data-slot over the button's, and the arrow half of
+   Upload stood 12px shorter than the other. */
 @media (pointer: coarse), (max-width: 767px) {
-  main:not(:has([data-terminal-session])) [data-slot="button"],
-  [data-slot="dialog-content"] [data-slot="button"],
-  [data-slot="sheet-content"] [data-slot="button"],
+  main:not(:has([data-terminal-session])) :is([data-slot="button"], [data-variant][data-size]),
+  [data-slot="dialog-content"] :is([data-slot="button"], [data-variant][data-size]),
+  [data-slot="sheet-content"] :is([data-slot="button"], [data-variant][data-size]),
+  main:not(:has([data-terminal-session])) select,
+  [data-slot="dialog-content"] select,
   main:not(:has([data-terminal-session])) [data-slot="input"],
   [data-slot="dialog-content"] [data-slot="input"],
   main:not(:has([data-terminal-session])) [data-slot="select-trigger"],
@@ -357,6 +364,37 @@
     min-width: 44px;
   }
 }
+/* A finger's own rules, whatever the width: a tablet is as wide as a small
+   laptop and got its sizes. iOS and iPadOS zoom the page into a field whose
+   text is under 16px, and a 16px box is hard to hit. */
+@media (pointer: coarse) {
+  :is(main:not(:has([data-terminal-session])), [data-slot="dialog-content"], [data-slot="sheet-content"])
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea:not(.inputarea)) {
+    font-size: 16px;
+  }
+  [data-slot="checkbox"] {
+    position: relative;
+  }
+  [data-slot="checkbox"]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}
+
+/* A row that scrolls sideways without a scrollbar fades where there is more of
+   it (hooks/useScrollHint). Three tabs that filled a phone to the pixel hid
+   the fourth without a trace. */
+[data-more="end"] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+[data-more="start"] {
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+}
+[data-more="both"] {
+  mask-image: linear-gradient(to right, transparent, #000 32px calc(100% - 32px), transparent);
+}
+
 /* The dialog centres itself with `translate`, which this has to undo. No
    `transform: none` beside it: the build's minifier folds the pair into
    `transform: translate(0,0)` and drops `translate`, and the full-screen shell

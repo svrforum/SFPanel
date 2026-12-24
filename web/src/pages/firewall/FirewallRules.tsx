@@ -520,7 +520,7 @@ export default function FirewallRules() {
               <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-heading font-semibold">{t('firewall.pve.title')}</h3>
+              <h2 className="text-heading font-semibold">{t('firewall.pve.title')}</h2>
               <p className="text-caption text-muted-foreground mt-0.5">{t('firewall.managedByPve')}</p>
             </div>
           </div>
@@ -570,7 +570,7 @@ export default function FirewallRules() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-heading font-semibold">{t('firewall.status.title')}</h3>
+                <h2 className="text-heading font-semibold">{t('firewall.status.title')}</h2>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
                   {t('firewall.status.notInstalled')}
                 </span>
@@ -594,7 +594,7 @@ export default function FirewallRules() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-heading font-semibold">{t('firewall.status.title')}</h3>
+                <h2 className="text-heading font-semibold">{t('firewall.status.title')}</h2>
                 {status && (
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
                     status.active

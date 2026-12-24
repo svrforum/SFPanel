@@ -298,7 +298,7 @@ export default function NetworkWireGuard() {
     return (
       <div className="bg-card rounded-2xl p-8 text-center max-w-lg mx-auto">
         <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-        <h3 className="text-heading font-semibold mb-2">{t('network.wireguard.notInstalled')}</h3>
+        <h2 className="text-heading font-semibold mb-2">{t('network.wireguard.notInstalled')}</h2>
         <p className="text-body text-muted-foreground mb-6">{t('network.wireguard.notInstalledDesc')}</p>
         <Button onClick={handleInstall} disabled={installing}>
           {installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
@@ -333,7 +333,7 @@ export default function NetworkWireGuard() {
       {interfaces.length === 0 && (
         <div className="bg-card rounded-2xl p-8 text-center">
           <Shield className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <h3 className="text-heading font-semibold mb-1">{t('network.wireguard.noInterfaces')}</h3>
+          <h2 className="text-heading font-semibold mb-1">{t('network.wireguard.noInterfaces')}</h2>
           <p className="text-body text-muted-foreground mb-4">{t('network.wireguard.noInterfacesDesc')}</p>
           <Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }}>
             <Plus className="h-3.5 w-3.5" />

@@ -5,12 +5,12 @@ import { Search, RotateCcw, Loader2, Package, Info, ChevronDown, ChevronUp, X, A
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { appStoreIconUrl } from '@/lib/appstore'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import AppStoreDetailModal from '@/pages/AppStoreDetail'
 import type { LayoutOutletContext } from '@/components/Layout'
 import type { AppStoreCategory, AppStoreApp } from '@/types/api'
 import { LoadingBlock } from '@/components/LoadingBlock'
+import { SearchInput } from '@/components/SearchInput'
 
 export default function AppStore() {
   const { t, i18n } = useTranslation()
@@ -251,16 +251,13 @@ export default function AppStore() {
           </select>
           <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
         </div>
-        <div className="relative flex items-center w-full sm:w-64">
-          <Search className="absolute left-3 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body w-full"
-            aria-label={t('appStore.search')}
-            placeholder={t('appStore.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          className="w-full sm:w-64"
+          aria-label={t('appStore.search')}
+          placeholder={t('appStore.searchPlaceholder')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {/* Category filter: one scrolling row on a phone, where wrapping took

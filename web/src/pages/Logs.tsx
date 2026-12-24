@@ -119,6 +119,10 @@ export default function Logs() {
     }
   }, [selectedSource, lineCount])
 
+  // The server names its own sources in English; one added by hand keeps the
+  // name it was given.
+  const sourceName = (source: LogSource) => source.custom ? source.name : t(`logs.sourceNames.${source.id}`, { defaultValue: source.name })
+
   // Counts the reads asked for: an answer to any but the last is another
   // source's log, and was shown under this one's name.
   const readAsked = useRef(0)
@@ -379,7 +383,7 @@ export default function Logs() {
                           : 'text-muted-foreground/50'
                     }`} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-body font-medium truncate">{source.name}</p>
+                      <p className="text-body font-medium truncate">{sourceName(source)}</p>
                       <p className="text-caption text-muted-foreground truncate mt-0.5" title={source.path}>
                         {source.path}
                       </p>
@@ -600,13 +604,13 @@ export default function Logs() {
 
           {/* Log info bar: each item keeps its words on one line (a phone
               broke "lines shown" mid-word); the path gives way first. */}
-          <div className="flex items-center justify-between gap-3 px-3 py-1.5 bg-secondary/50 border border-b-0 rounded-t-xl text-caption text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-1.5 bg-secondary/50 border border-b-0 rounded-t-xl text-caption text-muted-foreground">
             <div className="flex min-w-0 items-center gap-3">
               {selectedSourceData ? (
                 <>
                   <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                     <Eye className="h-3 w-3" />
-                    {selectedSourceData.name}
+                    {sourceName(selectedSourceData)}
                   </span>
                   <span className="min-w-0 truncate" title={selectedSourceData.path}>{selectedSourceData.path}</span>
                 </>
@@ -616,7 +620,7 @@ export default function Logs() {
             </div>
             <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
               {totalLines > 0 && totalLines !== logLines.length && (
-                <span>{t('logs.totalLines', { count: totalLines })}</span>
+                <span>{t('logs.totalLines', { count: totalLines, total: totalLines.toLocaleString() })}</span>
               )}
               <span>{logLines.length.toLocaleString()} {t('logs.linesShown')}</span>
               {isLive && (
@@ -641,7 +645,7 @@ export default function Logs() {
           ) : (
             <LogTable
               viewer={viewer}
-              label={selectedSourceData?.name ?? t('logs.title')}
+              label={selectedSourceData ? sourceName(selectedSourceData) : t('logs.title')}
               lines={logLines}
               loading={logLoading}
               loadingText={t('logs.loading')}

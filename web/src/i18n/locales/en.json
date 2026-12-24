@@ -94,6 +94,7 @@
     "updateCount_one": "{{count}} to update",
     "updateCount_other": "{{count}} to update",
     "mainMenu": "Main menu",
+    "sidebar": "Sidebar",
     "groups": {
       "fleet": "All servers"
     },
@@ -901,6 +902,8 @@
     "unused": "Unused",
     "improvements": {
       "search": "Search names, tags or containers",
+      "searchByUse": "Search names or containers",
+      "searchStacks": "Search stacks",
       "all": "All",
       "attention": "Needs attention",
       "sort": "Sort",
@@ -3572,7 +3575,7 @@
     "clear": "Clear",
     "selectSource": "Select a log source",
     "selectSourcePrompt": "Select a log source from the sidebar to view its contents",
-    "totalLines": "{{count}} total lines",
+    "totalLines": "{{total}} total lines",
     "linesShown": "lines shown",
     "connected": "Connected",
     "connecting": "Connecting…",
@@ -4122,7 +4125,7 @@
       "usedCol": "Used",
       "free": "Free",
       "swappiness": "Swappiness",
-      "swappinessDescription": "Set memory swap aggressiveness (0-100)",
+      "swappinessDescription": "How readily the kernel swaps (0–200). At 100 swap and file cache weigh the same.",
       "alsoInTuning": "Performance Tuning's memory category sets this value too.",
       "openTuning": "Open Performance Tuning",
       "swappinessSaved": "Swappiness saved",
@@ -4461,6 +4464,7 @@
       "staleBanner": "{{count}} rule(s) are tied to container addresses that no longer serve their ports and block nothing. Delete them and add them again.",
       "blocked": "Blocked",
       "open": "Open",
+      "localOnly": "This server only",
       "port": "Port",
       "invalidPort": "Enter a port number from 1 to 65535",
       "protocol": "Protocol",

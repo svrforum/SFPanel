@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Cpu, MemoryStick, Info, Globe, ChevronRight, HardDrive, Network, Variable, AlertCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
-import { formatBytes } from '@/lib/utils'
+import { formatBytes, formatDate } from '@/lib/utils'
+import { usageFill } from '@/lib/usage'
 import type {
   ContainerInspectDetail,
   ContainerStatsResult,
@@ -103,7 +104,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
                 className="h-full rounded-full transition-[width] duration-500"
                 style={{
                   width: `${Math.min(stats.cpu_percent, 100)}%`,
-                  backgroundColor: stats.cpu_percent > 80 ? 'var(--destructive)' : stats.cpu_percent > 50 ? 'var(--warning)' : 'var(--primary)'
+                  backgroundColor: usageFill(stats.cpu_percent)
                 }}
               />
             </div>
@@ -125,7 +126,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
                 className="h-full rounded-full transition-[width] duration-500"
                 style={{
                   width: `${Math.min(stats.mem_percent, 100)}%`,
-                  backgroundColor: stats.mem_percent > 80 ? 'var(--destructive)' : stats.mem_percent > 50 ? 'var(--warning)' : 'var(--chart-4)'
+                  backgroundColor: usageFill(stats.mem_percent)
                 }}
               />
             </div>
@@ -149,7 +150,7 @@ export default function ContainerInspect({ containerId }: { containerId: string 
           <div className="text-muted-foreground shrink-0">{t('docker.containers.hostname')}</div>
           <div className="font-mono text-caption break-all min-w-0 text-right">{data.hostname}</div>
           <div className="text-muted-foreground shrink-0">{t('docker.containers.startedAt')}</div>
-          <div className="text-caption truncate min-w-0 text-right">{data.started_at ? new Date(data.started_at).toLocaleString() : '-'}</div>
+          <div className="text-caption truncate min-w-0 text-right">{data.started_at ? formatDate(data.started_at) : '-'}</div>
         </div>
       </div>
 

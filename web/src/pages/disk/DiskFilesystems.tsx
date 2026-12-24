@@ -4,6 +4,7 @@ import { HardDrive, FolderUp, FolderDown, ArrowUpFromLine, TriangleAlert } from 
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/utils'
+import { usageFill, usageText } from '@/lib/usage'
 import { useApiAction } from '@/hooks/useApiAction'
 import type { Filesystem } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -42,12 +43,6 @@ const SYSTEM_MOUNTS = ['/', '/boot', '/home', '/var', '/tmp', '/usr', '/etc']
 
 function isSystemMount(mountPoint: string): boolean {
   return SYSTEM_MOUNTS.includes(mountPoint) || mountPoint.startsWith('/run')
-}
-
-function usageBarColor(percent: number): string {
-  if (percent >= 85) return 'var(--destructive)'
-  if (percent >= 70) return 'var(--warning)'
-  return 'var(--success)'
 }
 
 export default function DiskFilesystems() {
@@ -261,7 +256,7 @@ export default function DiskFilesystems() {
             {shownFilesystems.map((fs) => (
               <TableRow key={`${fs.source}-${fs.mount_point}`}>
                 {/* Wrapped, not cut: a title cannot be read by touch or keyboard. */}
-                <TableCell className="font-medium font-mono text-sm max-w-[180px] whitespace-normal break-all">
+                <TableCell className="font-medium font-mono text-sm min-w-[8rem] max-w-[180px] whitespace-normal break-all">
                   {fs.source}
                 </TableCell>
                 <TableCell>
@@ -289,19 +284,19 @@ export default function DiskFilesystems() {
                         className="h-full rounded-full transition-[width] duration-500"
                         style={{
                           width: `${Math.min(fs.use_percent, 100)}%`,
-                          backgroundColor: usageBarColor(fs.use_percent),
+                          backgroundColor: usageFill(fs.use_percent),
                         }}
                       />
                     </div>
                     <span className={`text-caption font-medium min-w-[36px] text-right ${
-                      fs.use_percent >= 85 ? 'text-destructive' : fs.use_percent >= 70 ? 'text-warning' : 'text-muted-foreground'
+                      usageText(fs.use_percent) || 'text-muted-foreground'
                     }`}>
                       {fs.use_percent.toFixed(0)}%
                     </span>
                   </div>
                 </TableCell>
                 </>)}
-                <TableCell className="text-muted-foreground font-mono text-caption max-w-[150px] whitespace-normal break-all">
+                <TableCell className="text-muted-foreground font-mono text-caption min-w-[9rem] max-w-[180px] whitespace-normal break-all">
                   {fs.mount_point}
                 </TableCell>
                 <TableCell className="text-right">

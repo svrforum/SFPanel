@@ -50,10 +50,11 @@ export function InterfaceCard({
       }`}
     >
       {/* Header: name + state */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-start justify-between gap-2 mb-3">
+        {/* The name first and whole; a badge that does not fit goes under it. */}
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {getInterfaceIcon(iface)}
-          <span className="text-heading font-semibold truncate min-w-0" title={iface.name}>{iface.name}</span>
+          <span className="text-heading font-semibold break-all">{iface.name}</span>
           {iface.is_default && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0">
               {t('network.defaultGateway')}

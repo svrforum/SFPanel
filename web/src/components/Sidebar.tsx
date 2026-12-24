@@ -149,7 +149,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
   const versionName = [versionText || 'SFPanel', update?.label].filter(Boolean).join(' · ')
 
   return (
-    <aside className={cn(
+    <aside aria-label={t('layout.sidebar')} className={cn(
       'hidden h-full shrink-0 flex-col bg-card transition-[width] duration-300 ease-standard md:flex',
       collapsed ? 'w-[68px]' : 'w-60',
     )}>

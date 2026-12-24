@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ALL_NODES, type NodeFilter } from '@/lib/clusterNodes'
+import { SearchInput } from '@/components/SearchInput'
 
 // Radix Select refuses '' as an item value, and '' is the "no group" filter.
 const ANY_GROUP = '__all__'
@@ -56,16 +55,13 @@ export function NodeFilterBar({ filter, onChange, groups, total, shown }: {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative flex-1 min-w-[200px]">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-        <Input
-          value={filter.query}
-          onChange={(e) => set({ query: e.target.value })}
-          placeholder={t('cluster.nodes.search')}
-          aria-label={t('cluster.nodes.search')}
-          className="pl-9 h-9 rounded-xl bg-secondary/50 border-0 text-base md:text-body"
-        />
-      </div>
+      <SearchInput
+        className="flex-1 min-w-[200px]"
+        value={filter.query}
+        onChange={(e) => set({ query: e.target.value })}
+        placeholder={t('cluster.nodes.search')}
+        aria-label={t('cluster.nodes.search')}
+      />
       <Segments
         label={t('cluster.nodes.filterKind')}
         value={filter.kind}

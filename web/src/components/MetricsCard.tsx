@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
+import { usageFill, usageText } from '@/lib/usage'
 
 interface MetricsCardProps {
   title: string
@@ -12,12 +13,6 @@ interface MetricsCardProps {
   subValue?: string
 }
 
-function getValueColor(percent: number): string {
-  if (percent > 80) return 'text-destructive'
-  if (percent >= 60) return 'text-warning'
-  return ''
-}
-
 export default function MetricsCard({ title, value, percent, icon, to, description, subLabel, subValue }: MetricsCardProps) {
   const clamped = percent == null ? undefined : Math.min(100, Math.max(0, percent))
   return (
@@ -27,10 +22,10 @@ export default function MetricsCard({ title, value, percent, icon, to, descripti
         <h3 className="min-w-0 flex-1 break-words text-caption font-medium md:text-sm">{title}</h3>
         <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
       </div>
-      <p className={`whitespace-pre-line break-words text-lg font-bold tabular-nums md:text-xl ${clamped == null ? '' : getValueColor(clamped)}`}>{value}</p>
+      <p className={`whitespace-pre-line break-words text-lg font-bold tabular-nums md:text-xl ${clamped == null ? '' : usageText(clamped)}`}>{value}</p>
       {description && <p className="mt-1 break-words text-caption text-muted-foreground">{description}</p>}
       {clamped != null && <div role="progressbar" aria-label={title} aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
-        <div className={`h-full rounded-full transition-[width,background-color] duration-500 ease-standard ${clamped > 80 ? 'bg-destructive' : clamped >= 60 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${clamped}%` }} />
+        <div className="h-full rounded-full transition-[width,background-color] duration-500 ease-standard" style={{ width: `${clamped}%`, backgroundColor: usageFill(clamped) }} />
       </div>}
       {subLabel && subValue && <p className="mt-2 break-words text-caption text-muted-foreground"><span>{subLabel}</span> {subValue}</p>}
     </Link>

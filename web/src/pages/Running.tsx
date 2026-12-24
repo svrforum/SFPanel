@@ -50,7 +50,7 @@ function TotalsRow({ totals, showNodes, loaded }: { totals: Totals; showNodes: b
   const count = (n: number) => (loaded ? String(n) : '—')
   return (
     <div className="space-y-1.5">
-      <dl className="flex flex-wrap gap-2">
+      <dl className={cn('grid gap-2 sm:flex sm:flex-wrap', showNodes ? 'grid-cols-2' : 'grid-cols-3')}>
         {showNodes && <Stat testId="total-nodes" label={t('running.totals.nodes')} value={`${totals.online} / ${totals.nodes}`} />}
         <Stat testId="total-stacks" label={t('running.totals.stacks')} value={count(totals.stacks)} />
         <Stat testId="total-running" label={t('running.totals.running')} value={count(totals.running)} />
