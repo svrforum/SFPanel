@@ -396,7 +396,7 @@ func sessionCommands(term, id, cwd, tool, profile string, acct Account, launchAr
 //
 //	# server form — the account has no tmux server yet
 //	systemd-run --unit=sfpanel-ai-<uid> --collect --uid=<acct> --gid=<gid>
-//	  -p Type=forking --setenv=LANG=C.UTF-8 --setenv=COLORTERM=truecolor --
+//	  -p Type=forking -p OOMPolicy=continue --setenv=LANG=C.UTF-8 --setenv=COLORTERM=truecolor --
 //	  tmux -f /dev/null -S <socket> <options…> ; new-session -d -s <id> …
 //
 //	# client form — the server is already up (or the setsid fallback)
@@ -425,7 +425,7 @@ func (h *Handler) spawnArgv(id, cwd, tool, profile string, acct Account, form sp
 		argv := []string{
 			"--unit=" + unitName(acct), "--collect",
 			"--uid=" + acct.Name, "--gid=" + strconv.Itoa(acct.GID),
-			"-p", "Type=forking",
+			"-p", "Type=forking", "-p", oomPolicy,
 			"--setenv=LANG=C.UTF-8", "--setenv=COLORTERM=truecolor",
 			"--", "tmux", "-f", "/dev/null", "-S", h.socketPath(acct),
 		}

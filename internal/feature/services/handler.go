@@ -66,8 +66,13 @@ func UnitGuard(info platform.Info, name, action string, confirmed bool) *Refusal
 			Message: fmt.Sprintf("Unknown service action %q", action)}
 	}
 	if isProtectedServiceUnit(name) {
-		return &Refusal{Status: http.StatusForbidden, Code: response.ErrPermissionDenied,
-			Message: fmt.Sprintf("Refusing to %s protected unit %q via the panel API", action, name)}
+		return &Refusal{Status: http.StatusForbidden, Code: response.ErrServiceProtected,
+			Message: fmt.Sprintf("Refusing to %s protected unit %q via the panel API", action, name),
+			Details: map[string]string{"unit": name, "hint": ""}}
+	}
+	if sysguard.HoldsTerminalSessions(name) {
+		return &Refusal{Status: http.StatusForbidden, Code: response.ErrServiceHoldsSessions,
+			Message: fmt.Sprintf("Refusing to %s %s: every terminal session of its account runs in it. End them one by one in the terminal", action, name)}
 	}
 	switch tier, hint := sysguard.UnitPolicy(info, name, action); tier {
 	case sysguard.TierRefuse:

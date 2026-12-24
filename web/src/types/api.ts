@@ -870,6 +870,8 @@ export interface ProcessInfo {
   // the server sends them nothing but CONT.
   vmid?: number
   protected?: boolean
+  // The tmux server every terminal session of an account hangs off.
+  holds_sessions?: boolean
 }
 
 // System Tuning

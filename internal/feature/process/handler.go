@@ -38,6 +38,8 @@ type ProcessInfo struct {
 	// node cannot lose. Signals other than CONT to either are refused.
 	VMID      int  `json:"vmid,omitempty"`
 	Protected bool `json:"protected,omitempty"`
+	// HoldsSessions is the tmux server of an account's terminal sessions.
+	HoldsSessions bool `json:"holds_sessions,omitempty"`
 }
 
 // processCgroup is how the guard and the list read a process's cgroup.
@@ -193,7 +195,7 @@ func (h *Handler) KillProcess(c echo.Context) error {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidPID, "Invalid PID")
 	}
 	if sysguard.IsProtectedPID(int(pid)) {
-		return response.Fail(c, http.StatusForbidden, response.ErrInvalidPID,
+		return response.Fail(c, http.StatusForbidden, response.ErrProcessEssential,
 			"Cannot send signal to protected PID (init, kthreadd, or sfpanel itself)")
 	}
 	// Refuse any subprocess the panel itself spawned (apt, docker compose,
@@ -202,7 +204,7 @@ func (h *Handler) KillProcess(c echo.Context) error {
 	// disappeared (err != nil) we fall through to the existing process.NewProcess
 	// path which returns the standard "not found" 404.
 	if isChild, err := sysguard.IsPanelChildPID(int(pid)); err == nil && isChild {
-		return response.Fail(c, http.StatusForbidden, response.ErrInvalidPID,
+		return response.Fail(c, http.StatusForbidden, response.ErrProcessEssential,
 			"Refusing to kill panel-spawned subprocess")
 	}
 
@@ -263,6 +265,10 @@ func (h *Handler) KillProcess(c echo.Context) error {
 				fmt.Sprintf("Process %d is VM %s; shut it down with 'qm shutdown %s'", pid, vmid, vmid),
 				map[string]string{"vmid": vmid})
 		}
+		if guard.IsSessionServer(processName(p)) {
+			return response.Fail(c, http.StatusForbidden, response.ErrProcessHoldsSessions,
+				fmt.Sprintf("Refusing to signal process %d: it holds every terminal session of its account. End them one by one in the terminal", pid))
+		}
 		if guard.Protected {
 			name := processName(p)
 			if name == "" {
@@ -315,11 +321,11 @@ func (h *Handler) ReniceProcess(c echo.Context) error {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidPID, "Invalid PID")
 	}
 	if sysguard.IsProtectedPID(int(pid)) {
-		return response.Fail(c, http.StatusForbidden, response.ErrInvalidPID,
+		return response.Fail(c, http.StatusForbidden, response.ErrProcessEssential,
 			"Cannot renice protected PID (init, kthreadd, or sfpanel itself)")
 	}
 	if isChild, err := sysguard.IsPanelChildPID(int(pid)); err == nil && isChild {
-		return response.Fail(c, http.StatusForbidden, response.ErrInvalidPID,
+		return response.Fail(c, http.StatusForbidden, response.ErrProcessEssential,
 			"Refusing to renice panel-spawned subprocess")
 	}
 
@@ -538,8 +544,9 @@ func collectProcesses(prev cpuSnapshot) ([]ProcessInfo, cpuSnapshot, error) {
 			User:    username,
 			Command: cmdline,
 
-			VMID:      guard.VMID,
-			Protected: guard.Protected,
+			VMID:          guard.VMID,
+			Protected:     guard.Protected,
+			HoldsSessions: guard.IsSessionServer(name),
 		})
 	}
 

@@ -369,6 +369,9 @@
     "viewTree": "Tree",
     "viewMode": "View",
     "protected": "The {{name}} process can't be killed: the Proxmox node could reset or drop out of its cluster.",
+    "holdsSessions": "All of this account's terminal sessions hang off this process, so killing it would end them at once. Close the sessions you are done with in the terminal, one by one.",
+    "essential": "The system or the panel itself needs this process, so it can't be changed.",
+    "sessionsLabel": "Terminal sessions",
     "isGuest": "This process is VM {{vmid}}: killing it is pulling its power. Shut it down from Proxmox with 'qm shutdown {{vmid}}'.",
     "vm": "VM {{vmid}}",
     "protectedLabel": "Protected"
@@ -419,7 +422,8 @@
     "requires": "Required services",
     "wantedBy": "Wanted by",
     "logsLoadFailed": "Failed to load logs",
-    "protected": "The panel won't do this to {{unit}}: the host, its cluster or its guests depend on it.",
+    "protected": "The panel won't do this to {{unit}}: the panel, the host, its cluster or its guests depend on it.",
+    "holdsSessions": "All of this account's terminal sessions run in this service, so stopping it would end them at once. Close the sessions you are done with in the terminal, one by one.",
     "confirmRequired": "{{unit}} is needed to manage this host or run its guests. Type the service name to confirm.",
     "protectedHint": "To apply network changes, run '{{command}}' in a terminal instead.",
     "stopTitle": "Stop {{unit}}?",
@@ -1643,7 +1647,7 @@
         },
         "verdict": {
           "serviceConfirm": "This unit is needed to manage the host or run its guests. Confirm the step to run it.",
-          "serviceProtected": "The panel won't do this to this unit: the host, its cluster or its guests depend on it."
+          "serviceProtected": "The panel won't do this to this unit: the panel, the host, its cluster or its guests depend on it."
         }
       },
       "runStatus": {

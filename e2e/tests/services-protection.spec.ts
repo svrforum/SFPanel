@@ -99,6 +99,6 @@ test('a refusal is worded in the panel language with the safe way', async ({ pag
     ? { status: 403, json: { success: false, error: { code: 'SERVICE_PROTECTED', message: 'Refusing to restart networking.service', details: { unit: 'networking.service', hint: 'ifreload -a' } } } }
     : ok)
   await choose(page, 'networking.service', /^Restart/)
-  await expect(page.getByText("The panel won't do this to networking.service: the host, its cluster or its guests depend on it. To apply network changes, run 'ifreload -a' in a terminal instead.")).toBeVisible()
+  await expect(page.getByText("The panel won't do this to networking.service: the panel, the host, its cluster or its guests depend on it. To apply network changes, run 'ifreload -a' in a terminal instead.")).toBeVisible()
   await expect(page.getByText('Refusing to restart')).toHaveCount(0)
 })

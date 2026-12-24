@@ -43,7 +43,7 @@ func TestSpawnArgv_ServerFormIsATransientService(t *testing.T) {
 		t.Fatalf("name = %q, want systemd-run", name)
 	}
 	prefix := []string{"--unit=sfpanel-ai-1000", "--collect", "--uid=alice", "--gid=1000",
-		"-p", "Type=forking", "--setenv=LANG=C.UTF-8", "--setenv=COLORTERM=truecolor",
+		"-p", "Type=forking", "-p", "OOMPolicy=continue", "--setenv=LANG=C.UTF-8", "--setenv=COLORTERM=truecolor",
 		"--", "tmux", "-f", "/dev/null", "-S", h.socketPath(alice)}
 	if !slices.Equal(argv[:len(prefix)], prefix) {
 		t.Errorf("argv prefix = %q\nwant %q", argv[:len(prefix)], prefix)

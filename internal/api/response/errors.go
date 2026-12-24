@@ -114,6 +114,17 @@ const (
 	// Details: unit, and hint naming the safe way when there is one.
 	ErrServiceProtected = "SERVICE_PROTECTED"
 
+	// ErrServiceHoldsSessions is returned (HTTP 403) when stopping, restarting
+	// or disabling the unit an account's terminal sessions run in: all of them
+	// would end at once. ErrProcessHoldsSessions is the same for a signal to
+	// the tmux server in it.
+	ErrServiceHoldsSessions = "SERVICE_HOLDS_SESSIONS"
+	ErrProcessHoldsSessions = "PROCESS_HOLDS_SESSIONS"
+
+	// ErrProcessEssential is returned (HTTP 403) for a signal to init, to the
+	// panel itself or to a program the panel is running.
+	ErrProcessEssential = "PROCESS_ESSENTIAL"
+
 	// ErrServiceConfirmRequired is returned (HTTP 409) for a unit the
 	// operator may stop, but only after typing its name (?confirm=<unit>).
 	// Details: unit.

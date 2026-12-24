@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -255,6 +256,33 @@ func startOwnGroupSleep(t *testing.T) int {
 	return cmd.Process.Pid
 }
 
+// startNamed starts a program outside the test's process group whose kernel
+// name is name, as a script's is the script's own file name. It waits on its
+// stdin, so it needs no other program and ends with the test.
+func startNamed(t *testing.T, name string) int {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nread -r _\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(path)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Skipf("could not run a script from the test's folder: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+	})
+	time.Sleep(20 * time.Millisecond)
+	return cmd.Process.Pid
+}
+
 // fakeCgroup makes the guard read path for pid, and pid only.
 func fakeCgroup(t *testing.T, pid int, path string) {
 	t.Helper()
@@ -346,6 +374,41 @@ func TestKillRefusesANodeCriticalProcess(t *testing.T) {
 		if !alive(pid) {
 			t.Fatalf("%s reached the protected process", sig)
 		}
+	}
+}
+
+// Every terminal session of an account hangs off one tmux server. A signal to
+// it ends them all; a signal to what runs inside one of them is ordinary.
+func TestKillRefusesTheServerOfTheTerminalSessions(t *testing.T) {
+	platform.SetForTest(t, platform.Info{NetworkStack: platform.StackNetplan})
+	const unit = "/system.slice/sfpanel-ai-1000.service"
+
+	server := startNamed(t, "tmux: server")
+	fakeCgroup(t, server, unit)
+	for _, sig := range []string{"TERM", "KILL", "STOP", "HUP"} {
+		r := kill(t, server, sig)
+		if r.status != http.StatusForbidden || r.code != response.ErrProcessHoldsSessions {
+			t.Errorf("%s to the tmux server: status=%d code=%q, want 403 %s — body=%s", sig, r.status, r.code, response.ErrProcessHoldsSessions, r.body)
+		}
+		if !alive(server) {
+			t.Fatalf("%s reached the tmux server", sig)
+		}
+	}
+
+	// What runs in a session is the operator's to end, a tmux client included.
+	for _, name := range []string{"node", "tmux: client"} {
+		inside := startNamed(t, name)
+		fakeCgroup(t, inside, unit)
+		if r := kill(t, inside, "TERM"); r.status != http.StatusOK {
+			t.Errorf("TERM to %q in a session: status=%d, want 200 — body=%s", name, r.status, r.body)
+		}
+	}
+
+	// A tmux the operator started by hand is theirs to end.
+	own := startNamed(t, "tmux: server")
+	fakeCgroup(t, own, "/user.slice/user-1000.slice/session-3.scope")
+	if r := kill(t, own, "TERM"); r.status != http.StatusOK {
+		t.Errorf("TERM to a tmux outside the panel's sessions: status=%d, want 200 — body=%s", r.status, r.body)
 	}
 }
 

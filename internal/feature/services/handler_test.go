@@ -169,8 +169,8 @@ func TestPanelUnitIsRefusedAndNotStopped(t *testing.T) {
 	platform.SetForTest(t, platform.Info{NetworkStack: platform.StackNetplan})
 	for _, action := range []string{"stop", "restart", "disable"} {
 		r := runAction(t, action, "sfpanel.service", "")
-		if r.status != http.StatusForbidden || r.code != response.ErrPermissionDenied {
-			t.Errorf("%s sfpanel.service: status=%d code=%q, want 403 %s — body=%s", action, r.status, r.code, response.ErrPermissionDenied, r.body)
+		if r.status != http.StatusForbidden || r.code != response.ErrServiceProtected {
+			t.Errorf("%s sfpanel.service: status=%d code=%q, want 403 %s — body=%s", action, r.status, r.code, response.ErrServiceProtected, r.body)
 		}
 		if r.ran {
 			t.Errorf("%s sfpanel.service: systemctl ran after the refusal", action)

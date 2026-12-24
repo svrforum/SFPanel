@@ -64,6 +64,9 @@
 | `SERVICE_PROTECTED` | 403 | `unit`, `hint` | 호스트에 필수인 유닛의 중지·재시작·비활성화 거부 (ifupdown 호스트의 networking, Proxmox VE의 corosync·pve-cluster·watchdog-mux 등) |
 | `SERVICE_CONFIRM_REQUIRED` | 409 | `unit` | 유닛 이름을 입력하는 확인(`?confirm=<unit>`)이 필요 |
 | `PROCESS_PROTECTED` | 403 | `name` | 노드를 리셋하거나 클러스터에서 떨어뜨리는 프로세스(watchdog-mux, corosync, pmxcfs, pve-ha-*)에 대한 시그널 거부 |
+| `SERVICE_HOLDS_SESSIONS` | 403 | — | 계정의 터미널 세션이 모두 그 유닛에서 돈다. 멈추면 한꺼번에 끝난다 |
+| `PROCESS_HOLDS_SESSIONS` | 403 | — | 위와 같은 세션들을 담고 있는 tmux 서버에 대한 시그널 거부 |
+| `PROCESS_ESSENTIAL` | 403 | — | init·패널 자신·패널이 띄운 프로그램에 대한 시그널·우선순위 변경 거부 |
 | `PROCESS_IS_GUEST` | 409 | `vmid` | 그 프로세스는 VM `<vmid>`이다. `qm shutdown`/`qm stop <vmid>`을 쓴다 |
 | `DISK_GUEST_VOLUME` | 409 | `device`, `owner` | 게스트의 볼륨(zvol, 게스트 LV, QEMU가 열고 있는 장치 등)에 대한 변경 거부 |
 | `DISK_BOOT_PARTITION` | 409 | `device` | EFI 시스템 / BIOS 부트 / proxmox-boot 파티션에 대한 변경 거부 |
@@ -834,7 +837,7 @@ CPU 사용률 기준 상위 10개 프로세스 (대시보드용).
 |------|------|------|------|
 | `signal` | string | 아니오 | 시그널 이름/번호. 기본값 `"TERM"`. 허용: `TERM`/`15`, `KILL`/`9`, `HUP`/`1`, `INT`/`2`, `STOP`/`19`(일시정지), `CONT`/`18`(재개) (STOP/CONT는 v0.20.0+) |
 
-> 보호 PID(init, kthreadd, sfpanel 자신)와 패널이 스폰한 자식 프로세스(pgid 매칭)는 시그널 전송이 거부됩니다(403, `INVALID_PID`).
+> 보호 PID(init, kthreadd, sfpanel 자신)와 패널이 스폰한 자식 프로세스(pgid 매칭)는 시그널 전송이 거부됩니다(403, `PROCESS_ESSENTIAL`). 계정의 터미널 세션을 모두 담고 있는 tmux 서버(`sfpanel-ai-<uid>.service`의 `tmux: server`)도 거부합니다(403, `PROCESS_HOLDS_SESSIONS`; 목록에는 `holds_sessions: true`). 세션 안에서 도는 프로그램은 평소처럼 종료할 수 있습니다.
 >
 > `CONT` 외의 시그널은 대상의 `/proc/<pid>/cgroup`을 그 자리에서 읽어 한 번 더 거릅니다. VM의 QEMU 프로세스(`/qemu.slice/<vmid>.scope`)에 TERM을 보내면 VM 전원을 뽑는 것과 같으므로 409 `PROCESS_IS_GUEST`(`details.vmid`), Proxmox VE에서 watchdog-mux·corosync·pve-cluster(pmxcfs)·pve-ha-lrm·pve-ha-crm 유닛의 프로세스는 노드가 리셋되거나 클러스터에서 빠지므로 403 `PROCESS_PROTECTED`(`details.name`)입니다. LXC 컨테이너 안의 프로세스(`/lxc/<id>/…`)는 막지 않습니다.
 
@@ -858,6 +861,8 @@ CPU 사용률 기준 상위 10개 프로세스 (대시보드용).
 | `PROCESS_NOT_FOUND` | 404 | 프로세스를 찾을 수 없음 |
 | `PROCESS_IS_GUEST` | 409 | VM의 QEMU 프로세스 (`details.vmid`) — `qm shutdown <vmid>`로 끌 것 |
 | `PROCESS_PROTECTED` | 403 | Proxmox 노드에 필수인 프로세스 (`details.name`) |
+| `PROCESS_HOLDS_SESSIONS` | 403 | 계정의 터미널 세션을 모두 담고 있는 tmux 서버 |
+| `PROCESS_ESSENTIAL` | 403 | init·kthreadd·패널 자신·패널이 띄운 프로그램 |
 | `PROCESS_ERROR` | 500 | cgroup을 읽지 못해 무엇인지 알 수 없음 (시그널 미전송) |
 | `KILL_FAILED` | 500 | 시그널 전송 실패 |
 
@@ -899,7 +904,8 @@ CPU 사용률 기준 상위 10개 프로세스 (대시보드용).
 **에러 응답:**
 | 코드 | HTTP 상태 | 조건 |
 |------|-----------|------|
-| `INVALID_PID` | 400/403 | 유효하지 않은 PID 또는 보호 PID/패널 자식 프로세스 |
+| `INVALID_PID` | 400 | 유효하지 않은 PID |
+| `PROCESS_ESSENTIAL` | 403 | 보호 PID/패널 자식 프로세스 |
 | `INVALID_BODY` | 400 | nice 값 누락 |
 | `INVALID_VALUE` | 400 | nice가 −20..19 범위 밖 |
 | `PROCESS_NOT_FOUND` | 404 | 프로세스 없음 |
@@ -923,7 +929,8 @@ systemd 서비스 목록. `systemctl`이 없으면 빈 목록(200)입니다. 각
 
 | 대상 | refuse (403 `SERVICE_PROTECTED`) | confirm (409 `SERVICE_CONFIRM_REQUIRED`) |
 |------|------|------|
-| sfpanel / dbus / systemd-journald | stop, restart, disable (403 `PERMISSION_DENIED`) | — |
+| sfpanel / dbus / systemd-journald | stop, restart, disable | — |
+| `sfpanel-ai-<uid>.service` (계정의 터미널 세션 전부) | stop, restart, disable (403 `SERVICE_HOLDS_SESSIONS`) | — |
 | `networking.service` (ifupdown/ifupdown2 호스트) | stop, restart, disable (`details.hint` = `ifreload -a`) | — |
 | ssh / sshd (모든 호스트) | — | stop, disable |
 | Proxmox VE: pve-cluster, corosync | stop, disable | restart |

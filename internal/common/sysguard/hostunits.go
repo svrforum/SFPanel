@@ -3,6 +3,7 @@ package sysguard
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -89,9 +90,18 @@ func normalizeUnit(name string) string {
 	return name
 }
 
+// sessionUnit names the service that is an account's terminal sessions: every
+// session of the account is in its one control group.
+var sessionUnit = regexp.MustCompile(`^sfpanel-ai-\d+\.service$`)
+
+// HoldsTerminalSessions reports whether unit is an account's tmux server.
+// Stopping it, or its tmux process, ends every terminal session of the account
+// at once, with whatever runs in them.
+func HoldsTerminalSessions(unit string) bool { return sessionUnit.MatchString(normalizeUnit(unit)) }
+
 func hostUnitRule(info platform.Info, unit string) (unitRule, bool) {
 	switch {
-	case protectedSystemdUnits[unit]:
+	case protectedSystemdUnits[unit], sessionUnit.MatchString(unit):
 		return refuseAll, true
 	// ifupdown's and ifupdown2's stop is ifdown -a: every address goes,
 	// including the one the panel is reached on, and on Proxmox the bridges
@@ -155,10 +165,21 @@ type ProcessGuard struct {
 	VMID int
 	// Protected is set for a process of a unit the node cannot lose.
 	Protected bool
+	// Sessions is set for a process among an account's terminal sessions. What
+	// runs in one is the operator's to end; the tmux server that holds them
+	// all is not (IsSessionServer).
+	Sessions bool
 }
 
 // Refused reports whether a signal other than CONT must not be sent.
 func (g ProcessGuard) Refused() bool { return g.VMID != 0 || g.Protected }
+
+// IsSessionServer reports whether the process is the tmux server of the
+// terminal sessions its cgroup says it belongs to. tmux names its processes by
+// their part, so a client run inside a session ("tmux: client") is not one.
+func (g ProcessGuard) IsSessionServer(name string) bool {
+	return g.Sessions && name == "tmux: server"
+}
 
 // ClassifyCgroup reads a cgroup path such as "/qemu.slice/100.scope" or
 // "/system.slice/watchdog-mux.service". A container's own processes
@@ -175,7 +196,7 @@ func ClassifyCgroup(info platform.Info, path string) ProcessGuard {
 	for _, p := range parts {
 		if strings.HasSuffix(p, ".service") {
 			r, ok := hostUnitRule(info, p)
-			return ProcessGuard{Protected: ok && r.signals}
+			return ProcessGuard{Protected: ok && r.signals, Sessions: HoldsTerminalSessions(p)}
 		}
 	}
 	return ProcessGuard{}

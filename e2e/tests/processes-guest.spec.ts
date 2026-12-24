@@ -45,3 +45,18 @@ test('a VM process is named as the VM and can only be resumed', async ({ page })
   }
   await expect(dialog.getByRole('button', { name: 'Resume' })).toBeEnabled()
 })
+
+// The tmux server holds every terminal session of an account: ending it ends
+// them all. A program inside a session is an ordinary process.
+test('the process that holds the terminal sessions is not offered to kill', async ({ page }) => {
+  processes.push(proc(4300, 'tmux: server', { user: 'alice', holds_sessions: true }), proc(4301, 'node', { user: 'alice' }))
+  await open(page)
+  const row = page.getByRole('row', { name: /tmux: server/ })
+  await expect(row.getByText('Terminal sessions', { exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: /node/ }).getByText('Terminal sessions')).toHaveCount(0)
+
+  await row.getByRole('button', { name: 'Kill Process' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(/killing it would end them at once/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'SIGTERM' })).toBeDisabled()
+})

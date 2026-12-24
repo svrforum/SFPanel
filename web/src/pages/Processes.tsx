@@ -189,7 +189,7 @@ export default function Processes() {
     return proc ? { proc, depth: 0 } : undefined
   }
 
-  const killGuarded = !!(killTarget?.vmid || killTarget?.protected)
+  const killGuarded = !!(killTarget?.vmid || killTarget?.protected || killTarget?.holds_sessions)
 
   const handleKill = async (signal: string) => {
     if (!killTarget) return
@@ -262,14 +262,14 @@ export default function Processes() {
     )
   }
 
-  // A VM's QEMU process, or one the Proxmox node cannot lose: the server
-  // refuses every signal to it but Resume.
+  // A VM's QEMU process, one the Proxmox node cannot lose, or the tmux server
+  // of the terminal sessions: the server refuses every signal to it but Resume.
   const guardBadge = (proc: ProcessInfo) => {
-    if (!proc.vmid && !proc.protected) return null
+    if (!proc.vmid && !proc.protected && !proc.holds_sessions) return null
     return (
       <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-caption font-medium text-warning">
         <ShieldAlert className="h-3 w-3" />
-        {proc.vmid ? t('processes.vm', { vmid: proc.vmid }) : t('processes.protectedLabel')}
+        {proc.vmid ? t('processes.vm', { vmid: proc.vmid }) : proc.holds_sessions ? t('processes.sessionsLabel') : t('processes.protectedLabel')}
       </span>
     )
   }
@@ -634,7 +634,9 @@ export default function Processes() {
                 <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0" />
                 {killTarget?.vmid
                   ? t('processes.isGuest', { vmid: killTarget.vmid })
-                  : t('processes.protected', { name: killTarget?.name })}
+                  : killTarget?.holds_sessions
+                    ? t('processes.holdsSessions')
+                    : t('processes.protected', { name: killTarget?.name })}
               </p>
             ) : (
               <p className="text-muted-foreground">{t('processes.killDescription')}</p>

@@ -23,6 +23,9 @@ func TestUnitPolicy(t *testing.T) {
 		{ubuntu, "nginx.service", ActionStop, "", ""},
 		{ubuntu, "sfpanel.service", ActionRestart, TierRefuse, ""},
 		{ubuntu, "networking.service", ActionStop, "", ""},
+		{ubuntu, "sfpanel-ai-1000.service", ActionStop, TierRefuse, ""},
+		{ubuntu, "sfpanel-ai-0", ActionRestart, TierRefuse, ""},
+		{ubuntu, "sfpanel-ai-x.service", ActionStop, "", ""},
 		{debian, "networking.service", ActionStop, TierRefuse, "ifreload -a"},
 		{debian, "networking", ActionRestart, TierRefuse, "ifreload -a"},
 		{pve, "networking.service", ActionDisable, TierRefuse, "ifreload -a"},
@@ -88,6 +91,7 @@ func TestClassifyCgroup(t *testing.T) {
 		// A container's own processes are ordinary administration.
 		{pve, "/lxc/101/ns/init.scope", ProcessGuard{}},
 		{ubuntu, "/system.slice/corosync.service", ProcessGuard{}},
+		{ubuntu, "/system.slice/sfpanel-ai-1000.service", ProcessGuard{Sessions: true}},
 		{pve, "/user.slice/user-0.slice/session-3.scope", ProcessGuard{}},
 	}
 	for _, c := range cases {

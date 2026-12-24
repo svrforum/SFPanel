@@ -114,7 +114,8 @@ func TestAServiceStepIsRefusedForTheEndpointsReasons(t *testing.T) {
 		code      string // "" when the step runs
 	}{
 		{"a name without .service", "nginx", "restart", true, response.ErrInvalidName},
-		{"the panel's own unit, stopped", "sfpanel.service", "stop", true, response.ErrPermissionDenied},
+		{"the panel's own unit, stopped", "sfpanel.service", "stop", true, response.ErrServiceProtected},
+		{"the terminal sessions, restarted", "sfpanel-ai-1000.service", "restart", true, response.ErrServiceHoldsSessions},
 		{"the Proxmox cluster filesystem, stopped", "pve-cluster.service", "stop", true, response.ErrServiceProtected},
 		{"pveproxy stopped, not confirmed", "pveproxy.service", "stop", false, response.ErrServiceConfirmRequired},
 		{"pveproxy stopped, confirmed", "pveproxy.service", "stop", true, ""},

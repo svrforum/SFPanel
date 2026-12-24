@@ -40,6 +40,7 @@ import (
 	"github.com/svrforum/SFPanel/internal/config"
 	"github.com/svrforum/SFPanel/internal/db"
 	"github.com/svrforum/SFPanel/internal/docker"
+	featureAI "github.com/svrforum/SFPanel/internal/feature/ai"
 	featureAlert "github.com/svrforum/SFPanel/internal/feature/alert"
 	featureauth "github.com/svrforum/SFPanel/internal/feature/auth"
 	featureCompose "github.com/svrforum/SFPanel/internal/feature/compose"
@@ -329,6 +330,8 @@ func main() {
 	// Deleted files wait in the trash for a week. Without a sweeper that is not
 	// a safety net but a slow leak on the filesystem the operator was clearing.
 	featureFiles.StartTrashSweeper(bgCtx)
+
+	safe.Go("terminal-sessions", func() { featureAI.KeepRunningSessions(commonExec.NewCommander()) })
 
 	// Single drain for all audit_logs INSERTs (request middleware + auth
 	// security events). Per-request goroutines used to fan out unbounded
