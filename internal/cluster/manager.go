@@ -182,6 +182,9 @@ type Manager struct {
 	// this leader: a name against another login being saved, the last free
 	// place against two creates (install_logins.go).
 	installLoginMu sync.Mutex
+	// alertMu orders what this leader reads, changes and writes back of the
+	// alert connection and of what was sent over it (alert_store.go).
+	alertMu sync.Mutex
 }
 
 // SetVersion sets the panel version for heartbeat reporting.

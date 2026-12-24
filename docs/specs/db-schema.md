@@ -270,6 +270,28 @@ API 요청 감사 로그 테이블. 모든 인증된 API 요청의 메서드, �
 
 ---
 
+### alert_connection
+
+클러스터에 속하지 않은 패널의 알림 연결(마이그레이션 52): 패널이 스스로 보내는 알림이 가는 곳과 지금까지 보낸 것. 많아야 한 행. 클러스터에서는 이 표를 쓰지 않고 매니저들의 복제 상태(Raft 설정 `alerts/connection`·`alerts/state`)에 같은 JSON을 둔다. `settings` 표에 두지 않는 이유: `GET /settings`가 그 표의 모든 행을 돌려준다.
+
+| 컬럼 | 타입 | NOT NULL | 기본값 | 제약조건 | 설명 |
+|------|------|----------|--------|----------|------|
+| id | INTEGER | - | - | PK, `CHECK (id = 1)` | 늘 1 |
+| settings | TEXT | O | - | - | 연결(`notify.Connection`의 JSON): 종류, **봇 토큰이나 웹훅 주소(평문)**, 대화방, 링크에 쓸 주소, 언어, 끈 종류, 처음 연결한 때 |
+| state | TEXT | O | `'{}'` | - | 그 연결로 보낸 것(`notify.State`의 JSON). `connection`이 `settings`의 `id`와 다르면 없는 것으로 읽는다 |
+
+**생기고 없어지는 때:**
+- 연결을 끊으면 행은 남고 `settings`에 처음 연결한 때(`first_at`)만 남는다. 다시 이은 연결은 처음이 아니므로 그사이에 생긴 문제를 알리기 위해서다. 토큰과 보낸 것은 지운다.
+- 클러스터를 만들면 복제 상태로 옮기고, 설정 파일이 저장된 뒤 행을 지운다. 가입하면 가입이 끝난 뒤 지운다. 떠나거나 해제하면 클러스터의 것을 다시 이 표에 적는다. 에이전트로 시작하면 지운다 (`docs/specs/cluster-ops.md`의 "The alert connection").
+- 백업에 토큰까지 들어간다 (`alert_channels`의 토큰과 같다). 클러스터의 연결은 백업에 들어가지 않는다.
+
+**사용처:**
+- `internal/notify/connection.go` — 읽기·쓰기(`LoadLocal`, `SaveLocal`, `SaveLocalState`, `CutLocal`, `DropLocal`)
+- `internal/feature/alert/connection.go` — `/alerts/connection` 라우트
+- `internal/cluster/alert_store.go` — 클러스터를 만들고 떠날 때 옮기기
+
+---
+
 ### sqlite_sequence (SQLite 내부)
 
 SQLite의 AUTOINCREMENT 시퀀스를 추적하는 내부 시스템 테이블. `AUTOINCREMENT`를 사용하는 테이블마다 자동 생성됨.
@@ -309,7 +331,7 @@ SQLite의 AUTOINCREMENT 시퀀스를 추적하는 내부 시스템 테이블. `A
 - `alert_history` 테이블 생성 (알림 발송 이력)
 - `idx_alert_history_created_at` 인덱스 생성
 
-### v4 이후 (migrations.go ID 8 – 49, v0.11.x 이후, ID 49는 미출시)
+### v4 이후 (migrations.go ID 8 이상, v0.11.x 이후)
 
 권한 있는 출처는 `internal/db/migrations.go`. 본 단락은 변경 이력 요약입니다.
 
@@ -341,6 +363,7 @@ SQLite의 AUTOINCREMENT 시퀀스를 추적하는 내부 시스템 테이블. `A
 - **ID 47** — `lan_devices.missed INTEGER NOT NULL DEFAULT 0`. 그 기기의 망(`network`)을 성공적으로 스캔했는데 연속으로 찾지 못한 횟수. 스캔이 끝날 때 같은 트랜잭션에서, 그 망의 기기 중 찾은 것은 `0`으로, 못 찾은 것은 `+1`로 바꾼다. 다른 망의 기기와 이 노드가 본 적 없는(`network = ''`) 기기는 그대로. 지켜보는 기기의 값이 이 스캔으로 정확히 2가 되면 "안 보임", 2 이상이던 기기를 다시 찾으면 "다시 보임" 알림이 나간다. 응답에는 싣지 않는다.
 - **ID 48** — `lan_conflict_notes` (이 노드가 알림 규칙에 이미 알린 주소 충돌, `internal/feature/lanscan/events.go`). `(network, ip, certain)` PK — `certain`은 1(확실: 클러스터 노드의 주소에 다른 MAC이 응답)·0(의심: `lan_claims`의 겹침)이라 한 주소의 두 종류는 다른 행이다. `last_at`은 스캔이 그 충돌을 마지막으로 본 때(RFC 3339 UTC). 망을 성공적으로 스캔할 때마다 같은 트랜잭션에서: 지금의 충돌 중 행이 없거나 `last_at`이 이번 스캔보다 24시간 넘게 앞선 것만 **새 소식**으로 알리고, 지금의 충돌은 모두 `last_at`을 이번 스캔으로 쓰고, 그 망의 행 중 `last_at`이 24시간보다 오래된 것은 지운다. 그래서 충돌은 처음 보일 때 한 번 알리고, 스캔마다 계속 보여도, 하루 안에 사라졌다 다시 보여도 다시 알리지 않으며, 하루 넘게 없다가 돌아오면 다시 알린다. 패널을 재시작해도 남는다. 다른 망의 행은 건드리지 않는다. 노드 로컬.
 - **ID 49** — `lan_racks` (운영자가 그린 랙, `internal/feature/lanscan/racks.go`). `id TEXT PRIMARY KEY`(화면이 정한 랙 ID, 1~64자의 `A–Z a–z 0–9 _ -`), `doc TEXT NOT NULL`(`lanscan.RackDoc`의 JSON — `{"name","units","deleted","items":[{"id","u","height","kind","node"|"mac"|"text"}]}`, `PUT /network/racks/:id`가 검사하고 정리한 꼴: 문자열은 앞뒤 공백 없이, MAC은 소문자, 종류가 쓰지 않는 필드 없이), `updated_at TEXT NOT NULL`(화면이 쓴 때, RFC 3339, **보낸 그대로** — 시간대·소수 초가 섞이므로 글자가 아니라 시점으로 비교한다). 저장된 것보다 이른 `updated_at`의 쓰기는 아무것도 바꾸지 않는다. 지운 랙은 `{"name":"","units":n,"deleted":true,"items":[]}` 표시로 남아 그때 꺼져 있던 노드가 옛 랙을 되살리지 않게 하고, 표시의 `updated_at`이 노드 시계보다 30일 넘게 앞서면 그 뒤 랙을 바꾸는 쓰기가 같은 트랜잭션에서 지운다(쓰기의 `updated_at`이 아니라 노드 시계로 잰다). 지우지 않은 랙은 32개까지. 노드 로컬(FSM 복제 없음) — 화면이 한 랙을 같은 `updated_at`으로 여러 노드에 쓰고, 노드마다 가진 것과 받은 것 중 새 것을 남긴다.
+- **ID 52** — `alert_connection` (클러스터에 속하지 않은 패널의 알림 연결). 위의 "alert_connection" 참조.
 
 ---
 

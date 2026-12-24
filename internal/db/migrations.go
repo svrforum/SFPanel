@@ -344,6 +344,17 @@ var migrations = []migration{
 	// When the account's password or two-factor secret last changed, in unix
 	// seconds. An access token issued before it is refused (auth.ParseToken).
 	{ID: 50, Up: `ALTER TABLE admin ADD COLUMN credentials_at INTEGER NOT NULL DEFAULT 0`},
+	// Where a panel on its own sends its alerts, and what it has sent
+	// (internal/notify connection.go): one row, settings the JSON of
+	// notify.Connection, its token included, state that of notify.State. A
+	// cluster keeps both in the managers' replicated state, and the row goes
+	// when the panel enters one. Not the settings table: GET /settings answers
+	// with every row of that one.
+	{ID: 52, Up: `CREATE TABLE IF NOT EXISTS alert_connection (
+		id       INTEGER PRIMARY KEY CHECK (id = 1),
+		settings TEXT NOT NULL,
+		state    TEXT NOT NULL DEFAULT '{}'
+	)`},
 }
 
 // RunMigrations applies every registered migration that hasn't already been
