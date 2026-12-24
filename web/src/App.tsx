@@ -107,6 +107,7 @@ function LegacyClusterStack() {
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const location = useLocation()
   // The refresh cookie is httpOnly, so whether a returning browser still has a
   // session is a question only the server can answer. Give it the one silent
   // attempt before deciding — redirecting first is what made a browser restart
@@ -128,7 +129,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }, [ready])
 
   if (ready === null) {
-    return <Navigate to="/login" replace />
+    // A link from a message opens in a browser that may not be signed in: the
+    // form goes on to it afterwards (lib/landing).
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (!ready) {
     return <PageLoader />

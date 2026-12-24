@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api, type ApiError } from '@/lib/api'
+import { finishSignIn } from '@/lib/landing'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -53,7 +54,7 @@ export default function Setup() {
     try {
       const result = await api.setupAdmin(username, password)
       api.setTokenPair(result.token, result.refresh_token ?? null)
-      navigate('/dashboard')
+      finishSignIn(navigate)
     } catch (err: unknown) {
       const failure = err instanceof Error ? (err as ApiError) : undefined
       const code = failure?.code

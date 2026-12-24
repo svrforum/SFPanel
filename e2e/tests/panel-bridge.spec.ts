@@ -20,6 +20,10 @@ declare global {
     __sfpanel?: Bridge
     __seen?: (string | undefined)[]
     __titles?: { title: string; published: boolean; server: string | null }[]
+    /** Each history entry the page wrote, as the address it left. */
+    __urls?: string[]
+    /** Called with each page the app of 0.3.0 opens by itself. */
+    __appOpens?: (path: string) => void
   }
 }
 
@@ -36,21 +40,30 @@ interface MockOptions {
   standalone?: boolean
   /** The interface language the page starts in. */
   language?: string
+  /** A browser without a session: its refresh is refused, and the form signs in. */
+  signedOut?: boolean
 }
 
 async function mock(page: Page, opts: MockOptions = {}) {
-  await page.addInitScript((language) => {
-    sessionStorage.setItem('token', 'fixture-token')
+  const requests: string[] = []
+  await page.addInitScript(([language, signedOut]) => {
+    if (!signedOut) sessionStorage.setItem('token', 'fixture-token')
     if (sessionStorage.getItem('fixture-seeded')) return
     sessionStorage.setItem('fixture-seeded', '1')
-    localStorage.setItem('sfpanel_language', language)
-  }, opts.language ?? 'en')
+    localStorage.setItem('sfpanel_language', language as string)
+  }, [opts.language ?? 'en', !!opts.signedOut] as const)
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/v1', '')
     const node = url.searchParams.get('node') ?? 'm-1'
+    requests.push(path + url.search)
     let data: unknown = {}
-    if (path === '/auth/setup-status') data = { setup_required: false }
+    if (path === '/auth/refresh') {
+      await route.fulfill({ status: 401, json: { success: false, error: { code: 'INVALID_TOKEN', message: 'Invalid refresh token' } } })
+      return
+    }
+    if (path === '/auth/login') data = { token: 'fixture-token' }
+    else if (path === '/auth/setup-status') data = { setup_required: false }
     else if (path === '/auth/ws-ticket') data = { ticket: 'fixture-ticket' }
     else if (path === '/cluster/status') data = opts.standalone
       ? { enabled: false }
@@ -77,6 +90,7 @@ async function mock(page: Page, opts: MockOptions = {}) {
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
+  return requests
 }
 
 const bridge = (page: Page) => page.evaluate(() => window.__sfpanel)
@@ -217,3 +231,111 @@ for (const standalone of [false, true]) {
     }
   })
 }
+
+// The apps already installed (0.1 to 0.3.0) learn that a sign-in has ended by
+// one thing alone: the page's address is /dashboard. Then they open the start
+// page their owner chose. A sign-in that leads anywhere else signs in all the
+// same, and leaves the app waiting: the next dashboard opened in it, a server
+// pressed on Home, is thrown to the start page. The panel cannot see it.
+test.describe('signing in', () => {
+  // What a WebView tells the app of: every entry the page writes, one by one.
+  const recordHistory = (page: Page) => page.addInitScript(() => {
+    const [push, replace] = [history.pushState.bind(history), history.replaceState.bind(history)]
+    window.__urls = []
+    history.pushState = (...args) => { push(...args); window.__urls!.push(`push ${location.pathname}${location.search}`) }
+    history.replaceState = (...args) => { replace(...args); window.__urls!.push(`replace ${location.pathname}${location.search}`) }
+  })
+
+  // The rule of the published 0.3.0 (MainActivity.java there: 476-485, 854-858),
+  // kept here by hand. The file in this tree is the next app's. Hands back the
+  // pages it has opened by itself.
+  async function installApp030(page: Page, startPath: string) {
+    const opened: string[] = []
+    await page.exposeFunction('__appOpens', (path: string) => { opened.push(path) })
+    await page.addInitScript((start) => {
+      let awaitingLogin = false
+      const [push, replace] = [history.pushState.bind(history), history.replaceState.bind(history)]
+      const navigate = (path: string) => {
+        window.__appOpens!(path)
+        history.pushState({}, '', path)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }
+      const doUpdateVisitedHistory = (url: string) => {
+        const path = new URL(url).pathname
+        if (path === '/login' || path === '/setup') awaitingLogin = true
+        else if (awaitingLogin && path === '/dashboard') {
+          awaitingLogin = false
+          setTimeout(() => navigate(start))
+        }
+      }
+      // The app hears of each a moment after the page made it.
+      const heard = () => { const url = location.href; setTimeout(() => doUpdateVisitedHistory(url)) }
+      history.pushState = (...args) => { push(...args); heard() }
+      history.replaceState = (...args) => { replace(...args); heard() }
+      heard()
+    }, startPath)
+    return opened
+  }
+
+  const signIn = async (page: Page) => {
+    await page.getByLabel('Username').fill('admin')
+    await page.getByLabel('Password').fill('fixture-password')
+    await page.getByRole('button', { name: 'Sign In' }).click()
+  }
+  const lastWrites = (page: Page) => page.evaluate(() => window.__urls!.slice(-2))
+
+  test('goes by way of the dashboard to Home, in one entry, and does not draw the dashboard', async ({ page }) => {
+    await recordHistory(page)
+    const requests = await mock(page, { signedOut: true })
+    await page.goto('/login')
+    const before = await page.evaluate(() => history.length)
+    await signIn(page)
+    await expect(page).toHaveTitle('Home · SFPanel')
+    expect(await lastWrites(page)).toEqual(['push /dashboard', 'replace /home'])
+    expect(await page.evaluate(() => history.length)).toBe(before + 1)
+    // The dashboard's own reads, which no other page makes.
+    expect(requests.filter((r) => /^\/system\/(processes|metrics-history)/.test(r))).toEqual([])
+  })
+
+  test('in an installed app opens the start page its owner chose, once, and leaves a dashboard opened later alone', async ({ page }) => {
+    const opened = await installApp030(page, '/terminal')
+    await mock(page, { signedOut: true })
+    await page.goto('/login')
+    await signIn(page)
+    await expect.poll(() => opened).toEqual(['/terminal'])
+    await expect(page).toHaveTitle(/^Terminal · /)
+
+    // Home from the app's sheet, then a server's dashboard, as pressing it on Home opens it.
+    const move = (to: string) => page.evaluate((path) => { history.pushState({}, '', path); dispatchEvent(new PopStateEvent('popstate')) }, to)
+    await move('/home')
+    await expect(page).toHaveTitle('Home · SFPanel')
+    await move('/dashboard?node=agent-1')
+    await expect(page).toHaveTitle('Dashboard · agent-1 · SFPanel')
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL(/\/dashboard\?node=agent-1$/)
+    expect(opened).toEqual(['/terminal'])
+  })
+
+  // A link in a message opens in a browser that may not be signed in.
+  test('goes on to the address that asked for it, the whole of it', async ({ page }) => {
+    const requests = await mock(page, { signedOut: true })
+    await page.goto('/settings?tab=https&node=agent-1')
+    await expect(page).toHaveURL(/\/login$/)
+    await signIn(page)
+    await expect(page).toHaveTitle('Settings · agent-1 · SFPanel')
+    await expect(page).toHaveURL(/\/settings\?tab=https&node=agent-1$/)
+    await expect(page.getByRole('tab', { name: 'HTTPS Certificate' })).toHaveAttribute('aria-selected', 'true')
+    const asked = requests.filter((r) => r.startsWith('/system/tls'))
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.filter((r) => !r.includes('node=agent-1'))).toEqual([])
+  })
+
+  test('after signing out leads Home, not back to the page left', async ({ page }) => {
+    await mock(page)
+    await page.goto('/services?node=agent-1')
+    await page.locator('aside').getByRole('button', { name: 'Logout' }).click()
+    await signIn(page)
+    await expect(page).toHaveTitle('Home · SFPanel')
+    await expect(page).toHaveURL(/\/home$/)
+  })
+})

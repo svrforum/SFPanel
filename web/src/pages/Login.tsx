@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api, type ApiError } from '@/lib/api'
+import { finishSignIn, signInFrom } from '@/lib/landing'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -9,6 +10,7 @@ import AuthShell, { AuthErrorBanner, AUTH_INPUT_CLASS, AUTH_SUBMIT_CLASS } from 
 
 export default function Login() {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const { t } = useTranslation()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -35,7 +37,7 @@ export default function Login() {
         ? await api.login(username, password, undefined, recoveryCode)
         : await api.login(username, password, showTotp ? totpCode : undefined)
       api.setTokenPair(result.token, result.refresh_token ?? null)
-      navigate('/dashboard')
+      finishSignIn(navigate, signInFrom(state))
     } catch (err: unknown) {
       const failure = err instanceof Error ? (err as ApiError) : undefined
       const code = failure?.code

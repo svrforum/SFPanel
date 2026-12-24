@@ -23,7 +23,7 @@ async function maybeLogin(page: Page) {
     await page.fill('input[type="text"], input[name="username"]', PW_USER)
     await page.fill('input[type="password"]', PW_PASS)
     await page.click('button[type="submit"]')
-    await page.waitForURL(/\/(dashboard|setup)/, { timeout: 10000 })
+    await page.waitForURL(/\/(home|setup)/, { timeout: 10000 })
   }
 }
 
