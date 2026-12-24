@@ -257,7 +257,10 @@
       "done": "Finished",
       "doneTrailing": "Finished, with a job still running behind it",
       "guessing_one": "{{count}} session in an unknown state · Quit its tool and run it again to see it",
-      "guessing_other": "{{count}} sessions in an unknown state · Quit their tools and run them again to see it"
+      "guessing_other": "{{count}} sessions in an unknown state · Quit their tools and run them again to see it",
+      "unread_one": "The sessions of {{count}} server could not be checked",
+      "unread_other": "The sessions of {{count}} servers could not be checked",
+      "unreadHere": "This server's sessions could not be checked"
     },
     "suggestion": {
       "alerts": {

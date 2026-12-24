@@ -254,7 +254,9 @@
       "attention": "확인해 주세요",
       "done": "끝났어요",
       "doneTrailing": "끝났어요, 뒤에서 도는 작업이 있어요",
-      "guessing": "상태를 알 수 없는 세션 {{count}} · 도구를 끝내고 다시 실행하면 보여 줘요"
+      "guessing": "상태를 알 수 없는 세션 {{count}} · 도구를 끝내고 다시 실행하면 보여 줘요",
+      "unread": "서버 {{count}}대의 세션을 확인하지 못했어요",
+      "unreadHere": "이 서버의 세션을 확인하지 못했어요"
     },
     "suggestion": {
       "alerts": {

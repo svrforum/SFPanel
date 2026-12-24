@@ -8,7 +8,7 @@ import { navOwner } from './navigation'
 import { SETTINGS_TABS, settingsTab } from './settingsTabs'
 import {
   coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, guessingText, headline,
-  problemPath, problemText, sessionPath, sessionText, suggestionText, type AttentionServer,
+  problemPath, problemText, sessionPath, sessionsUnreadText, sessionText, suggestionText, type AttentionServer,
 } from './attention'
 
 let tk: TFunction
@@ -208,13 +208,37 @@ describe('the sessions of all servers', () => {
     const { waiting: lines } = fleetSessions([
       ready('a', { sessions: [session('done', 'done'), session('handover', 'handover', 9), session('asks', 'question')] }),
       ready('b', { sessions: [session('error', 'error'), session('approve-old', 'permission', 40), session('approve-new', 'permission', 2), session('bell', 'attention', 4)] }),
-    ])
+    ], T0)
     expect(lines.map((l) => l.session.id)).toEqual(['approve-new', 'approve-old', 'asks', 'error', 'bell', 'handover', 'done'])
     expect(lines[0].server).toEqual({ id: 'b', name: 'b' })
   })
 
   it('at work and only guessed at are counted over all servers', () => {
-    expect(fleetSessions([ready('a', { working: 2, guessing: 1 }), ready('b', { working: 1 }), failing('c'), old('d')])).toMatchObject({ waiting: [], working: 3, guessing: 1 })
+    expect(fleetSessions([ready('a', { working: 2, guessing: 1 }), ready('b', { working: 1 }), failing('c'), old('d')], T0)).toMatchObject({ waiting: [], working: 3, guessing: 1 })
+  })
+
+  // An account whose tmux does not answer is not one without sessions: "none
+  // is waiting" is a claim about every server, as "nothing" is.
+  it('are not known of a server that could not read them, nor of one that has not said so just now', () => {
+    const off = { since: ago(600), dismissed: true }
+    const { waiting: lines, unread } = fleetSessions([
+      ready('read'), ready('tmux', { unread: ['sessions'], sessions: [session('s', 'done')] }), ready('raid', { unread: ['updates', 'raid'] }),
+      waiting('asked'), failing('failed'), old('old'), ready('hour-old', {}, AN_HOUR_AGO),
+      { ...ready('kept'), load: { phase: 'ready', report: report(), at: T0, lag: 0, refreshError: 'timeout' } },
+      // Of these no answer is expected.
+      { ...waiting('new'), joining: true }, failing('put-aside', { silent: off }),
+    ], T0)
+    expect(unread.map((s) => s.id)).toEqual(['tmux', 'asked', 'failed', 'old', 'hour-old', 'kept'])
+    // What it did read is there all the same.
+    expect(lines.map((l) => l.session.id)).toEqual(['s'])
+  })
+
+  it('that are not known get one line, and none when all are', () => {
+    expect(sessionsUnreadText(2, 6, tk)).toBe('서버 2대의 세션을 확인하지 못했어요')
+    expect(sessionsUnreadText(1, 6, te)).toBe('The sessions of 1 server could not be checked')
+    expect(sessionsUnreadText(2, 6, te)).toBe('The sessions of 2 servers could not be checked')
+    expect([tk, te].map((t) => sessionsUnreadText(1, 1, t))).toEqual(['이 서버의 세션을 확인하지 못했어요', "This server's sessions could not be checked"])
+    expect(sessionsUnreadText(0, 6, tk)).toBe('')
   })
 
   it('that are only guessed at get one line, and none when there are none', () => {
@@ -310,10 +334,24 @@ describe('the headline', () => {
     expect(head(others.map((s) => waiting(s.id)))).toEqual({ title: '확인하고 있어요', note: '' })
   })
 
-  // Neither feeds the problems: the count of updates is not in for the first
-  // minutes of every panel start.
-  it('does not wait for the updates to be counted or the sessions to be read', () => {
-    expect(say([ready('a', { unread: ['updates', 'sessions'] }), ...others])).toBe('확인할 것이 없어요')
+  // No problem comes from it, and it is not in for the first minutes of every
+  // panel start.
+  it('does not wait for the updates to be counted', () => {
+    expect(head([ready('a', { unread: ['updates'] }), ...others])).toEqual({ title: '확인할 것이 없어요', note: '' })
+  })
+
+  // No problem comes from the sessions either, but they are the other half of
+  // what the page is opened for: one may be waiting there.
+  it('says under it that the sessions of a server could not be read', () => {
+    const blind = ready('a', { unread: ['updates', 'sessions'] })
+    expect(head([blind, ...others])).toEqual({ title: '확인할 것이 없어요', note: '서버 1대의 세션을 확인하지 못했어요' })
+    expect(head([ready('', { unread: ['sessions'] })])).toEqual({ title: '확인할 것이 없어요', note: '이 서버의 세션을 확인하지 못했어요' })
+    // Beside how many were checked, where that is not all of them.
+    expect(head([blind, failing('b'), ready('c')])).toEqual({ title: '서버 3대 중 2대를 확인했어요', note: '서버 1대의 세션을 확인하지 못했어요' })
+    expect(head([blind, failing('b'), ready('c', { problems: [item('disk_full')] })]))
+      .toEqual({ title: '확인할 것이 1개 있어요', note: '서버 3대 중 2대를 확인했어요 · 서버 1대의 세션을 확인하지 못했어요' })
+    // One that missed more than its sessions is counted once, among the servers not checked.
+    expect(head([ready('a', { unread: ['raid', 'sessions'] }), ...others])).toEqual({ title: '서버 6대 중 5대를 확인했어요', note: '' })
   })
 
   it('leaves a server that is joining out', () => {

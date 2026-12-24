@@ -163,6 +163,12 @@ export function guessingText(count: number, t: TFunction): string {
   return count > 0 ? t('home.session.guessing', { count }) : ''
 }
 
+/** The one line about servers whose sessions are not known, of `total` servers; '' without any. */
+export function sessionsUnreadText(count: number, total: number, t: TFunction): string {
+  if (count === 0) return ''
+  return total === 1 ? t('home.session.unreadHere') : t('home.session.unread', { count })
+}
+
 export interface SuggestionText {
   /** What to do. */
   title: string
@@ -289,6 +295,9 @@ function isOff({ silent, load }: AttentionServer): boolean {
   return silent !== undefined && !answers
 }
 
+/** Not one still joining, nor one that is off and put aside: a claim about every server does not wait for those. */
+const isExpected = (server: AttentionServer) => !server.joining && !(server.silent?.dismissed && isOff(server))
+
 function offlineLine(server: AttentionServer): ItemLine | null {
   if (!server.silent || !isOff(server)) return null
   const item: AttentionItem = { id: 'server_offline', kind: 'server_offline', subject: server.name, since: server.silent.since, level: 'problem', data: {} }
@@ -305,10 +314,26 @@ export function fleetProblems(servers: AttentionServer[]): ItemLine[] {
     .sort(byOrder)
 }
 
-/** Every server's waiting sessions, the ones only the operator can move on first; and how many are at work, or only guessed at. */
-export function fleetSessions(servers: AttentionServer[]): { waiting: SessionLine[]; working: number; guessing: number } {
-  const all = { waiting: [] as SessionLine[], working: 0, guessing: 0 }
+export interface FleetSessions {
+  /** The ones only the operator can move on first. */
+  waiting: SessionLine[]
+  working: number
+  /** Nothing better than a guess is known of their state. */
+  guessing: number
+  /**
+   * Servers whose sessions are not known: still asked, failing, too old a
+   * panel, or an account's tmux did not answer. One may be waiting on any of
+   * them, so that none does is said only without them.
+   */
+  unread: ServerRef[]
+}
+
+/** Every server's sessions, by this browser's clock now. */
+export function fleetSessions(servers: AttentionServer[], now: number): FleetSessions {
+  const all: FleetSessions = { waiting: [], working: 0, guessing: 0, unread: [] }
   for (const server of servers) {
+    const report = currentReport(server, now)
+    if (isExpected(server) && (!report || report.unread.includes('sessions'))) all.unread.push(refOf(server))
     const load = readyLoad(server)
     if (!load) continue
     all.working += load.report.working
@@ -358,20 +383,23 @@ export interface Coverage {
   waiting: boolean
   /** Their panel is too old to say. */
   old: number
+  /** Of the checked ones, those that could not read their sessions. */
+  sessionsUnread: number
 }
 
-/** What a server can fail to read without missing a problem. */
+/** What a server can fail to read without missing a problem. The sessions, the other half of the page, are told of apart. */
 const NO_PROBLEM_FROM = ['updates', 'sessions']
 
 /** By this browser's clock now: what was said an hour ago speaks for no server. */
 export function coverage(servers: AttentionServer[], now: number): Coverage {
-  const asked = servers.filter((s) => !s.joining && !(s.silent?.dismissed && isOff(s)))
+  const asked = servers.filter(isExpected)
   const checked = asked.flatMap((s) => currentReport(s, now) ?? []).filter((r) => r.unread.every((source) => NO_PROBLEM_FROM.includes(source)))
   return {
     total: asked.length,
     checked: checked.length,
     waiting: asked.some(({ load }) => !load || load.phase === 'loading' || (load.phase === 'ready' && !load.refreshError && isStale(load, now))),
     old: asked.filter((s) => s.load?.phase === 'old').length,
+    sessionsUnread: checked.filter((r) => r.unread.includes('sessions')).length,
   }
 }
 
@@ -389,18 +417,21 @@ export interface HeadlineState {
 }
 
 /**
- * The first line of the page, and under it how many servers it speaks for
- * where that is not all of them. "Nothing" is said only when every server has
- * said so itself, just now: one that is slow, failing or too old is not one
- * without problems.
+ * The first line of the page, and under it what it does not speak for: how
+ * many servers were checked where that is not all of them, and whose sessions
+ * could not be read. "Nothing" is said only when every server has said so
+ * itself, just now: one that is slow, failing or too old is not one without
+ * problems.
  */
 export function headline({ problems, coverage: of, list }: HeadlineState, t: TFunction): { title: string; note: string } {
-  const note = coverageText(of, t)
+  const checked = coverageText(of, t)
+  const sessions = sessionsUnreadText(of.sessionsUnread, of.total, t)
+  const note = [checked, sessions].filter(Boolean).join(' · ')
   const checking = t('home.headline.checking')
   if (list === 'noLeader') return { title: t('home.headline.noLeader'), note }
   // Counted before any server has answered: from what they said last, or from the leader's word on one.
   if (problems > 0) return { title: t('home.headline.problems', { count: problems }), note: note || (of.waiting ? checking : '') }
   if (list === 'failed') return { title: t('home.headline.noList'), note: '' }
   if (list === 'loading' || of.waiting) return { title: checking, note }
-  return { title: note || t('home.headline.clear'), note: '' }
+  return { title: checked || t('home.headline.clear'), note: sessions }
 }

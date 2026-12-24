@@ -126,6 +126,13 @@ test('says how many were checked when one failed and one is from before the ques
   await expect(headline(page)).toHaveText('홈: 서버 4대 중 2대를 확인했어요')
 })
 
+test('says that it could not read the sessions of a server: one may be waiting there', async ({ page }) => {
+  await mock(page, { answers: { 'a-1': { report: report({ unread: ['sessions'] }) } } })
+  await page.goto('/home')
+  await expect(headline(page)).toHaveText(NOTHING)
+  await expect(page.getByText('서버 1대의 세션을 확인하지 못했어요', { exact: true })).toBeVisible()
+})
+
 test('without a leader says so, and still asks the server it is attached to', async ({ page }) => {
   const seen = await mock(page, { refused: LISTS })
   await page.goto('/home')
