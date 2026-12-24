@@ -91,6 +91,7 @@ var expectedManagerOnlyRoutes = func() []string {
 		"POST /api/v1/auth/2fa/verify",
 		"DELETE /api/v1/auth/2fa",
 		"POST /api/v1/auth/2fa/recovery",
+		"POST /api/v1/auth/2fa/recovery/take",
 		"GET /api/v1/auth/2fa/recovery/status",
 		"POST /api/v1/auth/change-password",
 		"POST /api/v1/auth/ws-ticket",

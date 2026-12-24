@@ -339,6 +339,9 @@ AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/
 
 ---
 
+### POST /api/v1/auth/2fa/recovery/take
+매니저끼리만 부른다(내부 프록시 인증이 없으면 403). 리더가 아닌 매니저에서 복구 코드로 로그인할 때, 그 매니저가 코드의 SHA-256(`hash`)을 보내면 리더가 클러스터의 목록에서 지우고 `{"taken": true|false}`로 답한다. 리더에게 물을 수 없으면 로그인은 503 `RECOVERY_NEEDS_LEADER`(`details.name` = 리더 이름)로 거절된다.
+
 ### GET /api/v1/auth/2fa/recovery/status
 복구 코드 존재 여부와 남은 개수 조회.
 
@@ -7549,6 +7552,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | POST | `/api/v1/auth/2fa/verify` | O | 2FA 활성화 |
 | DELETE | `/api/v1/auth/2fa` | O | 2FA 비활성화 (비밀번호 + 현재 TOTP, v0.38.0) |
 | POST | `/api/v1/auth/2fa/recovery` | O | 2FA 복구 코드 생성 (v0.34.0+) |
+| POST | `/api/v1/auth/2fa/recovery/take` | 내부 | 매니저끼리: 리더가 복구 코드 하나를 목록에서 지운다 |
 | GET | `/api/v1/auth/2fa/recovery/status` | O | 복구 코드 존재/잔여 수 조회 (v0.34.0+) |
 | POST | `/api/v1/auth/change-password` | O | 비밀번호 변경 |
 | POST | `/api/v1/auth/reset-password` | O (CLI만) | 현재 비밀번호 없이 재설정 — `sudo sfpanel reset-password` (v0.93.1+) |

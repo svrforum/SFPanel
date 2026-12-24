@@ -1,6 +1,7 @@
 package featureauth
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -59,7 +60,7 @@ func TestRecoveryCodes_PersistLoadConsume(t *testing.T) {
 	}
 
 	// Consume a valid code: succeeds and shrinks the set.
-	ok, err := h.consumeRecoveryCode("alice", plain[3])
+	ok, err := h.consumeRecoveryCode(context.Background(), "alice", plain[3])
 	if err != nil || !ok {
 		t.Fatalf("consume valid: ok=%v err=%v", ok, err)
 	}
@@ -69,15 +70,15 @@ func TestRecoveryCodes_PersistLoadConsume(t *testing.T) {
 	}
 
 	// Same code again: rejected (already consumed — one-time use).
-	if ok, _ := h.consumeRecoveryCode("alice", plain[3]); ok {
+	if ok, _ := h.consumeRecoveryCode(context.Background(), "alice", plain[3]); ok {
 		t.Error("a consumed code was accepted a second time")
 	}
 	// A code formatted differently but still valid is accepted + consumed.
-	if ok, _ := h.consumeRecoveryCode("alice", strings.ToUpper(plain[0])); !ok {
+	if ok, _ := h.consumeRecoveryCode(context.Background(), "alice", strings.ToUpper(plain[0])); !ok {
 		t.Error("uppercase variant of a valid code was rejected")
 	}
 	// Garbage is rejected.
-	if ok, _ := h.consumeRecoveryCode("alice", "nope0-nope0"); ok {
+	if ok, _ := h.consumeRecoveryCode(context.Background(), "alice", "nope0-nope0"); ok {
 		t.Error("an invalid code was accepted")
 	}
 

@@ -16,6 +16,7 @@ import { installReasonText } from '@/pages/cluster/components/tasks/install/inst
 // neither here nor in CODE_DEFAULTS is one the server never fills, and the
 // operator reads "{{name}}".
 const SERVER_DETAILS: Record<string, string[]> = {
+  RECOVERY_NEEDS_LEADER: ['name'],
   COMPOSE_FOLDER_SHARED: ['projects'],
   SERVICE_PROTECTED: ['unit', 'hint'],
   SERVICE_CONFIRM_REQUIRED: ['unit'],

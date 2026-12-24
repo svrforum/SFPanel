@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
-	"github.com/svrforum/SFPanel/internal/api/middleware"
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/auth"
 	"github.com/svrforum/SFPanel/internal/cluster"
@@ -58,6 +57,14 @@ type Handler struct {
 	// ownCredential is, by username, the credential this node last proposed
 	// to the cluster. See CredentialChanged.
 	ownCredential sync.Map
+	// asking holds the sessions that are asking the leader for a credential
+	// change; toLeader is middleware.ProxyToLeader, a seam for tests.
+	asking   askingSessions
+	toLeader func(echo.Context) (bool, error)
+	// recoveryMu makes taking a recovery code out of the list one step.
+	recoveryMu sync.Mutex
+	// askLeaderForCode is a seam for tests; see recoveryFromLeader.
+	askLeaderForCode func(ctx context.Context, username, hash string) (taken bool, err error)
 	// localEpoch caches, by username, the admin row's credentials_at: every
 	// token issued or checked asks for it. See CredentialEpoch.
 	localEpoch sync.Map
@@ -205,13 +212,15 @@ func (h *Handler) Login(c echo.Context) error {
 				h.recordLoginEvent(req.Username, ip, http.StatusUnauthorized, "invalid_recovery")
 				return response.Fail(c, http.StatusUnauthorized, response.ErrInvalidTOTP, "Invalid recovery code")
 			}
-			ok, cErr := h.consumeRecoveryCode(req.Username, req.RecoveryCode)
+			ok, cErr := h.consumeRecoveryCode(c.Request().Context(), req.Username, req.RecoveryCode)
 			if cErr != nil {
-				if errors.Is(cErr, cluster.ErrNotLeader) {
-					// A follower can't replicate the consumption — refuse rather
-					// than letting the code be reused. Operator retries on the leader.
-					return response.Fail(c, http.StatusServiceUnavailable, response.ErrInternalError,
-						"Recovery login must be performed on the cluster leader node")
+				var needs *recoveryNeedsLeader
+				if errors.As(cErr, &needs) {
+					// Only the leader can take the code out of the list, and it did
+					// not answer or is too old to be asked. Letting the code through
+					// without that would let it be used again.
+					return response.FailWith(c, http.StatusServiceUnavailable, response.ErrRecoveryNeedsLeader,
+						"The recovery code can only be used on the cluster's leader right now", map[string]string{"name": needs.leader})
 				}
 				return response.Fail(c, http.StatusInternalServerError, response.ErrDBError, "Recovery code check failed")
 			}
@@ -476,7 +485,7 @@ func (h *Handler) Verify2FA(c echo.Context) error {
 	// Cluster admin row is replicated via Raft FSM, so only the leader can
 	// Apply the change. Followers transparently forward the request to the
 	// leader instead of surfacing ErrNotLeader to the operator.
-	if handled, err := middleware.ProxyToLeader(c, h.getClusterMgr()); handled {
+	if handled, err := h.changeOnLeader(c); handled {
 		return err
 	}
 
@@ -542,7 +551,7 @@ func (h *Handler) Disable2FA(c echo.Context) error {
 	// SetAccount call below would otherwise return ErrNotLeader and the
 	// rate-limit ledger on the follower would still tick for a request
 	// that ultimately ran on the leader.
-	if handled, err := middleware.ProxyToLeader(c, h.getClusterMgr()); handled {
+	if handled, err := h.changeOnLeader(c); handled {
 		return err
 	}
 
@@ -622,7 +631,7 @@ func (h *Handler) ChangePassword(c echo.Context) error {
 	// FSM and only the leader can Apply; without this hop the operator
 	// would see "must run on leader node" no matter which node they happen
 	// to be logged into.
-	if handled, err := middleware.ProxyToLeader(c, h.getClusterMgr()); handled {
+	if handled, err := h.changeOnLeader(c); handled {
 		return err
 	}
 
@@ -985,6 +994,9 @@ func (h *Handler) persistAdminAccount(username, passwordHash, totpSecret string,
 			// local INSERT.
 			return errors.New("cluster account requires an active cluster manager")
 		}
+		// Its own proposal comes back through CredentialChanged, which would end
+		// the very session that asked; see syncAccountToCluster.
+		h.ownCredential.Store(username, passwordHash+"\x00"+totpSecret)
 		return mgr.SetAccount(cluster.AdminAccount{
 			Username:   username,
 			Password:   passwordHash,

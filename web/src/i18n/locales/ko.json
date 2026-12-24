@@ -137,6 +137,8 @@
     }
   },
   "login": {
+    "recoveryNeedsLeader": "지금은 이 서버에서 복구 코드를 쓸 수 없어요. 리더와 연결돼야 해요({{name}}). 잠시 뒤 다시 시도하거나 리더 서버의 주소로 로그인하세요.",
+    "theLeader": "리더 없음",
     "title": "SFPanel",
     "subtitle": "서버 패널에 로그인하세요",
     "username": "사용자명",

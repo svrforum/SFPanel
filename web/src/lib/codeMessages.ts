@@ -7,6 +7,7 @@ import { notReadyText } from './clusterRotation'
 export const CODE_MESSAGES: Record<string, string> = {
   DOCKER_UNAVAILABLE: 'docker.unavailable',
   WEAK_PASSWORD: 'settings.weakPassword',
+  RECOVERY_NEEDS_LEADER: 'login.recoveryNeedsLeader',
   COMPOSE_FOLDER_SHARED: 'docker.compose.folderShared',
   DEVICE_IN_USE: 'disk.deviceInUse',
   DISK_NO_PARTITION_TABLE: 'disk.partitions.noTableError',
@@ -238,6 +239,8 @@ export const CODE_MESSAGES: Record<string, string> = {
 // What a placeholder reads, as an i18n key, when the details carry no value
 // for it: a node a server named by neither name nor ID is "that node".
 export const CODE_DEFAULTS: Record<string, Record<string, string>> = {
+  // No leader at all: there is no name to give.
+  RECOVERY_NEEDS_LEADER: { name: 'login.theLeader' },
   CLUSTER_NODE_UNREACHABLE: { name: 'cluster.errors.thatNode' },
   // GitHub names when the allowance resets only when it said so.
   GIT_RATE_LIMITED: { reset_at: 'common.git.rateLimitReset' },

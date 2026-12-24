@@ -368,6 +368,7 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 		authorized.POST("/auth/2fa/verify", authHandler.Verify2FA)
 		authorized.DELETE("/auth/2fa", authHandler.Disable2FA)
 		authorized.POST("/auth/2fa/recovery", authHandler.RegenerateRecoveryCodes)
+		authorized.POST("/auth/2fa/recovery/take", authHandler.TakeRecoveryCode)
 		authorized.GET("/auth/2fa/recovery/status", authHandler.GetRecoveryStatus)
 		authorized.POST("/auth/change-password", authHandler.ChangePassword)
 		authorized.POST("/auth/reset-password", authHandler.ResetPassword)

@@ -391,9 +391,9 @@ func pruneRefreshTokens(db *sql.DB) {
 //
 // The node that served the change gets its own proposal back as well. It has
 // already revoked, keeping the session that asked, so that one is skipped.
-// A browser signed in on a node other than the one that served the change
-// loses its session here and signs in again: this node cannot tell it from
-// any other.
+// A browser that asked for the change through this node, for the leader to
+// serve, keeps its session too (asking_session.go). Every other one signs in
+// again: this node cannot tell it from a stolen one.
 func (h *Handler) CredentialChanged(acct cluster.AdminAccount) {
 	if own, ok := h.ownCredential.Load(acct.Username); ok && own == acct.Password+"\x00"+acct.TOTPSecret {
 		return
@@ -403,7 +403,8 @@ func (h *Handler) CredentialChanged(acct cluster.AdminAccount) {
 	}
 	h.refreshMu.Lock()
 	defer h.refreshMu.Unlock()
-	res, err := h.DB.Exec(`DELETE FROM refresh_tokens WHERE username = ?`, acct.Username)
+	except, args := notIn(h.asking.keep(acct.Username, time.Now()))
+	res, err := h.DB.Exec(`DELETE FROM refresh_tokens WHERE username = ?`+except, append([]any{acct.Username}, args...)...)
 	if err != nil {
 		slog.Error("refresh session revocation after a credential change on another node failed",
 			"component", "auth", "username", acct.Username, "error", err)

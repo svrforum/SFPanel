@@ -137,6 +137,8 @@
     }
   },
   "login": {
+    "recoveryNeedsLeader": "A recovery code cannot be used on this server right now: it needs the leader ({{name}}). Try again in a moment, or sign in at the leader's address.",
+    "theLeader": "no leader",
     "title": "SFPanel",
     "subtitle": "Sign in to your server panel",
     "username": "Username",

@@ -49,13 +49,17 @@ const (
 	ErrInvalidTOTP        = "INVALID_TOTP"
 	ErrInvalidPassword    = "INVALID_PASSWORD"
 	ErrWeakPassword       = "WEAK_PASSWORD"
-	ErrHashError          = "HASH_ERROR"
-	ErrAlreadySetup       = "ALREADY_SETUP"
-	ErrNoUser             = "NO_USER"
-	ErrUserNotFound       = "USER_NOT_FOUND"
-	ErrRateLimited        = "RATE_LIMITED"
-	ErrCSRFTokenMissing   = "CSRF_TOKEN_MISSING"
-	ErrCSRFTokenMismatch  = "CSRF_TOKEN_MISMATCH"
+	// ErrRecoveryNeedsLeader is returned (HTTP 503) when a recovery code cannot
+	// be used because the cluster's leader, which alone can cross it off, cannot
+	// be asked.
+	ErrRecoveryNeedsLeader = "RECOVERY_NEEDS_LEADER"
+	ErrHashError           = "HASH_ERROR"
+	ErrAlreadySetup        = "ALREADY_SETUP"
+	ErrNoUser              = "NO_USER"
+	ErrUserNotFound        = "USER_NOT_FOUND"
+	ErrRateLimited         = "RATE_LIMITED"
+	ErrCSRFTokenMissing    = "CSRF_TOKEN_MISSING"
+	ErrCSRFTokenMismatch   = "CSRF_TOKEN_MISMATCH"
 )
 
 // Docker error codes
