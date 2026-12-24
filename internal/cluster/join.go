@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	pb "github.com/svrforum/SFPanel/internal/cluster/proto"
 	"github.com/svrforum/SFPanel/internal/config"
+	"github.com/svrforum/SFPanel/internal/notify"
 	"gopkg.in/yaml.v3"
 )
 
@@ -331,6 +332,12 @@ func (e *JoinEngine) Execute(leaderAddr, token, advertiseAddr, pin string) (*Joi
 		if err := adoptClusterAdmin(e.DB, resp.AdminUsername, resp.AdminPasswordHash, resp.AdminTotpSecret); err != nil {
 			slog.Warn("failed to sync admin credentials from leader", "error", err)
 		}
+	}
+	// Nor does the server's own alert connection outlive the join: the cluster
+	// has one, or none on purpose, and this one would come back the day the
+	// server leaves.
+	if err := notify.DropLocal(e.DB); err != nil {
+		slog.Warn("this server's own alert connection stayed in its database", "component", "cluster", "error", err)
 	}
 
 	slog.Info("cluster join successful", "component", "cluster",

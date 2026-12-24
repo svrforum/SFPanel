@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/svrforum/SFPanel/internal/config"
+	"github.com/svrforum/SFPanel/internal/notify"
 )
 
 // conversionTokenTTL is how long the token a conversion or a promotion hands
@@ -246,7 +247,9 @@ type ConvertRequest struct {
 //     (keepClusterAdmin): from the leave on, a stop boots a standalone panel,
 //     which signs in against its local account, and one with none would open
 //     first-run setup to the LAN. One it cannot keep ends it there, and the
-//     node restarts as a manager.
+//     node restarts as a manager. Unlike a leave it does not keep the alert
+//     connection, as an agent holds no bot token; a row an earlier leave left
+//     in the database goes now.
 //  2. It leaves the cluster (Manager.Leave), and the leader removes its record
 //     and its Raft membership. A leave that fails ends it there with nothing
 //     else changed, and the node restarts as a manager; when no leader
@@ -274,6 +277,10 @@ func ConvertToAgent(mgr *Manager, cfg *config.Config, cfgPath string, db *sql.DB
 	slog.Info("converting to an agent: keeping the cluster's account", "component", "cluster", "step", "account", "node_id", id)
 	if err := keepClusterAdmin(mgr, db); err != nil {
 		return fmt.Errorf("keep the cluster's account on this node: %w", err)
+	}
+	if err := notify.DropLocal(db); err != nil {
+		// Not worth ending the conversion for: the agent's boot drops it too.
+		slog.Warn("an alert connection of this server's own may have stayed in its database", "component", "cluster", "error", err)
 	}
 	slog.Info("converting to an agent: leaving the cluster", "component", "cluster", "step", "leave", "node_id", id)
 	if err := mgr.Leave(); err != nil {

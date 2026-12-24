@@ -26,6 +26,7 @@ import (
 	pb "github.com/svrforum/SFPanel/internal/cluster/proto"
 	"github.com/svrforum/SFPanel/internal/config"
 	"github.com/svrforum/SFPanel/internal/monitor"
+	"github.com/svrforum/SFPanel/internal/notify"
 	"github.com/svrforum/SFPanel/internal/paneltls"
 	"github.com/svrforum/SFPanel/internal/release"
 	"gopkg.in/yaml.v3"
@@ -215,8 +216,10 @@ func (h *Handler) performDisband(fromNodeID string) {
 		if mgr := h.getManager(); mgr != nil {
 			// Sync the cluster admin down to the local DB BEFORE shutting the
 			// manager (which abandons the FSM) — otherwise the standalone restart
-			// falls back to a stale pre-cluster local account.
+			// falls back to a stale pre-cluster local account. The alert
+			// connection likewise.
 			h.syncClusterAdminToLocalDB(mgr)
+			h.keepAlerts(mgr)
 			mgr.ShutdownForDisband()
 		}
 
@@ -246,8 +249,35 @@ func (h *Handler) performDisband(fromNodeID string) {
 		// convention — Restart=always needs a non-zero code path.
 		time.Sleep(2 * time.Second)
 		slog.Info("disband: exiting to restart in standalone mode", "component", "cluster")
-		os.Exit(1)
+		exitProcess(1)
 	})
+}
+
+// keepAlerts leaves the cluster's alert connection to this server, which is
+// about to be on its own (cluster.Manager.KeepAlertsInDB). Best-effort, as the
+// account's sync is: without it the panel says that no alerts are connected.
+func (h *Handler) keepAlerts(mgr *cluster.Manager) {
+	if err := mgr.KeepAlertsInDB(h.DB, h.ownPanelURL(mgr)); err != nil {
+		slog.Error("the cluster's alert connection was not kept on this server", "component", "cluster", "error", err)
+	}
+}
+
+// ownPanelURL is this server's panel at the address the cluster has for it,
+// http(s)://host:port, or "" when it has none.
+func (h *Handler) ownPanelURL(mgr *cluster.Manager) string {
+	h.configMu.Lock()
+	host, scheme, port := h.Config.Cluster.AdvertiseAddress, "http", h.Config.Server.Port
+	if h.Config.Server.TLS.Enabled {
+		scheme = "https"
+	}
+	h.configMu.Unlock()
+	if self := mgr.GetNode(mgr.LocalNodeID()); self != nil && len(self.Addresses) > 0 {
+		host = self.Addresses[0]
+	}
+	if host == "" {
+		return ""
+	}
+	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 // syncClusterAdminToLocalDB writes the cluster (FSM) admin account down into the
@@ -457,6 +487,12 @@ func (h *Handler) InitCluster(c echo.Context) error {
 			return h.rollbackInit(c, mgr, fmt.Errorf("sync admin account to FSM: %w", err))
 		}
 	}
+	// The panel's alert connection becomes the cluster's. Not worth undoing the
+	// cluster for: connecting again takes a minute.
+	alertsErr := mgr.SeedAlertsFromDB(h.DB)
+	if alertsErr != nil {
+		slog.Error("the panel's alert connection was not taken into the cluster", "component", "cluster", "error", alertsErr)
+	}
 
 	// Save config. rollbackInit resets Enabled=false in memory AND on disk and
 	// tears down the manager — the previous hand-rolled cleanup left
@@ -467,6 +503,13 @@ func (h *Handler) InitCluster(c echo.Context) error {
 	}
 	if err := config.AtomicWriteFile(h.ConfigPath, data, 0600); err != nil {
 		return h.rollbackInit(c, mgr, fmt.Errorf("save cluster config: %w", err))
+	}
+	// Not before the cluster is certain: every return above leaves the server
+	// the panel it was, and its alerts connected.
+	if alertsErr == nil {
+		if err := notify.DropLocal(h.DB); err != nil {
+			slog.Warn("the panel's own alert connection stayed in its database", "component", "cluster", "error", err)
+		}
 	}
 
 	// Live activate — pass existing manager to avoid Raft shutdown/reopen race
@@ -724,6 +767,10 @@ func (h *Handler) memberNotRunning() bool {
 	defer h.configMu.Unlock()
 	return h.Config.Cluster.Enabled
 }
+
+// MemberNotRunning is memberNotRunning for the router, which has to tell such
+// a node from a panel on its own.
+func (h *Handler) MemberNotRunning() bool { return h.memberNotRunning() }
 
 func (h *Handler) GetStatus(c echo.Context) error {
 	mgr := h.getManager()
@@ -1220,8 +1267,8 @@ func (h *Handler) proxyToLeaderTimeout(c echo.Context, timeout time.Duration) (*
 
 // LeaveCluster gracefully removes this node from the cluster.
 // Unlike Disband, it notifies the leader of departure before cleaning up.
-// exitProcess ends the process after a leave, so that systemd starts it again
-// standalone. A test replaces it.
+// exitProcess ends the process after a leave, a disband or a conversion, so
+// that systemd starts it again as what the server is now. A test replaces it.
 var exitProcess = os.Exit
 
 func (h *Handler) LeaveCluster(c echo.Context) error {
@@ -1251,8 +1298,10 @@ func (h *Handler) LeaveCluster(c echo.Context) error {
 	certDir := h.Config.Cluster.CertDir
 
 	// Sync the cluster admin down to the local DB before Leave() abandons the
-	// FSM, so this node keeps the cluster-wide credentials once standalone.
+	// FSM, so this node keeps the cluster-wide credentials once standalone,
+	// and the alert connection with them.
 	h.syncClusterAdminToLocalDB(mgr)
+	h.keepAlerts(mgr)
 
 	// Notify leader of departure (best-effort).
 	// Leave() internally shuts down Raft, so no separate Shutdown() call needed.

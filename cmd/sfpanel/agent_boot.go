@@ -17,6 +17,7 @@ import (
 	"github.com/svrforum/SFPanel/internal/cluster"
 	"github.com/svrforum/SFPanel/internal/common/safe"
 	"github.com/svrforum/SFPanel/internal/config"
+	"github.com/svrforum/SFPanel/internal/notify"
 )
 
 // agentRuntime is what an agent runs in place of a cluster manager: no Raft,
@@ -57,12 +58,26 @@ func forgetAccounts(database *sql.DB) {
 	}
 }
 
-// startAgent removes the local admin account (forgetAccounts), installs the
-// agent's key, loads its link to the managers and starts its gRPC server. The link is not started here: StartLink does that
-// once the panel's listeners and the removal hook are in place. An error ends
-// the boot — an agent never comes up as a standalone panel instead (main).
+// forgetAlerts removes the alert connection of the panel this server was, for
+// the same reason and at the same moment: an agent sends nothing, and its
+// database would hold the bot's token. A failure is logged and the agent
+// starts: nothing on it reads the row.
+func forgetAlerts(database *sql.DB) {
+	if err := notify.DropLocal(database); err != nil {
+		slog.Warn("the alert connection of the panel this server was stayed; an agent sends no alerts: delete the row of the alert_connection table by hand",
+			"component", "agent", "error", err)
+	}
+}
+
+// startAgent removes the local admin account (forgetAccounts) and the alert
+// connection (forgetAlerts), installs the agent's key, loads its link to the
+// managers and starts its gRPC server. The link is not started here: StartLink
+// does that once the panel's listeners and the removal hook are in place. An
+// error ends the boot — an agent never comes up as a standalone panel instead
+// (main).
 func startAgent(cfg *config.Config, version string, database *sql.DB, collect func() (cpu, mem, disk float64, containers int), panelCA func() ([]byte, error)) (*agentRuntime, error) {
 	forgetAccounts(database)
+	forgetAlerts(database)
 	allowed, err := parseAllowedSources(cfg.Cluster.AgentAllowedSources)
 	if err != nil {
 		return nil, err

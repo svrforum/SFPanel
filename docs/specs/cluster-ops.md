@@ -344,6 +344,10 @@ codes, which a former manager held too. Replace them after step 4, as each
 needs a fresh sign-in: change the password (it replicates to every manager),
 turn 2FA off and enroll it again, and make new recovery codes.
 
+The alert connection's secret, which a former manager held as well: make a new
+bot token (BotFather, `/revoke`) or a new webhook, and connect again
+(§ The alert connection).
+
 ---
 
 ## Update orchestration
@@ -523,6 +527,54 @@ update counts as a failure and stops on (see above).
 
 If you want a clean wipe after disband, manually delete `{Cluster.DataDir}`,
 `{Cluster.CertDir}`, and the `cluster:` block in `config.yaml`.
+
+---
+
+## The alert connection
+
+Where the panel's own alerts go: a Telegram chat, a Discord webhook or any
+other webhook, one for the whole cluster. It is set on the alerts tab of the
+settings, through any manager. (The channels and rules under it are another
+thing: each server keeps its own, agents included, and sends by itself.) The
+API is `/api/v1/alerts/connection`, described in `api-spec.md`.
+
+- **Only the leader sends.** So whatever tries the connection runs on the
+  leader too: finding the chat, the message that must be taken before anything
+  is saved, and the test. It is the leader that needs to reach
+  `api.telegram.org` or the webhook, from wherever the leader is. Every manager
+  answers what the connection is from its own copy, without a leader as well.
+- **While there is no leader** nothing can be changed (`503`).
+- **Where it is kept.** In the replicated config map: `alerts/connection`, with
+  the bot token or the webhook's address in plaintext, and `alerts/state`, what
+  was sent over it. That is in every manager's Raft log and snapshots under
+  `/var/lib/sfpanel/cluster`, which only root reads, as the JWT key and the
+  saved logins are; on a cluster whose Raft transport is not TLS it crosses the
+  managers' network in plaintext, as they do (§ Installing an agent over SSH).
+  Agents hold no Raft, so no agent has either.
+- **Disconnecting, or a new token, does not clean the logs.** The old entries
+  stay in the managers' Raft logs until those are compacted. If the token must
+  be worthless at once, revoke it in BotFather, or delete the webhook.
+
+What becomes of it when a server changes what it is:
+
+| | |
+|---|---|
+| `cluster init`, from the UI or the CLI | The panel's own connection becomes the cluster's, with what it has sent. The panel's copy goes once the config names the cluster; an init that fails leaves it. |
+| `cluster join` | The cluster's counts, also when it has none: the server's own is deleted once it has joined. |
+| `cluster leave`, `cluster disband` | The server keeps the connection, with what was sent about it alone, and goes on sending about itself. The address in the links becomes its own, unless it was one of its own already. After a disband every former manager sends for itself, to the same chat. |
+| `cluster leave` with the service stopped | Nothing is kept: connect the panel again. |
+| Conversion to an agent | Nothing is kept, not even when the conversion ends halfway as a standalone panel. |
+| `agent join` | The panel's own connection is deleted when the server starts as an agent. |
+| Promotion to a manager | Nothing to do: Raft brings it. |
+
+**Backups.** A backup holds the database, `config.yaml` and the compose files,
+not the Raft data, so a manager's has no alert connection in it. The backup of a
+panel that is in no cluster has its own, token included, like the channels of
+its rules.
+
+**Mixed versions.** A leader on a release from before the connection answers
+its routes `404`: update that server first, or hand the leadership to one that
+is updated (`sudo sfpanel cluster leader-transfer <node-id>`).
 
 ---
 
@@ -1574,6 +1626,9 @@ A leader starts one conversion at a time.
    gives the new record the name, labels and join time it recorded.
 8. It restarts as an agent (`Restart=always` starts it again), and the agent
    removes the local `admin` account as it boots: an agent has no login.
+
+The cluster's alert connection is not kept, unlike on a leave: an agent holds no
+bot token (§ The alert connection).
 
 It is over when the node list shows the node as an agent. The node may be the
 one the browser is connected to — the CLI on that node needs it — but the

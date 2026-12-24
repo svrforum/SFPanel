@@ -5,13 +5,18 @@ import (
 	"database/sql"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/svrforum/SFPanel/internal/cluster"
 	"github.com/svrforum/SFPanel/internal/config"
 	"github.com/svrforum/SFPanel/internal/db"
+	"github.com/svrforum/SFPanel/internal/notify"
 )
 
 // freeRaftPorts returns a gRPC port whose Raft neighbour (port+1) is also free
@@ -131,5 +136,110 @@ func TestSyncBootstrapState_LeaderSeedsAnEmptyCluster(t *testing.T) {
 	}
 	if js, _, _, _ := mgr.GetJWTAndAdminFull(); js != "local-secret" {
 		t.Fatalf("cluster jwt_secret = %q, want the local secret seeded", js)
+	}
+}
+
+// connectAlone gives database the alert connection of a panel on its own.
+func connectAlone(t *testing.T, database *sql.DB) {
+	t.Helper()
+	c := notify.Connection{ID: "own", Kind: notify.ViaTelegram, BotToken: "1:x", ChatID: "-1001", Lang: "en"}
+	if err := notify.SaveLocal(database, c); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ownAlertConnection(t *testing.T, database *sql.DB) *notify.Connection {
+	t.Helper()
+	c, _, err := notify.LoadLocal(database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// syncBootstrapState runs at every boot of every manager. A row a server still
+// has from before the cluster must not bring back a connection the operator
+// has cut since.
+func TestABootDoesNotBringBackAnAlertConnection(t *testing.T) {
+	mgr := singleNodeLeader(t)
+	database := openAdminDB(t, "admin", "local-hash")
+	connectAlone(t, database)
+
+	syncBootstrapState(context.Background(), mgr, database, "local-secret", 5*time.Second)
+
+	if mgr.GetAccount("admin") == nil {
+		t.Fatal("the sync did not run")
+	}
+	if c, err := mgr.AlertConnection(); err != nil || c != nil {
+		t.Fatalf("after a boot the cluster has the alert connection %+v, %v; want none", c, err)
+	}
+}
+
+// 'cluster init' with the panel stopped takes its alert connection into the
+// cluster, as an init through the running panel does. The panel's row goes
+// only once the config names the cluster: without that the server starts again
+// as the panel it was.
+func TestInitFromTheCommandLineTakesTheAlertConnectionAlong(t *testing.T) {
+	database := openAdminDB(t, "admin", "local-hash")
+	connectAlone(t, database)
+	mgr := singleNodeLeader(t)
+	takeAlertsAlong(mgr, database, false)
+	if c, err := mgr.AlertConnection(); err != nil || c == nil || c.ID != "own" {
+		t.Fatalf("the cluster has %+v, %v; want the panel's connection", c, err)
+	}
+	if ownAlertConnection(t, database) == nil {
+		t.Fatal("the panel lost its connection to a cluster its config does not name")
+	}
+
+	// The command itself, from its flags to the files it leaves.
+	dir := t.TempDir()
+	l, err := net.Listen("tcp", "127.0.0.1:0") // a panel port nobody answers at
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	cfg := &config.Config{}
+	cfg.Server.Port = port
+	cfg.Database.Path = filepath.Join(dir, "sfpanel.db")
+	cfg.Auth.JWTSecret = strings.Repeat("c", 64)
+	cfg.Cluster = config.ClusterConfig{GRPCPort: freeRaftPorts(t), DataDir: filepath.Join(dir, "data"), CertDir: filepath.Join(dir, "certs")}
+	path := filepath.Join(dir, "config.yaml")
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stopped, err := db.Open(cfg.Database.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { stopped.Close() })
+	connectAlone(t, stopped)
+
+	clusterInit([]string{"--config", path, "--advertise", "127.0.0.1", "--name", "home"})
+
+	if c := ownAlertConnection(t, stopped); c != nil {
+		t.Fatalf("the panel's own row stayed: %+v", c)
+	}
+	saved, err := config.Load(path)
+	if err != nil || !saved.Cluster.Enabled {
+		t.Fatalf("the config after init: %+v, %v", saved, err)
+	}
+	saved.Cluster.APIPort = saved.Server.Port
+	booted := cluster.NewManager(&saved.Cluster)
+	if err := booted.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(booted.Shutdown)
+	for deadline := time.Now().Add(20 * time.Second); !booted.CaughtUpLeader(time.Second); time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the new cluster has no leader")
+		}
+	}
+	if c, err := booted.AlertConnection(); err != nil || c == nil || c.ID != "own" || c.BotToken != "1:x" {
+		t.Fatalf("started again, the cluster has %+v, %v; want the panel's connection", c, err)
 	}
 }

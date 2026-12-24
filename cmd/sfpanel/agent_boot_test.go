@@ -335,6 +335,7 @@ func TestStartAgentNeedsItsKey(t *testing.T) {
 
 // An agent has no login: the account of the panel it was goes when it boots
 // as an agent — by then no setup screen is served — whatever its role before.
+// So does that panel's alert connection: an agent sends nothing.
 func TestAnAgentBootRemovesTheLocalAccount(t *testing.T) {
 	s := newAgentSetup(t, clusterAddr(t))
 	database, err := db.Open(filepath.Join(t.TempDir(), "sfpanel.db"))
@@ -345,6 +346,7 @@ func TestAnAgentBootRemovesTheLocalAccount(t *testing.T) {
 	if _, err := database.Exec(`INSERT INTO admin (username, password, totp_secret) VALUES ('admin', 'cluster-hash', 'SEED')`); err != nil {
 		t.Fatal(err)
 	}
+	connectAlone(t, database)
 	rt, err := startAgent(s.cfg, "test", database, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -353,6 +355,9 @@ func TestAnAgentBootRemovesTheLocalAccount(t *testing.T) {
 	var n int
 	if err := database.QueryRow(`SELECT COUNT(*) FROM admin`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("local accounts after the agent's boot: %d %v", n, err)
+	}
+	if err := database.QueryRow(`SELECT COUNT(*) FROM alert_connection`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("alert connections after the agent's boot: %d %v", n, err)
 	}
 }
 

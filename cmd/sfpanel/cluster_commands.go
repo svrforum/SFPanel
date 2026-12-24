@@ -346,8 +346,9 @@ func clusterInit(args []string) {
 	// A new cluster's key is generation 0; one kept from a cluster this node
 	// left would stand above every rotation of this one.
 	cfg.Auth.JWTGeneration = 0
-	if err := saveConfig(cfgPath, cfg); err != nil {
-		log.Printf("Warning: failed to save config: %v", err)
+	saveErr := saveConfig(cfgPath, cfg)
+	if saveErr != nil {
+		log.Printf("Warning: failed to save config: %v", saveErr)
 	}
 
 	// Sync the admin account + JWT secret into the Raft FSM inline, before
@@ -365,6 +366,7 @@ func clusterInit(args []string) {
 		// CLI is short-lived with no shutdown signal; the leaderWait deadline
 		// still caps the wait, so a plain background context is correct here.
 		syncBootstrapState(context.Background(), mgr, database, cfg.Auth.JWTSecret, 30*time.Second)
+		takeAlertsAlong(mgr, database, saveErr == nil)
 		database.Close()
 	}
 

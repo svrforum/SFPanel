@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/svrforum/SFPanel/internal/cluster"
+	"github.com/svrforum/SFPanel/internal/notify"
 )
 
 // leaderPollInterval is how often syncBootstrapState rechecks leadership while
@@ -69,5 +70,26 @@ func syncBootstrapState(ctx context.Context, mgr *cluster.Manager, database *sql
 	// once seeded, or if this leader has no CA key on disk. See SeedClusterCA.
 	if seedErr := mgr.SeedClusterCA(); seedErr != nil {
 		slog.Debug("cluster CA seed skipped", "error", seedErr)
+	}
+}
+
+// takeAlertsAlong gives the cluster this panel has just made its alert
+// connection, on the CLI's direct init; an init through the running panel does
+// the same itself. The panel's own row goes only when the config names the
+// cluster: the server starts again as the panel it was otherwise.
+//
+// Not part of syncBootstrapState, which every manager runs at every boot: a
+// row left from before the cluster would bring back a connection the operator
+// has cut since.
+func takeAlertsAlong(mgr *cluster.Manager, database *sql.DB, configSaved bool) {
+	if err := mgr.SeedAlertsFromDB(database); err != nil {
+		slog.Error("the panel's alert connection was not taken into the cluster", "component", "cluster", "error", err)
+		return
+	}
+	if !configSaved {
+		return
+	}
+	if err := notify.DropLocal(database); err != nil {
+		slog.Warn("the panel's own alert connection stayed in its database", "component", "cluster", "error", err)
 	}
 }

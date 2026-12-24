@@ -237,6 +237,11 @@ func TestAManagerConvertsToAnAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The cluster's alerts are none of an agent's.
+	if err := m1.PutAlertConnection(testAlertConnection()); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, 10*time.Second, "the alert connection on m2", func() bool { c, err := m2.AlertConnection(); return err == nil && c != nil })
 	cfg := convertTestConfig(t, m2) // m2's config.yaml, in a temp dir
 	database := localAdmins(t, cfg.Config.Database.Path)
 	err = ConvertToAgent(m2, cfg.Config, cfg.Path, database, "test", ConvertRequest{
@@ -260,6 +265,9 @@ func TestAManagerConvertsToAnAgent(t *testing.T) {
 		if _, err := os.Lstat(p); err == nil {
 			t.Errorf("%s stayed", p)
 		}
+	}
+	if c, _ := localConnection(t, database); c != nil {
+		t.Errorf("the agent's database holds the alert connection: %+v", c)
 	}
 	certPEM, err := os.ReadFile(filepath.Join(cfg.Config.Cluster.CertDir, "node.crt"))
 	if err != nil {
