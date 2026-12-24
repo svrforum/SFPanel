@@ -1,11 +1,13 @@
 package ai
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"os"
 	osExec "os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -276,90 +278,121 @@ const (
 	// repeats it every 20 s; one that has gone quiet is taken for gone, though
 	// its socket is open: a phone that froze the page still answers pings.
 	viewerTTL = 60 * time.Second
-	// seenEvery is how often one session's look is written down while it lasts.
-	seenEvery = 10 * time.Second
+	// keyPause is the least there is between two questions to tmux about the keys
+	// of one session: whoever types a paragraph types ten a second.
+	keyPause = time.Second
+	// enterEvery is how often an Enter is written down for its own sake.
+	enterEvery = 10 * time.Second
 )
 
-// view is who is looking at one session. The pages are in memory only, as their
-// sockets are; when it was last looked at goes to tmux (MarkSeen), where it
-// lives as long as the session does.
+// view is who is at one session: the pages on which somebody looks at it, and
+// the last key. It is in memory, as the pages' sockets are, and answers for as
+// long as the panel runs.
+//
+// tmux gets only what a hook, or a panel that starts later, needs of it
+// (MarkSeen, MarkKey). For every option that is set, on any session, tmux draws
+// every page of the account anew: a few KB each, and a screen reader starts
+// reading from the top.
 type view struct {
-	pages   map[any]time.Time // attach socket → its last word that it is looked at
-	last    time.Time         // the last look; tmux gets it a moment later
-	next    time.Time         // the look to write next, zero for none
-	wrote   time.Time         // the last one that was given to the writer
+	pages map[any]time.Time // attach socket → its last word that it is looked at
+	// In whole seconds, as tmux's times are.
+	last    time.Time // the last look
+	next    time.Time // the look to write next, zero for none
+	wrote   time.Time // the last one that was given to the writer
+	typed   time.Time // the last key
+	keyDue  bool      // tmux has not been told of it
+	enter   bool      // one of the keys it has not been told of was an Enter
 	writing bool
 }
 
-// look takes one page's word for whether somebody is looking at the session:
-// on again and again while it is so, off when it stops being so or the socket
-// ends. A moment that ends is always written, however short after the last
-// write: a turn that finished while it was watched has been seen, and what was
-// written before it ended does not say so.
-//
-// The write is a tmux command, and this runs in the attach's read loop, which
-// carries the operator's keys: it goes to a goroutine, one to a session, so
-// that a tmux that takes its time holds up neither the typing nor a queue.
-func (h *Handler) look(acct Account, id string, page any, on bool) {
-	now := h.now()
-	h.viewMu.Lock()
-	defer h.viewMu.Unlock()
+// looking is whether a page says that somebody looks at the session.
+func (v *view) looking(now time.Time) bool {
+	for _, said := range v.pages {
+		if now.Sub(said) < viewerTTL {
+			return true
+		}
+	}
+	return false
+}
+
+// viewOf is the session's view, made if there is none. viewMu is held.
+func (h *Handler) viewOf(id string, now time.Time) *view {
 	v := h.views[id]
 	if v == nil {
-		if !on {
-			return
-		}
 		if h.views == nil {
 			h.views = map[string]*view{}
 		}
-		// Sessions come and go: one nobody has looked at for an hour is
-		// forgotten here, and tmux has had the time long since.
+		// Sessions come and go: one nobody has been at for an hour is forgotten
+		// here. tmux was told long ago.
 		for old, o := range h.views {
-			if len(o.pages) == 0 && !o.writing && now.Sub(o.last) > time.Hour {
+			if len(o.pages) == 0 && !o.writing && now.Sub(latest(o.last, o.typed)) > time.Hour {
 				delete(h.views, old)
 			}
 		}
 		v = &view{pages: map[any]time.Time{}}
 		h.views[id] = v
 	}
-	said, looking := v.pages[page]
+	return v
+}
+
+// look takes one page's word for whether somebody is looking at the session:
+// on again and again while it is so, off when it stops being so or the socket
+// ends. Written down is when a look begins, and when the last page's ends: a
+// turn that finished while it was watched has been seen, and the beginning of
+// the look does not say so.
+func (h *Handler) look(acct Account, id string, page any, on bool) {
+	now := h.now()
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	if h.views[id] == nil && !on {
+		return
+	}
+	v := h.viewOf(id, now)
+	said, known := v.pages[page]
 	switch {
 	case on:
-		v.pages[page], v.last = now, now
-		if now.Sub(v.wrote) < seenEvery {
+		goesOn := v.looking(now)
+		v.pages[page], v.last = now, now.Truncate(time.Second)
+		if goesOn {
 			return
 		}
-	case looking:
+	case known:
 		delete(v.pages, page)
-		if now.Sub(said) >= viewerTTL {
-			return // it stopped long ago, without a word
+		if now.Sub(said) < viewerTTL { // or it stopped long ago, without a word
+			v.last = now.Truncate(time.Second)
 		}
-		v.last = now
+		if v.looking(now) {
+			return
+		}
 	default:
 		return
 	}
-	v.next, v.wrote = now, now
-	if !v.writing {
-		v.writing = true
-		safe.Go("ai-seen", func() { h.writeSeen(acct, id, v) })
+	h.writeLook(acct, id, v, v.last)
+}
+
+// keepLook is called with the state each time the session is read, and writes
+// down two things look cannot know. A state that came up while somebody looks is
+// seen: the panel may be restarted before that page is closed. And a look can
+// end without a word, on a phone that froze the page.
+func (h *Handler) keepLook(acct Account, id string, st sessionState, now time.Time) {
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	switch v := h.views[id]; {
+	case v == nil:
+	case !v.looking(now):
+		h.writeLook(acct, id, v, v.last)
+	case st.State == StateWaiting && st.Reason != ReasonQuiet && !v.wrote.After(st.Since):
+		h.writeLook(acct, id, v, now.Truncate(time.Second))
 	}
 }
 
-// writeSeen writes the session's looks until there is none left to write.
-func (h *Handler) writeSeen(acct Account, id string, v *view) {
-	for {
-		h.viewMu.Lock()
-		at := v.next
-		v.next = time.Time{}
-		v.writing = !at.IsZero()
-		h.viewMu.Unlock()
-		if at.IsZero() {
-			return
-		}
-		if _, err := h.tmux(acct, "set-option", "-t", id, MarkSeen, strconv.FormatInt(at.Unix(), 10)); err != nil {
-			slog.Debug("tmux set the session's last look", "component", "ai", "session", id, "err", err)
-		}
+// writeLook has tmux told that the session was looked at. viewMu is held.
+func (h *Handler) writeLook(acct Account, id string, v *view, at time.Time) {
+	if at.Equal(v.wrote) {
+		return
 	}
+	v.next, v.wrote = at, at
+	h.writeView(acct, id, v)
 }
 
 // viewedAt is when somebody last looked at the session: now, while a page says
@@ -370,15 +403,121 @@ func (h *Handler) viewedAt(id string, seen, now time.Time) time.Time {
 	h.viewMu.Lock()
 	defer h.viewMu.Unlock()
 	v := h.views[id]
-	if v == nil {
+	switch {
+	case v == nil:
 		return seen
-	}
-	for _, said := range v.pages {
-		if now.Sub(said) < viewerTTL {
-			return now
-		}
+	case v.looking(now):
+		return now
 	}
 	return latest(seen, v.last)
+}
+
+// unasked is what a terminal sends by itself, in the same stream as the keys:
+// reports of the mouse and of the focus, and its answers to what tmux asks of
+// every terminal that attaches (what it is, its colours, its size). The last two
+// kinds begin like Alt+P and Alt+], which end there.
+var unasked = regexp.MustCompile(`^(?s:\x1b\[(?:<[0-9;]*[Mm]|[IO]|[?>=][0-9;]*[ -/]*[@-~]|[0-9;]*(?:\$y|[Rnt]))|\x1b[P\]].+?(?:\x1b\\|\x07|$))`)
+
+// typing is the part of a page's input that somebody has typed: an arrow key or
+// Esc is, a mouse that passes over the page is not.
+func typing(input []byte) []byte {
+	for len(input) > 0 {
+		at := unasked.FindIndex(input)
+		if at == nil {
+			return input
+		}
+		input = input[at[1]:]
+	}
+	return nil
+}
+
+// typedInto notes when somebody types into the session, from what its page
+// sends: a key after a question or a bell is the answer to it.
+func (h *Handler) typedInto(acct Account, id string, input []byte) {
+	keys := typing(input)
+	if len(keys) == 0 {
+		return
+	}
+	now := h.now().Truncate(time.Second)
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	v := h.viewOf(id, now)
+	v.typed, v.keyDue, v.enter = now, true, v.enter || bytes.IndexByte(keys, '\r') >= 0
+	h.writeView(acct, id, v)
+}
+
+// typedAt is when somebody last typed into the session: the later of what this
+// panel remembers and what tmux holds (mark). Zero is never.
+func (h *Handler) typedAt(id string, mark, now time.Time) time.Time {
+	mark = notAfter(mark, now)
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	if v := h.views[id]; v != nil {
+		return latest(mark, v.typed)
+	}
+	return mark
+}
+
+// keyCommand has tmux write down a key where that says something new, and set
+// nothing where it does not. New is the first key after the tool has asked for
+// something, and on a pane whose tool says nothing the first one after a bell.
+// There an Enter counts as well, once in enterEvery: it is when the work before
+// the next bell began.
+//
+// The condition is tmux's to check: what the tool asks is written by its hooks,
+// and the panel does not hear of it.
+func keyCommand(id string, at time.Time, enter bool) []string {
+	rang := "#{&&:#{e|>|:#{" + MarkBell + "},0},#{e|<=|:#{" + MarkKey + "},#{" + MarkBell + "}}}"
+	if enter {
+		rang = "#{||:" + rang + ",#{e|<=|:#{" + MarkKey + "}," + unix(at.Add(-enterEvery)) + "}}"
+	}
+	return []string{"if-shell", "-F", "-t", id, "#{?#{" + MarkState + "}," + Unanswered + "," + rang + "}",
+		"set-option -t " + id + " " + MarkKey + " " + unix(at)}
+}
+
+// writeView has tmux told of the view by a goroutine, one to a session. It is
+// called from the attach's read loop, which carries the operator's keys: a tmux
+// that takes its time must neither hold those up nor gather a queue. viewMu is
+// held.
+func (h *Handler) writeView(acct Account, id string, v *view) {
+	if v.writing {
+		return
+	}
+	v.writing = true
+	safe.Go("ai-view", func() {
+		for {
+			h.viewMu.Lock()
+			argv, key := v.untold(id)
+			v.writing = argv != nil
+			h.viewMu.Unlock()
+			if argv == nil {
+				return
+			}
+			if _, err := h.tmux(acct, argv...); err != nil {
+				slog.Debug("tmux note who is at the session", "component", "ai", "session", id, "err", err)
+			}
+			if key {
+				time.Sleep(keyPause)
+			}
+		}
+	})
+}
+
+// untold is what tmux has not been told yet, as one command line; nil for
+// nothing. key is whether a key is in it. viewMu is held.
+func (v *view) untold(id string) (argv []string, key bool) {
+	if !v.next.IsZero() {
+		argv = []string{"set-option", "-t", id, MarkSeen, unix(v.next)}
+		v.next = time.Time{}
+	}
+	if key = v.keyDue; key {
+		if argv != nil {
+			argv = append(argv, ";")
+		}
+		argv = append(argv, keyCommand(id, v.typed, v.enter)...)
+		v.keyDue, v.enter = false, false
+	}
+	return argv, key
 }
 
 // AttachWS — GET /ws/ai/attach?session_id=. One tmux client per socket; the
@@ -527,6 +666,7 @@ func (h *Handler) AttachWS(jwtSecret func() string, auditWriter *sfdb.AsyncWrite
 					}
 				}
 			}
+			h.typedInto(acct, id, msg)
 			if _, err := ptmx.Write(msg); err != nil {
 				return nil
 			}

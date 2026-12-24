@@ -377,28 +377,23 @@ func viewerHost(t *testing.T) (h *Handler, now *time.Time, calls func() []exec.M
 	}
 }
 
-// A page says every 20 s that it is being looked at. That is a look now, and
-// one written down at most every ten seconds; a page that has said nothing for
-// a minute is taken for gone, since a phone's frozen page still answers pings.
-func TestViewer_LooksForAMinuteAndIsWrittenEveryTen(t *testing.T) {
-	h, now, calls := viewerHost(t)
+// A page says every 20 s that it is being looked at, and that is a look now. A
+// page that has said nothing for a minute is taken for gone, since a phone's
+// frozen page still answers pings.
+func TestViewer_LooksForAMinute(t *testing.T) {
+	h, now, _ := viewerHost(t)
 	const id = "aaaaaaaaaaaa"
 	start := *now
-	epoch := func(d time.Duration) string { return strconv.FormatInt(start.Add(d).Unix(), 10) }
 	if got := h.viewedAt(id, time.Time{}, *now); !got.IsZero() {
 		t.Fatalf("looked at %v before anybody did", got)
 	}
 	page := new(int)
-	for _, d := range []time.Duration{0, 3 * time.Second, 9 * time.Second, 10 * time.Second, 30 * time.Second} {
+	for _, d := range []time.Duration{0, 3 * time.Second, 10 * time.Second, 30 * time.Second} {
 		*now = start.Add(d)
 		h.look(h.panel, id, page, true)
 		if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(*now) {
 			t.Errorf("at %v: looked at %v, want now", d, got)
 		}
-		calls()
-	}
-	if got, want := looked(calls(), id), []string{epoch(0), epoch(10 * time.Second), epoch(30 * time.Second)}; !slices.Equal(got, want) {
-		t.Errorf("written at %v, want %v", got, want)
 	}
 	*now = start.Add(89 * time.Second)
 	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(*now) {
@@ -414,50 +409,10 @@ func TestViewer_LooksForAMinuteAndIsWrittenEveryTen(t *testing.T) {
 		t.Errorf("looked at %v, want what tmux holds, %v", got, newer)
 	}
 	// The page that went quiet closes much later: it was not looking until then.
-	before := len(looked(calls(), id))
 	*now = start.Add(10 * time.Minute)
 	h.look(h.panel, id, page, false)
 	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(start.Add(30 * time.Second)) {
 		t.Errorf("after it closed: looked at %v, want its last word's time", got)
-	}
-	if after := len(looked(calls(), id)); after != before {
-		t.Error("a page that had long gone was written down as looking when its socket closed")
-	}
-}
-
-// The moment somebody stops looking is written whatever was written just
-// before: a turn that finished while it was watched has been seen, though the
-// last word before it is older than the turn's end.
-func TestViewer_TheLastLookIsWrittenWhenItEnds(t *testing.T) {
-	h, now, calls := viewerHost(t)
-	const id = "aaaaaaaaaaaa"
-	start := *now
-	phone, desk := new(int), new(int)
-	h.look(h.panel, id, phone, true)
-	calls()                           // written, before the next one comes
-	*now = start.Add(5 * time.Second) // … a turn ends at 4 s …
-	h.look(h.panel, id, phone, false)
-	if got, want := looked(calls(), id), []string{strconv.FormatInt(start.Unix(), 10), strconv.FormatInt(start.Unix()+5, 10)}; !slices.Equal(got, want) {
-		t.Errorf("written at %v, want %v: the end counts, seconds after the last write", got, want)
-	}
-	*now = start.Add(8 * time.Second)
-	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(start.Add(5 * time.Second)) {
-		t.Errorf("looked at %v, want the moment the look ended", got)
-	}
-	// Off twice, or a close after off, is one end.
-	h.look(h.panel, id, phone, false)
-	if got := len(looked(calls(), id)); got != 2 {
-		t.Errorf("%d writes, want the two", got)
-	}
-
-	// Any page counts: the desk still looks after the phone has gone.
-	h.look(h.panel, id, desk, true)
-	h.look(h.panel, id, phone, true)
-	*now = start.Add(20 * time.Second)
-	h.look(h.panel, id, phone, false)
-	*now = start.Add(40 * time.Second)
-	if got := h.viewedAt(id, time.Time{}, *now); !got.Equal(*now) {
-		t.Errorf("looked at %v, want now: the desk is still there", got)
 	}
 	// And a look at one session is none at another.
 	if got := h.viewedAt("bbbbbbbbbbbb", time.Time{}, *now); !got.IsZero() {

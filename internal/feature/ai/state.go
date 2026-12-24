@@ -38,7 +38,8 @@ const (
 	MarkBell = "@sfpanel_bell"
 	// MarkSeen is when a page last had the session in front of somebody (look).
 	MarkSeen = "@sfpanel_seen"
-	// MarkKey is when somebody last typed into the session.
+	// MarkKey is when somebody last typed into the session, as far as that says
+	// anything new (keyCommand).
 	MarkKey = "@sfpanel_key"
 )
 
@@ -102,9 +103,9 @@ func deriveState(w liveWindow, now time.Time) sessionState {
 	if shellNames[w.Command] {
 		return sessionState{State: StateShell}
 	}
-	drawn, touched := notAfter(w.Activity, now), notAfter(w.Touched, now)
+	drawn, typed := notAfter(w.Activity, now), notAfter(w.Typed, now)
 	if word, at, ok := w.said(now); ok {
-		return saidState(word, at, notAfter(w.Turn, now), drawn, touched, now)
+		return saidState(word, at, notAfter(w.Turn, now), drawn, typed, now)
 	}
 	bell := notAfter(w.BellAt, now)
 	if w.Bell && !w.BellKept {
@@ -113,8 +114,8 @@ func deriveState(w liveWindow, now time.Time) sessionState {
 		// the last thing drawn, or the tool is still drawing.
 		bell = drawn
 	}
-	if !bell.IsZero() && !touched.After(bell) {
-		return sessionState{State: StateWaiting, Reason: ReasonAttention, Since: bell, Worked: between(touched, bell)}
+	if !bell.IsZero() && !typed.After(bell) {
+		return sessionState{State: StateWaiting, Reason: ReasonAttention, Since: bell, Worked: between(typed, bell)}
 	}
 	if now.Sub(drawn) < waitingAfter {
 		return sessionState{State: StateWorking}
@@ -124,7 +125,7 @@ func deriveState(w liveWindow, now time.Time) sessionState {
 
 // saidState is the state for a word the tool wrote, corrected where time or
 // the operator has overtaken it.
-func saidState(word string, at, turn, drawn, touched, now time.Time) sessionState {
+func saidState(word string, at, turn, drawn, typed, now time.Time) sessionState {
 	st := sessionState{State: StateWaiting, Reason: word, Since: at, Worked: between(turn, at)}
 	switch word {
 	case SaidReady:
@@ -147,11 +148,11 @@ func saidState(word string, at, turn, drawn, touched, now time.Time) sessionStat
 	case ReasonPermission, ReasonQuestion:
 		// No event says that it was answered. Output alone does not either: a
 		// subagent's approval is asked while other work goes on drawing in the
-		// same pane. So somebody has touched the session since, and it has gone
-		// on drawing from then until now: longer than the one redraw that opening
-		// it or an arrow key in the dialog brings.
-		if touched.After(at) && drawn.Sub(touched) >= waitingAfter && now.Sub(drawn) < waitingAfter {
-			return sessionState{State: StateWorking, Since: touched}
+		// same pane. So somebody has typed since, and it has gone on drawing from
+		// then until now: longer than the one redraw that an arrow key in the
+		// dialog brings.
+		if typed.After(at) && drawn.Sub(typed) >= waitingAfter && now.Sub(drawn) < waitingAfter {
+			return sessionState{State: StateWorking, Since: typed}
 		}
 	}
 	return st
@@ -193,6 +194,14 @@ func epoch(s string) time.Time {
 	return time.Unix(min(n, maxEpoch), 0)
 }
 
+// unix is the way back: a time as the marks have it, 0 for none.
+func unix(t time.Time) string {
+	if t.IsZero() {
+		return "0"
+	}
+	return strconv.FormatInt(t.Unix(), 10)
+}
+
 // notAfter keeps a time out of the future, where a clock that was set back —
 // or an option somebody wrote — would hold a state for as long as it takes.
 func notAfter(t, now time.Time) time.Time {
@@ -228,9 +237,17 @@ func (w liveWindow) reports(tool string, now time.Time) bool {
 	return w.Rings || tool == ToolCodex && w.BellKept
 }
 
+// stateOf is what a live session is doing, by what tmux says and by what this
+// panel knows of who types there.
+func (h *Handler) stateOf(id string, w liveWindow, now time.Time) sessionState {
+	w.Typed = h.typedAt(id, w.Typed, now)
+	return deriveState(w, now)
+}
+
 // showLive puts what tmux says of a live session on its entry in the list.
-func (h *Handler) showLive(s *Session, w liveWindow, now time.Time) {
-	st := deriveState(w, now)
+func (h *Handler) showLive(s *Session, acct Account, w liveWindow, now time.Time) {
+	st := h.stateOf(s.ID, w, now)
+	h.keepLook(acct, s.ID, st, now)
 	s.State, s.Reason, s.Trailing, s.Attached = st.State, st.Reason, st.Trailing, w.Attached
 	if !st.Since.IsZero() {
 		s.Since = st.Since.UTC().Format(time.RFC3339)
@@ -291,7 +308,8 @@ func (h *Handler) AttentionSessions(ctx context.Context) (notify.SessionsSeen, e
 			if !known { // as the list shows it (sessionsSnapshot)
 				row = sessionRow{Tool: ToolShell, Title: id}
 			}
-			st := deriveState(w, now)
+			st := h.stateOf(id, w, now)
+			h.keepLook(acct, id, st, now)
 			if st.State == StateWorking {
 				// Anything that keeps drawing looks like work to the guess: top
 				// in a shell session would be at it for ever.

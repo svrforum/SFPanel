@@ -481,9 +481,9 @@ type liveWindow struct {
 	Attached bool
 	Activity time.Time // the last output
 	Bell     bool      // tmux's own flag: a bell while nobody was attached
-	Touched  time.Time // the last key, click or attach (session_activity)
 	Rings    bool      // the pane was started with codexBells
 	Seen     time.Time // MarkSeen
+	Typed    time.Time // MarkKey
 	Turn     time.Time // MarkTurn
 	BellAt   time.Time // MarkBell
 	BellKept bool      // MarkBell holds a time, or the 0 that waits for one
@@ -495,9 +495,12 @@ type liveWindow struct {
 // options, which the account can set to anything: a tab in one moves only the
 // marks behind it, never a field of tmux's own, and MarkState is last, where
 // the parser takes the rest of the line for it.
+//
+// Not session_activity, though it is when somebody last touched the session:
+// to tmux an attach is a touch, and so is a mouse passing over the page.
 const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
-	"\t#{session_activity}\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}" +
-	"\t#{" + MarkSeen + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkPID + "}\t#{" + MarkState + "}"
+	"\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}" +
+	"\t#{" + MarkSeen + "}\t#{" + MarkKey + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkPID + "}\t#{" + MarkState + "}"
 
 // parseListWindows keeps the current window of each session (an operator can
 // open more from the shell; the state of the one they would see is what
@@ -513,7 +516,7 @@ func parseListWindows(out string) map[string]liveWindow {
 		f = append(f, make([]string, all-len(f))...)
 		attached, _ := strconv.Atoi(f[3])
 		live[f[0]] = liveWindow{Session: f[0], Command: f[2], Attached: attached > 0, Activity: epoch(f[4]), Bell: f[5] == "1",
-			Touched: epoch(f[6]), Rings: f[7] == "1", Seen: epoch(f[8]), Turn: epoch(f[9]),
+			Rings: f[6] == "1", Seen: epoch(f[7]), Typed: epoch(f[8]), Turn: epoch(f[9]),
 			BellAt: epoch(f[10]), BellKept: f[10] == "0" || !epoch(f[10]).IsZero(), Writer: writerOf(f[11]), Mark: f[12]}
 	}
 	return live

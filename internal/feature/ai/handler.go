@@ -94,7 +94,7 @@ type Handler struct {
 	asking map[string]*windowsQuestion // by account: see askWindows
 
 	viewMu sync.Mutex
-	views  map[string]*view // by session id: see look
+	views  map[string]*view // by session id: see look and typedInto
 
 	now func() time.Time
 }

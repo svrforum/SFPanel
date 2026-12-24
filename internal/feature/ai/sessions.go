@@ -145,12 +145,14 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 	now := h.now()
 	persistence := h.persistence()
 	live := map[string]map[string]liveWindow{}
+	accts := map[string]Account{}
 	lookup := func(name string) map[string]liveWindow {
 		if l, ok := live[name]; ok {
 			return l
 		}
 		l := map[string]liveWindow{}
 		if acct, ok := h.resolveAccount(name); ok {
+			accts[name] = acct
 			l = h.liveWindows(acct)
 		}
 		live[name] = l
@@ -175,7 +177,7 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 			s.Launch = launchPtr(o)
 		}
 		if w, alive := lookup(r.RunAs)[r.ID]; alive {
-			h.showLive(&s, w, now)
+			h.showLive(&s, accts[r.RunAs], w, now)
 			if r.EndedAt.Valid { // came back (restart raced the poll)
 				_ = setSessionEnded(h.DB, r.ID, false)
 				s.EndedAt = ""
@@ -194,13 +196,13 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 		seen[r.ID] = true
 		out = append(out, s)
 	}
-	for acct, l := range live {
+	for name, l := range live {
 		for id, w := range l {
 			if seen[id] || !validSessionID(id) {
 				continue
 			}
-			s := Session{ID: id, Tool: ToolShell, Title: id, RunAs: acct, Persistence: persistence, Unknown: true}
-			h.showLive(&s, w, now)
+			s := Session{ID: id, Tool: ToolShell, Title: id, RunAs: name, Persistence: persistence, Unknown: true}
+			h.showLive(&s, accts[name], w, now)
 			out = append(out, s)
 		}
 	}
@@ -501,7 +503,7 @@ func (h *Handler) lookupRow(c echo.Context) (sessionRow, Account, bool) {
 // rowState is the live state of one row, StateEnded when tmux has no session.
 func (h *Handler) rowState(row sessionRow, acct Account) string {
 	if w, ok := h.liveWindows(acct)[row.ID]; ok {
-		return deriveState(w, h.now()).State
+		return h.stateOf(row.ID, w, h.now()).State
 	}
 	return StateEnded
 }
