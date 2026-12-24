@@ -1,11 +1,13 @@
 package monitor
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/docker/docker/api/types/container"
@@ -188,70 +190,106 @@ const (
 	// eventDelay is how long an end can be in Docker's list before the events
 	// that explain it are recorded here.
 	eventDelay = 5 * time.Second
+
+	// inspectsAtOnce is how many containers Docker is asked about side by side.
+	inspectsAtOnce = 8
 )
 
-// inspectTimeout is how long one container may take to be inspected. Docker
-// lists a container it cannot say more of for minutes: one whose start waits
-// on a share that is gone. A var so tests can shorten it.
+// inspectTimeout is how long Docker has to describe the containers, all of them
+// together. It lists one for minutes that it cannot say more of, one whose
+// start waits on a share that is gone, and there can be a dozen on that share.
+// A var so tests can change it.
 var inspectTimeout = 1 * time.Second
+
+// inspectFunc is GetContainer within inspectTimeout and inspectsAtOnce.
+type inspectFunc func(id string) (container.InspectResponse, error)
 
 // JudgeContainers works out which of the listed containers are in trouble and
 // since when, from Docker and from the events the listener recorded. One that
 // is well, or ended with 0, gets no verdict, and neither does one that failed
 // less than eventDelay ago: the events that say it was stopped may still be on
-// their way. An error means the containers could not be judged, not that
-// nothing is wrong with them.
+// their way.
+//
+// An error means that not all of them could be judged, not that nothing is
+// wrong with the rest. The verdicts that come with it are true.
 func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, list []container.Summary, now time.Time) ([]ContainerVerdict, error) {
 	crashes, err := crashesSince(ctx, db, now.Add(-crashLoopWindow).UnixMilli(), "")
 	if err != nil {
 		return nil, err
 	}
-	var out []ContainerVerdict
-	for _, row := range list {
-		v := ContainerVerdict{ID: row.ID, Name: containerDisplayName(row.Names), Trouble: TroubleOf(row.State, row.Status)}
-		crashed := crashes[row.ID]
-		if row.State == container.StateRunning && len(crashed) >= crashLoopCount {
-			v.Trouble = TroubleRestarting
+
+	inspectCtx, cancel := context.WithTimeout(ctx, inspectTimeout)
+	defer cancel()
+	sem := make(chan struct{}, inspectsAtOnce)
+	inspect := func(id string) (container.InspectResponse, error) {
+		select {
+		case sem <- struct{}{}:
+			defer func() { <-sem }()
+			return c.GetContainer(inspectCtx, id)
+		case <-inspectCtx.Done():
+			return container.InspectResponse{}, inspectCtx.Err()
 		}
-		switch v.Trouble {
-		case "":
-			continue
-		case TroubleRestarting:
-			if len(crashed) > 0 {
-				v.Since = time.UnixMilli(crashed[0]).UTC()
-			}
-		case TroubleUnhealthy:
-			last, err := lastEvents(ctx, db, row.ID)
-			if err != nil {
-				return nil, err
-			}
-			if at := last["unhealthy"]; at > max(last["start"], last["healthy"]) {
-				v.Since = time.UnixMilli(at).UTC()
-			}
-		case TroubleFailed:
-			known, err := judgeEnd(ctx, db, c, row, now, &v)
-			if err != nil {
-				return nil, err
-			}
-			if !known {
-				continue
-			}
-		}
-		out = append(out, v)
 	}
-	return out, nil
+
+	// Side by side, so that one that takes its time leaves the others theirs.
+	verdicts, errs := make([]*ContainerVerdict, len(list)), make([]error, len(list))
+	var wg sync.WaitGroup
+	for i, row := range list {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			verdicts[i], errs[i] = judge(ctx, db, inspect, row, crashes[row.ID], now)
+		}()
+	}
+	wg.Wait()
+
+	var out []ContainerVerdict
+	for _, v := range verdicts {
+		if v != nil {
+			out = append(out, *v)
+		}
+	}
+	return out, cmp.Or(errs...)
+}
+
+// judge is what there is to say of one container, or nil.
+func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, crashed []int64, now time.Time) (*ContainerVerdict, error) {
+	v := &ContainerVerdict{ID: row.ID, Name: containerDisplayName(row.Names), Trouble: TroubleOf(row.State, row.Status)}
+	if row.State == container.StateRunning && len(crashed) >= crashLoopCount {
+		v.Trouble = TroubleRestarting
+	}
+	switch v.Trouble {
+	case TroubleRestarting:
+		if len(crashed) > 0 {
+			v.Since = time.UnixMilli(crashed[0]).UTC()
+		}
+		return v, nil
+	case TroubleUnhealthy:
+		last, err := lastEvents(ctx, db, row.ID)
+		if err != nil {
+			return nil, err
+		}
+		if at := last["unhealthy"]; at > max(last["start"], last["healthy"]) {
+			v.Since = time.UnixMilli(at).UTC()
+		}
+		return v, nil
+	case TroubleFailed:
+		if known, err := judgeEnd(ctx, db, inspect, row, now, v); !known {
+			return nil, err
+		}
+		return v, nil
+	}
+	return nil, nil
 }
 
 // judgeEnd completes v, the verdict on a container that is dead or ended with
 // a code other than 0. It is false while there is nothing to say of it.
-func judgeEnd(ctx context.Context, db *sql.DB, c ContainerStateClient, row container.Summary, now time.Time, v *ContainerVerdict) (bool, error) {
+func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, now time.Time, v *ContainerVerdict) (bool, error) {
 	// One that cannot be inspected must not hide the others: it is judged by
 	// what the list says of it.
 	code, _ := exitCode(row.Status)
 	state := &container.State{ExitCode: code}
-	inspectCtx, cancel := context.WithTimeout(ctx, inspectTimeout)
-	defer cancel()
-	if res, err := c.GetContainer(inspectCtx, row.ID); err != nil {
+	if res, err := inspect(row.ID); err != nil {
 		slog.Debug("container could not be inspected", "component", "docker", "container", v.Name, "error", err)
 	} else if res.ContainerJSONBase != nil && res.State != nil {
 		state = res.State
@@ -317,7 +355,7 @@ func RequestedStops(ctx context.Context, db *sql.DB, c ContainerStateClient, lis
 	defer cancel()
 	verdicts, err := JudgeContainers(judging, db, c, list, time.Now())
 	if err != nil && ctx.Err() == nil { // the page may just have been closed
-		slog.Warn("could not tell which containers were stopped on request", "component", "docker", "error", err)
+		slog.Warn("could not tell of every container how it ended", "component", "docker", "error", err)
 	}
 	stopped := make(map[string]bool, len(verdicts))
 	for _, v := range verdicts {

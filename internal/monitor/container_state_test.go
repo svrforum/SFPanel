@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,19 +35,26 @@ func openMigratedDB(t *testing.T) *sql.DB {
 	return db
 }
 
-func recordEvent(t *testing.T, db *sql.DB, id, typ string, at time.Time) {
+// recordEvent records an event, and of an end the code it had.
+func recordEvent(t *testing.T, db *sql.DB, id, typ string, at time.Time, code ...int) {
 	t.Helper()
-	if _, err := db.Exec(`INSERT INTO container_events (container_id, container_name, ts, event_type) VALUES (?, ?, ?, ?)`, id, id, at.UnixMilli(), typ); err != nil {
+	var exitCode any
+	if len(code) > 0 {
+		exitCode = code[0]
+	}
+	if _, err := db.Exec(`INSERT INTO container_events (container_id, container_name, ts, event_type, exit_code) VALUES (?, ?, ?, ?, ?)`, id, id, at.UnixMilli(), typ, exitCode); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // fakeContainers inspects from a map. One it does not hold cannot be
-// inspected, and one in stuck never answers.
+// inspected, and one whose id starts with stuck never answers.
 type fakeContainers struct {
 	states map[string]container.State
-	stuck  string
-	asked  []string
+
+	mu             sync.Mutex
+	asked          []string
+	asking, atOnce int // questions open now, and at most
 }
 
 func (f *fakeContainers) ListContainers(context.Context) ([]container.Summary, error) {
@@ -53,10 +62,21 @@ func (f *fakeContainers) ListContainers(context.Context) ([]container.Summary, e
 }
 
 func (f *fakeContainers) GetContainer(ctx context.Context, id string) (container.InspectResponse, error) {
+	f.mu.Lock()
 	f.asked = append(f.asked, id)
-	if id == f.stuck {
+	f.asking++
+	f.atOnce = max(f.atOnce, f.asking)
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.asking--
+		f.mu.Unlock()
+	}()
+	if strings.HasPrefix(id, "stuck") {
 		<-ctx.Done()
-		return container.InspectResponse{}, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return container.InspectResponse{}, err
 	}
 	st, ok := f.states[id]
 	if !ok {
@@ -358,7 +378,7 @@ func TestAContainerThatDoesNotAnswerHidesNoOther(t *testing.T) {
 	now := time.Now()
 	db := openMigratedDB(t)
 	recordEvent(t, db, "stuck", "die", now.Add(-time.Hour))
-	docker := &fakeContainers{stuck: "stuck", states: map[string]container.State{
+	docker := &fakeContainers{states: map[string]container.State{
 		"other": {Status: "exited", ExitCode: 3, FinishedAt: now.Add(-time.Hour).UTC().Format(time.RFC3339Nano)},
 	}}
 	list := []container.Summary{
@@ -376,10 +396,73 @@ func TestAContainerThatDoesNotAnswerHidesNoOther(t *testing.T) {
 	}
 }
 
+// A share that is off can hold up the start of every container on it, and
+// Docker describes none of them for as long. They cost a page one second
+// between them, and it still says which of the others somebody stopped.
+func TestContainersDockerCannotDescribeHideNoStop(t *testing.T) {
+	for _, stuck := range []int{4, 20} {
+		t.Run(fmt.Sprintf("%d of them", stuck), func(t *testing.T) {
+			db := openMigratedDB(t)
+			docker := &fakeContainers{states: map[string]container.State{}}
+			list := []container.Summary{stoppedContainer(t, db, docker, "first")}
+			for i := range stuck {
+				list = append(list, container.Summary{ID: fmt.Sprintf("stuck%d", i), State: "exited", Status: "Exited (255) 2 hours ago"})
+			}
+			list = append(list, stoppedContainer(t, db, docker, "last"))
+
+			began := time.Now()
+			stopped := RequestedStops(context.Background(), db, docker, list)
+			if took := time.Since(began); took >= 2*time.Second {
+				t.Errorf("took %v", took)
+			}
+			if !stopped["first"] || !stopped["last"] || stopped["stuck0"] {
+				t.Errorf("stopped on request: %v, want the first and the last", stopped)
+			}
+			if docker.atOnce > 8 {
+				t.Errorf("asked Docker %d questions at once", docker.atOnce)
+			}
+		})
+	}
+}
+
+// The time a page gives it can run out all the same, and what was judged by
+// then is true.
+func TestRequestedStopsKeepsWhatWasJudgedInTime(t *testing.T) {
+	prev := inspectTimeout
+	inspectTimeout = time.Minute
+	t.Cleanup(func() { inspectTimeout = prev })
+
+	db := openMigratedDB(t)
+	docker := &fakeContainers{states: map[string]container.State{}}
+	list := []container.Summary{
+		stoppedContainer(t, db, docker, "first"),
+		{ID: "stuck", State: "exited", Status: "Exited (1) 2 hours ago"},
+		stoppedContainer(t, db, docker, "last"),
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	stopped := RequestedStops(ctx, db, docker, list)
+	if !stopped["first"] || !stopped["last"] || stopped["stuck"] {
+		t.Errorf("stopped on request: %v, want the first and the last", stopped)
+	}
+}
+
+// stoppedContainer is one that ended with 137 on docker stop an hour ago.
+func stoppedContainer(t *testing.T, db *sql.DB, docker *fakeContainers, id string) container.Summary {
+	t.Helper()
+	finished := time.Now().Add(-time.Hour)
+	started := finished.Add(-time.Hour)
+	recordEvent(t, db, id, "start", started)
+	recordEvent(t, db, id, "kill", finished.Add(-time.Second))
+	recordEvent(t, db, id, "die", finished, 137)
+	docker.states[id] = container.State{Status: "exited", ExitCode: 137, StartedAt: started.UTC().Format(time.RFC3339Nano), FinishedAt: finished.UTC().Format(time.RFC3339Nano)}
+	return container.Summary{ID: id, State: "exited", Status: "Exited (137) About an hour ago"}
+}
+
 // Not read is not "nothing is wrong".
 func TestWhatCannotBeReadIsAnError(t *testing.T) {
 	db := openMigratedDB(t)
-	docker := &fakeContainers{stuck: "stuck"}
+	docker := &fakeContainers{}
 	list := []container.Summary{{ID: "stuck", State: "exited", Status: "Exited (1) 1 hour ago"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
