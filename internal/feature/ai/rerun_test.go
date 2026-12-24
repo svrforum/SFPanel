@@ -49,7 +49,6 @@ func rerunHost(t *testing.T) (h *Handler, window func(string) liveWindow, shell 
 	h.now = time.Now
 	h.DB = openTestDB(t)
 	h.exe = "/bin/sh"
-	h.panel.Home = t.TempDir()
 	shell = &slowShell{Commander: exec.NewCommander(), asked: make(chan struct{}, 8), answer: make(chan struct{})}
 	h.Cmd = shell
 	if err := h.ensureSocketDir(h.panel); err != nil {
@@ -106,10 +105,10 @@ func wantState(t *testing.T, what string, rec *httptest.ResponseRecorder) {
 }
 
 // 다시 실행 that is asked for more than once types once. The page shows nothing
-// while the login shell looks for the version, so it is picked again, and the
-// cluster proxy repeats a request whose connection broke; every line after the
-// first would be a prompt to the tool the first one starts. That holds until the
-// shell has started it: until then the pane looks as if nothing had been typed.
+// while the login shell looks for the version, so it is picked again, and every
+// line after the first would be a prompt to the tool the first one starts. That
+// holds until the shell has started it: until then the pane looks as if nothing
+// had been typed.
 func TestRerun_AskedForAgainTypesOnce(t *testing.T) {
 	h, _, shell, prompts := rerunHost(t)
 	rerun := func() *httptest.ResponseRecorder { return call(t, h.RerunSession, http.MethodPost, "", rerunID, "") }
@@ -212,5 +211,95 @@ func TestRestart_AskedForAgainStartsOnce(t *testing.T) {
 	mu.Unlock()
 	if rec := restart(); rec.Code != http.StatusOK {
 		t.Errorf("ended once more: %d %s, want it started", rec.Code, rec.Body.String())
+	}
+}
+
+// slowRestart is a host with one ended Claude session on it, whose login shell
+// says which version there is only when the test lets it: a restart waits for
+// that, and says so on asked. spawned counts what it has started.
+func slowRestart(t *testing.T) (h *Handler, cmd *argvCommander, asked, answer chan struct{}, spawned func() int) {
+	t.Helper()
+	m := tmuxMock("")
+	h = newTestHandler(t, m)
+	h.DB, h.exe = openTestDB(t), "/bin/sh"
+	asked, answer = make(chan struct{}, 8), make(chan struct{})
+	var mu sync.Mutex
+	started := 0
+	cmd = &argvCommander{MockCommander: m, answer: func(_ string, args []string) *exec.MockResult {
+		if slices.Contains(args, probeScript) {
+			asked <- struct{}{}
+			<-answer
+			return &exec.MockResult{Output: probedClaude}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case slices.Contains(args, "new-session"):
+			started++
+		case slices.Contains(args, "kill-session"):
+			started = 0
+		case slices.Contains(args, "list-windows") && started > 0:
+			return &exec.MockResult{Output: rerunID + "\t1\tclaude\t0\t1789348400\t0"}
+		}
+		return nil
+	}}
+	h.Cmd = cmd
+	if err := insertSession(h.DB, sessionRow{ID: rerunID, Tool: ToolClaude, Title: "a", RunAs: "root", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	return h, cmd, asked, answer, func() int { mu.Lock(); defer mu.Unlock(); return started }
+}
+
+// A session that is removed while it is being started again was found ended, its
+// row forgotten, and then it started: a tool at work that no row knows about. So
+// it cannot be removed in that moment, and can be a moment later.
+func TestDelete_WaitsForWhoeverIsStartingItAgain(t *testing.T) {
+	h, _, asked, answer, spawned := slowRestart(t)
+	restart := startAgain(t, func() *httptest.ResponseRecorder { return call(t, h.RestartSession, http.MethodPost, "", rerunID, "") })
+	<-asked
+	wantState(t, "removed in the middle of a restart", call(t, h.DeleteSession, http.MethodDelete, "", rerunID, ""))
+	close(answer)
+	if rec := <-restart; rec.Code != http.StatusOK || spawned() != 1 {
+		t.Fatalf("the restart: %d %s, %d started", rec.Code, rec.Body.String(), spawned())
+	}
+	if _, found, _ := getSessionRow(h.DB, rerunID); !found {
+		t.Error("the session runs, and its row is gone")
+	}
+	if rec := call(t, h.DeleteSession, http.MethodDelete, "", rerunID, ""); rec.Code != http.StatusOK || spawned() != 0 {
+		t.Errorf("removed afterwards: %d %s, %d still there", rec.Code, rec.Body.String(), spawned())
+	}
+}
+
+// And the other way round: what is being removed is not started again, by a
+// restart that comes in the middle or by one that comes after.
+func TestRestart_IsNotOfASessionThatIsBeingRemoved(t *testing.T) {
+	h, cmd, _, answer, spawned := slowRestart(t)
+	close(answer)
+	if rec := call(t, h.RestartSession, http.MethodPost, "", rerunID, ""); rec.Code != http.StatusOK || spawned() != 1 {
+		t.Fatalf("fixture: %d %s", rec.Code, rec.Body.String())
+	}
+	killing, killed := make(chan struct{}), make(chan struct{})
+	answers := cmd.answer
+	cmd.answer = func(name string, args []string) *exec.MockResult {
+		r := answers(name, args)
+		if slices.Contains(args, "kill-session") {
+			close(killing)
+			<-killed
+		}
+		return r
+	}
+	remove := startAgain(t, func() *httptest.ResponseRecorder { return call(t, h.DeleteSession, http.MethodDelete, "", rerunID, "") })
+	<-killing // the session has ended, and its row is still there
+	wantState(t, "started again while it is being removed", call(t, h.RestartSession, http.MethodPost, "", rerunID, ""))
+	wantState(t, "typed into while it is being removed", call(t, h.RerunSession, http.MethodPost, "", rerunID, ""))
+	close(killed)
+	if rec := <-remove; rec.Code != http.StatusOK {
+		t.Fatalf("the removal: %d %s", rec.Code, rec.Body.String())
+	}
+	if code, _ := failCode(t, call(t, h.RestartSession, http.MethodPost, "", rerunID, "")); code != response.ErrAISessionNotFound {
+		t.Errorf("started again once it is gone: %s, want AI_SESSION_NOT_FOUND", code)
+	}
+	if spawned() != 0 {
+		t.Error("a session runs that no row knows about")
 	}
 }

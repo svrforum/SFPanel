@@ -535,17 +535,18 @@ func (h *Handler) RenameSession(c echo.Context) error {
 // for a machine that swaps.
 const typedSettles = 3 * time.Second
 
-// holdStart makes one request the only one that starts a session's tool again,
-// by 다시 실행 or 다시 시작, until it releases the session. ok=false is that
-// another is at it. The same request does come twice: finding the tool's
+// hold makes one request the only one that starts a session's tool again, by
+// 다시 실행 or 다시 시작, or removes the session, until it releases it. ok=false is
+// that another is at it. The same request does come twice: finding the tool's
 // version can take the account's login shell seconds (reportArgv) with nothing
-// on the page to show for it, and the cluster proxy sends a request again when
-// the connection to the node breaks under it.
-func (h *Handler) holdStart(id string) (release func(), ok bool) {
-	if _, held := h.starting.LoadOrStore(id, true); held {
+// on the page to show for it. And a removal in the middle of a restart finds a
+// session that has ended, forgets the row, and leaves the one that then starts
+// without any. So the row is read with the session held, not before.
+func (h *Handler) hold(id string) (release func(), ok bool) {
+	if _, held := h.held.LoadOrStore(id, true); held {
 		return nil, false
 	}
-	return func() { h.starting.Delete(id) }, true
+	return func() { h.held.Delete(id) }, true
 }
 
 // RerunSession — POST /ai/sessions/:id/rerun: type the tool again into a
@@ -553,16 +554,9 @@ func (h *Handler) holdStart(id string) (release func(), ok bool) {
 // created with, because a rerun that started the tool bare would silently
 // change what the session is.
 func (h *Handler) RerunSession(c echo.Context) error {
-	row, acct, ok := h.lookupRow(c)
+	release, ok := h.hold(c.Param("id"))
 	if !ok {
-		return nil
-	}
-	if row.Tool == ToolShell || !validTool(row.Tool) {
-		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "a shell session has nothing to rerun")
-	}
-	release, ok := h.holdStart(row.ID)
-	if !ok {
-		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again already")
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again or removed already")
 	}
 	typed := false
 	defer func() {
@@ -572,6 +566,13 @@ func (h *Handler) RerunSession(c echo.Context) error {
 			release()
 		}
 	}()
+	row, acct, ok := h.lookupRow(c)
+	if !ok {
+		return nil
+	}
+	if row.Tool == ToolShell || !validTool(row.Tool) {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "a shell session has nothing to rerun")
+	}
 	launch, err := decodeLaunch(row.Launch)
 	if err != nil {
 		slog.Error("ai stored launch options unreadable", "component", "ai", "id", row.ID, "err", err)
@@ -624,15 +625,15 @@ func (h *Handler) RerunSession(c echo.Context) error {
 // RestartSession — POST /ai/sessions/:id/restart: a new tmux session with
 // the row's tool, directory, account and profile.
 func (h *Handler) RestartSession(c echo.Context) error {
+	release, ok := h.hold(c.Param("id"))
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again or removed already")
+	}
+	defer release()
 	row, acct, ok := h.lookupRow(c)
 	if !ok {
 		return nil
 	}
-	release, ok := h.holdStart(row.ID)
-	if !ok {
-		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again already")
-	}
-	defer release()
 	if st := h.rowState(row, acct); st != StateEnded {
 		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; only an ended session can be restarted")
 	}
@@ -704,6 +705,11 @@ func (h *Handler) DeleteSession(c echo.Context) error {
 	if !validSessionID(id) {
 		return response.Fail(c, http.StatusNotFound, response.ErrAISessionNotFound, "no such session")
 	}
+	release, ok := h.hold(id)
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again or removed already")
+	}
+	defer release()
 	row, found, err := getSessionRow(h.DB, id)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError, "could not read the session")
