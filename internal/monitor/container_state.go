@@ -167,7 +167,9 @@ type ContainerVerdict struct {
 	// Since is when it ended, or the first of the crashes, or when the health
 	// check began to fail. It is zero where nothing says: a container found
 	// restarting or unhealthy without the events that led there, or one Docker
-	// lists and cannot describe.
+	// lists and cannot describe. It is zero with StartFailed and Dead too:
+	// Docker keeps no time of a start or a removal that failed, only of the
+	// end before it, which can be weeks older than the trouble.
 	Since time.Time
 	// The rest is of a container that ended.
 	Code        int
@@ -266,7 +268,7 @@ func judgeEnd(ctx context.Context, db *sql.DB, c ContainerStateClient, row conta
 	// Docker writes year 1 for a time there is none of.
 	started, _ := time.Parse(time.RFC3339Nano, state.StartedAt)
 	finished, _ := time.Parse(time.RFC3339Nano, state.FinishedAt)
-	v.Since, v.Code, v.OOMKilled = finished, state.ExitCode, state.OOMKilled
+	v.Code, v.OOMKilled = state.ExitCode, state.OOMKilled
 	if dead {
 		v.Dead = true
 		return true, nil
@@ -277,6 +279,7 @@ func judgeEnd(ctx context.Context, db *sql.DB, c ContainerStateClient, row conta
 		v.StartFailed = true
 		return true, nil
 	}
+	v.Since = finished
 
 	// The start may be missing from the record, and the end too: the panel was
 	// down, or events are not recorded, or the rows are thirty days old.

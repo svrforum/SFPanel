@@ -141,8 +141,9 @@ func TestJudgeContainers(t *testing.T) {
 		ago time.Duration
 	}
 	const (
-		s = time.Second
-		m = time.Minute
+		s    = time.Second
+		m    = time.Minute
+		week = 7 * 24 * time.Hour
 	)
 	// Docker logs the die a moment after the end it stamps.
 	const logged = 40 * time.Millisecond
@@ -213,9 +214,10 @@ func TestJudgeContainers(t *testing.T) {
 		},
 
 		{
-			name: "stopped, and could not be started again", state: "exited", status: "Exited (128) 10 minutes ago",
-			inspect: notStarted(ended(128, 10*m)), events: []event{{"start", 70 * m}, {"kill", 10*m + s}, {"stop", 10 * m}, {"die", 10 * m}},
-			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 128, startFailed: true},
+			// A weekly job. The end is last week's, and dates nothing of today's start.
+			name: "stopped, and could not be started again a week later", state: "exited", status: "Exited (128) 7 days ago",
+			inspect: notStarted(ended(128, week)), events: []event{{"start", week + time.Hour}, {"kill", week + s}, {"stop", week}, {"die", week}},
+			want: verdict{trouble: TroubleFailed, since: -1, code: 128, startFailed: true},
 		},
 
 		{name: "ended three seconds ago", state: "exited", status: "Exited (1) 3 seconds ago", inspect: ended(1, 3*s), want: none},
@@ -271,10 +273,10 @@ func TestJudgeContainers(t *testing.T) {
 		},
 
 		{
-			name: "dead, whoever stopped it", state: "dead", status: "Dead",
-			inspect: &container.State{Status: container.StateDead, Dead: true, ExitCode: 137, Error: "device or resource busy", StartedAt: stamp(2 * time.Hour), FinishedAt: stamp(time.Hour)},
-			events:  []event{{"start", 2 * time.Hour}, {"kill", time.Hour + s}, {"stop", time.Hour}, {"die", time.Hour}},
-			want:    verdict{trouble: TroubleFailed, since: time.Hour, code: 137, dead: true},
+			name: "stopped, and could not be removed a week later", state: "dead", status: "Dead",
+			inspect: &container.State{Status: container.StateDead, Dead: true, ExitCode: 137, Error: "device or resource busy", StartedAt: stamp(week + time.Hour), FinishedAt: stamp(week)},
+			events:  []event{{"start", week + time.Hour}, {"kill", week + s}, {"stop", week}, {"die", week}},
+			want:    verdict{trouble: TroubleFailed, since: -1, code: 137, dead: true},
 		},
 
 		{
