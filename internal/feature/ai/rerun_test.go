@@ -1,0 +1,216 @@
+package ai
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/svrforum/SFPanel/internal/api/response"
+	"github.com/svrforum/SFPanel/internal/common/exec"
+)
+
+// slowShell is a real host whose login shells say which version of a tool there
+// is only when the test lets them: every request that has to wait for one says
+// so on asked first.
+type slowShell struct {
+	exec.Commander
+	asked  chan struct{}
+	answer chan struct{} // close to let them all go on
+}
+
+const probedClaude = "SFP\t/usr/bin/claude\t2.1.358 (Claude Code)\n"
+
+func (s *slowShell) RunWithTimeout(d time.Duration, name string, args ...string) (string, error) {
+	if !slices.Contains(args, probeScript) {
+		return s.Commander.RunWithTimeout(d, name, args...)
+	}
+	s.asked <- struct{}{}
+	<-s.answer
+	return probedClaude, nil
+}
+
+const rerunID = "aaaaaaaaaaaa"
+
+// rerunHost is a Claude session on a real tmux, back at its shell, on a host
+// with a slowShell. `claude` there is a program that keeps what it is typed,
+// which prompts returns once the tool has read everything it was sent. The pane's
+// shell takes a second to start it, and is what tmux names until then: that is
+// milliseconds as a rule, too short to test in.
+func rerunHost(t *testing.T) (h *Handler, window func(string) liveWindow, shell *slowShell, prompts func() string) {
+	t.Helper()
+	h, window = realTmux(t)
+	h.now = time.Now
+	h.DB = openTestDB(t)
+	h.exe = "/bin/sh"
+	h.panel.Home = t.TempDir()
+	shell = &slowShell{Commander: exec.NewCommander(), asked: make(chan struct{}, 8), answer: make(chan struct{})}
+	h.Cmd = shell
+	if err := h.ensureSocketDir(h.panel); err != nil {
+		t.Fatal(err)
+	}
+	if err := insertSession(h.DB, sessionRow{ID: rerunID, Tool: ToolClaude, Title: "a", RunAs: "root", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	kept, never, rc := filepath.Join(dir, "kept"), filepath.Join(dir, "never"), filepath.Join(dir, "rc")
+	if err := syscall.Mkfifo(never, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range map[string]string{
+		filepath.Join(dir, "claude"): "#!/bin/sh\nexec tee -a '" + kept + "'\n",
+		// A wait inside the shell itself: nobody writes to never.
+		rc: "PATH='" + dir + "':/usr/bin:/bin\nclaude() { read -rt 1 _ <>'" + never + "'; command claude \"$@\"; }\n",
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustTmux(t, h, "new-session", "-d", "-s", rerunID, "-x", "200", "-y", "24", "--", "bash", "--rcfile", rc, "-i")
+	waitFor(t, func() bool { return window(rerunID).Command == "bash" }, "the session is not at a shell")
+	return h, window, shell, func() string {
+		t.Helper()
+		waitFor(t, func() bool { return window(rerunID).Command == "tee" }, "the tool was not started")
+		mustTmux(t, h, "send-keys", "-t", rerunID, "the last", "Enter")
+		text := ""
+		waitFor(t, func() bool {
+			b, _ := os.ReadFile(kept)
+			text = string(b)
+			return len(text) >= len("the last\n") && text[len(text)-len("the last\n"):] == "the last\n"
+		}, "the tool does not read what it is sent")
+		return text[:len(text)-len("the last\n")]
+	}
+}
+
+// startAgain sends a request for the session and hands out its answer.
+func startAgain(t *testing.T, fn func() *httptest.ResponseRecorder) chan *httptest.ResponseRecorder {
+	t.Helper()
+	rec := make(chan *httptest.ResponseRecorder, 1)
+	go func() { rec <- fn() }()
+	return rec
+}
+
+func wantState(t *testing.T, what string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if rec.Code == http.StatusOK {
+		t.Errorf("%s: answered 200, want AI_SESSION_STATE", what)
+	} else if code, msg := failCode(t, rec); code != response.ErrAISessionState || rec.Code != http.StatusConflict {
+		t.Errorf("%s: got %s/%d %q, want AI_SESSION_STATE/409", what, code, rec.Code, msg)
+	}
+}
+
+// 다시 실행 that is asked for more than once types once. The page shows nothing
+// while the login shell looks for the version, so it is picked again, and the
+// cluster proxy repeats a request whose connection broke; every line after the
+// first would be a prompt to the tool the first one starts. That holds until the
+// shell has started it: until then the pane looks as if nothing had been typed.
+func TestRerun_AskedForAgainTypesOnce(t *testing.T) {
+	h, _, shell, prompts := rerunHost(t)
+	rerun := func() *httptest.ResponseRecorder { return call(t, h.RerunSession, http.MethodPost, "", rerunID, "") }
+	first := startAgain(t, rerun)
+	<-shell.asked
+	second := startAgain(t, rerun)
+	select {
+	case rec := <-second:
+		second <- rec
+	case <-shell.asked: // waiting beside the first
+	}
+	close(shell.answer)
+	if rec := <-first; rec.Code != http.StatusOK {
+		t.Fatalf("the first: %d %s", rec.Code, rec.Body.String())
+	}
+	third := rerun()
+	wantState(t, "while the first was at it", <-second)
+	wantState(t, "before the shell had started the tool", third)
+	if got := prompts(); got != "" {
+		t.Errorf("the running tool was sent %q", got)
+	}
+	mustTmux(t, h, "send-keys", "-t", rerunID, "C-c")
+	waitFor(t, func() bool { return rerun().Code == http.StatusOK }, "the tool has ended, and the session cannot be run again")
+}
+
+// Finding the version takes seconds, and the pane is the operator's meanwhile:
+// it is looked at when that is done, not before. A tool started by hand in
+// between is sent nothing, and keeps what it said of itself.
+func TestRerun_LooksAtThePaneRightBeforeItTypes(t *testing.T) {
+	h, window, shell, prompts := rerunHost(t)
+	rerun := startAgain(t, func() *httptest.ResponseRecorder { return call(t, h.RerunSession, http.MethodPost, "", rerunID, "") })
+	<-shell.asked
+	mustTmux(t, h, "send-keys", "-t", rerunID, "claude", "Enter")
+	waitFor(t, func() bool { return window(rerunID).Command == "tee" }, "the tool was not started by hand")
+	said := SaidWorking + " " + strconv.FormatInt(time.Now().Unix(), 10)
+	mustTmux(t, h, "set-option", "-p", "-t", rerunID, MarkState, said)
+	close(shell.answer)
+	wantState(t, "with the tool running", <-rerun)
+	if got := prompts(); got != "" {
+		t.Errorf("the running tool was sent %q", got)
+	}
+	if got := window(rerunID).Mark; got != said {
+		t.Errorf("the running tool said %q, and now it reads %q", said, got)
+	}
+}
+
+// 다시 시작 waits for the version as well. A second one is told that the session
+// is not ended any more, not what tmux says of a name that is taken.
+func TestRestart_AskedForAgainStartsOnce(t *testing.T) {
+	m := tmuxMock("")
+	h := newTestHandler(t, m)
+	h.DB = openTestDB(t)
+	h.exe = "/bin/sh"
+	asked, answer := make(chan struct{}, 8), make(chan struct{})
+	var mu sync.Mutex
+	started := 0
+	h.Cmd = &argvCommander{MockCommander: m, answer: func(_ string, args []string) *exec.MockResult {
+		if slices.Contains(args, probeScript) {
+			asked <- struct{}{}
+			<-answer
+			return &exec.MockResult{Output: probedClaude}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case slices.Contains(args, "new-session"):
+			if started++; started > 1 {
+				return &exec.MockResult{Output: "duplicate session: " + rerunID, Err: errTest}
+			}
+		case slices.Contains(args, "list-windows") && started > 0:
+			return &exec.MockResult{Output: rerunID + "\t1\tclaude\t0\t1789348400\t0"}
+		}
+		return nil
+	}}
+	if err := insertSession(h.DB, sessionRow{ID: rerunID, Tool: ToolClaude, Title: "a", RunAs: "root", CWD: "/"}); err != nil {
+		t.Fatal(err)
+	}
+	restart := func() *httptest.ResponseRecorder { return call(t, h.RestartSession, http.MethodPost, "", rerunID, "") }
+	first := startAgain(t, restart)
+	<-asked
+	second := startAgain(t, restart)
+	select {
+	case rec := <-second:
+		second <- rec
+	case <-asked: // waiting beside the first
+	}
+	close(answer)
+	if rec := <-first; rec.Code != http.StatusOK {
+		t.Errorf("the first: %d %s", rec.Code, rec.Body.String())
+	}
+	wantState(t, "while the first was at it", <-second)
+	wantState(t, "after it", restart())
+	if started != 1 {
+		t.Errorf("tmux was asked for the session %d times, want once", started)
+	}
+	// And it is the request that was held, not the session: one that has ended
+	// again is started again.
+	mu.Lock()
+	started = 0
+	mu.Unlock()
+	if rec := restart(); rec.Code != http.StatusOK {
+		t.Errorf("ended once more: %d %s, want it started", rec.Code, rec.Body.String())
+	}
+}

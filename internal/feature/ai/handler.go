@@ -73,6 +73,8 @@ type Handler struct {
 	spawnMu    sync.Mutex
 	spawnLocks map[string]*sync.Mutex
 
+	starting sync.Map // ids of the sessions whose tool is being started again: see holdStart
+
 	termOnce sync.Once
 	term     string // default-terminal chosen once per process
 

@@ -529,6 +529,25 @@ func (h *Handler) RenameSession(c echo.Context) error {
 	return response.OK(c, map[string]string{"id": c.Param("id"), "title": title})
 }
 
+// typedSettles is how long a session still counts as being started after 다시
+// 실행 has typed the line: until its shell has started the tool, the pane looks
+// as if nothing had been typed. That is a matter of milliseconds; the rest is
+// for a machine that swaps.
+const typedSettles = 3 * time.Second
+
+// holdStart makes one request the only one that starts a session's tool again,
+// by 다시 실행 or 다시 시작, until it releases the session. ok=false is that
+// another is at it. The same request does come twice: finding the tool's
+// version can take the account's login shell seconds (reportArgv) with nothing
+// on the page to show for it, and the cluster proxy sends a request again when
+// the connection to the node breaks under it.
+func (h *Handler) holdStart(id string) (release func(), ok bool) {
+	if _, held := h.starting.LoadOrStore(id, true); held {
+		return nil, false
+	}
+	return func() { h.starting.Delete(id) }, true
+}
+
 // RerunSession — POST /ai/sessions/:id/rerun: type the tool again into a
 // pane that has dropped back to its shell — with the options the session was
 // created with, because a rerun that started the tool bare would silently
@@ -541,9 +560,18 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	if row.Tool == ToolShell || !validTool(row.Tool) {
 		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "a shell session has nothing to rerun")
 	}
-	if st := h.rowState(row, acct); st != StateShell {
-		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; rerun needs the shell state")
+	release, ok := h.holdStart(row.ID)
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again already")
 	}
+	typed := false
+	defer func() {
+		if typed {
+			time.AfterFunc(typedSettles, release)
+		} else {
+			release()
+		}
+	}()
 	launch, err := decodeLaunch(row.Launch)
 	if err != nil {
 		slog.Error("ai stored launch options unreadable", "component", "ai", "id", row.ID, "err", err)
@@ -575,6 +603,12 @@ func (h *Handler) RerunSession(c echo.Context) error {
 		words = append(words, typedWord(arg))
 	}
 	line := strings.Join(append(words, launchArgv...), " ")
+	// Only now, with nothing left to wait for before the typing: the line above
+	// may have taken seconds, and a tool the operator has started by hand in the
+	// meantime would take it for a prompt.
+	if st := h.rowState(row, acct); st != StateShell {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; rerun needs the shell state")
+	}
 	// A call of its own, and no reason to give up: a pane that keeps the last
 	// run's marks is only wrong about its state until the tool says otherwise.
 	if out, err := h.tmux(acct, freshMarks(row.ID)...); err != nil {
@@ -583,6 +617,7 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	if out, err := h.tmux(acct, "send-keys", "-t", row.ID, line, "Enter"); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrCommandFailed, response.SanitizeOutput(out))
 	}
+	typed = true
 	return response.OK(c, map[string]string{"id": row.ID, "state": StateWorking})
 }
 
@@ -593,6 +628,11 @@ func (h *Handler) RestartSession(c echo.Context) error {
 	if !ok {
 		return nil
 	}
+	release, ok := h.holdStart(row.ID)
+	if !ok {
+		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is being started again already")
+	}
+	defer release()
 	if st := h.rowState(row, acct); st != StateEnded {
 		return response.Fail(c, http.StatusConflict, response.ErrAISessionState, "session is "+st+"; only an ended session can be restarted")
 	}
