@@ -39,6 +39,8 @@ func clusterErrResponse(c echo.Context, err error) error {
 		return response.Fail(c, http.StatusServiceUnavailable, response.ErrInternalError, "This node is not the cluster leader")
 	case errors.Is(err, cluster.ErrNodeNotFound):
 		return response.Fail(c, http.StatusNotFound, response.ErrNotFound, "Node not found")
+	case errors.Is(err, cluster.ErrNotSilent):
+		return response.Fail(c, http.StatusConflict, response.ErrAttentionItemGone, "The server is heard again")
 	case errors.Is(err, cluster.ErrSelfRemove):
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Cannot remove self from cluster")
 	case errors.Is(err, cluster.ErrNodeAlreadyExists):
@@ -708,7 +710,7 @@ func (h *Handler) GetOverview(c echo.Context) error {
 		"name":       overview.Name,
 		"node_count": overview.NodeCount,
 		"leader_id":  overview.LeaderID,
-		"nodes":      overview.Nodes,
+		"nodes":      mgr.Listed(overview.Nodes, time.Now()),
 		"metrics":    overview.Metrics,
 		"stale":      stale,
 	}
@@ -745,7 +747,7 @@ func (h *Handler) GetNodes(c echo.Context) error {
 	if err := mgr.GetRaft().VerifyLeader(2 * time.Second); err != nil {
 		stale = true
 	}
-	nodes := mgr.GetNodes()
+	nodes := mgr.Listed(mgr.GetNodes(), time.Now())
 	return response.OK(c, map[string]interface{}{
 		"nodes":     nodes,
 		"local_id":  mgr.LocalNodeID(),
@@ -1138,6 +1140,32 @@ func (h *Handler) UpdateNodeAddress(c echo.Context) error {
 		"api_address":  body.APIAddress,
 		"grpc_address": body.GRPCAddress,
 	})
+}
+
+// DismissOffline — POST /cluster/nodes/:id/dismiss-offline: the operator knows
+// that this server is off. Neither the lists nor the alerts bring it up until
+// it has been heard again.
+func (h *Handler) DismissOffline(c echo.Context) error {
+	return h.silence(c, func(m *cluster.Manager, id string) error { return m.PutSilenceAside(id, time.Now()) })
+}
+
+// RestoreOffline — DELETE the same path.
+func (h *Handler) RestoreOffline(c echo.Context) error {
+	return h.silence(c, func(m *cluster.Manager, id string) error { return m.TakeSilenceBack(id) })
+}
+
+func (h *Handler) silence(c echo.Context, change func(m *cluster.Manager, id string) error) error {
+	mgr := h.getManager()
+	if mgr == nil {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Cluster not configured")
+	}
+	if handled, err := middleware.ProxyToLeader(c, mgr); handled {
+		return err
+	}
+	if err := change(mgr, c.Param("id")); err != nil {
+		return clusterErrResponse(c, err)
+	}
+	return response.OK(c, map[string]string{"node_id": c.Param("id")})
 }
 
 func (h *Handler) TransferLeadership(c echo.Context) error {

@@ -445,6 +445,8 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 		// token here, then the agent's own half (system/become-manager).
 		clusterGroup.POST("/nodes/:id/promote", clusterHandler.PromoteNode)
 		clusterGroup.PATCH("/nodes/:id/labels", clusterHandler.UpdateNodeLabels)
+		clusterGroup.POST("/nodes/:id/dismiss-offline", clusterHandler.DismissOffline)
+		clusterGroup.DELETE("/nodes/:id/dismiss-offline", clusterHandler.RestoreOffline)
 		clusterGroup.PUT("/name", clusterHandler.RenameCluster)
 		clusterGroup.PATCH("/nodes/:id/address", clusterHandler.UpdateNodeAddress)
 		clusterGroup.POST("/panel-ca", clusterHandler.PublishPanelCA)

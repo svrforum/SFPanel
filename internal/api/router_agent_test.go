@@ -105,6 +105,8 @@ var expectedManagerOnlyRoutes = func() []string {
 		"DELETE /api/v1/cluster/tokens/:id",
 		"DELETE /api/v1/cluster/nodes/:id",
 		"PATCH /api/v1/cluster/nodes/:id/labels",
+		"POST /api/v1/cluster/nodes/:id/dismiss-offline",
+		"DELETE /api/v1/cluster/nodes/:id/dismiss-offline",
 		"PUT /api/v1/cluster/name",
 		"PATCH /api/v1/cluster/nodes/:id/address",
 		"POST /api/v1/cluster/panel-ca",

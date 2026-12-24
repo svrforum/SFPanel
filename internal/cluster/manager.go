@@ -92,6 +92,13 @@ type Manager struct {
 	// updatingTo is the release a cluster update led from here is at: see
 	// SetUpdating.
 	updatingTo atomic.Value
+	// listenMu guards since when, and in which of Raft's terms, this manager
+	// has led (listeningSince). silenceMu makes the changes to the silences
+	// put aside one at a time.
+	listenMu    sync.Mutex
+	listenTerm  uint64
+	listenSince time.Time
+	silenceMu   sync.Mutex
 
 	// Internal proxy secrets as last applied (ApplyProxySecrets) — the
 	// replicated one among them, if any, and the floor file's contents — and
@@ -498,6 +505,10 @@ func (m *Manager) Start() error {
 	return nil
 }
 
+// leaderTick is how often a manager looks whether it leads, and does what falls
+// to the leader. A variable so a test can shorten it.
+var leaderTick = 15 * time.Second
+
 // watchLeader emits ERROR-level logs when the cluster has been without a
 // leader long enough to indicate quorum loss (default 60 s, repeating every
 // 5 min while the condition persists). External monitoring can hook these
@@ -509,7 +520,7 @@ func (m *Manager) Start() error {
 func (m *Manager) watchLeader() {
 	w := &LeaderWatcher{}
 	wasLeader := false
-	ticker := time.NewTicker(15 * time.Second)
+	ticker := time.NewTicker(leaderTick)
 	defer ticker.Stop()
 	for {
 		select {
@@ -531,6 +542,9 @@ func (m *Manager) watchLeader() {
 			if _, err := m.EnsureAddressCert(); err != nil {
 				slog.Warn("could not reissue the node certificate for this manager's addresses", "component", "cluster", "error", err)
 			}
+			// Whoever asks which servers are off, hours from now, is told from
+			// here on.
+			m.listeningSince(time.Now())
 			// When this node became leader, for MaybePreferLeader's wait
 			// after an election.
 			if isLeader && !wasLeader {
@@ -550,6 +564,9 @@ func (m *Manager) watchLeader() {
 					slog.Warn("CA rotation step failed", "component", "cluster", "error", err)
 				}
 				m.syncNodeAddresses()
+				if err := m.dropSilencesHeard(time.Now()); err != nil && !errors.Is(err, ErrNotLeader) {
+					slog.Warn("could not forget the silence of a node that is heard again", "component", "cluster", "error", err)
+				}
 				m.MaybePreferLeader()
 			}
 			// Rising edge → (re)seed the CA into the replicated FSM. This is the

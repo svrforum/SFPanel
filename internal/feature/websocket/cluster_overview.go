@@ -95,7 +95,7 @@ func buildClusterSnapshot(mgr *cluster.Manager) map[string]interface{} {
 		snap["name"] = overview.Name
 		snap["node_count"] = overview.NodeCount
 		snap["leader_id"] = overview.LeaderID
-		snap["nodes"] = overview.Nodes
+		snap["nodes"] = mgr.Listed(overview.Nodes, time.Now())
 		snap["metrics"] = overview.Metrics
 		if overview.Updating != "" {
 			snap["updating"] = overview.Updating

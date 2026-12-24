@@ -547,6 +547,9 @@ const (
 	// something on another node when the connection to it broke before it
 	// answered: it may have been done, so it is not sent again. Details: name.
 	ErrClusterAnswerLost = "CLUSTER_ANSWER_LOST"
+	// ErrAttentionItemGone is returned (HTTP 409) when what is to be put aside
+	// is over, or never was.
+	ErrAttentionItemGone = "ATTENTION_ITEM_GONE"
 	// ErrClusterConvertRefused is returned when a manager is not converted to
 	// an agent, nothing having changed: HTTP 409 for a gate the leader or the
 	// node refuses on (the leader itself, quorum, readiness, the name or
