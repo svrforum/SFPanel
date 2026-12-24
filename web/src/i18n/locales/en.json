@@ -206,6 +206,96 @@
     "alreadySetup": "Setup is already complete. Please sign in.",
     "rateLimited": "Too many setup attempts. Try again later."
   },
+  "home": {
+    "title": "Home",
+    "headline": {
+      "problems_one": "{{count}} thing needs attention",
+      "problems_other": "{{count}} things need attention",
+      "clear": "Nothing needs attention",
+      "checking": "Checking…",
+      "partial": "Checked {{checked}} of {{total}} servers",
+      "oneUnread": "This server could not be checked in full",
+      "oneOld": "Update this server to see what needs attention",
+      "noList": "The server list could not be loaded",
+      "noLeader": "Cut off from most managers. No alerts are sent meanwhile"
+    },
+    "problem": {
+      "serverOffline": "The server is offline",
+      "serverUnread": "The server's state cannot be read",
+      "alertsFailing": "Alerts are not getting through",
+      "raidDegraded": "A disk is missing from the RAID array",
+      "poolDegraded": "The ZFS pool is not healthy",
+      "poolState": "State {{state}}",
+      "diskFull": "The disk is {{percent}}% full",
+      "diskFullBare": "The disk is full",
+      "poolFull": "The ZFS pool is {{percent}}% full",
+      "poolFullBare": "The ZFS pool is full",
+      "shareUnmounted": "The network drive is not mounted",
+      "shareSilent": "The network drive does not answer",
+      "containerRestarting": "The container keeps restarting",
+      "containerUnhealthy": "The container is failing its health check",
+      "containerFailed": "The container stopped with an error",
+      "containerOom": "The container ran out of memory",
+      "containerNotStarted": "The container could not start",
+      "containerDead": "The container is stuck in the dead state",
+      "serviceFailed": "The service failed",
+      "exitCode": "Exit code {{code}}",
+      "backupFailed": "The scheduled backup failed",
+      "certDays_one": "The HTTPS certificate expires in {{count}} day",
+      "certDays_other": "The HTTPS certificate expires in {{count}} days",
+      "certDay": "The HTTPS certificate expires within a day",
+      "certSoon": "The HTTPS certificate expires soon",
+      "certExpired": "The HTTPS certificate has expired",
+      "certRestart": "Restart the panel to serve the new one",
+      "other": "Needs a look"
+    },
+    "session": {
+      "permission": "Waiting for approval",
+      "question": "Waiting for an answer",
+      "error": "Stopped by an error",
+      "attention": "Needs a look",
+      "done": "Finished",
+      "doneTrailing": "Finished, with a job still running behind it",
+      "guessing_one": "{{count}} session in an unknown state · Quit its tool and run it again to see it",
+      "guessing_other": "{{count}} sessions in an unknown state · Quit their tools and run them again to see it"
+    },
+    "suggestion": {
+      "alerts": {
+        "title": "Connect alerts",
+        "body": "Telegram tells you when a container stops, a disk fills up or a session is waiting.",
+        "action": "Connect"
+      },
+      "twoFactor": {
+        "title": "Turn on two-factor sign-in",
+        "body": "A stolen password alone then opens nothing. You need an authenticator app.",
+        "action": "Turn on"
+      },
+      "backup": {
+        "title": "Back up every day",
+        "body": "Saves the panel settings and your stack files daily and keeps seven. Volume data is not in it.",
+        "action": "Turn on"
+      },
+      "updates": {
+        "title_one": "Install {{count}} update",
+        "title_other": "Install {{count}} updates",
+        "titleBare": "Install updates",
+        "security_one": "{{count}} of them is a security update.",
+        "security_other": "{{count}} of them are security updates.",
+        "action": "View"
+      },
+      "reboot": {
+        "title": "Restart to finish the updates",
+        "body": "Run sudo reboot in the terminal. Open sessions end and containers stop for a moment.",
+        "action": "Open terminal"
+      },
+      "firewall": {
+        "title": "Turn on the firewall",
+        "body": "This server has an address the Internet can reach. Leave only SSH and this panel open.",
+        "action": "View"
+      },
+      "otherAction": "View"
+    }
+  },
   "dashboard": {
     "title": "Dashboard",
     "subtitle": "Real-time system overview",
