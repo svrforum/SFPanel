@@ -2747,6 +2747,7 @@
     "searchNone": "결과 없음",
     "searchScreenOnly": "보이는 화면에서만 찾아요",
     "input": {
+      "notConnected": "아직 다시 연결하는 중이라 보내지 못했어요. 쓴 글은 그대로 있어요.",
       "composer": "작성창",
       "placeholderAgent": "여기에 쓰고 보내기",
       "placeholderShell": "명령을 쓰고 보내기",

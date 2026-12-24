@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * Render only the rows near the viewport.
@@ -21,7 +21,15 @@ export function useVirtualRows({ count, rowHeight, overscan = 8, enabled = true 
   overscan?: number
   enabled?: boolean
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null)
+  // The list as state beside the ref: shown as a grid and then as a list again
+  // it is another element, and the listener stayed on the one that was gone.
+  // Scrolling the new one drew nothing.
+  const scrollEl = useRef<HTMLDivElement>(null)
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const scrollRef = useCallback((node: HTMLDivElement | null) => {
+    scrollEl.current = node
+    setEl(node)
+  }, [])
   // Only the viewport's own numbers are state, and they change only when the
   // browser tells us they did. The visible range is derived during render:
   // computing it in an effect would set state synchronously on every scroll
@@ -29,7 +37,6 @@ export function useVirtualRows({ count, rowHeight, overscan = 8, enabled = true 
   const [viewport, setViewport] = useState({ scrollTop: 0, height: 0 })
 
   useEffect(() => {
-    const el = scrollRef.current
     if (!el || !enabled) return
 
     const read = () => setViewport({ scrollTop: el.scrollTop, height: el.clientHeight })
@@ -44,10 +51,10 @@ export function useVirtualRows({ count, rowHeight, overscan = 8, enabled = true 
       el.removeEventListener('scroll', read)
       observer.disconnect()
     }
-  }, [enabled])
+  }, [el, enabled])
 
   if (!enabled) {
-    return { scrollRef, start: 0, end: count, padTop: 0, padBottom: 0 }
+    return { scrollRef, scrollEl, start: 0, end: count, padTop: 0, padBottom: 0 }
   }
 
   // Before the first measurement the height is 0, which would render nothing.
@@ -58,6 +65,7 @@ export function useVirtualRows({ count, rowHeight, overscan = 8, enabled = true 
 
   return {
     scrollRef,
+    scrollEl,
     start,
     end,
     // Spacers rather than absolute positioning: a table keeps its own layout,

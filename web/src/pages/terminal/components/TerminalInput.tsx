@@ -82,7 +82,8 @@ export function TerminalInput({ kind, sessionKey, onSendKey, onSubmit, onAttach 
   sessionKey: string | null
   onSendKey: (data: string) => void
   /** the composed text, and whether the Enter that submits it follows */
-  onSubmit: (text: string, enter: boolean) => void
+  /** False when the session could not take it. */
+  onSubmit: (text: string, enter: boolean) => boolean
   /** uploads a file to the session's node and resolves to its path there;
    *  absent where the session cannot take one (a temporary shell, an older panel) */
   onAttach?: (file: File) => Promise<string>
@@ -230,7 +231,7 @@ export function TerminalInput({ kind, sessionKey, onSendKey, onSubmit, onAttach 
       onSendKey('\r')
       return
     }
-    onSubmit(text, sendEnter)
+    if (!onSubmit(text, sendEnter)) return
     keepRecent([text, ...recent.filter((r) => r !== text)].slice(0, RECENT_MAX))
     setDraft('')
   }

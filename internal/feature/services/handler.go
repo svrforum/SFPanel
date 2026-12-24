@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -477,7 +478,31 @@ func fetchAllServices(cmd exec.Commander, enabledMap map[string]string) ([]Servi
 		})
 	}
 
-	return svcs, nil
+	return append(svcs, unloadedServices(info, svcs, enabledMap)...), nil
+}
+
+// unloadedServices are the services systemd does not hold in memory, which
+// list-units leaves out: installed, not running, and nothing else asks for
+// them. One stopped and disabled from the page dropped off the list there and
+// then, with no way left to start it again. Static units and templates stay
+// out: neither is a thing to switch on.
+func unloadedServices(info platform.Info, loaded []ServiceInfo, enabledMap map[string]string) []ServiceInfo {
+	have := make(map[string]bool, len(loaded))
+	for _, s := range loaded {
+		have[s.Name] = true
+	}
+	var out []ServiceInfo
+	for name, state := range enabledMap {
+		if have[name] || (state != "enabled" && state != "disabled") || strings.Contains(name, "@.") {
+			continue
+		}
+		out = append(out, ServiceInfo{
+			Name: name, LoadState: "not-loaded", ActiveState: "inactive", SubState: "dead",
+			Enabled: state, Protection: sysguard.UnitProtection(info, name),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 func getEnabledStates(cmd exec.Commander) map[string]string {

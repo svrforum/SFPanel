@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/svrforum/SFPanel/internal/common/exec"
+	"github.com/svrforum/SFPanel/internal/common/platform"
 )
 
 func countCalls(m *exec.MockCommander, arg string) int {
@@ -64,5 +65,18 @@ func TestEnableDropsTheEnabledCache(t *testing.T) {
 
 	if got := countCalls(m, "list-unit-files"); got != 2 {
 		t.Errorf("list-unit-files ran %d times, want 2 after an enable", got)
+	}
+}
+
+// Stopped and disabled, a service is not in systemd's memory and list-units
+// does not name it: it went from the page the moment it was switched off.
+func TestAServiceSystemdHasNotLoadedIsListed(t *testing.T) {
+	loaded := []ServiceInfo{{Name: "nginx.service"}}
+	got := unloadedServices(platform.Get(), loaded, map[string]string{
+		"nginx.service": "enabled", "rsync.service": "disabled", "a.service": "enabled",
+		"getty@.service": "disabled", "dbus.service": "static", "x.service": "masked",
+	})
+	if len(got) != 2 || got[0].Name != "a.service" || got[1].Name != "rsync.service" || got[1].ActiveState != "inactive" || got[1].Enabled != "disabled" {
+		t.Errorf("listed %+v", got)
 	}
 }

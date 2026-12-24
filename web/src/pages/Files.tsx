@@ -1029,7 +1029,7 @@ export default function Files() {
   // Give the row an arrow moved to the focus. A long jump (Home, End) in a
   // windowed list lands on a row that is not drawn yet: the list is scrolled to
   // it first, and the focus follows once the window has moved.
-  const { scrollRef: rowsScrollRef, start: rowsStart } = rows
+  const { scrollEl: rowsScrollRef, start: rowsStart } = rows
   useEffect(() => {
     const index = pendingFocus.current
     if (index < 0) return

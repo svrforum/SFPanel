@@ -426,10 +426,14 @@ export default function TerminalPage() {
   // paste — bracketed when the program asked, so the lines of a prompt are not
   // each an Enter — and then the Enter that submits it, a moment later so it
   // is not read as the paste's last line.
-  const submit = useCallback((text: string, enter: boolean) => {
+  // Whether it went out: with the session reconnecting there is nothing to take
+  // it, and the composer keeps what was written.
+  const submit = useCallback((text: string, enter: boolean): boolean => {
+    let sent = false
     forEachActiveSession((el) => {
       const term = el.__termRef?.current
-      if (!term) return
+      if (!term || el.__wsRef?.current?.readyState !== WebSocket.OPEN) return
+      sent = true
       el.__latest?.()
       term.paste(text)
       if (!enter) return
@@ -438,7 +442,9 @@ export default function TerminalPage() {
         if (sock && sock.readyState === WebSocket.OPEN) sock.send(new TextEncoder().encode('\r'))
       }, 40)
     })
-  }, [])
+    if (!sent) toast.error(t('terminal.input.notConnected'))
+    return sent
+  }, [t])
 
   // Attachments. A terminal carries text: a screenshot on the clipboard or a
   // file from a folder cannot be pasted into a program on another machine. It

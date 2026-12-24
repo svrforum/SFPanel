@@ -1072,6 +1072,12 @@ func (h *Handler) UploadFile(c echo.Context) error {
 				fmt.Sprintf("File exceeds the upload limit of %d MB", maxMB),
 				map[string]string{"limit_mb": strconv.FormatInt(maxMB, 10)})
 		}
+		// The parts are kept in the temporary directory until they are all in.
+		// Full, it failed here and was answered as "path is required".
+		if errors.Is(err, syscall.ENOSPC) || errors.Is(err, os.ErrPermission) {
+			return response.Fail(c, http.StatusInsufficientStorage, response.ErrFileError,
+				"The upload could not be kept in "+os.TempDir()+": "+response.SanitizeOutput(err.Error()))
+		}
 	}
 
 	destDir := c.FormValue("path")

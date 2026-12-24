@@ -2761,6 +2761,7 @@
     "searchNone": "No results",
     "searchScreenOnly": "Searching the visible screen only",
     "input": {
+      "notConnected": "The session is still reconnecting, so this was not sent. Your text is kept.",
       "composer": "Composer",
       "placeholderAgent": "Write here, then send",
       "placeholderShell": "Write a command, then send",
