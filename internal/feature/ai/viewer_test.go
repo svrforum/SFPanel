@@ -289,36 +289,57 @@ func TestKeys_WhatTmuxIsTold(t *testing.T) {
 	}
 }
 
-// Whoever types a paragraph types ten keys a second, and tmux is asked about the
-// first of them at once, about the last in the end, and not ten times a second
-// in between: each question is a few processes. Nobody's typing waits for it.
+// Each question to tmux about a key is a few processes, and for an account that
+// is not the panel's two lines in the login log. Whoever writes a prompt types
+// ten keys a second for minutes, and none of them answers anything: tmux is asked
+// about the first at once and then not for a while. A key that a dialog takes for
+// an answer is asked about at once, but not more than once a second either: an
+// arrow that is held down.
 func TestKeys_ArriveInRuns(t *testing.T) {
-	h, _, calls := viewerHost(t)
-	const id = "aaaaaaaaaaaa"
-	start := time.Now()
-	h.now = time.Now
-	for i := 0; i < 15; i++ {
-		h.typedInto(h.panel, id, []byte("x"))
-		time.Sleep(100 * time.Millisecond)
+	const up = "\x1b[A"
+	for _, tc := range []struct {
+		what        string
+		keys        []string // ten a second
+		last        string   // the key tmux has to be told of within a second of it
+		least, most int
+	}{
+		{"text", strings.Split("a prompt of some length", ""), "", 1, 1},
+		{"text and its Enter", strings.Split("a prompt of some length\r", ""), "\r", 2, 2},
+		{"text in Korean", []string{"분", "석", "해", "줘"}, "", 1, 1},
+		{"a digit after text", []string{"a", "b", "1"}, "1", 2, 2},
+		{"an arrow that is held", slices.Repeat([]string{up}, 15), up, 2, 3},
+		{"Esc after text", []string{"a", "b", "\x1b"}, "\x1b", 2, 2},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			t.Parallel()
+			h, _, calls := viewerHost(t)
+			h.now = time.Now
+			const id = "aaaaaaaaaaaa"
+			for _, k := range tc.keys {
+				h.typedInto(h.panel, id, []byte(k))
+				time.Sleep(100 * time.Millisecond)
+			}
+			h.typedInto(h.panel, id, []byte(wheelUp)) // no key
+			last := h.typedAt(id, time.Time{}, time.Now())
+			time.Sleep(keyPause)
+			asked := [][]string{}
+			for _, c := range calls() {
+				if i := slices.Index(c.Args, "if-shell"); i >= 0 {
+					asked = append(asked, c.Args[i:])
+				}
+			}
+			if len(asked) < tc.least || len(asked) > tc.most {
+				t.Errorf("tmux was asked %d times, want between %d and %d", len(asked), tc.least, tc.most)
+			}
+			if want := keyCommand(id, last, tc.last == "\r"); tc.last != "" && (len(asked) == 0 || !slices.Equal(asked[len(asked)-1], want)) {
+				t.Errorf("tmux was last asked %q, want of the last key: %q", asked, want)
+			}
+		})
 	}
-	h.typedInto(h.panel, id, []byte("\r"))
-	h.typedInto(h.panel, id, []byte(wheelUp)) // no key
-	last := h.typedAt(id, time.Time{}, time.Now())
-	asked := [][]string{}
-	for _, c := range calls() {
-		if i := slices.Index(c.Args, "if-shell"); i >= 0 {
-			asked = append(asked, c.Args[i:])
-		}
-	}
-	if took := int(time.Since(start)/keyPause) + 1; len(asked) < 2 || len(asked) > took {
-		t.Errorf("tmux was asked %d times in %v, want the first key and the last and no more than one a second: %q", len(asked), time.Since(start), asked)
-	}
-	if want := keyCommand(id, last, true); !slices.Equal(asked[len(asked)-1], want) {
-		t.Errorf("tmux was last told %q, want the Enter: %q", asked[len(asked)-1], want)
-	}
-	// What only passed the mouse over the page is no view of a session's keys.
+	// What only passed the mouse over the page is no key.
+	h, _, _ := viewerHost(t)
 	h.typedInto(h.panel, "bbbbbbbbbbbb", []byte(wheelUp))
-	if got := h.typedAt("bbbbbbbbbbbb", time.Time{}, time.Now()); !got.IsZero() {
+	if got := h.typedAt("bbbbbbbbbbbb", time.Time{}, *new(time.Time)); !got.IsZero() {
 		t.Errorf("a wheel report was a key at %v", got)
 	}
 }

@@ -278,9 +278,13 @@ const (
 	// repeats it every 20 s; one that has gone quiet is taken for gone, though
 	// its socket is open: a phone that froze the page still answers pings.
 	viewerTTL = 60 * time.Second
-	// keyPause is the least there is between two questions to tmux about the keys
-	// of one session: whoever types a paragraph types ten a second.
-	keyPause = time.Second
+	// keyPause and textPause are how long after one question to tmux about a key
+	// the next may come: about a key that can answer something by itself, and
+	// about text, which is typed ten keys a second and answers nothing. For an
+	// account that is not the panel's each question leaves two lines in the login
+	// log (runuser).
+	keyPause  = time.Second
+	textPause = 10 * time.Second
 	// enterEvery is how often an Enter is written down for its own sake.
 	enterEvery = 10 * time.Second
 )
@@ -302,7 +306,11 @@ type view struct {
 	typed   time.Time // the last key
 	keyDue  bool      // tmux has not been told of it
 	enter   bool      // one of the keys it has not been told of was an Enter
+	answer  bool      // or can be an answer by itself
 	writing bool
+
+	asked time.Time   // when tmux was last asked about a key, by the clock of this process
+	later *time.Timer // for a key that has to wait for the next question
 }
 
 // looking is whether a page says that somebody looks at the session.
@@ -431,6 +439,15 @@ func typing(input []byte) []byte {
 	return nil
 }
 
+// canAnswer is whether a dialog may take the keys for an answer: Enter, Esc, an
+// arrow, a digit. Anything else is the text of something.
+func canAnswer(keys []byte) bool {
+	if len(keys) == 1 && keys[0] >= '0' && keys[0] <= '9' {
+		return true
+	}
+	return bytes.ContainsFunc(keys, func(r rune) bool { return r < ' ' })
+}
+
 // typedInto notes when somebody types into the session, from what its page
 // sends: a key after a question or a bell is the answer to it.
 func (h *Handler) typedInto(acct Account, id string, input []byte) {
@@ -442,8 +459,31 @@ func (h *Handler) typedInto(acct Account, id string, input []byte) {
 	h.viewMu.Lock()
 	defer h.viewMu.Unlock()
 	v := h.viewOf(id, now)
-	v.typed, v.keyDue, v.enter = now, true, v.enter || bytes.IndexByte(keys, '\r') >= 0
-	h.writeView(acct, id, v)
+	v.typed, v.keyDue = now, true
+	v.enter = v.enter || bytes.IndexByte(keys, '\r') >= 0
+	v.answer = v.answer || canAnswer(keys)
+	wait := v.keyWaits()
+	if wait <= 0 {
+		h.writeView(acct, id, v)
+		return
+	}
+	if v.later != nil {
+		v.later.Stop()
+	}
+	v.later = time.AfterFunc(wait, func() {
+		h.viewMu.Lock()
+		defer h.viewMu.Unlock()
+		h.writeView(acct, id, v)
+	})
+}
+
+// keyWaits is how long it is until tmux may be asked about a key. viewMu is held.
+func (v *view) keyWaits() time.Duration {
+	pause := textPause
+	if v.answer {
+		pause = keyPause
+	}
+	return time.Until(v.asked.Add(pause))
 }
 
 // typedAt is when somebody last typed into the session: the later of what this
@@ -487,7 +527,7 @@ func (h *Handler) writeView(acct Account, id string, v *view) {
 	safe.Go("ai-view", func() {
 		for {
 			h.viewMu.Lock()
-			argv, key := v.untold(id)
+			argv := v.untold(id)
 			v.writing = argv != nil
 			h.viewMu.Unlock()
 			if argv == nil {
@@ -496,28 +536,25 @@ func (h *Handler) writeView(acct Account, id string, v *view) {
 			if _, err := h.tmux(acct, argv...); err != nil {
 				slog.Debug("tmux note who is at the session", "component", "ai", "session", id, "err", err)
 			}
-			if key {
-				time.Sleep(keyPause)
-			}
 		}
 	})
 }
 
-// untold is what tmux has not been told yet, as one command line; nil for
-// nothing. key is whether a key is in it. viewMu is held.
-func (v *view) untold(id string) (argv []string, key bool) {
+// untold is what tmux has not been told yet and may be told now, as one command
+// line; nil for nothing. viewMu is held.
+func (v *view) untold(id string) (argv []string) {
 	if !v.next.IsZero() {
 		argv = []string{"set-option", "-t", id, MarkSeen, unix(v.next)}
 		v.next = time.Time{}
 	}
-	if key = v.keyDue; key {
+	if v.keyDue && v.keyWaits() <= 0 {
 		if argv != nil {
 			argv = append(argv, ";")
 		}
 		argv = append(argv, keyCommand(id, v.typed, v.enter)...)
-		v.keyDue, v.enter = false, false
+		v.keyDue, v.enter, v.answer, v.asked = false, false, false, time.Now()
 	}
-	return argv, key
+	return argv
 }
 
 // AttachWS — GET /ws/ai/attach?session_id=. One tmux client per socket; the
