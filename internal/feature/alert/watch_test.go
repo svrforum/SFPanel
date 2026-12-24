@@ -54,7 +54,7 @@ func (s *memStore) UpdateAlertState(change func(*notify.State)) error {
 	change(&st)
 	return s.PutAlertState(st)
 }
-func (s *memStore) AlertSender() (string, int) { return "m1", 3 }
+func (s *memStore) AlertSender() (string, string, int) { return "m1", "m1", 3 }
 
 // world is a cluster of servers as the test says, with one watch on it.
 type world struct {
@@ -62,6 +62,7 @@ type world struct {
 	now   time.Time
 	store *memStore
 	at    place
+	id    string
 	cut   bool // it leads, and the others do not know it any more
 	alone bool // nobody leads
 	said  bool
@@ -79,6 +80,7 @@ func (w *world) Stand() (connectionStore, place) { return w.store, w.at }
 func (w *world) Leads() bool                     { return !w.cut }
 func (w *world) Servers(now time.Time) []watched { return w.servers(now) }
 func (w *world) Leaderless() bool                { return w.alone }
+func (w *world) ID() string                      { return w.id }
 func (w *world) Name() string                    { return "m1" }
 func (w *world) SaidAlone() bool                 { return w.said }
 func (w *world) SetSaidAlone(said bool) error    { w.said = said; return nil }
@@ -92,7 +94,7 @@ func watchedServer(id string, heard bool) watched {
 
 // newWorld is a leader with a server n1 that has a full disk.
 func newWorld(t *testing.T) *world {
-	w := &world{t: t, now: watchStart, at: place{leader: true, caughtUp: true}}
+	w := &world{t: t, now: watchStart, id: "m1", at: place{leader: true, caughtUp: true}}
 	w.store = &memStore{conn: &notify.Connection{ID: "c1", Kind: notify.ViaTelegram, ChatID: "1", Lang: langEnglish, FirstAt: watchStart.Add(-24 * time.Hour), UpdatedAt: watchStart.Add(-time.Hour)}}
 	w.servers = func(time.Time) []watched { return []watched{watchedServer("m1", true), watchedServer("n1", true)} }
 	w.answer = func(now time.Time, id string) (*notify.Report, bool, error) {
@@ -160,6 +162,27 @@ func TestANewLeaderDoesNotSendAgain(t *testing.T) {
 	w.run(time.Hour)
 	w.watch()
 	w.run(time.Hour).want(diskLine)
+}
+
+// Until it has, the settings page says that nobody sends: a leader of an older
+// version never would, and its silence looked like that of a quiet night.
+func TestALeaderSaysOnceThatItSends(t *testing.T) {
+	w := newWorld(t)
+	quiet := func(now time.Time, id string) (*notify.Report, bool, error) {
+		rep := notify.NewReport(now)
+		return &rep, false, nil
+	}
+	w.answer = quiet
+	w.run(time.Hour).want()
+	if w.store.writes != 1 || w.store.state.Keeper != "m1" {
+		t.Errorf("%d writes, kept by %q; want one, by m1", w.store.writes, w.store.state.Keeper)
+	}
+	w.id = "m2" // another one is elected
+	w.watch()
+	w.run(time.Hour).want()
+	if w.store.writes != 2 || w.store.state.Keeper != "m2" {
+		t.Errorf("%d writes, kept by %q; want one more, by m2", w.store.writes, w.store.state.Keeper)
+	}
 }
 
 func TestAFollowerSendsNothing(t *testing.T) {

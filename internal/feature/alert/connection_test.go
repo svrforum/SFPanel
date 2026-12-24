@@ -1055,6 +1055,14 @@ func TestAClustersConnectionIsInItsReplicatedState(t *testing.T) {
 	if code, ans = do(http.MethodGet, ""); code != http.StatusOK || ans.fields(t)["connected"] != true {
 		t.Fatalf("GET: %d %s", code, ans.Data)
 	}
+	// A leader that has not taken the sending over, as one of an older version
+	// never does, is not called the sender.
+	if err := mgr.UpdateAlertState(func(s *notify.State) { s.Keeper = "the one before" }); err != nil {
+		t.Fatal(err)
+	}
+	if _, ans = do(http.MethodGet, ""); ans.fields(t)["sender"] != "" || ans.fields(t)["leader"] != "alpha-node" {
+		t.Fatalf("answered %s, want no sender and the leader's name", ans.Data)
+	}
 	if keys := slices.Sorted(maps.Keys(mgr.GetRaft().GetFSM().ConfigWithPrefix("alerts/"))); !slices.Equal(keys, []string{"alerts/connection", "alerts/state"}) {
 		t.Fatalf("replicated: %v", keys)
 	}

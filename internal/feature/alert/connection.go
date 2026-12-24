@@ -48,9 +48,10 @@ type connectionStore interface {
 	AlertState() (notify.State, error)
 	PutAlertState(st notify.State) error
 	UpdateAlertState(change func(*notify.State)) error
-	// AlertSender is the name of the server that sends now, "" without a
-	// leader, and how many managers there are.
-	AlertSender() (name string, managers int)
+	// AlertSender is the server that is to send, the leader ("" without one;
+	// its id is "" too on a panel on its own), and how many managers there are.
+	// Whether it does is in the state (notify.State.Keeper).
+	AlertSender() (id, name string, managers int)
 }
 
 // panelStore is the connection of a panel that is in no cluster, in its
@@ -99,9 +100,9 @@ func (s *panelStore) UpdateAlertState(change func(*notify.State)) error {
 	return notify.SaveLocalState(s.db, st)
 }
 
-func (s *panelStore) AlertSender() (string, int) {
+func (s *panelStore) AlertSender() (id, name string, managers int) {
 	host, _ := os.Hostname()
-	return host, 1
+	return "", host, 1
 }
 
 // place is where this server stands: a cluster member whose cluster did not
@@ -182,6 +183,9 @@ type connectedView struct {
 	UpdatedBy    string          `json:"updated_by"`
 	LastSentAt   *time.Time      `json:"last_sent_at"`
 	Failure      *notify.Failure `json:"failure"`
+	// Leader is the server that leads and does not send, while Sender is
+	// empty: silence would read as nothing being wrong.
+	Leader string `json:"leader,omitempty"`
 }
 
 // secretTail is the last four characters of a secret, by which an operator
@@ -205,7 +209,8 @@ func (h *ConnectionHandler) answer(c echo.Context, st connectionStore) error {
 		return storeFailed(c, "read", err)
 	}
 	v := connectionView{}
-	v.Sender, v.Managers = st.AlertSender()
+	id, leader, managers := st.AlertSender()
+	v.Sender, v.Managers = leader, managers
 	if conn == nil {
 		return response.OK(c, v)
 	}
@@ -220,6 +225,9 @@ func (h *ConnectionHandler) answer(c echo.Context, st connectionStore) error {
 	}
 	if v.Off == nil {
 		v.Off = []string{}
+	}
+	if id != sent.Keeper {
+		v.Sender, v.Leader = "", leader
 	}
 	if !sent.LastSentAt.IsZero() {
 		v.LastSentAt = &sent.LastSentAt
@@ -549,7 +557,8 @@ func deliver(ctx context.Context, conn *notify.Connection, m channels.Message) e
 // wentOut records that a message was taken: whatever kept the others back is
 // over.
 func (h *ConnectionHandler) wentOut(st connectionStore, at time.Time) {
-	if err := st.UpdateAlertState(func(s *notify.State) { s.LastSentAt, s.Failure = at, nil }); err != nil {
+	id, _, _ := st.AlertSender()
+	if err := st.UpdateAlertState(func(s *notify.State) { s.Keeper, s.LastSentAt, s.Failure = id, at, nil }); err != nil {
 		logger().Warn("when the last alert message went out was not saved", "error", err)
 	}
 }

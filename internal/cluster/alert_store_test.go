@@ -235,15 +235,15 @@ func TestTheAlertSenderIsTheLeader(t *testing.T) {
 	m := soleLeader(t, "m2", "m3")
 	addTestNode(t, m.raft.GetFSM(), Node{ID: "a1", Name: "a1", Kind: KindAgent})
 	addTestNode(t, m.raft.GetFSM(), Node{ID: m.nodeID, Name: "alpha-node", Kind: KindManager, Role: RoleVoter})
-	if name, managers := m.AlertSender(); name != "alpha-node" || managers != 3 {
-		t.Fatalf("sender %q of %d managers, want this leader's name and 3: an agent is none", name, managers)
+	if id, name, managers := m.AlertSender(); id != m.nodeID || name != "alpha-node" || managers != 3 {
+		t.Fatalf("sender %q (%s) of %d managers, want this leader and 3: an agent is none", name, id, managers)
 	}
 	none := &Manager{raft: &RaftNode{fsm: m.raft.GetFSM()}, nodeID: "m2"}
-	if name, managers := none.AlertSender(); name != "" || managers != 3 {
-		t.Fatalf("without a leader: %q of %d managers, want nobody of 3", name, managers)
+	if id, name, managers := none.AlertSender(); id != "" || name != "" || managers != 3 {
+		t.Fatalf("without a leader: %q (%s) of %d managers, want nobody of 3", name, id, managers)
 	}
-	if name, managers := (&Manager{}).AlertSender(); name != "" || managers != 0 {
-		t.Fatalf("with no Raft: %q, %d", name, managers)
+	if id, name, managers := (&Manager{}).AlertSender(); id != "" || name != "" || managers != 0 {
+		t.Fatalf("with no Raft: %q (%s), %d", name, id, managers)
 	}
 }
 

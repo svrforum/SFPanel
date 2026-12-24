@@ -83,10 +83,15 @@ func (c Connection) Cut() Connection { return Connection{FirstAt: c.FirstAt} }
 // another leader, or a panel that starts again, does not send it a second
 // time.
 type State struct {
-	Connection string    `json:"connection,omitempty"` // the ID of the one it is about
-	Sent       []Sent    `json:"sent,omitempty"`       // told, and not over
-	Over       []Closed  `json:"over,omitempty"`       // over for less than 24 hours
-	Loud       []Loud    `json:"loud,omitempty"`       // the messages with a sound of the last hour
+	Connection string `json:"connection,omitempty"` // the ID of the one it is about
+	// Keeper is the server that sends and keeps this, by ID: the leader, from
+	// its first round on. A leader that is not it does not send: it has only
+	// just been elected, or its panel is older than the sending. Empty on a
+	// panel on its own.
+	Keeper     string    `json:"keeper,omitempty"`
+	Sent       []Sent    `json:"sent,omitempty"` // told, and not over
+	Over       []Closed  `json:"over,omitempty"` // over for less than 24 hours
+	Loud       []Loud    `json:"loud,omitempty"` // the messages with a sound of the last hour
 	LastSentAt time.Time `json:"last_sent_at,omitzero"`
 	Failure    *Failure  `json:"failure,omitempty"` // nil while messages go out
 }

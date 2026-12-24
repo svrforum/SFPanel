@@ -149,12 +149,12 @@ func (m *Manager) putAlertValue(key string, v any) error {
 	return m.putTaskValue(key, string(data))
 }
 
-// AlertSender is who sends the cluster's alerts, the leader by name, or ""
+// AlertSender is who is to send the cluster's alerts, the leader, or ""
 // while there is none, and how many managers there are, most of which it takes
 // to have one.
-func (m *Manager) AlertSender() (name string, managers int) {
+func (m *Manager) AlertSender() (id, name string, managers int) {
 	if m.raft == nil {
-		return "", 0
+		return "", "", 0
 	}
 	leader := m.raft.LeaderID()
 	for _, n := range m.raft.GetFSM().GetState().Nodes {
@@ -163,12 +163,13 @@ func (m *Manager) AlertSender() (name string, managers int) {
 		}
 		managers++
 		if n.ID == leader {
+			id = n.ID
 			if name = n.Name; name == "" {
 				name = n.ID
 			}
 		}
 	}
-	return name, managers
+	return id, name, managers
 }
 
 // SeedAlertsFromDB gives a new cluster the alert connection of the panel it is

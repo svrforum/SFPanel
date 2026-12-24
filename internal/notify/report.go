@@ -1,5 +1,6 @@
 // Package notify is what a server says needs the operator, and what becomes of
-// it: pure types and rules, with no network, no HTTP and no SQL.
+// it: pure types and rules, with no network, no HTTP, and no SQL but that of the
+// one table in connection.go.
 package notify
 
 import (

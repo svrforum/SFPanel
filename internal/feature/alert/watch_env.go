@@ -42,6 +42,13 @@ func NewWatch(db *sql.DB, getMgr func() *cluster.Manager, h *ConnectionHandler, 
 
 func (e *panelEnv) Stand() (connectionStore, place) { return e.stand() }
 
+func (e *panelEnv) ID() string {
+	if m := e.getMgr(); m != nil {
+		return m.LocalNodeID()
+	}
+	return ""
+}
+
 func (e *panelEnv) Leads() bool {
 	m := e.getMgr()
 	return m == nil || m.GetRaft().VerifyLeader(2*time.Second) == nil

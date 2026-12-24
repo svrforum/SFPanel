@@ -49,8 +49,10 @@ type watched struct {
 
 // watchEnv is what the watch needs of the panel around it.
 type watchEnv interface {
-	// Stand is who keeps the connection and where this server stands.
+	// Stand is who keeps the connection and where this server stands, and ID
+	// what the cluster knows it by, "" on a panel on its own.
 	Stand() (connectionStore, place)
+	ID() string
 	// Leads asks the other managers whether this one still leads: a leader that
 	// has been cut off does not know yet.
 	Leads() bool
@@ -147,6 +149,9 @@ func (w *Watch) round(ctx context.Context) {
 		return
 	}
 	w.takeUp(stored)
+	// Written once for each time it leads, whether or not there is anything to
+	// tell: until then nobody can see that this leader sends.
+	w.state.Keeper = w.env.ID()
 
 	servers := w.look(ctx, now)
 	if ctx.Err() != nil {

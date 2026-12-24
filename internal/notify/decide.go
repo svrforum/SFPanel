@@ -480,7 +480,7 @@ func compareAlerts(a, b Alert) int {
 // has to be written: every write of a cluster's state goes to every manager's
 // disk. Since when something is missing is only for whoever counts.
 func SameRecord(a, b State) bool {
-	return a.Connection == b.Connection && a.LastSentAt.Equal(b.LastSentAt) && sameFailure(a.Failure, b.Failure) &&
+	return a.Connection == b.Connection && a.Keeper == b.Keeper && a.LastSentAt.Equal(b.LastSentAt) && sameFailure(a.Failure, b.Failure) &&
 		slices.EqualFunc(a.Sent, b.Sent, func(x, y Sent) bool {
 			return x.Node == y.Node && x.Key == y.Key && x.Again == y.Again && x.At.Equal(y.At)
 		}) &&
