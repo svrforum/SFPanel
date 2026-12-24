@@ -69,10 +69,10 @@ type world struct {
 	// servers and answer say what is there at a moment.
 	servers func(now time.Time) []watched
 	answer  func(now time.Time, id string) (*notify.Report, bool, error)
-	refuse  func(m channels.Message) error
+	refuse  func(m notify.Message) error
 
 	w        *Watch
-	sent     []channels.Message
+	sent     []notify.Message
 	attempts []time.Duration
 }
 
@@ -111,7 +111,7 @@ func newWorld(t *testing.T) *world {
 // watch puts a new watch in the place of the one there was: another leader, or
 // the panel started again.
 func (w *world) watch() {
-	w.w = &Watch{env: w, now: func() time.Time { return w.now }, send: func(_ context.Context, conn *notify.Connection, m channels.Message) error {
+	w.w = &Watch{env: w, now: func() time.Time { return w.now }, send: func(_ context.Context, conn *notify.Connection, m notify.Message) error {
 		w.attempts = append(w.attempts, w.now.Sub(watchStart))
 		if w.refuse != nil {
 			if err := w.refuse(m); err != nil {
@@ -266,7 +266,7 @@ func TestWatch_ALeaderThatComesBackGoesByWhatIsWritten(t *testing.T) {
 
 func TestWatch_TriesAgainLessAndLessOften(t *testing.T) {
 	w := newWorld(t)
-	w.refuse = func(channels.Message) error { return &channels.SendError{Reason: channels.ReasonNetwork} }
+	w.refuse = func(notify.Message) error { return &channels.SendError{Reason: channels.ReasonNetwork} }
 	w.run(time.Hour).want()
 	want := []time.Duration{0, 30 * time.Second, 90 * time.Second, 210 * time.Second, 510 * time.Second, 1410 * time.Second, 2310 * time.Second, 3210 * time.Second}
 	if !slices.Equal(w.attempts, want) {
@@ -277,7 +277,7 @@ func TestWatch_TriesAgainLessAndLessOften(t *testing.T) {
 		t.Errorf("%d writes, the last says %+v, want one that says since when", w.store.writes, f)
 	}
 	// Another reason is worth another.
-	w.refuse = func(channels.Message) error { return &channels.SendError{Reason: channels.ReasonToken} }
+	w.refuse = func(notify.Message) error { return &channels.SendError{Reason: channels.ReasonToken} }
 	w.run(30 * time.Minute)
 	if f := w.store.state.Failure; f.Reason != channels.ReasonToken || w.store.writes != 2 {
 		t.Errorf("%d writes, %+v", w.store.writes, f)
@@ -294,7 +294,7 @@ func TestWatch_TriesAgainLessAndLessOften(t *testing.T) {
 
 func TestWatch_WaitsAsLongAsItIsToldTo(t *testing.T) {
 	w := newWorld(t)
-	w.refuse = func(channels.Message) error {
+	w.refuse = func(notify.Message) error {
 		if w.now.Sub(watchStart) < 10*time.Minute {
 			return &channels.SendError{Reason: channels.ReasonRate, RetryAfter: 11 * time.Minute}
 		}
@@ -318,7 +318,7 @@ func TestWatch_DoesNotRingAgainForTheOtherMessage(t *testing.T) {
 		}
 		return &rep, false, nil
 	}
-	w.refuse = func(m channels.Message) error {
+	w.refuse = func(m notify.Message) error {
 		if m.Silent && w.now.Sub(watchStart) < 5*time.Minute {
 			return &channels.SendError{Reason: channels.ReasonNetwork}
 		}
@@ -330,7 +330,7 @@ func TestWatch_DoesNotRingAgainForTheOtherMessage(t *testing.T) {
 func TestWatch_AChatThatMovedIsSaved(t *testing.T) {
 	w := newWorld(t)
 	send := w.w.send
-	w.w.send = func(ctx context.Context, conn *notify.Connection, m channels.Message) error {
+	w.w.send = func(ctx context.Context, conn *notify.Connection, m notify.Message) error {
 		conn.ChatID = "-1009876"
 		return send(ctx, conn, m)
 	}
@@ -346,7 +346,7 @@ func TestWatch_DoesNotUndoWhatTheOperatorDoesMeanwhile(t *testing.T) {
 	w := newWorld(t)
 	at := watchStart.Add(time.Second)
 	send := w.w.send
-	w.w.send = func(ctx context.Context, conn *notify.Connection, m channels.Message) error {
+	w.w.send = func(ctx context.Context, conn *notify.Connection, m notify.Message) error {
 		// They switch a kind off and send themselves a test message, which goes
 		// out; the round's own does not, under the chat's new ID.
 		w.store.conn.Off = []string{notify.KindBackupFailed}
@@ -366,7 +366,7 @@ func TestWatch_DoesNotUndoWhatTheOperatorDoesMeanwhile(t *testing.T) {
 	// They connect another chat: what the old one was told is not the new one's.
 	w = newWorld(t)
 	send = w.w.send
-	w.w.send = func(ctx context.Context, conn *notify.Connection, m channels.Message) error {
+	w.w.send = func(ctx context.Context, conn *notify.Connection, m notify.Message) error {
 		w.store.conn.ID, w.store.state = "c2", notify.State{Connection: "c2", LastSentAt: at}
 		return send(ctx, conn, m)
 	}
@@ -474,7 +474,7 @@ func TestTheManagerLeftAloneSaysSo(t *testing.T) {
 	w.run(time.Hour).want()
 	w = newWorld(t)
 	w.at, w.alone = place{}, true
-	w.refuse = func(channels.Message) error {
+	w.refuse = func(notify.Message) error {
 		if w.now.Sub(watchStart) < 20*time.Minute {
 			return &channels.SendError{Reason: channels.ReasonNetwork}
 		}
@@ -544,7 +544,7 @@ func TestAPanelOnItsOwnWatchesItself(t *testing.T) {
 		return rep
 	})
 	var sent []string
-	w.send = func(_ context.Context, _ *notify.Connection, m channels.Message) error {
+	w.send = func(_ context.Context, _ *notify.Connection, m notify.Message) error {
 		sent = append(sent, m.Lines...)
 		return nil
 	}
