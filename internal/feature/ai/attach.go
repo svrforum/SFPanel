@@ -17,6 +17,7 @@ import (
 
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/auth"
+	"github.com/svrforum/SFPanel/internal/common/safe"
 	"github.com/svrforum/SFPanel/internal/common/wsorigin"
 	sfdb "github.com/svrforum/SFPanel/internal/db"
 	"github.com/svrforum/SFPanel/internal/feature/audit"
@@ -243,13 +244,16 @@ func attachEnv(base []string, acct, panel Account) []string {
 }
 
 // controlMsg is a text frame that is not input (input comes as binary):
-// "resize" with the page's grid, or "latest" (see leaveCopyMode). Anything
-// else in a text frame is written to the session, as it always was — so a
-// page sends "latest" only to a panel whose GET /ai/tools says attach_latest.
+// "resize" with the page's grid, "latest" (see leaveCopyMode), or "visible",
+// by which the page says whether somebody is looking at it (see look).
+// Anything else in a text frame is written to the session, as it always was —
+// so a page sends the last two only to a panel whose GET /ai/tools says
+// attach_latest and attach_visible.
 type controlMsg struct {
 	Type string `json:"type"`
 	Cols uint16 `json:"cols"`
 	Rows uint16 `json:"rows"`
+	On   bool   `json:"on"`
 }
 
 // leaveCopyMode puts a pane that is scrolled back in tmux's copy mode on its
@@ -265,6 +269,116 @@ func (h *Handler) leaveCopyMode(acct Account, id string) {
 	if _, err := h.tmux(acct, "if-shell", "-F", "-t", id, "#{pane_in_mode}", "send-keys -X -t "+id+" cancel"); err != nil {
 		slog.Debug("tmux leave copy mode", "component", "ai", "session", id, "err", err)
 	}
+}
+
+const (
+	// viewerTTL is how long a page's word that it is being looked at holds. It
+	// repeats it every 20 s; one that has gone quiet is taken for gone, though
+	// its socket is open: a phone that froze the page still answers pings.
+	viewerTTL = 60 * time.Second
+	// seenEvery is how often one session's look is written down while it lasts.
+	seenEvery = 10 * time.Second
+)
+
+// view is who is looking at one session. The pages are in memory only, as their
+// sockets are; when it was last looked at goes to tmux (MarkSeen), where it
+// lives as long as the session does.
+type view struct {
+	pages   map[any]time.Time // attach socket → its last word that it is looked at
+	last    time.Time         // the last look; tmux gets it a moment later
+	next    time.Time         // the look to write next, zero for none
+	wrote   time.Time         // the last one that was given to the writer
+	writing bool
+}
+
+// look takes one page's word for whether somebody is looking at the session:
+// on again and again while it is so, off when it stops being so or the socket
+// ends. A moment that ends is always written, however short after the last
+// write: a turn that finished while it was watched has been seen, and what was
+// written before it ended does not say so.
+//
+// The write is a tmux command, and this runs in the attach's read loop, which
+// carries the operator's keys: it goes to a goroutine, one to a session, so
+// that a tmux that takes its time holds up neither the typing nor a queue.
+func (h *Handler) look(acct Account, id string, page any, on bool) {
+	now := h.now()
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	v := h.views[id]
+	if v == nil {
+		if !on {
+			return
+		}
+		if h.views == nil {
+			h.views = map[string]*view{}
+		}
+		// Sessions come and go: one nobody has looked at for an hour is
+		// forgotten here, and tmux has had the time long since.
+		for old, o := range h.views {
+			if len(o.pages) == 0 && !o.writing && now.Sub(o.last) > time.Hour {
+				delete(h.views, old)
+			}
+		}
+		v = &view{pages: map[any]time.Time{}}
+		h.views[id] = v
+	}
+	said, looking := v.pages[page]
+	switch {
+	case on:
+		v.pages[page], v.last = now, now
+		if now.Sub(v.wrote) < seenEvery {
+			return
+		}
+	case looking:
+		delete(v.pages, page)
+		if now.Sub(said) >= viewerTTL {
+			return // it stopped long ago, without a word
+		}
+		v.last = now
+	default:
+		return
+	}
+	v.next, v.wrote = now, now
+	if !v.writing {
+		v.writing = true
+		safe.Go("ai-seen", func() { h.writeSeen(acct, id, v) })
+	}
+}
+
+// writeSeen writes the session's looks until there is none left to write.
+func (h *Handler) writeSeen(acct Account, id string, v *view) {
+	for {
+		h.viewMu.Lock()
+		at := v.next
+		v.next = time.Time{}
+		v.writing = !at.IsZero()
+		h.viewMu.Unlock()
+		if at.IsZero() {
+			return
+		}
+		if _, err := h.tmux(acct, "set-option", "-t", id, MarkSeen, strconv.FormatInt(at.Unix(), 10)); err != nil {
+			slog.Debug("tmux set the session's last look", "component", "ai", "session", id, "err", err)
+		}
+	}
+}
+
+// viewedAt is when somebody last looked at the session: now, while a page says
+// so, or the later of what this panel remembers and what tmux holds (seen).
+// Zero is never.
+func (h *Handler) viewedAt(id string, seen, now time.Time) time.Time {
+	seen = notAfter(seen, now)
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	v := h.views[id]
+	if v == nil {
+		return seen
+	}
+	for _, said := range v.pages {
+		if now.Sub(said) < viewerTTL {
+			return now
+		}
+	}
+	return latest(seen, v.last)
 }
 
 // AttachWS — GET /ws/ai/attach?session_id=. One tmux client per socket; the
@@ -384,6 +498,10 @@ func (h *Handler) AttachWS(jwtSecret func() string, auditWriter *sfdb.AsyncWrite
 			return nil
 		})
 
+		// Whatever ends the socket ends the look: a page that moves on to another
+		// session closes this one and says nothing.
+		defer h.look(acct, id, ws, false)
+
 		// WS → PTY (runs until the socket closes).
 		for {
 			mt, msg, err := ws.ReadMessage()
@@ -402,6 +520,9 @@ func (h *Handler) AttachWS(jwtSecret func() string, auditWriter *sfdb.AsyncWrite
 						continue
 					case "latest":
 						h.leaveCopyMode(acct, id)
+						continue
+					case "visible":
+						h.look(acct, id, ws, r.On)
 						continue
 					}
 				}

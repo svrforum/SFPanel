@@ -221,6 +221,10 @@ type toolsResponse struct {
 	// mode. A panel from before it writes that frame into the session as
 	// text, so the page sends it only when this says so.
 	AttachLatest bool `json:"attach_latest"`
+	// AttachVisible: the attach takes {"type":"visible","on":…}, by which a page
+	// says that somebody is looking at the session. As with AttachLatest, a
+	// panel from before it writes the frame into the session as text.
+	AttachVisible bool `json:"attach_visible"`
 	// SessionUploads: POST /ai/sessions/:id/upload exists, for the composer's
 	// attachments. The page offers none to a panel without it.
 	SessionUploads bool `json:"session_uploads"`
@@ -250,6 +254,7 @@ func (h *Handler) Tools(c echo.Context) error {
 	resp.TouchScroll = true
 	resp.TouchHistory = true
 	resp.AttachLatest = true
+	resp.AttachVisible = true
 	resp.SessionUploads = true
 	resp.Tools = map[string]ToolStatus{}
 	var mu sync.Mutex

@@ -88,6 +88,9 @@ type Handler struct {
 	exe     string
 	hooksMu sync.Mutex // one writer of the hook files at a time
 
+	viewMu sync.Mutex
+	views  map[string]*view // by session id: see look
+
 	now func() time.Time
 }
 

@@ -173,7 +173,7 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 			s.Launch = launchPtr(o)
 		}
 		if w, alive := lookup(r.RunAs)[r.ID]; alive {
-			showLive(&s, w, now)
+			h.showLive(&s, w, now)
 			if r.EndedAt.Valid { // came back (restart raced the poll)
 				_ = setSessionEnded(h.DB, r.ID, false)
 				s.EndedAt = ""
@@ -198,7 +198,7 @@ func (h *Handler) sessionsSnapshot() ([]Session, error) {
 				continue
 			}
 			s := Session{ID: id, Tool: ToolShell, Title: id, RunAs: acct, Persistence: persistence, Unknown: true}
-			showLive(&s, w, now)
+			h.showLive(&s, w, now)
 			out = append(out, s)
 		}
 	}

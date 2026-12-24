@@ -23,7 +23,7 @@ const (
 	// (recordBells). 0 is a pane whose bells are written down and that has rung
 	// none yet, which is how 다시 실행 leaves it.
 	MarkBell = "@sfpanel_bell"
-	// MarkSeen is when a page last had the session in front of somebody.
+	// MarkSeen is when a page last had the session in front of somebody (look).
 	MarkSeen = "@sfpanel_seen"
 )
 
@@ -189,13 +189,13 @@ func (w liveWindow) reports(tool string, now time.Time) bool {
 }
 
 // showLive puts what tmux says of a live session on its entry in the list.
-func showLive(s *Session, w liveWindow, now time.Time) {
+func (h *Handler) showLive(s *Session, w liveWindow, now time.Time) {
 	st := deriveState(w, now)
 	s.State, s.Reason, s.Attached = st.State, st.Reason, w.Attached
 	if !st.Since.IsZero() {
 		s.Since = st.Since.UTC().Format(time.RFC3339)
 	}
-	s.Seen = st.seen(notAfter(w.Seen, now))
+	s.Seen = st.seen(h.viewedAt(s.ID, w.Seen, now))
 	// A tool that has gone back to its shell has nothing left to tell.
 	s.Reports = st.State != StateShell && w.reports(s.Tool, now)
 }
