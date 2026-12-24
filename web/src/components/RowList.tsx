@@ -42,7 +42,8 @@ export function Row({ title, meta, value, lead, actions, to, onClick, tone }: Ro
     <>
       {lead && <span className="shrink-0">{lead}</span>}
       <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 @2xl:flex">
-        <span className={cn('line-clamp-2 min-w-0 text-body font-medium wrap-anywhere @2xl:w-2/5 @2xl:shrink-0', tone === 'muted' && 'text-muted-foreground')}>
+        {/* A share of the list, not of the row: a row with buttons beside it is narrower, and its second column began elsewhere. */}
+        <span className={cn('line-clamp-2 min-w-0 text-body font-medium wrap-anywhere @2xl:w-[38cqw] @2xl:shrink-0', tone === 'muted' && 'text-muted-foreground')}>
           {title}
         </span>
         {value && (
