@@ -89,9 +89,9 @@ func (f *fakeContainers) GetContainer(ctx context.Context, id string) (container
 }
 
 // The case table the web's containerNeedsAttention is held to as well. The two
-// words Docker lists a container with do not say that its end was asked for;
-// JudgeContainers finds that out, so every row is also put before it, with the
-// events such a container leaves.
+// words Docker lists a container with do not say that its end was asked for or
+// that its start failed; JudgeContainers finds that out, so every row is also
+// put before it, with the events such a container leaves.
 func TestTroubleOf(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "container_trouble.json"))
 	if err != nil {
@@ -101,6 +101,7 @@ func TestTroubleOf(t *testing.T) {
 		State         string  `json:"state"`
 		Status        string  `json:"status"`
 		StopRequested bool    `json:"stop_requested"`
+		StartFailed   bool    `json:"start_failed"`
 		Trouble       Trouble `json:"trouble"`
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
@@ -113,25 +114,34 @@ func TestTroubleOf(t *testing.T) {
 	docker := &fakeContainers{states: map[string]container.State{}}
 	var list []container.Summary
 	for i, c := range cases {
-		if got := TroubleOf(c.State, c.Status); !c.StopRequested && got != c.Trouble {
+		if got := TroubleOf(c.State, c.Status); !c.StopRequested && !c.StartFailed && got != c.Trouble {
 			t.Errorf("%s, %q: %q, want %q", c.State, c.Status, got, c.Trouble)
 		}
 		id := fmt.Sprintf("c%d", i)
 		list = append(list, container.Summary{ID: id, State: c.State, Status: c.Status})
-		recordEvent(t, db, id, "start", started)
+		code, _ := exitCode(c.Status)
+		state := container.State{Status: c.State, ExitCode: code}
+		if c.StartFailed {
+			state.ExitCode, state.Error = 128, portTaken
+		}
 		switch c.State {
+		case container.StateRunning, container.StatePaused, container.StateRemoving:
+			recordEvent(t, db, id, "start", started)
+			continue
 		case container.StateRestarting:
 			for ago := 5 * time.Minute; ago > 0; ago -= time.Minute {
 				recordEvent(t, db, id, "die", now.Add(-ago), 1)
 			}
+			continue
 		case container.StateExited, container.StateDead:
+			recordEvent(t, db, id, "start", started)
 			if c.StopRequested {
 				recordEvent(t, db, id, "kill", finished.Add(-time.Second))
 			}
-			code, _ := exitCode(c.Status)
 			recordEvent(t, db, id, "die", finished, code)
-			docker.states[id] = container.State{Status: c.State, ExitCode: code, StartedAt: started.Format(time.RFC3339Nano), FinishedAt: finished.Format(time.RFC3339Nano)}
+			state.StartedAt, state.FinishedAt = started.Format(time.RFC3339Nano), finished.Format(time.RFC3339Nano)
 		}
+		docker.states[id] = state
 	}
 
 	verdicts, err := JudgeContainers(context.Background(), db, docker, list, now)
@@ -144,10 +154,12 @@ func TestTroubleOf(t *testing.T) {
 	}
 	for i, c := range cases {
 		if v := got[list[i].ID]; v.Trouble != c.Trouble {
-			t.Errorf("%s, %q, stop requested %v: judged %q, want %q", c.State, c.Status, c.StopRequested, v.Trouble, c.Trouble)
+			t.Errorf("%s, %q, stop requested %v, start failed %v: judged %q, want %q", c.State, c.Status, c.StopRequested, c.StartFailed, v.Trouble, c.Trouble)
 		}
 	}
 }
+
+const portTaken = "failed to set up container networking: driver failed programming external connectivity: Bind for 0.0.0.0:80 failed: port is already allocated"
 
 func TestJudgeContainers(t *testing.T) {
 	now := time.Date(2026, 12, 24, 13, 0, 0, 0, time.UTC)
@@ -158,9 +170,11 @@ func TestJudgeContainers(t *testing.T) {
 		return &container.State{Status: container.StateExited, ExitCode: code, StartedAt: stamp(finished + time.Hour), FinishedAt: stamp(finished)}
 	}
 	oomKilled := func(s *container.State) *container.State { s.OOMKilled = true; return s }
-	notStarted := func(s *container.State) *container.State {
-		s.Error = "driver failed programming external connectivity: port is already allocated"
-		return s
+	notStarted := func(s *container.State) *container.State { s.Error = portTaken; return s }
+	// created is a container that was never up, which Docker writes as year 1.
+	created := func(code int) *container.State {
+		never := time.Time{}.Format(time.RFC3339Nano)
+		return &container.State{Status: container.StateCreated, ExitCode: code, StartedAt: never, FinishedAt: never}
 	}
 
 	type event struct {
@@ -257,6 +271,20 @@ func TestJudgeContainers(t *testing.T) {
 			name: "stopped three seconds ago", state: "exited", status: "Exited (143) 3 seconds ago",
 			inspect: ended(143, 3*s), events: []event{{"start", 63 * m}, {"kill", 4 * s}, {"die", 3*s - logged}},
 			want: verdict{stopRequested: true, since: 3 * s, code: 143},
+		},
+
+		{
+			// A taken port after compose up. Docker keeps it as it was made, with the error.
+			name: "created, and could not be started", state: "created", status: "Created",
+			inspect: notStarted(created(128)),
+			want:    verdict{trouble: TroubleFailed, since: -1, code: 128, startFailed: true},
+		},
+		{name: "created, and not started yet", state: "created", status: "Created", inspect: created(0), want: none},
+		{name: "created, not to be inspected", state: "created", status: "Created", want: none},
+		{
+			name: "started and ended by itself since the list said created", state: "created", status: "Created",
+			inspect: ended(1, 10*m), events: []event{{"start", 70 * m}, {"die", 10*m - logged}},
+			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 1},
 		},
 
 		{
@@ -426,8 +454,8 @@ func TestJudgeContainers(t *testing.T) {
 
 // What runs, and what ended with 0, is asked nothing more: the list is read
 // every few seconds, and most of it is that.
-func TestOnlyAFailedEndIsInspected(t *testing.T) {
-	docker := &fakeContainers{states: map[string]container.State{"bad": {ExitCode: 1}}}
+func TestOnlyWhatMayHaveFailedIsInspected(t *testing.T) {
+	docker := &fakeContainers{states: map[string]container.State{"bad": {ExitCode: 1}, "new": {}}}
 	list := []container.Summary{
 		{ID: "up", State: "running", Status: "Up 2 hours"},
 		{ID: "ill", State: "running", Status: "Up 2 hours (unhealthy)"},
@@ -438,7 +466,8 @@ func TestOnlyAFailedEndIsInspected(t *testing.T) {
 	if _, err := JudgeContainers(context.Background(), openMigratedDB(t), docker, list, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"bad"}; !reflect.DeepEqual(docker.asked, want) {
+	slices.Sort(docker.asked)
+	if want := []string{"bad", "new"}; !reflect.DeepEqual(docker.asked, want) {
 		t.Errorf("inspected %v, want %v", docker.asked, want)
 	}
 }
@@ -474,25 +503,29 @@ func TestAContainerThatDoesNotAnswerHidesNoOther(t *testing.T) {
 
 // A share that is off can hold up the start of every container on it, and
 // Docker describes none of them for as long. They cost a page one second
-// between them, and it still says which of the others somebody stopped.
+// between them, and it still says which of the others somebody stopped. While
+// they are few, the others are asked about as ever.
 func TestContainersDockerCannotDescribeHideNoStop(t *testing.T) {
 	for _, stuck := range []int{4, 20} {
 		t.Run(fmt.Sprintf("%d of them", stuck), func(t *testing.T) {
 			db := openMigratedDB(t)
-			docker := &fakeContainers{states: map[string]container.State{}}
+			docker := &fakeContainers{states: map[string]container.State{"unstarted": {Status: "created", ExitCode: 128, Error: portTaken}}}
 			list := []container.Summary{stoppedContainer(t, db, docker, "first")}
 			for i := range stuck {
 				list = append(list, container.Summary{ID: fmt.Sprintf("stuck%d", i), State: "exited", Status: "Exited (255) 2 hours ago"})
 			}
-			list = append(list, stoppedContainer(t, db, docker, "last"))
+			list = append(list, stoppedContainer(t, db, docker, "last"), container.Summary{ID: "unstarted", State: "created", Status: "Created"})
 
 			began := time.Now()
-			stopped := RequestedStops(context.Background(), db, docker, list)
+			stopped, startFailed := RequestedStops(context.Background(), db, docker, list)
 			if took := time.Since(began); took >= 2*time.Second {
 				t.Errorf("took %v", took)
 			}
 			if !stopped["first"] || !stopped["last"] || stopped["stuck0"] {
 				t.Errorf("stopped on request: %v, want the first and the last", stopped)
+			}
+			if stuck < 8 && !startFailed["unstarted"] {
+				t.Error("one that could not be started was not asked about")
 			}
 			if docker.atOnce > 8 {
 				t.Errorf("asked Docker %d questions at once", docker.atOnce)
@@ -509,17 +542,21 @@ func TestRequestedStopsKeepsWhatWasJudgedInTime(t *testing.T) {
 	t.Cleanup(func() { inspectTimeout = prev })
 
 	db := openMigratedDB(t)
-	docker := &fakeContainers{states: map[string]container.State{}}
+	docker := &fakeContainers{states: map[string]container.State{"unstarted": {Status: "created", ExitCode: 128, Error: portTaken}}}
 	list := []container.Summary{
 		stoppedContainer(t, db, docker, "first"),
 		{ID: "stuck", State: "exited", Status: "Exited (1) 2 hours ago"},
+		{ID: "unstarted", State: "created", Status: "Created"},
 		stoppedContainer(t, db, docker, "last"),
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	stopped := RequestedStops(ctx, db, docker, list)
-	if !stopped["first"] || !stopped["last"] || stopped["stuck"] {
+	stopped, startFailed := RequestedStops(ctx, db, docker, list)
+	if !stopped["first"] || !stopped["last"] || stopped["stuck"] || stopped["unstarted"] {
 		t.Errorf("stopped on request: %v, want the first and the last", stopped)
+	}
+	if !startFailed["unstarted"] || startFailed["stuck"] || startFailed["first"] {
+		t.Errorf("start failed: %v, want the one that was made and could not be started", startFailed)
 	}
 }
 
@@ -538,13 +575,14 @@ func stoppedContainer(t *testing.T, db *sql.DB, docker *fakeContainers, id strin
 // Not read is not "nothing is wrong".
 func TestWhatCannotBeReadIsAnError(t *testing.T) {
 	db := openMigratedDB(t)
-	docker := &fakeContainers{}
-	list := []container.Summary{{ID: "stuck", State: "exited", Status: "Exited (1) 1 hour ago"}}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-	got, err := JudgeContainers(ctx, db, docker, list, time.Now())
-	if !errors.Is(err, context.DeadlineExceeded) || len(docker.asked) != 1 {
-		t.Errorf("out of time after %d inspects: %+v, %v", len(docker.asked), got, err)
+	for _, row := range []container.Summary{{ID: "stuck", State: "exited", Status: "Exited (1) 1 hour ago"}, {ID: "stuck", State: "created", Status: "Created"}} {
+		docker := &fakeContainers{}
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		got, err := JudgeContainers(ctx, db, docker, []container.Summary{row}, time.Now())
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) || len(docker.asked) != 1 {
+			t.Errorf("%s, out of time after %d inspects: %+v, %v", row.State, len(docker.asked), got, err)
+		}
 	}
 
 	db.Close()

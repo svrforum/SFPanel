@@ -29,6 +29,7 @@ export function AttentionList({ items, scope, level }: { items: AttentionItem[];
       const values = { name, code: p.code, ago: ageText(p.age, i18n.language) }
       return named ? t('running.attention.exited', values) : t('running.attention.exitedSelf', values)
     }
+    if (p.kind === 'startFailed') return named ? t('running.attention.startFailed', { name }) : t('running.attention.startFailedSelf')
     if (p.kind === 'restarting') return named ? t('running.attention.restarting', { name }) : t('running.attention.restartingSelf')
     if (p.kind === 'unhealthy') return named ? t('running.attention.unhealthy', { name }) : t('running.attention.unhealthySelf')
     return named ? t('running.attention.dead', { name }) : t('running.attention.deadSelf')

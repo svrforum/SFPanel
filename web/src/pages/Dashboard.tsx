@@ -142,7 +142,7 @@ export default function Dashboard() {
   const filteredChartData = useMemo(() => chartData.filter((point) => point.ts >= chartXDomain[0]), [chartData, chartXDomain])
   const containerRows = useMemo(() => (containers.data ?? []).map((c) => ({
     id: c.Id, name: c.Names?.[0]?.replace(/^\//, '') || c.Id.slice(0, 12),
-    health: containerHealth(c.State, c.Status, c.stop_requested), attention: containerNeedsAttention(c.State, c.Status, c.stop_requested), cpu: c.cpu_avg_1h ?? null,
+    health: containerHealth(c.State, c.Status, c.stop_requested, c.start_failed), attention: containerNeedsAttention(c.State, c.Status, c.stop_requested, c.start_failed), cpu: c.cpu_avg_1h ?? null,
   })).sort(compareForSummary), [containers.data])
   const runningCount = containerRows.filter((c) => c.health === 'running').length
   const attentionCount = containerRows.filter((c) => c.attention).length

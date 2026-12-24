@@ -50,6 +50,8 @@ export interface RunningContainer {
   running: boolean
   /** It ended with a code other than 0 because someone stopped it. */
   stopRequested: boolean
+  /** It could not be started, the first time or after an earlier end. */
+  startFailed: boolean
   exitCode: number | null
   exitedAgo: Age | null
   ports: PortChip[]
@@ -204,9 +206,10 @@ function runningContainer(c: Container, project: string | null, host: string | n
     image: c.Image,
     state: c.State,
     status: c.Status,
-    health: containerHealth(c.State, c.Status, c.stop_requested),
+    health: containerHealth(c.State, c.Status, c.stop_requested, c.start_failed),
     running: c.State === 'running',
     stopRequested: !!c.stop_requested,
+    startFailed: !!c.start_failed,
     exitCode: exitCode(c.Status),
     exitedAgo: exitedAgo(c.Status),
     ports: portChips(c.Ports ?? [], host),
@@ -378,7 +381,7 @@ export interface BoardNode {
 }
 
 export type Problem =
-  | { kind: 'restarting' | 'unhealthy' | 'dead'; container: RunningContainer }
+  | { kind: 'restarting' | 'unhealthy' | 'dead' | 'startFailed'; container: RunningContainer }
   | { kind: 'exited'; container: RunningContainer; code: number; age: Age | null }
 
 /**
@@ -388,17 +391,18 @@ export type Problem =
  * asked for counts however old it is.
  */
 export function containerProblem(c: RunningContainer): Problem | null {
-  if (!containerNeedsAttention(c.state, c.status, c.stopRequested)) return null
+  if (!containerNeedsAttention(c.state, c.status, c.stopRequested, c.startFailed)) return null
   if (c.state.toLowerCase() === 'dead') return { kind: 'dead', container: c }
+  if (c.startFailed) return { kind: 'startFailed', container: c }
   if (c.health === 'restarting' || c.health === 'unhealthy') return { kind: c.health, container: c }
   if (c.exitCode !== null) return { kind: 'exited', container: c, code: c.exitCode, age: c.exitedAgo }
   return null
 }
 
-const problemRank = (p: Problem): 2 | 4 => (p.kind === 'exited' ? 4 : 2)
+const problemRank = (p: Problem): 2 | 4 => (p.kind === 'exited' || p.kind === 'startFailed' ? 4 : 2)
 
 export interface AttentionItem {
-  /** 1 a node, 2 a failing container, 3 a stack running in part, 4 a non-zero exit. */
+  /** 1 a node, 2 a failing container, 3 a stack running in part, 4 a non-zero exit or a start that failed. */
   rank: 1 | 2 | 3 | 4
   nodeId: string
   nodeName: string
@@ -419,7 +423,7 @@ export interface AttentionItem {
 /**
  * What needs looking at, in this order: a node that is suspect or offline; a
  * container restarting, unhealthy or dead; a stack that runs in part; a
- * container that exited non-zero. Within a rank, by the
+ * container that exited non-zero or could not be started. Within a rank, by the
  * order the nodes are given, then by name. A stack runs in part, for this
  * list, when stackInPart says so.
  *

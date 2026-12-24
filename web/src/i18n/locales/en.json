@@ -948,7 +948,8 @@
         "restarting": "Restarting",
         "dead": "Failed",
         "unhealthy": "Unhealthy",
-        "starting": "Health starting"
+        "starting": "Health starting",
+        "startFailed": "Could not start"
       },
       "selectVisible": "Select / clear visible",
       "overview": "Stack overview",
@@ -4760,6 +4761,8 @@
       "unhealthySelf": "Failing its health check.",
       "dead": "{{name}} is stuck in the dead state.",
       "deadSelf": "Stuck in the dead state.",
+      "startFailed": "{{name}} could not start.",
+      "startFailedSelf": "Could not start.",
       "exited": "{{name}} exited {{ago}} (exit code {{code}}).",
       "exitedSelf": "Exited {{ago}} (exit code {{code}}).",
       "exitedCode": "{{name}} exited (exit code {{code}}).",
@@ -4816,7 +4819,8 @@
       "created": "Created",
       "paused": "Paused",
       "removing": "Removing",
-      "dead": "Dead"
+      "dead": "Dead",
+      "startFailed": "Could not start"
     },
     "exited": "Exited {{ago}}",
     "exitedCode": "Exited {{ago}} (code {{code}})",

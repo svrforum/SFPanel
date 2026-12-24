@@ -103,6 +103,8 @@ export interface Container {
   cpu_avg_1h?: number | null
   /** It ended with a code other than 0 because someone stopped it. Absent otherwise, and from a server older than 0.109. */
   stop_requested?: boolean
+  /** It could not be started: its state is "created", or that of its last run. Absent as stop_requested is. */
+  start_failed?: boolean
 }
 
 export interface ContainerPort {
@@ -703,6 +705,7 @@ export interface ComposeService {
   has_healthcheck?: boolean
   /** As on Container. */
   stop_requested?: boolean
+  start_failed?: boolean
 }
 
 export interface HealthcheckTestResult {

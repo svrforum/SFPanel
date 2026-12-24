@@ -16,19 +16,24 @@ import (
 )
 
 // A stack's services wear the same badge as the container list's rows, so they
-// say the same of a container somebody stopped.
-func TestGetProjectServices_SaysWhichStopsWereAskedFor(t *testing.T) {
+// say the same of a container somebody stopped, and of one that could not be
+// started.
+func TestGetProjectServices_SaysWhichStopsWereAskedForAndWhichStartsFailed(t *testing.T) {
 	stacks := t.TempDir()
 	finished := time.Now().Add(-time.Hour)
-	service := func(name string) container.Summary {
-		return container.Summary{ID: name, State: "exited", Status: "Exited (143) About an hour ago", Labels: map[string]string{
+	service := func(name, state, status string) container.Summary {
+		return container.Summary{ID: name, State: state, Status: status, Labels: map[string]string{
 			"com.docker.compose.project": "app", "com.docker.compose.project.working_dir": filepath.Join(stacks, "app"), "com.docker.compose.service": name,
 		}}
 	}
 	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/containers/json"):
-			_ = json.NewEncoder(w).Encode([]container.Summary{service("stopped"), service("crashed")})
+			_ = json.NewEncoder(w).Encode([]container.Summary{
+				service("stopped", "exited", "Exited (143) About an hour ago"), service("crashed", "exited", "Exited (143) About an hour ago"), service("unstarted", "created", "Created"),
+			})
+		case strings.HasSuffix(r.URL.Path, "/unstarted/json"):
+			_, _ = w.Write([]byte(`{"State":{"Status":"created","ExitCode":128,"Error":"failed to set up container networking: port is already allocated","StartedAt":"0001-01-01T00:00:00Z","FinishedAt":"0001-01-01T00:00:00Z"}}`))
 		case strings.HasSuffix(r.URL.Path, "/json"):
 			_, _ = w.Write([]byte(`{"State":{"Status":"exited","ExitCode":143,"StartedAt":"` + finished.Add(-time.Hour).UTC().Format(time.RFC3339Nano) + `","FinishedAt":"` + finished.UTC().Format(time.RFC3339Nano) + `"}}`))
 		default:
@@ -62,12 +67,14 @@ func TestGetProjectServices_SaysWhichStopsWereAskedFor(t *testing.T) {
 	var body struct {
 		Data []map[string]any `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Data) != 2 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Data) != 3 {
 		t.Fatalf("%v: %s", err, rec.Body.String())
 	}
-	for i, want := range []any{true, nil} {
-		if got, there := body.Data[i]["stop_requested"]; got != want || there != (want != nil) {
-			t.Errorf("%v: stop_requested %v (there: %v), want %v", body.Data[i]["name"], got, there, want)
+	for i, row := range body.Data {
+		for field, want := range map[string]any{"stop_requested": []any{true, nil, nil}[i], "start_failed": []any{nil, nil, true}[i]} {
+			if got, there := row[field]; got != want || there != (want != nil) {
+				t.Errorf("%v: %s %v (there: %v), want %v", row["name"], field, got, there, want)
+			}
 		}
 	}
 }

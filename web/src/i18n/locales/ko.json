@@ -944,7 +944,8 @@
         "restarting": "재시작 중",
         "dead": "오류",
         "unhealthy": "상태 이상",
-        "starting": "상태 확인 중"
+        "starting": "상태 확인 중",
+        "startFailed": "시작 실패"
       },
       "selectVisible": "표시 항목 전체 선택/해제",
       "overview": "스택 운영 현황",
@@ -4746,6 +4747,8 @@
       "unhealthySelf": "상태 검사가 실패하고 있어요.",
       "dead": "{{name}} 컨테이너가 dead 상태로 남아 있어요.",
       "deadSelf": "dead 상태로 남아 있어요.",
+      "startFailed": "{{name}} 컨테이너를 시작하지 못했어요.",
+      "startFailedSelf": "시작하지 못했어요.",
       "exited": "{{name}} 컨테이너가 {{ago}}에 종료했어요 (종료 코드 {{code}}).",
       "exitedSelf": "{{ago}}에 종료했어요 (종료 코드 {{code}}).",
       "exitedCode": "{{name}} 컨테이너가 종료했어요 (종료 코드 {{code}}).",
@@ -4802,7 +4805,8 @@
       "created": "생성됨",
       "paused": "일시 중지됨",
       "removing": "삭제 중",
-      "dead": "dead"
+      "dead": "dead",
+      "startFailed": "시작 실패"
     },
     "exited": "{{ago}} 종료",
     "exitedCode": "{{ago}} 종료 (코드 {{code}})",

@@ -358,6 +358,18 @@ describe('attention', () => {
     expect(attention([n]).map((i) => i.problems[0].kind)).toEqual(['dead'])
   })
 
+  // A taken port after compose up. Docker lists the container as created, like
+  // one that waits to be started, or as it was listed after its last run.
+  it('flags a container that could not be started, in a stack or by itself', () => {
+    const n = node('a', [
+      up('app-web-1', 'app'), ctr('app-db-1', 'created', 'Created', { Labels: { [PROJECT]: 'app' }, start_failed: true }),
+      ctr('lone', 'exited', 'Exited (128) 7 days ago', { start_failed: true }), ctr('spare', 'created', 'Created'),
+    ])
+    expect(attention([n]).map((i) => [i.rank, i.problems.map((p) => [p.kind, p.container.service]), i.opens.kind])).toEqual([
+      [3, [['startFailed', 'db']], 'stack'], [4, [['startFailed', 'lone']], 'logs'],
+    ])
+  })
+
   it('takes an exit it cannot read the code of as not clean', () => {
     const n = node('a', [up('app-web-1', 'app'), exited('app-db-1', 'Exited', 'app')])
     expect(n.contents!.stacks[0].unsettled).toBe(1)
