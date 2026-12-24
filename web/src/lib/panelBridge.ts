@@ -1,5 +1,5 @@
 import { isAgent } from '@/lib/clusterNodes'
-import { navFor, type NavGroup } from '@/lib/navigation'
+import { GROUP_ORDER, navFor, type NavGroup } from '@/lib/navigation'
 import type { ServerScope } from '@/hooks/useServerScope'
 
 /**
@@ -60,12 +60,12 @@ export function bridgeServer(scope: Pick<ServerScope, 'clusterEnabled' | 'curren
   }
 }
 
-const GROUP_ORDER: NavGroup[] = ['server', 'fleet', 'tail']
-
 /**
  * The menu for the panel's mode, in sidebar order with every tab. In a
  * cluster the server group is headed by the server's name and the fleet group
- * by its own; a single server's menu has no headings.
+ * by its own; the first screen, settings and a single server's menu have no
+ * headings. A group added here shows in the apps already installed; a higher
+ * v would make every one of them fall back to its own old list.
  */
 export function buildBridge(cluster: boolean, server: BridgeServer | null, t: (key: string) => string): PanelBridge {
   const entries = navFor(cluster)

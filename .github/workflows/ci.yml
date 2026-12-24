@@ -233,7 +233,8 @@ jobs:
             tests/fleet-links.spec.ts \
             tests/packages-actions.spec.ts \
             tests/files-manager.spec.ts \
-            tests/agents.spec.ts
+            tests/agents.spec.ts \
+            tests/home.spec.ts
       - name: Dump panel log on failure
         if: failure()
         run: cat "$E2E_DIR/panel.log" || true

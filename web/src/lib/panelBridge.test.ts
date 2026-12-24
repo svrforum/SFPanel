@@ -9,29 +9,31 @@ function node(over: Partial<ClusterNode> & { id: string }): ClusterNode {
 }
 
 describe('the menu the app draws', () => {
-  it('builds server, all-servers and tail groups with every tab', () => {
+  it('builds the first screen, then the server, all-servers and tail groups with every tab', () => {
     const b = buildBridge(true, { name: 'agent-1', role: 'agent', attached: false }, t)
     expect(b.v).toBe(1)
-    expect(b.nav.map((g) => g.group)).toEqual(['server', 'fleet', 'tail'])
-    expect(b.nav.map((g) => g.title)).toEqual(['agent-1', 'T(layout.groups.fleet)', ''])
-    expect(b.nav[0].items).toHaveLength(9)
-    const system = b.nav[0].items.find((i) => i.path === '/services')!
+    expect(b.nav.map((g) => g.group)).toEqual(['home', 'server', 'fleet', 'tail'])
+    // A group without a title gets no heading in the app: the first screen is under no server's name.
+    expect(b.nav.map((g) => g.title)).toEqual(['', 'agent-1', 'T(layout.groups.fleet)', ''])
+    expect(b.nav[0].items).toEqual([{ label: 'T(layout.nav.home)', path: '/home', tabs: [] }])
+    expect(b.nav[1].items).toHaveLength(9)
+    const system = b.nav[1].items.find((i) => i.path === '/services')!
     expect(system.label).toBe('T(layout.nav.system)')
     expect(system.tabs.map((x) => x.path)).toEqual(['/services', '/processes', '/cron', '/packages', '/tuning'])
     expect(system.tabs.map((x) => x.label)).toEqual(['T(layout.nav.services)', 'T(layout.nav.processes)', 'T(layout.nav.cron)', 'T(layout.nav.packages)', 'T(layout.nav.tuning)'])
-    expect(b.nav[0].items.find((i) => i.path === '/files')!.tabs).toEqual([])
+    expect(b.nav[1].items.find((i) => i.path === '/files')!.tabs).toEqual([])
   })
 
   it('a single server has no titles and no cluster-only items', () => {
     const b = buildBridge(false, null, t)
     expect(b.server).toBeNull()
-    expect(b.nav.map((g) => g.title)).toEqual(['', '', ''])
-    expect(b.nav.flatMap((g) => g.items).map((i) => i.path)).toHaveLength(12)
+    expect(b.nav.map((g) => g.title)).toEqual(['', '', '', ''])
+    expect(b.nav.flatMap((g) => g.items).map((i) => i.path)).toHaveLength(13)
     expect(b.nav.flatMap((g) => g.items).map((i) => i.path)).not.toContain('/cluster/running')
   })
 
   it('a cluster whose server is not known yet titles its server group with nothing', () => {
-    expect(buildBridge(true, null, t).nav[0].title).toBe('')
+    expect(buildBridge(true, null, t).nav[1]).toMatchObject({ group: 'server', title: '' })
   })
 
   it('every path is a same-origin path', () => {
@@ -68,6 +70,6 @@ describe('the server the app names', () => {
     const s = { name: 'm-1', role: 'manager', attached: true } as const
     publishBridge(target, buildBridge(true, s, t))
     publishBridge(target, buildBridge(true, s, (k) => `ko:${k}`))
-    expect(target.__sfpanel?.nav[1].title).toBe('ko:layout.groups.fleet')
+    expect(target.__sfpanel?.nav[2].title).toBe('ko:layout.groups.fleet')
   })
 })

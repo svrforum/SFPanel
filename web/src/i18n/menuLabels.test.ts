@@ -7,7 +7,7 @@ const at = (tree: unknown, key: string): unknown =>
 
 // One Korean name per menu, tab and action, the same wherever it appears.
 const KO: Record<string, string> = {
-  'layout.nav.cron': '예약 작업', 'cluster.nav.security': '키 교체',
+  'layout.nav.home': '홈', 'layout.nav.cron': '예약 작업', 'cluster.nav.security': '키 교체',
   'firewall.tabs.rules': '방화벽 규칙', 'firewall.tabs.ports': '열린 포트', 'firewall.tabs.fail2ban': '접속 차단',
   'firewall.tabs.docker': '컨테이너 포트 규칙', 'packages.systemUpdates': '패키지 업데이트',
   'cluster.overview.rollingUpdate': '패널 순차 업데이트', 'cluster.overview.simultaneousUpdate': '패널 동시 업데이트',
@@ -37,7 +37,7 @@ const KO: Record<string, string> = {
 }
 // A page's <h1> is its menu label.
 const H1: [string, string][] = [
-  ['files.title', 'layout.nav.files'], ['logs.title', 'layout.nav.logs'], ['processes.title', 'layout.nav.processes'],
+  ['home.title', 'layout.nav.home'], ['files.title', 'layout.nav.files'], ['logs.title', 'layout.nav.logs'], ['processes.title', 'layout.nav.processes'],
   ['packages.title', 'layout.nav.packages'], ['disk.title', 'layout.nav.disk'], ['cron.title', 'layout.nav.cron'],
   ['appStore.title', 'layout.nav.appstore'], ['services.title', 'layout.nav.services'], ['network.title', 'layout.nav.networkVpn'],
   ['firewall.title', 'layout.nav.firewall'], ['docker.title', 'layout.nav.docker'], ['running.title', 'layout.nav.running'],

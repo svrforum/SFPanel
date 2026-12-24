@@ -1039,6 +1039,8 @@ export interface ClusterNode {
   last_seen: string
   // Since when the leader has heard nothing, once that counts as offline. Absent from an older leader.
   silent_since?: string
+  // That was put aside, until the server is heard again.
+  silent_dismissed?: boolean
 }
 
 export interface ClusterNodeMetrics {
@@ -2265,4 +2267,130 @@ export interface AIDirs {
   recent: string[]
   stacks: string[]
   home: string
+}
+
+// ---- What needs the operator (Home, the dashboard) and the alert connection ----
+
+/**
+ * What an item knows beside its name. No field takes free text, so nothing a
+ * program printed can leave a server with it.
+ */
+export interface AttentionData {
+  /** The container's id. */
+  container?: string
+  /** What the container or the service ended with. */
+  code?: number
+  /** "dead" for a container; "unmounted" or "silent" for a network drive; a pool's health in lower case. */
+  state?: string
+  /** The kernel ended it for want of memory. */
+  oom?: boolean
+  start_failed?: boolean
+  percent?: number
+  count?: number
+  /** How many of count are security updates. */
+  security?: number
+  not_after?: string
+  /** The certificate is renewed already: the panel serves the new one after a restart. */
+  restart_panel?: boolean
+  /** The subject is a ZFS pool, not a mount or an md array. */
+  pool?: boolean
+}
+
+/** One thing a server says needs the operator. A newer server can send a kind this page does not know. */
+export interface AttentionItem {
+  id: string
+  kind: string
+  /** The container, mount, unit, array or drive; '' where the kind says it all. */
+  subject: string
+  /** By the server's own clock: its age is the report's now minus this. */
+  since: string
+  level: 'problem' | 'notice'
+  data: AttentionData
+}
+
+/** A terminal session that waits for the operator and has not been seen. */
+export interface AttentionSession {
+  id: string
+  title: string
+  tool: string
+  /** permission, question, error, attention or done; a newer server can send another. */
+  reason: string
+  /** done, with a shell still running behind it. */
+  trailing?: boolean
+  since: string
+  worked_s: number
+  viewed_at?: string
+}
+
+/** What was hidden for good: it stays hidden when it is over and when it comes back. */
+export interface MutedAttention {
+  kind: string
+  subject: string
+}
+
+/** GET /system/attention: what one server says needs the operator, as it judges itself. */
+export interface AttentionReport {
+  now: string
+  problems: AttentionItem[]
+  suggestions: AttentionItem[]
+  dismissed: AttentionItem[]
+  sessions: AttentionSession[]
+  /** AI sessions at work. */
+  working: number
+  /** Claude and Codex sessions whose state is only a guess. */
+  guessing: number
+  muted: MutedAttention[]
+  /** The fullest filesystem. */
+  disk?: { mount: string; percent: number }
+  /** What the server could not read just now: containers, services, filesystems, raid, backup, certificate, updates, sessions. */
+  unread: string[]
+}
+
+export type AlertChannelKind = 'telegram' | 'discord' | 'webhook'
+
+/** GET /alerts/connection: where the panel's own alerts go, and who sends them. The secret is only its last four characters. */
+export type AlertConnection =
+  | { connected: false; managers: number; sender: string }
+  | {
+      connected: true
+      kind: AlertChannelKind
+      /** The bot's name. */
+      name: string
+      chat: string
+      secret_tail: string
+      /** The panel's address in the links of a message. */
+      base_url: string
+      lang: 'ko' | 'en'
+      /** The kinds switched off; one that is not listed is sent. */
+      off: string[]
+      /** How long a turn has to have taken for its end to be told. */
+      done_after_min: number
+      updated_at: string
+      updated_by: string
+      last_sent_at?: string | null
+      failure: { reason: string; since: string } | null
+      managers: number
+      /** The server that sends now; '' while the cluster has no leader. */
+      sender: string
+    }
+
+/** PUT /alerts/connection. An empty secret keeps the stored one of the same kind. */
+export interface AlertConnectionInput {
+  kind: AlertChannelKind
+  bot_token: string
+  chat_id: string
+  chat_title: string
+  url: string
+  base_url: string
+  lang: 'ko' | 'en'
+  off: string[]
+  done_after_min?: 2 | 10 | 30
+}
+
+export type AlertConnectionPatch = Partial<Pick<AlertConnectionInput, 'base_url' | 'lang' | 'off' | 'done_after_min'>>
+
+/** The bot a token belongs to, and the chats it has been written to from. */
+export interface TelegramChats {
+  bot: string
+  chats: { id: string; title: string; type: string }[]
 }

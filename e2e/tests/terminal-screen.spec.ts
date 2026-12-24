@@ -110,29 +110,31 @@ test.describe('a tablet', () => {
   test('keeps the app sidebar on every other page', async ({ page }) => {
     await openTerminal(page)
     await page.getByRole('button', { name: 'Sessions' }).tap()
-    await page.getByRole('dialog').getByRole('link', { name: 'Dashboard' }).tap()
-    await expect(page).toHaveURL(/\/dashboard$/)
+    await page.getByRole('dialog').getByRole('link', { name: 'Home' }).tap()
+    await expect(page).toHaveURL(/\/home$/)
     await expect(appSidebar(page)).toBeVisible()
   })
 })
 
 test.describe('a phone', () => {
   test.use({ viewport: { width: 412, height: 860 }, hasTouch: true })
-  test('leaves for the dashboard from the session drawer, not from a key', async ({ page }) => {
+  test('leaves for Home from the session drawer, not from a key', async ({ page }) => {
     await openTerminal(page)
-    // It sat among the keys, one stray tap from leaving the terminal.
+    // The way out sat among the keys, one stray tap from leaving the terminal.
+    // The bar's own Home is the key of that name, a button.
+    await expect(keyBar(page).getByRole('link')).toHaveCount(0)
     await expect(keyBar(page).getByRole('button', { name: 'Dashboard' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Sessions' }).tap()
-    await page.getByRole('dialog').getByRole('link', { name: 'Dashboard' }).tap()
-    await expect(page).toHaveURL(/\/dashboard$/)
+    await page.getByRole('dialog').getByRole('link', { name: 'Home' }).tap()
+    await expect(page).toHaveURL(/\/home$/)
   })
-  test('the session drawer opens the menu, with dashboard, Docker and logs on top', async ({ page }) => {
+  test('the session drawer opens the menu, with Home, Docker and logs on top', async ({ page }) => {
     await openTerminal(page)
     await page.getByRole('button', { name: 'Sessions' }).tap()
     await page.getByRole('dialog').getByRole('button', { name: 'Menu', exact: true }).tap()
     const more = page.getByRole('dialog', { name: 'More' })
     const links = more.getByRole('link')
-    for (const [i, name] of ['Dashboard', 'Docker', 'Logs'].entries()) {
+    for (const [i, name] of ['Home', 'Docker', 'Logs'].entries()) {
       await expect(links.nth(i)).toHaveAccessibleName(name)
       await expect(links.nth(i)).toBeVisible()
     }
@@ -211,7 +213,7 @@ test.describe('a desktop', () => {
     await expect(rail(page)).toBeVisible()
     await expect(rail(page).getByRole('tablist')).toBeVisible()
     await expect(keyBar(page)).toHaveCount(0)
-    await expect(rail(page).getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
+    await expect(rail(page).getByRole('link', { name: 'Home' })).toHaveCount(0)
     // With a keyboard on the desk the terminal has it from the start.
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('xterm-helper-textarea'))).toBe(true)
   })

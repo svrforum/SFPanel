@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, startTransition, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
+import { HOME } from '@/lib/landing'
 import { hrefWithNode } from '@/lib/serverScope'
 import Layout from '@/components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -12,6 +13,7 @@ import { PromptProvider } from '@/components/PromptDialog'
 // Lazy-loaded pages for code splitting
 const Login = lazy(() => import('@/pages/Login'))
 const Setup = lazy(() => import('@/pages/Setup'))
+const Home = lazy(() => import('@/pages/Home'))
 const DashboardTabs = lazy(() => import('@/pages/DashboardTabs'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Running = lazy(() => import('@/pages/Running'))
@@ -88,7 +90,7 @@ function NotFound() {
       <h1 className="text-display font-bold tracking-tight text-balance">{t('layout.notFound.title')}</h1>
       <p className="text-body text-muted-foreground">{t('layout.notFound.body')}</p>
       <Link
-        to="/dashboard"
+        to={HOME}
         className="inline-flex min-h-11 items-center rounded-xl px-4 text-body font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         {t('layout.notFound.action')}
@@ -105,6 +107,7 @@ function LegacyClusterStack() {
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const location = useLocation()
   // The refresh cookie is httpOnly, so whether a returning browser still has a
   // session is a question only the server can answer. Give it the one silent
   // attempt before deciding — redirecting first is what made a browser restart
@@ -126,7 +129,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }, [ready])
 
   if (ready === null) {
-    return <Navigate to="/login" replace />
+    // A link from a message opens in a browser that may not be signed in: the
+    // form goes on to it afterwards (lib/landing).
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (!ready) {
     return <PageLoader />
@@ -158,14 +163,17 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
       .then((data) => {
         if (data.setup_required) {
           navigate('/setup', { replace: true })
+          // With the move, which the router makes a transition. By itself it
+          // is drawn first, at the address being left: that page's guard finds
+          // no session and draws the sign-in form of a panel without accounts.
+          startTransition(() => setChecking(false))
         } else {
           setupChecked = true
+          setChecking(false)
         }
       })
       .catch(() => {
         setupChecked = true
-      })
-      .finally(() => {
         setChecking(false)
       })
   }, [navigate, location.pathname])
@@ -207,7 +215,8 @@ export default function App() {
                   <Layout />
                 </ProtectedRoute>
               }>
-                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route index element={<Navigate to={HOME} replace />} />
+                <Route path="home" element={<Home />} />
                 {/* Tab layouts without a path of their own: each page keeps its address. */}
                 <Route element={<DashboardTabs />}>
                   <Route path="dashboard" element={<Dashboard />} />

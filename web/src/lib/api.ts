@@ -96,7 +96,16 @@ import type {
   AgentInstallLoginBody,
   AgentStatus,
   AgentSettingsInput,
-  AgentSettingsView, RestoreAnswer } from '@/types/api'
+  AgentSettingsView,
+  RestoreAnswer,
+  AttentionItem,
+  AttentionReport,
+  MutedAttention,
+  AlertConnection,
+  AlertConnectionInput,
+  AlertConnectionPatch,
+  TelegramChats,
+} from '@/types/api'
 import type { TFunction } from 'i18next'
 import { CODE_DEFAULTS, CODE_DETAIL_FORMATS, CODE_MESSAGES } from './codeMessages'
 import type { ApiWarning } from './warnings'
@@ -110,6 +119,28 @@ type LVMList<T> = T[] | { items?: T[] | null; warnings?: string[] | null } | nul
 function lvmReport<T>(data: LVMList<T>): LVMReport<T> {
   if (Array.isArray(data)) return { items: data, warnings: [] }
   return { items: data?.items ?? [], warnings: data?.warnings ?? [] }
+}
+
+// Every server's answer is drawn beside the others': one that leaves a list
+// out, or holds what is no item, is read for the rest of it rather than taking
+// the page down.
+const listOf = <T>(list: T[] | null | undefined, kind: 'object' | 'string' = 'object'): T[] =>
+  (Array.isArray(list) ? list.filter((entry) => entry !== null && typeof entry === kind) : [])
+const itemsOf = (list: AttentionItem[] | null | undefined) => listOf(list).map((item) => ({ ...item, data: item.data ?? {} }))
+
+function attentionReport(data: Partial<AttentionReport> | null): AttentionReport {
+  return {
+    ...data,
+    now: data?.now ?? new Date().toISOString(),
+    problems: itemsOf(data?.problems),
+    suggestions: itemsOf(data?.suggestions),
+    dismissed: itemsOf(data?.dismissed),
+    sessions: listOf(data?.sessions),
+    working: data?.working ?? 0,
+    guessing: data?.guessing ?? 0,
+    muted: listOf(data?.muted),
+    unread: listOf(data?.unread, 'string'),
+  }
 }
 
 // readCookie returns the value of a non-httpOnly cookie by name. Only used
@@ -556,7 +587,7 @@ class ApiClient {
   // selection the rest of the panel follows. A manager answers its own id
   // itself, so the local node may be named too.
   async request<T>(path: string, options: RequestInit & { local?: boolean; node?: string; timeout?: number; _retried?: boolean } = {}): Promise<T> {
-    const { local, node, timeout = 30000, _retried, ...fetchOptions } = options
+    const { local, node, timeout = 30000, signal, _retried, ...fetchOptions } = options
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...((fetchOptions.headers as Record<string, string>) || {}),
@@ -586,8 +617,13 @@ class ApiClient {
       url += `${separator}node=${encodeURIComponent(target)}`
     }
 
+    // The deadline and the caller's own signal end the one request. Not
+    // AbortSignal.any: the app's WebView can be older than it.
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeout)
+    const abort = () => controller.abort()
+    const timer = setTimeout(abort, timeout)
+    if (signal?.aborted) abort()
+    signal?.addEventListener('abort', abort)
 
     let res: Response
     try {
@@ -620,6 +656,7 @@ class ApiClient {
       throw new Error(translate('common.networkError', NETWORK_ERROR_FALLBACK), { cause: err })
     } finally {
       clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
     }
 
     if (res.status === 401 && (!path.startsWith('/auth/') || (await tokenRefused(res)))) {
@@ -3095,6 +3132,70 @@ class ApiClient {
 
   putAgentSettings(settings: AgentSettingsInput) {
     return this.request<AgentSettingsView>('/agents/settings', { method: 'PUT', body: JSON.stringify(settings), local: true })
+  }
+
+  // ---- What needs the operator ----
+  // Every server answers for itself; null is one older than the route. A page
+  // about all servers names the server on every call, the attached one by its
+  // own id: without a node the call goes to the server picked last. signal
+  // lets go of the connection when the page is left.
+  async getAttention(node?: string, signal?: AbortSignal): Promise<AttentionReport | null> {
+    try {
+      return attentionReport(await this.request<Partial<AttentionReport> | null>('/system/attention', { node, signal, timeout: 10_000 }))
+    } catch (err) {
+      if ((err as ApiError).status === 404) return null
+      throw err
+    }
+  }
+
+  // Both answer with the server's report as it stands after them. always hides
+  // the item for good. 409 ATTENTION_ITEM_GONE: it is over, or happened anew.
+  async dismissAttention(id: string, node?: string, always?: boolean) {
+    const body = always ? { id, always } : { id }
+    return attentionReport(await this.request<Partial<AttentionReport> | null>('/system/attention/dismiss', { method: 'POST', body: JSON.stringify(body), node }))
+  }
+
+  // An item put aside by its id, one hidden for good by its kind and subject.
+  async restoreAttention(item: string | MutedAttention, node?: string) {
+    const body = typeof item === 'string' ? { id: item } : { kind: item.kind, subject: item.subject }
+    return attentionReport(await this.request<Partial<AttentionReport> | null>('/system/attention/restore', { method: 'POST', body: JSON.stringify(body), node }))
+  }
+
+  // A server that is off cannot keep that its line was put aside: the leader
+  // does, until it hears from the server again.
+  dismissOffline(id: string) {
+    return this.request<unknown>(`/cluster/nodes/${encodeURIComponent(id)}/dismiss-offline`, { method: 'POST' })
+  }
+
+  restoreOffline(id: string) {
+    return this.request<unknown>(`/cluster/nodes/${encodeURIComponent(id)}/dismiss-offline`, { method: 'DELETE' })
+  }
+
+  // ---- The alert connection ----
+  // One for the cluster, on managers only: the attached manager answers from
+  // its own copy and passes a write on to the leader, so none carries ?node=.
+  getAlertConnection() {
+    return this.request<AlertConnection>('/alerts/connection', { local: true })
+  }
+
+  putAlertConnection(body: AlertConnectionInput) {
+    return this.request<AlertConnection>('/alerts/connection', { method: 'PUT', body: JSON.stringify(body), local: true })
+  }
+
+  patchAlertConnection(body: AlertConnectionPatch) {
+    return this.request<AlertConnection>('/alerts/connection', { method: 'PATCH', body: JSON.stringify(body), local: true })
+  }
+
+  deleteAlertConnection() {
+    return this.request<AlertConnection>('/alerts/connection', { method: 'DELETE', local: true })
+  }
+
+  testAlertConnection() {
+    return this.request<AlertConnection>('/alerts/connection/test', { method: 'POST', local: true })
+  }
+
+  findTelegramChats(botToken: string) {
+    return this.request<TelegramChats>('/alerts/connection/telegram', { method: 'POST', body: JSON.stringify({ bot_token: botToken }), local: true })
   }
 
   // The run's progress, from the manager this browser is attached to: built on

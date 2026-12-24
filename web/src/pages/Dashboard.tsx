@@ -1,19 +1,17 @@
 import { useState, useCallback, useMemo, useRef } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Cpu, MemoryStick, HardDrive, Network, Server, AlertTriangle, ArrowUpRight, ChevronDown } from 'lucide-react'
+import { Server, AlertTriangle, ArrowUpRight, ChevronDown } from 'lucide-react'
 import { api, type ApiError } from '@/lib/api'
-import { useWebSocket } from '@/hooks/useWebSocket'
-import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { useLiveMetrics } from '@/hooks/useLiveMetrics'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import MetricsCard from '@/components/MetricsCard'
+import { ResourceCards } from '@/components/ResourceCards'
 import MetricsChart from '@/components/MetricsChart'
 import FirewallLogMiniTable from '@/components/FirewallLogMiniTable'
 import type { LayoutOutletContext } from '@/components/Layout'
 import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
 import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
-import type { Metrics } from '@/types/api'
-import { worstFilesystem, rootFilesystem } from '@/lib/filesystems'
+import { worstFilesystem } from '@/lib/filesystems'
 import { containerHealth, compareForSummary, containerNeedsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
 import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
@@ -108,27 +106,9 @@ export default function Dashboard() {
   const loadHistory = useCallback(async () => (await api.getMetricsHistory(chartRange)) ?? [], [chartRange])
   const history = usePolledResource(loadHistory, 30000)
 
-  const [live, setLive] = useState<{ data: Metrics; at: number } | null>(null)
-  const [clock, setClock] = useState(() => Date.now())
-  const tick = useCallback(() => setClock(Date.now()), [])
-  useVisibleInterval(tick, 5000)
-  const [netRate, setNetRate] = useState<{ sent: number; recv: number } | null>(null)
-  const prevNet = useRef<Metrics | null>(null)
-  const onMessage = useCallback((data: Metrics) => {
-    setLive({ data, at: Date.now() })
-    const prev = prevNet.current
-    const seconds = prev ? (data.timestamp - prev.timestamp) / 1000 : 0
-    // Reconnection gaps and counter resets are not measurements of the current speed.
-    if (prev && seconds > 0 && seconds <= 15 && data.net_bytes_sent >= prev.net_bytes_sent && data.net_bytes_recv >= prev.net_bytes_recv) {
-      setNetRate({ sent: (data.net_bytes_sent - prev.net_bytes_sent) / seconds, recv: (data.net_bytes_recv - prev.net_bytes_recv) / seconds })
-    } else setNetRate(null)
-    prevNet.current = data
-  }, [])
-  const { connected } = useWebSocket({ url: '/ws/metrics', onMessage })
+  const live = useLiveMetrics(overview)
+  const { metrics, at: metricsAt, connected, fresh: liveFresh, clock } = live
   const hostInfo = overview.data?.host
-  const metrics = live && (!overview.data?.metrics || live.data.timestamp >= overview.data.metrics.timestamp) ? live.data : overview.data?.metrics
-  const metricsAt = metrics === live?.data ? live?.at : overview.updatedAt
-  const liveFresh = connected && live != null && clock - live.at < 15000
   const metricsStatus = liveFresh ? 'dashboard.metricsLive' : connected ? 'dashboard.metricsWaiting' : 'dashboard.metricsDisconnected'
   const defaultIf = interfaces.data?.find((item) => item.is_default && item.state === 'up')
   const primaryIP = defaultIf?.addresses.find((item) => item.family === 'ipv4')?.address
@@ -148,7 +128,6 @@ export default function Dashboard() {
   const attentionCount = containerRows.filter((c) => c.attention).length
   const stoppedCount = containerRows.filter((c) => c.health === 'stopped' && !c.attention).length
   const worstFs = useMemo(() => worstFilesystem(filesystems.data ?? []), [filesystems.data])
-  const rootFs = useMemo(() => rootFilesystem(filesystems.data ?? []), [filesystems.data])
   const backupConfig = backup.data
   const backupLabel = !backupConfig ? '—' : !backupConfig.enabled ? t('dashboard.backupDisabled') : backupConfig.last_status === 'error' ? t('dashboard.backupFailed') : backupConfig.last_run ? formatDate(backupConfig.last_run) : t('dashboard.backupNever')
   const backupFailed = backupConfig?.enabled && backupConfig.last_status === 'error'
@@ -161,7 +140,6 @@ export default function Dashboard() {
     ...(brokenArrays.length ? [{ key: 'raid', to: href('/disk/raid'), text: t('dashboard.attentionRaid', { count: brokenArrays.length, names: brokenArrays.join(', ') }), stale: raid.error }] : []),
   ]
   const failedSources = [overview, containers, filesystems, backup, processes, interfaces, history, systemLogs, firewallLogs, raid].filter((resource) => resource.error).length
-  const diskDescription = worstFs ? `${worstFs.mount_point} · ${formatBytes(worstFs.used)} / ${formatBytes(worstFs.size)}` : metrics ? `/ · ${formatBytes(metrics.disk_used)} / ${formatBytes(metrics.disk_total)}` : undefined
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 md:space-y-5">
@@ -198,15 +176,7 @@ export default function Dashboard() {
 
       <section id="resources" aria-label={t('dashboard.resources')}>
         <h2 className="sr-only">{t('dashboard.resources')}</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricsCard title={t('dashboard.cpuUsage')} value={metrics ? `${metrics.cpu.toFixed(1)}%` : '—'} percent={metrics?.cpu} to="/processes" icon={<Cpu className="size-4" />} description={t('dashboard.openProcesses')} />
-          <MetricsCard title={t('dashboard.memory')} value={metrics ? `${metrics.mem_percent.toFixed(1)}%` : '—'} percent={metrics?.mem_percent} to="/processes" icon={<MemoryStick className="size-4" />}
-            description={metrics ? `${formatBytes(metrics.mem_used)} / ${formatBytes(metrics.mem_total)}${metrics.mem_arc ? ` · ${t('dashboard.zfsCache', { size: formatBytes(metrics.mem_arc) })}` : ''}` : undefined}
-            subLabel={t('dashboard.swap')} subValue={metrics ? metrics.swap_total > 0 ? `${formatBytes(metrics.swap_used)} / ${formatBytes(metrics.swap_total)}` : t('dashboard.swapDisabled') : undefined} />
-          <MetricsCard title={t('dashboard.disk')} value={diskPercent != null ? `${diskPercent.toFixed(1)}%` : '—'} percent={diskPercent} to="/disk/filesystems" icon={<HardDrive className="size-4" />} description={diskDescription}
-            subLabel={worstFs?.mount_point !== '/' && rootFs ? '/' : undefined} subValue={rootFs ? `${rootFs.use_percent.toFixed(1)}%` : undefined} />
-          <MetricsCard title={t('dashboard.network')} value={netRate && liveFresh ? `↑ ${formatBytes(netRate.sent)}/s\n↓ ${formatBytes(netRate.recv)}/s` : '—'} to="/network/interfaces" icon={<Network className="size-4" />} description={t(netRate && liveFresh ? 'dashboard.networkRate' : 'dashboard.waitingRate')} />
-        </div>
+        <ResourceCards live={live} filesystems={filesystems.data} />
         <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <ResourceStatus resource={filesystems} label={t('dashboard.disk')} />
           <details className="group text-caption text-muted-foreground">

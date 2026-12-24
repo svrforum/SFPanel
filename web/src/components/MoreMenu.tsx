@@ -7,7 +7,7 @@ import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
 import { ServerList } from '@/components/server/ServerList'
 import { serverRole } from '@/components/server/serverRole'
 import { useServerScope } from '@/hooks/useServerScope'
-import { BOTTOM_NAV_ITEMS, isTerminalRoute, moreMenuGroups, navOwner, type NavEntry } from '@/lib/navigation'
+import { BOTTOM_NAV_ITEMS, isTerminalRoute, moreMenuGroups, navOwner, type MoreGroup, type NavEntry, type NavGroup } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
 
@@ -83,13 +83,16 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
   const grid = (entries: NavEntry[]) => <div className="grid grid-cols-4 gap-2 py-2">{entries.map(tile)}</div>
 
   const groups = moreMenuGroups(cluster)
-  const items = (group: NavEntry['group']) => groups.find((g) => g.group === group)?.items ?? []
-  const section = (group: 'server' | 'fleet', title: string) => {
+  // null: about neither the one server nor all of them. The first screen is
+  // in the bottom bar, so of these the drawer has settings.
+  const heading: Record<NavGroup, string | null> = { home: null, server: currentName, fleet: t('layout.groups.fleet'), tail: null }
+  const section = ({ group, items }: MoreGroup) => {
+    if (heading[group] === null) return <div key={group} className="mt-2 border-t border-border">{grid(items)}</div>
     const headingId = `${idBase}-${group}`
     return (
-      <section aria-labelledby={headingId} className="pt-2">
-        <h3 id={headingId} className="truncate px-1 text-caption font-semibold text-muted-foreground">{title}</h3>
-        {grid(items(group))}
+      <section key={group} aria-labelledby={headingId} className="pt-2">
+        <h3 id={headingId} className="truncate px-1 text-caption font-semibold text-muted-foreground">{heading[group]}</h3>
+        {grid(items)}
       </section>
     )
   }
@@ -140,15 +143,7 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
               </div>
             )}
 
-            {cluster ? (
-              <>
-                {section('server', currentName)}
-                {section('fleet', t('layout.groups.fleet'))}
-                <div className="mt-2 border-t border-border">{grid(items('tail'))}</div>
-              </>
-            ) : (
-              grid(groups.flatMap((g) => g.items))
-            )}
+            {cluster ? groups.map(section) : grid(groups.flatMap((g) => g.items))}
 
             <div className="border-t border-border mt-2 pt-2 pb-4">
               <button

@@ -92,20 +92,47 @@ async function mock(page: Page, opts: Opts = {}) {
 
 const picker = (page: Page) => page.getByRole('button', { name: /Choose a server/ })
 
-test('the menu is one list: 15 entries in a cluster', async ({ page }) => {
+test('the menu is one list: 16 entries in a cluster', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/overview')
   const menu = page.getByRole('navigation', { name: 'Main menu' })
-  await expect(menu.getByRole('link')).toHaveCount(15)
+  await expect(menu.getByRole('link')).toHaveCount(16)
   expect(await menu.getByRole('link').evaluateAll((a) => a.map((l) => new URL((l as HTMLAnchorElement).href).pathname)))
-    .toEqual(['/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings'])
+    .toEqual(['/home', '/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings'])
   await expect(menu.getByText('All servers')).toBeVisible()
 })
 
-test('a single server has 12, and its name without a picker', async ({ page }) => {
+// What stands under the server acts on that server. Home is about all of them.
+test('Home stands above the server, whose name stays in sight in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 })
+  await mock(page)
+  await page.goto('/home')
+  const menu = page.getByRole('navigation', { name: 'Main menu' })
+  const home = menu.getByRole('link', { name: 'Home' })
+  await expect(home).toHaveAttribute('aria-current', 'page')
+  await expect(home).toHaveAttribute('href', '/home')
+  const server = menu.getByRole('button', { name: /^Choose a server: m-1/ })
+  const y = async (what: typeof home) => (await what.boundingBox())!.y
+  expect(await y(home)).toBeLessThan(await y(server))
+  expect(await y(server)).toBeLessThan(await y(menu.getByRole('link', { name: 'Terminal' })))
+  // Scrolled to its end, the menu has left Home behind and not the server.
+  await menu.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect(menu.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
+  await expect(home).not.toBeInViewport()
+  await expect(server).toBeInViewport({ ratio: 1 })
+  // An entry behind it comes out when it is reached by keyboard.
+  const terminal = menu.getByRole('link', { name: 'Terminal' })
+  await terminal.evaluate((el) => { el.parentElement!.scrollTop = (el as HTMLElement).offsetTop - 10 })
+  const under = (await server.boundingBox())!
+  expect(await y(terminal)).toBeLessThan(under.y + under.height)
+  await terminal.focus()
+  await expect.poll(() => y(terminal)).toBeGreaterThanOrEqual(under.y + under.height)
+})
+
+test('a single server has 13, and its name without a picker', async ({ page }) => {
   await mock(page, { standalone: true })
   await page.goto('/dashboard')
-  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('link')).toHaveCount(12)
+  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('link')).toHaveCount(13)
   await expect(picker(page)).toHaveCount(0)
   await expect(page.locator('aside').getByText('m-1-host')).toBeVisible()
 })
@@ -114,8 +141,10 @@ test('fits 1366×768: settings and sign-out in view', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
   await mock(page)
   await page.goto('/dashboard')
-  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Settings' })).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Logout' })).toBeInViewport()
+  await expect(picker(page)).toContainText('Manager')
+  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Home' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeInViewport({ ratio: 1 })
 })
 
 test('the picker lists managers, then groups, searchable from the start', async ({ page }) => {
