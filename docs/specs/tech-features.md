@@ -435,7 +435,7 @@
   - **클러스터 지원**: `node_scope` = `all` 또는 `specific`, `node_scope=specific` 시 `node_ids` JSON 배열로 대상 노드 지정
   - **심각도 수준**: info, warning, critical (`severity` 컬럼)
   - **알림 이력** (`alert_history` 테이블): 발송 시 INSERT (실제 전송 성공 채널 ID 배열만 `sent_channels`에 저장). 규칙 삭제 후에도 보존 (`rule_name` 스냅샷). 자동 정리 없음, 관리자가 UI에서 수동 삭제
-  - **평가 주기**: `manager.go`가 60초 ticker로 `WHERE enabled=1` 규칙 평가 + 컨테이너 이벤트(`internal/monitor/docker_events.go`) 구독. 발송은 **bounded 비동기 워커 큐**로 분리 — 느린 webhook이 평가 ticker나 docker 이벤트 리스너를 막지 않음
+  - **평가 주기**: `manager.go`가 60초 ticker로 `WHERE enabled=1` 규칙 평가 + 컨테이너 이벤트(`internal/monitor/docker_events.go`) 구독. 연결이 끊겼거나 패널이 꺼져 있던 동안의 이벤트는 다시 붙을 때 마지막에 적힌 때부터(최대 15분, Docker가 기억하는 최근 256개 안에서) 읽어 적고, 이미 적힌 것은 규칙에 다시 넘기지 않는다. 발송은 **bounded 비동기 워커 큐**로 분리 — 느린 webhook이 평가 ticker나 docker 이벤트 리스너를 막지 않음
   - **채널 테스트**: 채널 생성/편집 후 테스트 알림 발송 엔드포인트 제공
 - **관련 기술**: net/http (Discord/Telegram/Webhook 전송), database/sql, 고루틴 (백그라운드 평가)
 

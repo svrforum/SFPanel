@@ -133,13 +133,32 @@ func runEventsListener(ctx context.Context, db *sql.DB, client DockerEventsClien
 	}
 }
 
+// eventsReadBack is how far back a connection reads at most. The operator's
+// rules fire for what it finds, so it is not the place for what is long over.
+// The daemon itself keeps its last 256 events, of every kind.
+const eventsReadBack = 15 * time.Minute
+
+// eventsSince is the moment a connection made now reads events from: the newest
+// one recorded, so that what happened between two connections, or while the
+// panel was down, is recorded and dispatched like the rest.
+func eventsSince(db *sql.DB, now time.Time) time.Time {
+	var newest int64
+	if err := db.QueryRow(`SELECT COALESCE(MAX(ts), 0) FROM container_events`).Scan(&newest); err != nil {
+		slog.Warn("docker events: newest event not read", "error", err)
+	}
+	if at := time.UnixMilli(newest); at.After(now.Add(-eventsReadBack)) {
+		return at
+	}
+	return now.Add(-eventsReadBack)
+}
+
 // streamOnce opens a single events stream and runs until it closes.
 // Returns the underlying stream error so runEventsListener can decide
 // whether to reconnect (it always does, with backoff).
 func streamOnce(ctx context.Context, db *sql.DB, client DockerEventsClient, disp EventDispatcher) error {
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	msgs, errs := client.Events(streamCtx, events.ListOptions{})
+	msgs, errs := client.Events(streamCtx, events.ListOptions{Since: eventsSince(db, time.Now()).UTC().Format(time.RFC3339Nano)})
 	for {
 		select {
 		case <-ctx.Done():
@@ -151,8 +170,7 @@ func streamOnce(ctx context.Context, db *sql.DB, client DockerEventsClient, disp
 			if ev == nil {
 				continue
 			}
-			persistEvent(db, ev)
-			if disp != nil {
+			if persistEvent(db, ev) && disp != nil {
 				safeDispatch(ctx, disp, ev)
 			}
 		}
@@ -170,7 +188,10 @@ func safeDispatch(ctx context.Context, disp EventDispatcher, ev *ContainerEvent)
 	disp.Dispatch(ctx, ev)
 }
 
-func persistEvent(db *sql.DB, ev *ContainerEvent) {
+// persistEvent records ev, and is false for one that is recorded already: a
+// connection is sent the newest of those again. One that could not be written
+// is still news.
+func persistEvent(db *sql.DB, ev *ContainerEvent) bool {
 	var detail interface{}
 	if ev.Detail != "" {
 		detail = ev.Detail
@@ -179,10 +200,16 @@ func persistEvent(db *sql.DB, ev *ContainerEvent) {
 	if ev.ExitCode != nil {
 		exitCode = *ev.ExitCode
 	}
-	if _, err := db.Exec(
-		`INSERT INTO container_events (container_id, container_name, ts, event_type, exit_code, detail) VALUES (?, ?, ?, ?, ?, ?)`,
+	res, err := db.Exec(
+		`INSERT INTO container_events (container_id, container_name, ts, event_type, exit_code, detail) SELECT ?, ?, ?, ?, ?, ?
+		WHERE NOT EXISTS (SELECT 1 FROM container_events WHERE container_id=? AND ts=? AND event_type=?)`,
 		ev.ContainerID, ev.ContainerName, ev.TS, ev.EventType, exitCode, detail,
-	); err != nil {
+		ev.ContainerID, ev.TS, ev.EventType,
+	)
+	if err != nil {
 		slog.Warn("docker events: persist failed", "error", err)
+		return true
 	}
+	n, err := res.RowsAffected()
+	return err != nil || n > 0
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -94,7 +95,7 @@ type replayShim struct {
 }
 
 func (s *replayShim) Dispatch(ctx context.Context, ev *monitor.ContainerEvent) {
-	if ev.ContainerID == replaySentinel {
+	if strings.HasPrefix(ev.ContainerID, replaySentinel) {
 		s.handled <- struct{}{}
 		return
 	}
@@ -126,16 +127,17 @@ func replay(t *testing.T, db *sql.DB, d *ContainerDispatcher, after func()) {
 			t.Fatal("the events listener stopped reading")
 		}
 	}
-	for _, m := range loadDockerEvents(t) {
+	for i, m := range loadDockerEvents(t) {
 		send(m)
 		// The listener takes one message at a time, so once this start —
 		// stored and dispatched like any other — reaches the shim, the
-		// message before it has been dealt with.
+		// message before it has been dealt with. Of another container each
+		// time: two of one container in one millisecond are one event.
 		send(events.Message{
 			Type:     events.ContainerEventType,
 			Action:   events.ActionStart,
 			TimeNano: m.TimeNano,
-			Actor:    events.Actor{ID: replaySentinel, Attributes: map[string]string{"name": replaySentinel}},
+			Actor:    events.Actor{ID: replaySentinel + strconv.Itoa(i), Attributes: map[string]string{"name": replaySentinel}},
 		})
 		select {
 		case <-shim.handled:

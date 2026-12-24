@@ -3,6 +3,7 @@ package monitor
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"io"
 	"path/filepath"
 	"reflect"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/docker/docker/api/types/events"
+	timetypes "github.com/docker/docker/api/types/time"
 	_ "modernc.org/sqlite"
 )
 
@@ -207,11 +209,10 @@ func (s *scriptedEventsClient) Events(ctx context.Context, _ events.ListOptions)
 func TestRunEventsListener_BackoffResetsAfterSuccess(t *testing.T) {
 	// Override tunables so the test runs in well under a second. The reset
 	// threshold is 100ms — far above any scheduling jitter we expect on CI
-	// — and the initial backoff is 10ms so a "reset" reconnect completes
-	// quickly while a "doubled" reconnect (20ms after the first 10ms) is
-	// still measurable.
+	// — and the initial backoff is 40ms so a "reset" reconnect completes
+	// quickly while a doubled one is later by more than that jitter.
 	prevInitial, prevMax, prevThreshold := eventsListenerInitialBackoff, eventsListenerMaxBackoff, eventsListenerSuccessThreshold
-	eventsListenerInitialBackoff = 10 * time.Millisecond
+	eventsListenerInitialBackoff = 40 * time.Millisecond
 	eventsListenerMaxBackoff = 200 * time.Millisecond
 	eventsListenerSuccessThreshold = 100 * time.Millisecond
 	t.Cleanup(func() {
@@ -224,9 +225,9 @@ func TestRunEventsListener_BackoffResetsAfterSuccess(t *testing.T) {
 
 	// Record the wall-clock time at which Events() is called for each
 	// reconnect. The gap between call N and call N+1 = (stream N run-time)
-	// + (sleep before reconnect). For our success-after-long-stream test
-	// to pass, the gap between calls 2 and 3 must be ≈ initial backoff
-	// (10ms), not doubled (20ms+) — proving the reset happened.
+	// + (sleep before reconnect). The healthy stream (call 1) resets the
+	// backoff to 40ms, so the short one after it is followed by a sleep of
+	// 80ms; without the reset it is one of 160ms.
 	var callTimesMu sync.Mutex
 	var callTimes []time.Time
 	recordCall := func() {
@@ -253,14 +254,14 @@ func TestRunEventsListener_BackoffResetsAfterSuccess(t *testing.T) {
 
 	sc := &scriptedEventsClient{
 		scripts: []func(chan<- events.Message, chan<- error){
-			immediateEOF,  // call 0: short stream — backoff doubles to 20ms
+			immediateEOF,  // call 0: short stream — backoff doubles to 80ms
 			healthyStream, // call 1: long stream (≥ 100ms) — backoff resets after this
-			immediateEOF,  // call 2: short stream after healthy one — sleep should be 10ms
+			immediateEOF,  // call 2: short stream after healthy one — sleep should be 80ms
 			immediateEOF,  // call 3: stop here
 		},
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	done := make(chan struct{})
@@ -269,32 +270,30 @@ func TestRunEventsListener_BackoffResetsAfterSuccess(t *testing.T) {
 		close(done)
 	}()
 
-	// Wait for at least 4 Events() calls or context expiry.
-	deadline := time.Now().Add(800 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if sc.calls.Load() >= 4 {
-			break
-		}
+	// Wait for 4 Events() calls to have written down their time, or for the
+	// deadline: the call itself is counted before its script gets to run.
+	recorded := func() []time.Time {
+		callTimesMu.Lock()
+		defer callTimesMu.Unlock()
+		return append([]time.Time(nil), callTimes...)
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for len(recorded()) < 4 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	cancel()
 	<-done
 
-	callTimesMu.Lock()
-	snapshot := append([]time.Time(nil), callTimes...)
-	callTimesMu.Unlock()
+	snapshot := recorded()
 	if len(snapshot) < 4 {
 		t.Fatalf("expected ≥ 4 Events() calls, got %d", len(snapshot))
 	}
 
-	// After the healthy stream (call index 1), backoff resets to 10ms. The
-	// stream at call 2 EOF's immediately, so the gap from call-2-start to
-	// call-3-start should be ≈ initial backoff (10ms). With doubling (no
-	// reset) it would be ≥ 40ms (10→20→40 across the three short streams).
-	// Allow ample slack for scheduler jitter under -race.
+	// A sleep is never shorter than asked for, so a gap under 160ms is proof of
+	// the reset, and the 80ms above what it takes is slack for the scheduler.
 	gapAfterHealthy := snapshot[3].Sub(snapshot[2])
-	if gapAfterHealthy > 25*time.Millisecond {
-		t.Errorf("backoff did not reset: gap after healthy stream = %v, want ≤ ~25ms (initial backoff is 10ms)", gapAfterHealthy)
+	if gapAfterHealthy >= 160*time.Millisecond {
+		t.Errorf("backoff did not reset: gap after healthy stream = %v, want about 80ms", gapAfterHealthy)
 	}
 }
 
@@ -381,5 +380,157 @@ func TestStreamOnce_DispatcherPanicDoesNotKillListener(t *testing.T) {
 	db.QueryRow(`SELECT COUNT(*) FROM container_events`).Scan(&n)
 	if n != 2 {
 		t.Errorf("persisted: got %d, want 2", n)
+	}
+}
+
+// keepingDaemon is the daemon's side of an events stream: given Since, it
+// first sends what it has kept from that moment on, the moment included. Its
+// streams end there.
+type keepingDaemon struct {
+	kept  []events.Message
+	since []time.Time // what each connection asked for
+}
+
+func (d *keepingDaemon) Events(ctx context.Context, opts events.ListOptions) (<-chan events.Message, <-chan error) {
+	msgs, errs := make(chan events.Message), make(chan error, 1)
+	var send []events.Message
+	if opts.Since != "" {
+		// As the SDK and the daemon read it between them.
+		ts, err := timetypes.GetTimestamp(opts.Since, time.Now())
+		sec, nsec, perr := timetypes.ParseTimestamps(ts, 0)
+		if err != nil || perr != nil {
+			errs <- errors.Join(err, perr)
+			return msgs, errs
+		}
+		since := time.Unix(sec, nsec)
+		d.since = append(d.since, since)
+		for _, m := range d.kept {
+			if m.TimeNano >= since.UnixNano() {
+				send = append(send, m)
+			}
+		}
+	}
+	go func() {
+		for _, m := range send {
+			select {
+			case msgs <- m:
+			case <-ctx.Done():
+				return
+			}
+		}
+		errs <- io.EOF
+	}()
+	return msgs, errs
+}
+
+func containerEvent(action events.Action, at time.Time) events.Message {
+	return events.Message{
+		Type: events.ContainerEventType, Action: action, Time: at.Unix(), TimeNano: at.UnixNano(),
+		Actor: events.Actor{ID: "a", Attributes: map[string]string{"name": "web"}},
+	}
+}
+
+func storedEvents(t *testing.T, db *sql.DB) []string {
+	t.Helper()
+	rows, err := db.Query(`SELECT event_type FROM container_events ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var typ string
+		if err := rows.Scan(&typ); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, typ)
+	}
+	return out
+}
+
+func (d *fakeDispatcher) types() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []string
+	for _, ev := range d.got {
+		out = append(out, ev.EventType)
+	}
+	return out
+}
+
+// Whatever happened between two connections, the panel's own restart
+// included, was never recorded: a container somebody stopped in that time had
+// no kill beside its exit, and one that crashed in it raised no alert.
+func TestEventsLostWhileAwayAreReadBack(t *testing.T) {
+	db := openTestDBForEvents(t)
+	disp := &fakeDispatcher{}
+	at := time.Now().Add(-10 * time.Minute)
+	daemon := &keepingDaemon{kept: []events.Message{containerEvent("start", at)}}
+	if err := streamOnce(context.Background(), db, daemon, disp); err != io.EOF {
+		t.Fatalf("first connection: %v", err)
+	}
+	daemon.kept = append(daemon.kept, containerEvent("kill", at.Add(time.Minute)), containerEvent("die", at.Add(time.Minute+80*time.Millisecond)))
+	if err := streamOnce(context.Background(), db, daemon, disp); err != io.EOF {
+		t.Fatalf("second connection: %v", err)
+	}
+
+	want := []string{"start", "kill", "die"}
+	if got := storedEvents(t, db); !reflect.DeepEqual(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+	if got := disp.types(); !reflect.DeepEqual(got, want) {
+		t.Errorf("dispatched %v, want %v", got, want)
+	}
+}
+
+// The daemon sends the moment asked for as well, and the panel knows events to
+// the millisecond: what it has already is no news to the operator's rules.
+func TestReplayedEventsAreNotStoredOrDispatchedTwice(t *testing.T) {
+	db := openTestDBForEvents(t)
+	disp := &fakeDispatcher{}
+	at := time.Now().Add(-10 * time.Minute).Truncate(time.Millisecond)
+	daemon := &keepingDaemon{kept: []events.Message{containerEvent("kill", at.Add(-time.Second)), containerEvent("stop", at.Add(200*time.Microsecond))}}
+	for range 2 {
+		if err := streamOnce(context.Background(), db, daemon, disp); err != io.EOF {
+			t.Fatal(err)
+		}
+	}
+	// The end came in the same millisecond, just after the connection broke.
+	daemon.kept = append(daemon.kept, containerEvent("die", at.Add(700*time.Microsecond)))
+	for range 2 {
+		if err := streamOnce(context.Background(), db, daemon, disp); err != io.EOF {
+			t.Fatal(err)
+		}
+	}
+
+	want := []string{"kill", "stop", "die"}
+	if got := storedEvents(t, db); !reflect.DeepEqual(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+	if got := disp.types(); !reflect.DeepEqual(got, want) {
+		t.Errorf("dispatched %v, want %v", got, want)
+	}
+}
+
+// Events of hours ago would raise the operator's own alerts for what is long
+// over, so a panel that was off for longer reads back a quarter of an hour.
+func TestTheListenerReadsBackFifteenMinutesAtMost(t *testing.T) {
+	for name, newest := range map[string]time.Duration{"recorded two minutes ago": 2 * time.Minute, "recorded three hours ago": 3 * time.Hour, "nothing recorded": 0} {
+		db := openTestDBForEvents(t)
+		now := time.Now()
+		want := now.Add(-15 * time.Minute)
+		if newest > 0 {
+			persistEvent(db, &ContainerEvent{ContainerID: "a", ContainerName: "web", TS: now.Add(-newest).UnixMilli(), EventType: "start"})
+			if newest < 15*time.Minute {
+				want = now.Add(-newest)
+			}
+		}
+		daemon := &keepingDaemon{}
+		if err := streamOnce(context.Background(), db, daemon, nil); err != io.EOF {
+			t.Fatal(err)
+		}
+		if len(daemon.since) != 1 || daemon.since[0].Sub(want).Abs() > 5*time.Second {
+			t.Errorf("%s: asked for events since %v, want %v", name, daemon.since, want)
+		}
 	}
 }
