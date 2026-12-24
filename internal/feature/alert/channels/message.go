@@ -30,17 +30,8 @@ var (
 	DiscordURL  = "https://discord.com"
 )
 
-// Message is one alert message.
-type Message struct {
-	// Lines are plain text; each is shown as one line whatever is in it. What
-	// stands between two ` is a name: it is set as code, in which an address
-	// is no link. Whoever writes a line takes the ` out of the name.
-	Lines []string
-	// Link is the page the message opens, and LinkText the button's word.
-	Link     string
-	LinkText string
-	Silent   bool
-}
+// Message is one alert message, as notify.Compose writes it.
+type Message = notify.Message
 
 // Why a message, or a question to a bot, was not taken: SendError.Reason,
 // which the web words.
@@ -166,7 +157,7 @@ func sendTelegram(ctx context.Context, c notify.Connection, m Message) error {
 		return &SendError{Reason: ReasonChat}
 	}
 	send := func(button bool) error {
-		lines := m.text(telegramMax, !button)
+		lines := textOf(m, telegramMax, !button)
 		for i, l := range lines {
 			lines[i] = telegramHTML(l)
 		}
@@ -399,7 +390,7 @@ func sendDiscord(ctx context.Context, c notify.Connection, m Message) error {
 	q := u.Query()
 	q.Set("wait", "true")
 	body := map[string]any{
-		"content": strings.Join(m.text(discordMax, true), "\n"),
+		"content": strings.Join(textOf(m, discordMax, true), "\n"),
 		"flags":   discordNoPreview,
 		// A name must not call anybody, @everyone least of all.
 		"allowed_mentions": map[string]any{"parse": []string{}},
@@ -431,9 +422,9 @@ func sendWebhook(ctx context.Context, c notify.Connection, m Message) error {
 	}
 	return webhookAnswer(post(ctx, address, webhookMessage{
 		WebhookPayload: WebhookPayload{
-			Text:      strings.Join(m.text(telegramMax, true), "\n"),
+			Text:      strings.Join(textOf(m, telegramMax, true), "\n"),
 			Title:     "SFPanel",
-			Message:   strings.Join(m.text(telegramMax, false), "\n"),
+			Message:   strings.Join(textOf(m, telegramMax, false), "\n"),
 			Severity:  severity,
 			Source:    "SFPanel",
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
@@ -462,11 +453,11 @@ func webhookAnswer(status int, header http.Header, _ []byte, err error) error {
 
 // ---- Text ----
 
-// text is m's lines, with the link as the last one if it is asked for, in at
+// textOf is m's lines, with the link as the last one if it is asked for, in at
 // most limit characters: a message that is too long is refused whole, every
 // time it is tried again. Lines that do not fit are left out whole, with an
 // ellipsis in their place; the link only when it would take half the room.
-func (m Message) text(limit int, link bool) []string {
+func textOf(m Message, limit int, link bool) []string {
 	var last []string
 	if line := m.LinkText + ": " + m.Link; link && m.Link != "" && length(line) <= limit/2 {
 		last = []string{line}

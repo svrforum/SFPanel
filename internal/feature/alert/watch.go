@@ -75,7 +75,7 @@ type watchEnv interface {
 // has ended.
 type Watch struct {
 	env  watchEnv
-	send func(ctx context.Context, conn *notify.Connection, m channels.Message) error
+	send func(ctx context.Context, conn *notify.Connection, m notify.Message) error
 	now  func() time.Time
 
 	// state is what has been told, as the last round left it: what the store
@@ -204,7 +204,7 @@ func (w *Watch) deliver(ctx context.Context, store connectionStore, conn *notify
 	ctx, cancel := context.WithTimeout(ctx, deliverLimit)
 	defer cancel()
 	chat := conn.ChatID
-	err := w.send(ctx, conn, channels.Message(m))
+	err := w.send(ctx, conn, m)
 	if conn.ChatID != chat {
 		if err := saveMove(store, conn.ID, chat, conn.ChatID); err != nil {
 			logger().Warn("the new ID of the alerts' chat was not saved", "error", err)
@@ -462,7 +462,7 @@ func (w *Watch) sayBack(ctx context.Context, store connectionStore) {
 func (w *Watch) alone(ctx context.Context, conn *notify.Connection, m notify.Message) error {
 	ctx, cancel := context.WithTimeout(ctx, deliverLimit)
 	defer cancel()
-	err := w.send(ctx, conn, channels.Message(m))
+	err := w.send(ctx, conn, m)
 	if err != nil {
 		w.logOnce("alone", "a manager without a leader could not say so", err.Error())
 	}

@@ -558,7 +558,7 @@ func (h *ConnectionHandler) try(ctx context.Context, conn *notify.Connection) er
 	if !ok { // one that only a later version has
 		words = tryWords[langEnglish]
 	}
-	m := channels.Message{Lines: []string{words.hello}}
+	m := notify.Message{Lines: []string{words.hello}}
 	if h.Problems != nil {
 		if n, known := h.Problems(ctx); known {
 			m.Lines = append(m.Lines, words.problems(n))
@@ -573,7 +573,7 @@ func (h *ConnectionHandler) try(ctx context.Context, conn *notify.Connection) er
 // deliver sends m over conn. A group that Telegram has made a supergroup of
 // takes it only under its new ID, which conn has afterwards: for the caller to
 // save.
-func deliver(ctx context.Context, conn *notify.Connection, m channels.Message) error {
+func deliver(ctx context.Context, conn *notify.Connection, m notify.Message) error {
 	err := channels.SendMessage(ctx, *conn, m)
 	var se *channels.SendError
 	if errors.As(err, &se) && se.MovedTo != "" {
