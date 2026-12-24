@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -263,7 +264,7 @@ func (h *Handler) KillProcess(c echo.Context) error {
 				map[string]string{"vmid": vmid})
 		}
 		if guard.Protected {
-			name, _ := p.Name()
+			name := processName(p)
 			if name == "" {
 				name = strconv.Itoa(int(pid))
 			}
@@ -469,7 +470,7 @@ func collectProcesses(prev cpuSnapshot) ([]ProcessInfo, cpuSnapshot, error) {
 
 	infos := make([]ProcessInfo, 0, len(procs))
 	for _, p := range procs {
-		name, _ := p.Name()
+		name := processName(p)
 
 		// Times() is one /proc/<pid>/stat read and needs no priming, unlike
 		// Percent. User + system is the CPU the process has consumed since it
@@ -543,4 +544,24 @@ func collectProcesses(prev cpuSnapshot) ([]ProcessInfo, cpuSnapshot, error) {
 	}
 
 	return infos, cpuSnapshot{at: now, times: times}, nil
+}
+
+// titleArgs finds where the arguments start in a name that carries them.
+var titleArgs = regexp.MustCompile(` --?[A-Za-z]`)
+
+// processName is the program's name without its arguments. A program that
+// rewrites its own title (every Chrome and Electron child does) has the whole
+// command line as its first argument, and gopsutil takes a name the kernel cut
+// at 15 characters from there: one such process stretched the process table to
+// some nine thousand pixels.
+func processName(p *process.Process) string {
+	name, _ := p.Name()
+	return trimTitle(name)
+}
+
+func trimTitle(name string) string {
+	if at := titleArgs.FindStringIndex(name); at != nil && at[0] > 0 {
+		return name[:at[0]]
+	}
+	return name
 }

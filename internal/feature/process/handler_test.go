@@ -399,3 +399,19 @@ func TestNiceFromPriority(t *testing.T) {
 		}
 	}
 }
+
+func TestTrimTitle(t *testing.T) {
+	for in, want := range map[string]string{
+		"chrome-headless-shell --type=renderer --lang=ko --field-trial-handle=3": "chrome-headless-shell",
+		"some-long-program-name -c 1":                                            "some-long-program-name",
+		"nginx: worker process":                                                  "nginx: worker process",
+		"Isolated Web Content":                                                   "Isolated Web Content",
+		"backup-runner - nightly full backup":                                    "backup-runner - nightly full backup",
+		"systemd-timesyncd":                                                      "systemd-timesyncd",
+		" --odd":                                                                 " --odd",
+	} {
+		if got := trimTitle(in); got != want {
+			t.Errorf("trimTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
