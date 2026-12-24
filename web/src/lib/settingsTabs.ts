@@ -16,14 +16,20 @@ export function settingsTab(search: string): SettingsTab {
 
 /**
  * Where a tab's values live. The account is the replicated admin row; the
- * language and theme are this browser's. Alerts are one server's like the
- * rest: their rules and channels are local tables nothing replicates, and
- * each server judges with its own.
+ * language and theme are this browser's. Alerts are both: where the panel's
+ * own go is one for the cluster, and the rules an operator writes are local
+ * tables nothing replicates, which each server judges with by itself.
  */
-export function settingsTabScope(tab: SettingsTab): 'fleet' | 'browser' | 'server' {
+export function settingsTabScope(tab: SettingsTab): 'fleet' | 'browser' | 'server' | 'mixed' {
   if (tab === 'account') return 'fleet'
   if (tab === 'browser') return 'browser'
-  return 'server'
+  return tab === 'alerts' ? 'mixed' : 'server'
+}
+
+/** Whether a tab shows one server's values, and its address names that server. */
+export function settingsTabHasServer(tab: SettingsTab): boolean {
+  const scope = settingsTabScope(tab)
+  return scope === 'server' || scope === 'mixed'
 }
 
 /** The search an old settings address is replaced by — scope dropped, the tab it meant written, every other parameter kept in order; null when nothing to change. */

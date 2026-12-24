@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/PageHeader'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
-import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabScope, type SettingsTab } from '@/lib/settingsTabs'
+import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabHasServer, type SettingsTab } from '@/lib/settingsTabs'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ListLoadState } from '@/components/ListLoadState'
 import { LoadingBlock } from '@/components/LoadingBlock'
@@ -68,7 +68,7 @@ export default function Settings() {
     const next = new URLSearchParams(searchParams)
     if (value === 'account') next.delete('tab')
     else next.set('tab', value)
-    if (settingsTabScope(value as SettingsTab) !== 'server') next.delete('node')
+    if (!settingsTabHasServer(value as SettingsTab)) next.delete('node')
     setSearchParams(next, { replace: true })
   }
 

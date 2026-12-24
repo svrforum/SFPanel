@@ -61,7 +61,7 @@ test('a phone in cluster mode reaches every settings tab, each saying where it s
   // A server's tab names the server, the attached one by its own id.
   await page.getByRole('tab', { name: 'Alerts' }).tap()
   await expect(page).toHaveURL(/\/settings\?tab=alerts&node=node-a$/)
-  await expect(bar(page)).toContainText('Saved on node-a only')
+  await expect(bar(page)).toContainText('Connection: every server · your own rules: node-a only')
 
   // Back to a tab no server holds: the address names none.
   await page.getByRole('tab', { name: 'Language & Theme' }).tap()

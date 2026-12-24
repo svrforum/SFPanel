@@ -554,10 +554,14 @@ type Status struct {
 	CANotAfter    time.Time `json:"ca_not_after"`
 	CASubject     string    `json:"ca_subject"`
 	CAFingerprint string    `json:"ca_fingerprint"`
-	NotBefore     time.Time `json:"not_before"`
-	NotAfter      time.Time `json:"not_after"`
-	DNSNames      []string  `json:"dns_names"`
-	IPAddresses   []string  `json:"ip_addresses"`
+	// Fingerprint is that of the certificate the panel sends, which the SFPanel
+	// app shows when it first connects; CAFingerprint that of the one installed
+	// on a device.
+	Fingerprint string    `json:"fingerprint"`
+	NotBefore   time.Time `json:"not_before"`
+	NotAfter    time.Time `json:"not_after"`
+	DNSNames    []string  `json:"dns_names"`
+	IPAddresses []string  `json:"ip_addresses"`
 }
 
 // Status reads the current material. It never returns key material.
@@ -575,6 +579,7 @@ func (m *Manager) Status() (*Status, error) {
 		CANotAfter:    ca.NotAfter,
 		CASubject:     ca.Subject.CommonName,
 		CAFingerprint: Fingerprint(ca),
+		Fingerprint:   Fingerprint(leaf),
 		NotBefore:     leaf.NotBefore,
 		NotAfter:      leaf.NotAfter,
 		DNSNames:      leaf.DNSNames,

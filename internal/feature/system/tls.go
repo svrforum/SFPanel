@@ -20,9 +20,12 @@ type TLSStatus struct {
 	CANotAfter    time.Time `json:"ca_not_after,omitempty"`
 	CAFingerprint string    `json:"ca_fingerprint,omitempty"`
 	CASubject     string    `json:"ca_subject,omitempty"`
-	NotAfter      time.Time `json:"not_after,omitempty"`
-	DNSNames      []string  `json:"dns_names,omitempty"`
-	IPAddresses   []string  `json:"ip_addresses,omitempty"`
+	// Fingerprint is that of the certificate the panel sends, for whoever
+	// compares it with what the SFPanel app shows on its first connection.
+	Fingerprint string    `json:"fingerprint,omitempty"`
+	NotAfter    time.Time `json:"not_after,omitempty"`
+	DNSNames    []string  `json:"dns_names,omitempty"`
+	IPAddresses []string  `json:"ip_addresses,omitempty"`
 	// No omitempty: 0 is the day renewal falls due, and leaving it out made
 	// the page read "not due" for exactly that day.
 	DaysUntilRenew int `json:"days_until_renew"`
@@ -54,6 +57,7 @@ func (h *Handler) GetTLSStatus(c echo.Context) error {
 		CANotAfter:     st.CANotAfter,
 		CAFingerprint:  st.CAFingerprint,
 		CASubject:      st.CASubject,
+		Fingerprint:    st.Fingerprint,
 		NotAfter:       st.NotAfter,
 		DNSNames:       st.DNSNames,
 		IPAddresses:    st.IPAddresses,

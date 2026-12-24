@@ -710,6 +710,7 @@ AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/
 | `ca_not_after` | string | CA 만료 시각 (10년) |
 | `ca_fingerprint` | string | CA SHA-256 지문 (콜론 구분 대문자 hex) — 기기에 설치한 것과 대조용 |
 | `ca_subject` | string | CA CommonName |
+| `fingerprint` | string | 이 서버가 보내는 인증서의 SHA-256 지문(같은 모양) — SFPanel 앱이 처음 연결할 때 보여 주는 값과 대조용. 이 필드보다 낮은 버전에는 없음 |
 | `not_after` | string | 서버 인증서 만료 시각 (1년) |
 | `dns_names` | string[] | 인증서 DNS SAN |
 | `ip_addresses` | string[] | 인증서 IP SAN |

@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test'
+import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 // Shared auth helper for the e2e suite.
 //
@@ -75,4 +75,19 @@ async function csrfCookieValue(request: APIRequestContext, base: string): Promis
     (c) => c.name === CSRF_COOKIE && (!host || c.domain.replace(/^\./, '') === host),
   )
   return match?.value ?? ''
+}
+
+/**
+ * Lets a page see the app at an https address, as a panel with its own
+ * certificate or one behind a proxy is seen: the files come from the server
+ * under test. Before any other route, since the last one set is asked first.
+ * Returns the origin to open.
+ */
+export async function servedOverHttps(page: Page, baseURL: string): Promise<string> {
+  const origin = 'https://panel.example.com'
+  await page.route(`${origin}/**`, async (route) => {
+    const response = await route.fetch({ url: route.request().url().replace(origin, new URL(baseURL).origin), maxRetries: 3 })
+    await route.fulfill({ response })
+  })
+  return origin
 }

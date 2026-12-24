@@ -23,7 +23,7 @@ export function CopyBlock({ text }: { text: string }) {
 
   return (
     <div className="relative">
-      <div className="bg-secondary/50 rounded-xl p-4 pr-12 font-mono text-caption break-all">
+      <div className="bg-secondary/50 rounded-xl p-4 pr-12 font-mono text-caption break-all whitespace-pre-wrap">
         {text}
       </div>
       <button

@@ -59,7 +59,9 @@ export function ScopeBar() {
           ? t('layout.scope.savedFleet')
           : kind === 'savedBrowser'
             ? t('layout.scope.savedBrowser')
-            : t('layout.scope.savedServer', { name: currentName })}
+            : kind === 'savedMixed'
+              ? t('layout.scope.savedMixed', { name: currentName })
+              : t('layout.scope.savedServer', { name: currentName })}
       </p>
     )
   }

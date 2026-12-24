@@ -75,7 +75,7 @@ it('says where each settings tab is saved', () => {
   expect(scopeKind('/settings', '')).toBe('savedFleet'); expect(scopeKind('/settings', '?tab=account')).toBe('savedFleet')
   expect(scopeKind('/settings', '?tab=browser')).toBe('savedBrowser')
   expect([scopeKind('/settings', '?tab=alerts'), scopeKind('/settings', '?tab=https'), scopeKind('/settings', '?scope=node')])
-    .toEqual(['savedServer', 'savedServer', 'savedServer'])
+    .toEqual(['savedMixed', 'savedServer', 'savedServer'])
   expect([carriesNode('/settings', '?tab=browser'), carriesNode('/settings', '?tab=audit')]).toEqual([false, true])
 })
 

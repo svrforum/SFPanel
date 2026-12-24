@@ -1,6 +1,8 @@
 package system
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -98,7 +100,7 @@ func TestGetTLSStatus(t *testing.T) {
 	}
 
 	t.Run("managed panel reports its material", func(t *testing.T) {
-		h, _ := tlsHandler(t)
+		h, dir := tlsHandler(t)
 		rec := httptest.NewRecorder()
 		c := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/system/tls", nil), rec)
 		if err := h.GetTLSStatus(c); err != nil {
@@ -110,6 +112,19 @@ func TestGetTLSStatus(t *testing.T) {
 		}
 		if st.CAFingerprint == "" {
 			t.Error("no CA fingerprint — an operator cannot match what they installed")
+		}
+		// What the app shows on its first connection is the fingerprint of what
+		// the panel sends, so that is taken from a handshake.
+		sent, err := paneltls.New(dir).GetCertificate()(&tls.ClientHelloInfo{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaf, err := x509.ParseCertificate(sent.Certificate[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := paneltls.Fingerprint(leaf); st.Fingerprint != want || st.Fingerprint == st.CAFingerprint {
+			t.Errorf("fingerprint = %s, want that of the certificate the panel sends, %s", st.Fingerprint, want)
 		}
 		// The whole point of the split lifetimes: the anchor outlives the leaf
 		// by years, so installing it is a one-time chore.
