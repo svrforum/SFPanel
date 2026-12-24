@@ -227,6 +227,9 @@ func TestSessionEvent_FailsInSilence(t *testing.T) {
 	hookEnv{tmux: p.tmux}.run(t, garbage, "Stop")
 	hookEnv{tmux: p.tmux, pane: p.id + "; kill-server"}.run(t, garbage, "UserPromptSubmit")
 	hookEnv{tmux: filepath.Join(t.TempDir(), "gone") + ",1,0", pane: "%0"}.run(t, garbage, "Stop")
+	left := newHookPane(t)
+	left.run("kill-server") // the socket stays behind
+	hookEnv{tmux: left.tmux, pane: left.id}.run(t, garbage, "Stop")
 	hookEnv{tmux: p.tmux, pane: p.id}.run(t, garbage, "NoSuchEvent")
 	hookEnv{tmux: p.tmux, pane: p.id}.run(t, garbage)
 	if got := p.mark(featureAI.MarkState); got != "before 1" {

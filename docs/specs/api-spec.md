@@ -4354,7 +4354,7 @@ Codex/Gemini가 쓰는 npm:
 **상태를 정하는 순서** (`deriveState`). 도구가 말한 것이 있으면 그것이고, 없을 때만 짐작한다.
 
 1. 창의 명령이 셸이면 `shell` — 도구가 끝난 뒤 남은 표시는 믿지 않는다.
-2. Claude Code의 훅이 적은 상태(`@sfpanel_state`). 시간과 사람이 앞지른 것만 고친다: `working`인데 30초 동안 출력이 없으면 `quiet`(놓친 사건, 2.1.335 전의 Esc), `background`가 30분이면 `stalled`, `permission`·`question`인데 그 뒤로 누가 세션을 만졌고(tmux `session_activity` — 키, 클릭, 접속) **그리고** 5초 안에 출력이 있으면 `working`. 출력만으로 답했다고 보지 않는 이유: 하위 에이전트의 승인 창은 같은 창에서 다른 일이 계속 그려지는 동안 뜬다.
+2. Claude Code의 훅이 적은 상태(`@sfpanel_state`). 시간과 사람이 앞지른 것만 고친다: `working`인데 30초 동안 출력이 없으면 `quiet`(놓친 사건, 2.1.335 전의 Esc), `background`가 30분이면 `stalled`, `permission`·`question`인데 그 뒤로 누가 세션을 만졌고(tmux `session_activity` — 키, 클릭, 접속) **그리고** 그때부터 5초 넘게, 방금까지 출력이 이어지면 `working`. 출력만으로 답했다고 보지 않는 이유: 하위 에이전트의 승인 창은 같은 창에서 다른 일이 계속 그려지는 동안 뜬다. 만진 것만으로도 보지 않는 이유: 접속하거나 창 안에서 방향키를 누르면 화면이 한 번 다시 그려질 뿐이다.
 3. 벨이 울렸고(`@sfpanel_bell`) 그 뒤로 아무도 만지지 않았으면 `attention`.
 4. 나머지는 짐작: 5초 안에 출력이 있으면 `working`, 없으면 `quiet`.
 

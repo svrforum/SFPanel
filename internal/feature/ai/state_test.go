@@ -72,6 +72,10 @@ func TestDeriveState(t *testing.T) {
 		// while other work goes on drawing. Only a key can have answered it.
 		{"an approval, drawn over and never touched", liveWindow{Command: "claude", Mark: mark("permission", m), Touched: ago(2 * m), Activity: ago(0)}, StateWaiting, ReasonPermission, m, 0},
 		{"an approval given: a key since, and output now", liveWindow{Command: "claude", Mark: mark("permission", m), Touched: ago(30 * s), Activity: ago(s)}, StateWorking, "", 30 * s, 0},
+		// Opening the session is a touch to tmux, and the page's size redraws the
+		// pane: that, or an arrow key in the dialog, answers nothing.
+		{"an approval somebody has just opened to look at", liveWindow{Command: "claude", Mark: mark("permission", m), Touched: ago(2 * s), Activity: ago(s)}, StateWaiting, ReasonPermission, m, 0},
+		{"an arrow key in the dialog", liveWindow{Command: "claude", Mark: mark("question", m), Touched: ago(s), Activity: ago(s)}, StateWaiting, ReasonQuestion, m, 0},
 		{"a key since, and nothing came of it", liveWindow{Command: "claude", Mark: mark("permission", m), Touched: ago(30 * s), Activity: ago(6 * s)}, StateWaiting, ReasonPermission, m, 0},
 		{"the key that sent the prompt is not the answer", liveWindow{Command: "claude", Mark: mark("permission", m), Touched: ago(m), Activity: ago(0)}, StateWaiting, ReasonPermission, m, 0},
 		{"a question answered", liveWindow{Command: "claude", Mark: mark("question", m), Touched: ago(5 * s), Activity: ago(0)}, StateWorking, "", 5 * s, 0},

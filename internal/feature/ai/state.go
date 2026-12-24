@@ -131,8 +131,10 @@ func saidState(word string, at, turn, drawn, touched, now time.Time) sessionStat
 	case ReasonPermission, ReasonQuestion:
 		// No event says that it was answered. Output alone does not either: a
 		// subagent's approval is asked while other work goes on drawing in the
-		// same pane. Somebody touched the session since, and it is drawing now.
-		if touched.After(at) && now.Sub(drawn) < waitingAfter {
+		// same pane. So somebody has touched the session since, and it has gone
+		// on drawing from then until now: longer than the one redraw that opening
+		// it or an arrow key in the dialog brings.
+		if touched.After(at) && drawn.Sub(touched) >= waitingAfter && now.Sub(drawn) < waitingAfter {
 			return sessionState{State: StateWorking, Since: touched}
 		}
 	}
