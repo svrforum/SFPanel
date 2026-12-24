@@ -1060,7 +1060,7 @@ export default function DockerStacks() {
                             ) : svc.name}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-caption font-mono">{svc.image}</TableCell>
-                          <TableCell>{<ContainerStateBadge state={svc.state} status={svc.status} />}</TableCell>
+                          <TableCell>{<ContainerStateBadge state={svc.state} status={svc.status} stopRequested={svc.stop_requested} />}</TableCell>
                           <TableCell className="text-muted-foreground text-caption font-mono">{svc.ports || '-'}</TableCell>
                           <TableCell className="text-right">
                             <ServiceActions
@@ -1099,7 +1099,7 @@ export default function DockerStacks() {
                         ) : (
                           <span className="text-body font-medium truncate min-w-0 flex-1">{svc.name}</span>
                         )}
-                        {<ContainerStateBadge state={svc.state} status={svc.status} />}
+                        {<ContainerStateBadge state={svc.state} status={svc.status} stopRequested={svc.stop_requested} />}
                       </div>
                       <div className="text-caption text-muted-foreground font-mono truncate mb-1" title={svc.image}>{svc.image}</div>
                       {svc.ports && (

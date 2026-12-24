@@ -49,7 +49,8 @@ export function stackWord(s: RunningStack, attention: boolean, t: TFunction): { 
   const word = { running: t('running.stack.running'), partial: t('running.stack.partial'), stopped: t('running.stack.stopped') }[s.state]
   const text = s.total > 0 ? `${word} ${s.running}/${s.total}` : word
   if (s.state === 'running') return { text, tone: 'success' }
-  // In part only because a job ended with code 0: said, not warned of.
+  // In part only because a job ended with code 0, or someone stopped the
+  // rest: said, not warned of.
   if (s.state === 'partial') return { text, tone: stackInPart(s) ? 'warning' : 'muted' }
   return { text, tone: attention ? 'destructive' : 'muted' }
 }

@@ -101,6 +101,8 @@ export interface Container {
   Labels: Record<string, string>
   /** Average CPU usage from the container history; null before the first sample. */
   cpu_avg_1h?: number | null
+  /** It ended with a code other than 0 because someone stopped it. Absent otherwise, and from a server older than 0.109. */
+  stop_requested?: boolean
 }
 
 export interface ContainerPort {
@@ -699,6 +701,8 @@ export interface ComposeService {
   status: string
   ports: string
   has_healthcheck?: boolean
+  /** As on Container. */
+  stop_requested?: boolean
 }
 
 export interface HealthcheckTestResult {

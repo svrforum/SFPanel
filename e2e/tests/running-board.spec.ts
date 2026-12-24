@@ -233,6 +233,23 @@ test('datacenter scope: totals, what needs attention in order, and links that le
   await expect(region(page, 'delta-node').getByRole('alert')).toHaveCount(0)
 })
 
+// The containers page and the dashboard read the same row, so the board has to
+// agree with them about a container somebody stopped, whatever its code.
+test('a container somebody stopped is no finding, in a stack or by itself', async ({ page }) => {
+  const stopped = { State: 'exited', Status: 'Exited (137) 2 hours ago', stop_requested: true }
+  await mock(page, { extra: [
+    ctr('cache-web-1', 'running', 'Up 1 hour', 'cache'), { ...ctr('cache-redis-1', '', '', 'cache'), ...stopped }, { ...ctr('drawer', '', ''), ...stopped },
+  ] })
+  await page.goto('/cluster/running')
+  await expect(page.getByTestId('total-attention')).toContainText('5')
+  const alphaRegion = region(page, 'alpha-node')
+  const tileOf = (name: string) => alphaRegion.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) })
+  await expect(tileOf('cache')).toContainText('redis Exited 2 hours ago')
+  await expect(tileOf('cache')).not.toHaveClass(/border-destructive/)
+  await expect(tileOf('drawer')).not.toHaveClass(/border-destructive/)
+  await expect(region(page, 'Needs attention 5')).not.toContainText(/cache|drawer/)
+})
+
 test('a node whose containers fail shows why and a retry, and the others stay drawn', async ({ page }) => {
   const state = await mock(page, { bravo: true })
   await page.goto('/cluster/running')

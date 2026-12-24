@@ -149,7 +149,7 @@ function ContainerRow({
       <TableCell className="text-muted-foreground text-caption font-mono truncate" title={c.Image}>
         {c.Image}
       </TableCell>
-      <TableCell className="overflow-hidden">{<ContainerStateBadge state={c.State} status={c.Status} />}</TableCell>
+      <TableCell className="overflow-hidden">{<ContainerStateBadge state={c.State} status={c.Status} stopRequested={c.stop_requested} />}</TableCell>
       <TableCell className="overflow-hidden">
         <ContainerStatsCell containerId={c.Id} stats={statsMap[c.Id]} state={c.State} />
       </TableCell>
@@ -284,7 +284,7 @@ function MobileContainerCard({
           </p>
           <p className="text-caption text-muted-foreground truncate mt-0.5">{c.Image}</p>
         </div>
-        {<ContainerStateBadge state={c.State} status={c.Status} />}
+        {<ContainerStateBadge state={c.State} status={c.Status} stopRequested={c.stop_requested} />}
       </div>
       {c.State === 'running' && stats && (
         <div className="flex items-center gap-3 text-caption mt-2">
@@ -432,6 +432,8 @@ function StackGroupHeader({
 }
 
 const loadContainers = () => api.getContainers()
+
+const rowNeedsAttention = (c: Container) => containerNeedsAttention(c.State, c.Status, c.stop_requested)
 
 // Stacks start collapsed: a busy host lists dozens of containers, and opening
 // every stack at once made the page hard to read. The ones a viewer opens
@@ -758,9 +760,9 @@ export default function DockerContainers() {
     const matchesState = filterState === 'all' ||
       (filterState === 'running' && c.State === 'running') ||
       (filterState === 'stopped' && ['exited', 'created'].includes(c.State)) ||
-      (filterState === 'attention' && containerNeedsAttention(c.State, c.Status))
+      (filterState === 'attention' && rowNeedsAttention(c))
     return matchesSearch && matchesState
-  }).sort((a, b) => Number(containerNeedsAttention(b.State, b.Status)) - Number(containerNeedsAttention(a.State, a.Status)))
+  }).sort((a, b) => Number(rowNeedsAttention(b)) - Number(rowNeedsAttention(a)))
 
   // Group filtered containers by compose project
   const groupedContainers = (() => {
@@ -789,7 +791,7 @@ export default function DockerContainers() {
   useEffect(() => {
     if (attentionStacks !== null || containers.length === 0) return
     setAttentionStacks(new Set(containers
-      .filter((c) => containerNeedsAttention(c.State, c.Status))
+      .filter(rowNeedsAttention)
       .map((c) => c.Labels?.['com.docker.compose.project'])
       .filter((name): name is string => !!name)))
   }, [containers, attentionStacks])
@@ -846,7 +848,7 @@ export default function DockerContainers() {
 
   const runningCount = containers.filter(c => c.State === 'running').length
   const stoppedCount = containers.filter(c => ['exited', 'created'].includes(c.State)).length
-  const attentionCount = containers.filter(c => containerNeedsAttention(c.State, c.Status)).length
+  const attentionCount = containers.filter(rowNeedsAttention).length
   // The counts and "needs attention" all set the one filter, so they are one
   // row of pressed/unpressed buttons rather than cards plus a button below.
   const filters = [
@@ -1143,7 +1145,7 @@ export default function DockerContainers() {
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader className="min-w-0">
             <DialogTitle className="flex items-center gap-2 min-w-0">
-              {detailContainer && <ContainerStateBadge state={detailContainer.State} status={detailContainer.Status} />}
+              {detailContainer && <ContainerStateBadge state={detailContainer.State} status={detailContainer.Status} stopRequested={detailContainer.stop_requested} />}
               <span className="truncate min-w-0">
                 {detailContainer
                   ? formatContainerName(detailContainer.Names)

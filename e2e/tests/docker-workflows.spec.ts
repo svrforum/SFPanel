@@ -200,6 +200,43 @@ test('failed refresh retains the last successful resource list', async ({page,co
 })
 
 
+// docker stop ends a container that does not answer SIGTERM with 137. It was
+// counted, coloured and listed first like one that had failed.
+for (const width of [390, 1440]) {
+ test(`a container somebody stopped does not need attention at ${width}px`, async ({page,context}) => {
+  await fixture(context)
+  await page.setViewportSize({width,height:900})
+  const status = 'Exited (137) 1 hour ago'
+  const row = (name: string, extra: object) => ({Id:name,Names:['/'+name],Image:'nginx:latest',State:'exited',Status:status,Ports:[],Created:1750000000,Labels:{},...extra})
+  await page.route('**/api/v1/docker/containers', route=>route.fulfill({json:{success:true,data:[
+   row('was-stopped',{stop_requested:true}), row('has-failed',{}), row('rests',{stop_requested:true,Labels:{'com.docker.compose.project':'quiet'}}),
+  ]}}))
+  await page.route('**/api/v1/docker/compose/alpha/services', route=>route.fulfill({json:{success:true,data:[
+   {name:'was-stopped',container_id:'was-stopped',image:'nginx:latest',state:'exited',status,ports:'',stop_requested:true},
+   {name:'has-failed',container_id:'has-failed',image:'nginx:latest',state:'exited',status,ports:''},
+  ]}}))
+  const badges = page.locator('main').getByTitle(status).filter({visible:true})
+
+  await page.goto('/docker/containers')
+  await expect(page.getByRole('button',{name:/^Needs attention/})).toHaveText('Needs attention1')
+  // The one that failed first, and the stack at rest left closed.
+  await expect(badges).toHaveCount(2)
+  await expect(badges.nth(0)).toHaveClass(/text-destructive/)
+  await expect(badges.nth(1)).toHaveClass(/text-muted-foreground/)
+  await page.getByText('was-stopped',{exact:true}).filter({visible:true}).click()
+  await expect(page.getByRole('dialog').getByTitle(status)).toHaveClass(/text-muted-foreground/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button',{name:/^Needs attention/}).click()
+  await expect(badges).toHaveCount(1)
+  await expect(page.getByText('has-failed',{exact:true}).filter({visible:true})).toBeVisible()
+
+  await page.goto('/docker/stacks/alpha')
+  await expect(badges).toHaveCount(2)
+  await expect(badges.nth(0)).toHaveClass(/text-muted-foreground/)
+  await expect(badges.nth(1)).toHaveClass(/text-destructive/)
+ })
+}
+
 // A deploy pulls images for minutes. Its output is the shared dialog now: it
 // is set aside, followed to another page, and its marked lines keep their tone.
 test('a stack deploy is set aside, followed from another page, and read when it ends', async ({page,context}) => {

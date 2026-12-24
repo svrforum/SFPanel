@@ -2,7 +2,8 @@
 export type ContainerHealth = 'running' | 'unhealthy' | 'restarting' | 'stopped' | 'crashed'
 
 /**
- * Classify a container from the two fields the Docker API already returns.
+ * Classify a container from the two fields the Docker API already returns, and
+ * from what the server adds to them.
  *
  * The dashboard computed `stopped = total - running`, which put a container in
  * a crash loop in the same grey box as one deliberately stopped three weeks
@@ -12,9 +13,11 @@ export type ContainerHealth = 'running' | 'unhealthy' | 'restarting' | 'stopped'
  * second field.
  *
  * "crashed" is a non-zero exit, which is the one an operator wants surfaced;
- * `Exited (0)` is somebody stopping something on purpose and is not news.
+ * `Exited (0)` is somebody stopping something on purpose and is not news. Nor
+ * is a stop that ends with 137 or 143, which only `stopRequested` tells: the
+ * row's `stop_requested`, absent from a server too old to say.
  */
-export function containerHealth(state: string, status?: string): ContainerHealth {
+export function containerHealth(state: string, status?: string, stopRequested?: boolean): ContainerHealth {
   const s = (state || '').toLowerCase()
   const text = (status || '').toLowerCase()
 
@@ -26,7 +29,7 @@ export function containerHealth(state: string, status?: string): ContainerHealth
   }
   if (s === 'exited' || s === 'dead') {
     const code = exitCode(text)
-    return code !== null && code !== 0 ? 'crashed' : 'stopped'
+    return code !== null && code !== 0 && !stopRequested ? 'crashed' : 'stopped'
   }
   return 'stopped'
 }
@@ -63,8 +66,13 @@ export function compareForSummary(
   return bc - ac
 }
 
-export function containerNeedsAttention(state: string, status = '') {
-  return state.toLowerCase() === 'dead' || needsAttention(containerHealth(state, status))
+/**
+ * Whether a container needs looking at, on every page that counts them. The Go
+ * twin is TroubleOf with JudgeContainers in internal/monitor/container_state.go;
+ * both are held to testdata/container_trouble.json beside it.
+ */
+export function containerNeedsAttention(state: string, status = '', stopRequested?: boolean) {
+  return state.toLowerCase() === 'dead' || needsAttention(containerHealth(state, status, stopRequested))
 }
 
 /** Docker's routes absent (404), or there and saying Docker is not: no Docker, which is not a failure. */

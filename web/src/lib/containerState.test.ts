@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { containerHealth, exitCode, needsAttention, compareForSummary } from './containerState'
+import containerTrouble from '../../../internal/monitor/testdata/container_trouble.json'
+import { containerHealth, containerNeedsAttention, exitCode, needsAttention, compareForSummary, type ContainerHealth } from './containerState'
 
 describe('containerHealth', () => {
   it('separates a crash from a deliberate stop', () => {
@@ -25,6 +26,23 @@ describe('containerHealth', () => {
     expect(containerHealth('exited')).toBe('stopped')
     expect(containerHealth('exited', '')).toBe('stopped')
     expect(containerHealth('created', 'Created')).toBe('stopped')
+  })
+})
+
+// One table for both languages: the server judges containers by it for the
+// home and the alerts, and the lists here count by it.
+describe('containerNeedsAttention', () => {
+  const HEALTH: Record<string, ContainerHealth> = { failed: 'crashed', restarting: 'restarting', unhealthy: 'unhealthy' }
+
+  it.each(containerTrouble)('$state, "$status", stop requested $stop_requested: "$trouble"', ({ state, status, stop_requested, trouble }) => {
+    expect(containerNeedsAttention(state, status, stop_requested)).toBe(trouble !== '')
+    // A dead container is told by its state: it has no code to be crashed by.
+    if (trouble && state !== 'dead') expect(containerHealth(state, status, stop_requested)).toBe(HEALTH[trouble])
+  })
+
+  it('counts a non-zero exit from a server that does not say who ended it', () => {
+    expect(containerHealth('exited', 'Exited (143) 1 minute ago')).toBe('crashed')
+    expect(containerNeedsAttention('exited', 'Exited (143) 1 minute ago')).toBe(true)
   })
 })
 

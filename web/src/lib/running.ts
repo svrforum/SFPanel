@@ -48,6 +48,8 @@ export interface RunningContainer {
   status: string
   health: ContainerHealth
   running: boolean
+  /** It ended with a code other than 0 because someone stopped it. */
+  stopRequested: boolean
   exitCode: number | null
   exitedAgo: Age | null
   ports: PortChip[]
@@ -65,7 +67,7 @@ export interface RunningStack {
   managed: boolean
   running: number
   total: number
-  /** Containers that neither run nor ended with code 0. */
+  /** Containers that neither run nor ended cleanly. */
   unsettled: number
   state: StackState
   containers: RunningContainer[]
@@ -202,8 +204,9 @@ function runningContainer(c: Container, project: string | null, host: string | n
     image: c.Image,
     state: c.State,
     status: c.Status,
-    health: containerHealth(c.State, c.Status),
+    health: containerHealth(c.State, c.Status, c.stop_requested),
     running: c.State === 'running',
+    stopRequested: !!c.stop_requested,
     exitCode: exitCode(c.Status),
     exitedAgo: exitedAgo(c.Status),
     ports: portChips(c.Ports ?? [], host),
@@ -214,12 +217,12 @@ function runningContainer(c: Container, project: string | null, host: string | n
 const SEVERITY: Record<ContainerHealth, number> = { restarting: 0, crashed: 1, unhealthy: 2, stopped: 3, running: 4 }
 const severity = (c: RunningContainer) => (c.state === 'dead' ? -1 : SEVERITY[c.health])
 
-/** Exited with code 0: a job that did what it was for, or a service someone stopped. */
-const endedCleanly = (c: RunningContainer) => c.state.toLowerCase() === 'exited' && c.exitCode === 0
+/** Exited with code 0 (a job that did what it was for, or a service someone stopped), or with another because someone stopped it. */
+const endedCleanly = (c: RunningContainer) => c.state.toLowerCase() === 'exited' && (c.exitCode === 0 || c.stopRequested)
 
 /**
  * Runs in part for a reason worth a look: some container of it neither runs
- * nor ended with code 0. A stack whose only idle containers ended cleanly
+ * nor ended cleanly. A stack whose only idle containers ended cleanly
  * still counts and reads as running in part (the stacks page says the same),
  * but it is how a stack with a one-off job always looks, so it is no warning.
  */
@@ -381,11 +384,11 @@ export type Problem =
 /**
  * What is wrong with one container, if anything: the shared rule
  * (containerNeedsAttention), so the dashboard, the container list and this
- * screen agree on which containers need looking at. A non-zero exit counts
- * however old it is.
+ * screen agree on which containers need looking at. A non-zero exit nobody
+ * asked for counts however old it is.
  */
 export function containerProblem(c: RunningContainer): Problem | null {
-  if (!containerNeedsAttention(c.state, c.status)) return null
+  if (!containerNeedsAttention(c.state, c.status, c.stopRequested)) return null
   if (c.state.toLowerCase() === 'dead') return { kind: 'dead', container: c }
   if (c.health === 'restarting' || c.health === 'unhealthy') return { kind: c.health, container: c }
   if (c.exitCode !== null) return { kind: 'exited', container: c, code: c.exitCode, age: c.exitedAgo }

@@ -338,6 +338,26 @@ describe('attention', () => {
     expect(stackInPart(n.contents!.stacks[0])).toBe(true)
   })
 
+  // Stopped from the panel, a service that does not end by itself on SIGTERM
+  // leaves with 143 or 137. Its stack read as running in part, and it as
+  // failed, for as long as it stayed stopped.
+  it('takes a stop someone asked for as a clean end, whatever its code', () => {
+    const n = node('a', [
+      up('app-web-1', 'app'), ctr('app-db-1', 'exited', 'Exited (137) 2 days ago', { Labels: { [PROJECT]: 'app' }, stop_requested: true }),
+      ctr('lone', 'exited', 'Exited (143) 1 hour ago', { stop_requested: true }),
+    ])
+    expect(attention([n])).toEqual([])
+    const stack = n.contents!.stacks[0]
+    expect([stack.running, stack.total, stack.state, stack.unsettled]).toEqual([1, 2, 'partial', 0])
+    expect(stackInPart(stack)).toBe(false)
+    expect(n.contents!.standalone[0]).toMatchObject({ health: 'stopped', exitCode: 143 })
+  })
+
+  it('flags a dead container though it was stopped on request', () => {
+    const n = node('a', [ctr('zombie', 'dead', 'Dead', { stop_requested: true })])
+    expect(attention([n]).map((i) => i.problems[0].kind)).toEqual(['dead'])
+  })
+
   it('takes an exit it cannot read the code of as not clean', () => {
     const n = node('a', [up('app-web-1', 'app'), exited('app-db-1', 'Exited', 'app')])
     expect(n.contents!.stacks[0].unsettled).toBe(1)

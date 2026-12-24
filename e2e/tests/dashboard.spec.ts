@@ -347,11 +347,15 @@ test('Korean mobile separates live metrics from failed sources and retries each 
 })
 
 // Answers the three sources the default fixture raises an alarm from as
-// healthy: one container stopped on purpose, a roomy disk, backups off.
+// healthy: containers stopped on purpose, one of which had to be killed, a
+// roomy disk, backups off.
 async function healthy(route: Route, url: URL) {
   const path = url.pathname.replace('/api/v1', '')
   let data: unknown
-  if (path === '/docker/containers') data = [{ ...containers[0], State: 'exited', Status: 'Exited (0) 2 hours ago' }]
+  if (path === '/docker/containers') data = [
+    { ...containers[0], State: 'exited', Status: 'Exited (0) 2 hours ago' },
+    { ...containers[1], State: 'exited', Status: 'Exited (137) 2 hours ago', stop_requested: true },
+  ]
   else if (path === '/filesystems') data = [filesystem('/', 40)]
   else if (path === '/system/backup/schedule') data = { schedule: { enabled: false, last_status: 'error' } }
   else return false
@@ -363,6 +367,8 @@ test('healthy resources and intentionally stopped containers do not raise an ala
   await fixture(page, healthy)
   await page.goto('/dashboard')
   await expect(panel(page).getByText('worker')).toBeVisible()
+  await expect(panel(page)).toContainText('0Needs attention')
+  await expect(panel(page)).toContainText('2Stopped')
   await expect(page.getByRole('region', { name: 'Backup', exact: true })).toContainText('off')
   await expect(page.getByRole('region', { name: 'Needs Attention', exact: true })).toHaveCount(0)
 })
