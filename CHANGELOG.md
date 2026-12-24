@@ -58,6 +58,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ### Security
 
+- **A mistyped command started a second panel.** Any word that is no command was taken for a config file, and a config file that is not there is made: `sudo sfpanel stauts` wrote a config and an empty database into the current folder and, where port 3628 was free, served a panel on it whose setup screen let whoever came first create the administrator. An unknown word is refused now; a config file is given as a path or a `.yaml` name.
 - Built with Go 1.26.12 and `golang.org/x/net` 0.64.0, for GO-2026-7049, GO-2026-7051 and GO-2026-7052. The web build's vite, semver and postcss-selector-parser are past their advisories; none of the three is part of the running panel.
 
 ---

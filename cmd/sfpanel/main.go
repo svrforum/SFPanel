@@ -105,15 +105,16 @@ func main() {
 		}
 	}
 
+	cfgPath, err := configPathArg(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+
 	// SFPanel requires root privileges for system management operations
 	// (apt, disk, swap, Docker socket, etc.)
 	if os.Getuid() != 0 {
 		log.Fatal("SFPanel must be run as root. Use: sudo ./sfpanel")
-	}
-
-	cfgPath := "config.yaml"
-	if len(os.Args) > 1 {
-		cfgPath = os.Args[1]
 	}
 
 	cfg, err := config.Load(cfgPath)
@@ -930,6 +931,28 @@ func copyFileMode(src, dst string, perm os.FileMode) error {
 		return err
 	}
 	return out.Close()
+}
+
+// configPathArg is the config file the panel starts with: the first argument,
+// or config.yaml without one.
+//
+// Only an argument that can be meant as a file is one. Any other word used to
+// be taken for a config path too, and a config that is not there is made: so
+// "sudo sfpanel stauts" wrote a config and an empty database into the current
+// directory and, where the default port was free, served a second panel on it
+// whose setup screen let whoever came first create the admin.
+func configPathArg(args []string) (string, error) {
+	if len(args) == 0 {
+		return "config.yaml", nil
+	}
+	arg := args[0]
+	if ext := strings.ToLower(filepath.Ext(arg)); ext == ".yaml" || ext == ".yml" || strings.ContainsRune(arg, os.PathSeparator) {
+		return arg, nil
+	}
+	if info, err := os.Stat(arg); err == nil && info.Mode().IsRegular() {
+		return arg, nil
+	}
+	return "", fmt.Errorf("sfpanel: unknown command %q (see: sfpanel help). A config file is given as a path or a .yaml name", arg)
 }
 
 func printHelp() {
