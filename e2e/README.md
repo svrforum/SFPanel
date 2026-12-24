@@ -1,8 +1,9 @@
 # SFPanel e2e suite (Playwright)
 
-API + UI smoke tests against a running panel. CI runs the single-node specs
-in the `e2e-smoke` job (`.github/workflows/ci.yml`); the 2-node cluster specs
-self-skip unless their env vars point at a live cluster.
+API + UI smoke tests against a running panel. CI runs all of them in the
+`e2e-smoke` job (`.github/workflows/ci.yml`), in three parts; the 2-node
+cluster specs self-skip unless their env vars point at a live cluster. Most
+specs answer every request themselves and need no more than the page.
 
 ## Running locally
 

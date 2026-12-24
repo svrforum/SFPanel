@@ -118,11 +118,17 @@ jobs:
       - run: cd web && node scripts/check-precache.mjs
 
   # Boots a throwaway panel (temp-dir DB, default port 3628) and runs the
-  # single-node Playwright specs against it. The 2-node cluster specs and the
-  # disruptive init→disband test self-skip without their env vars, but the
-  # spec list below keeps the selection explicit anyway.
+  # Playwright specs against it, all of them, in three parts side by side. A
+  # list of specs stood here, written by hand: 42 of 93 had never been added
+  # to it, and what they guard could break with this job green. The 2-node
+  # cluster specs and the disruptive init→disband test skip themselves without
+  # their env vars.
   e2e-smoke:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -179,62 +185,10 @@ jobs:
       - run: cd e2e && npx playwright install chromium --with-deps
       - name: Install tmux for mobile scroll regression
         run: sudo apt-get update && sudo apt-get install -y tmux
-      - name: Run single-node specs
+      - name: Run the specs
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3628
-        run: |
-          cd e2e && npx playwright test \
-            tests/connect-port.spec.ts \
-            tests/sidebar-banner.spec.ts \
-            tests/tuning-categories.spec.ts \
-            tests/journal-and-tuning.spec.ts \
-            tests/mobile-terminal.spec.ts \
-            tests/mobile-tmux.spec.ts \
-            tests/new-session-dirs.spec.ts \
-            tests/settings-scope.spec.ts \
-            tests/update-card.spec.ts \
-            tests/maintenance-agent.spec.ts \
-            tests/firewall-cluster-lockout.spec.ts \
-            tests/stack-migration-dialog.spec.ts \
-            tests/cluster-nodes.spec.ts \
-            tests/cluster-add-agent.spec.ts \
-            tests/cluster-convert.spec.ts \
-            tests/cluster-overview.spec.ts \
-            tests/cluster-security.spec.ts \
-            tests/mobile-node-picker.spec.ts \
-            tests/bottom-nav.spec.ts \
-            tests/docker-workflows.spec.ts \
-            tests/docker-unavailable.spec.ts \
-            tests/server-switcher.spec.ts \
-            tests/cluster-follower-actions.spec.ts \
-            tests/alert-settings.spec.ts \
-            tests/terminal-select-text.spec.ts \
-            tests/terminal-links.spec.ts \
-            tests/android-session.spec.ts \
-            tests/cron-run-now.spec.ts \
-            tests/install-stream-failure.spec.ts \
-            tests/cluster-lifecycle.spec.ts \
-            tests/cluster-tasks.spec.ts \
-            tests/running-board.spec.ts \
-            tests/map-devices.spec.ts \
-            tests/map-rack.spec.ts \
-            tests/logs-source.spec.ts \
-            tests/firewall-ports.spec.ts \
-            tests/server-name.spec.ts \
-            tests/update-badge.spec.ts \
-            tests/cluster-standalone.spec.ts \
-            tests/server-url.spec.ts \
-            tests/scope-bar.spec.ts \
-            tests/panel-bridge.spec.ts \
-            tests/tuning.spec.ts \
-            tests/moved-settings.spec.ts \
-            tests/files-upload.spec.ts \
-            tests/disk-tabs.spec.ts \
-            tests/fleet-links.spec.ts \
-            tests/packages-actions.spec.ts \
-            tests/files-manager.spec.ts \
-            tests/agents.spec.ts \
-            tests/home.spec.ts
+        run: cd e2e && npx playwright test --shard=${{ matrix.part }}/3
       - name: Dump panel log on failure
         if: failure()
         run: cat "$E2E_DIR/panel.log" || true
