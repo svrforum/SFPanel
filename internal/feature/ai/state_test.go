@@ -132,6 +132,8 @@ func TestDeriveState(t *testing.T) {
 		{"a time that is no number is no state", liveWindow{Command: "claude", Mark: "done soon", Activity: ago(0)}, StateWorking, "", -1, 0},
 		{"a state with something after it is no state", liveWindow{Command: "claude", Mark: mark("done", m) + " x", Activity: ago(0)}, StateWorking, "", -1, 0},
 		{"a time before the epoch is no state", liveWindow{Command: "claude", Mark: "done -5", Activity: ago(0)}, StateWorking, "", -1, 0},
+		// Past the last year a time has no form an answer can carry.
+		{"the last second an integer holds is now", liveWindow{Command: "claude", Mark: "done 9223372036854775807", Turn: ago(2 * m), Activity: ago(m)}, StateWaiting, ReasonDone, 0, 2 * m},
 		{"a time to come is now", liveWindow{Command: "claude", Mark: mark("done", -time.Hour), Turn: ago(2 * m), Activity: ago(m)}, StateWaiting, ReasonDone, 0, 2 * m},
 		{"a bell to come is now", liveWindow{Command: "codex", BellAt: ago(-time.Hour), Activity: ago(0)}, StateWaiting, ReasonAttention, 0, 0},
 		{"output to come is now", liveWindow{Command: "claude", Activity: ago(-time.Hour)}, StateWorking, "", -1, 0},
@@ -597,6 +599,144 @@ func TestGuessing_AsksForAVersionOnceInTenMinutes(t *testing.T) {
 	now.Add(int64(2 * time.Second))
 	read()
 	waitFor(t, func() bool { return asked("alice") == 2 }, "not asked again after ten minutes")
+}
+
+// What was seen a moment ago stands only in the panel's memory until it is
+// written: whoever asks in between is answered from there, and so for as long as
+// the page is open.
+func TestSeen_IsWhatThePanelRemembersToo(t *testing.T) {
+	const id = "aaaaaaaaaaaa"
+	h, _ := attentionHost(t, map[string]string{"root": markedLine(id, "claude", time.Minute, time.Hour, "0", "", "", "", "done "+epochAgo(time.Minute))})
+	seen := func() (list, waits bool) {
+		t.Helper()
+		saw, err := h.AttentionSessions(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return listSessions(t, h)[id].Seen, len(saw.Items) > 0
+	}
+	if list, waits := seen(); list || !waits {
+		t.Fatalf("before anybody looked: seen %v, waits %v", list, waits)
+	}
+	page := new(int)
+	h.look(h.panel, id, page, true)
+	if list, waits := seen(); !list || waits {
+		t.Errorf("while somebody looks: seen %v and waits %v, and tmux has not been told", list, waits)
+	}
+	h.look(h.panel, id, page, false)
+	if list, waits := seen(); !list || waits {
+		t.Errorf("after somebody looked: seen %v and waits %v, and tmux has not been told", list, waits)
+	}
+}
+
+// The account can write any time into its own marks, and a clock that was wrong
+// can: none leaves in an answer as a time to come, which would silence the
+// session until then, and none makes the answer one that cannot be written.
+func TestTimesOfTheMarks_AreNeverToCome(t *testing.T) {
+	const past, max = "253402300799", "9223372036854775807" // the end of the year 9999, and of the integers
+	const asks, ended = "aaaaaaaaaaaa", "bbbbbbbbbbbb"
+	h, _ := attentionHost(t, map[string]string{"root": strings.Join([]string{
+		markedLine(asks, "claude", time.Minute, time.Hour, "0", past, "", "", "permission "+epochAgo(time.Minute)),
+		markedLine(ended, "claude", time.Minute, time.Hour, "0", "", max, "", "done "+max),
+	}, "\n")})
+	saw, err := h.AttentionSessions(context.Background())
+	if err != nil || len(saw.Items) != 2 {
+		t.Fatalf("%+v (%v), want both sessions", saw.Items, err)
+	}
+	for _, it := range saw.Items {
+		if it.ID == asks && (it.ViewedAt == nil || !it.ViewedAt.Equal(testNow)) {
+			t.Errorf("looked at in the year 9999 reads %v, want now", it.ViewedAt)
+		}
+		if it.ID == ended && !it.Since.Equal(testNow) {
+			t.Errorf("a turn that ended after all time reads %v, want now", it.Since)
+		}
+	}
+	if _, err := json.Marshal(saw.Items); err != nil {
+		t.Errorf("the answer cannot be written: %v", err)
+	}
+	if s := listSessions(t, h)[ended]; s.Since != testNow.Format(time.RFC3339) {
+		t.Errorf("listed as %+v, want since now", s)
+	}
+}
+
+// ctxCommander is an argvCommander whose clients end when their context does.
+type ctxCommander struct {
+	*argvCommander
+	run func(ctx context.Context, args []string) (string, error)
+}
+
+func (c *ctxCommander) RunCtx(ctx context.Context, _ string, args ...string) (string, error) {
+	return c.run(ctx, args)
+}
+
+// Home and the leader's round ask for the same sessions and wait on one
+// question. The one who asked first may leave — a browser that is closed — and
+// the answer is still the other's.
+func TestAttentionSessions_TheFirstToAskMayLeave(t *testing.T) {
+	line := markedLine("aaaaaaaaaaaa", "claude", time.Minute, time.Minute, "0", "", "", "", "done "+epochAgo(time.Minute))
+	h, m := attentionHost(t, map[string]string{"root": ""})
+	asked, answer := make(chan struct{}, 4), make(chan struct{})
+	h.Cmd = &ctxCommander{m, func(ctx context.Context, _ []string) (string, error) {
+		asked <- struct{}{}
+		select {
+		case <-answer:
+			return line, nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}}
+	leaves, leave := context.WithCancel(context.Background())
+	first, second := make(chan error, 1), make(chan error, 1)
+	items := 0
+	go func() { _, err := h.AttentionSessions(leaves); first <- err }()
+	<-asked
+	go func() {
+		saw, err := h.AttentionSessions(context.Background())
+		items = len(saw.Items)
+		second <- err
+	}()
+	time.Sleep(100 * time.Millisecond) // for the second to join; if it comes later it asks for itself, and says nothing here
+	leave()
+	if err := <-first; err == nil {
+		t.Error("the one that left was answered")
+	}
+	time.Sleep(100 * time.Millisecond)
+	close(answer)
+	if err := <-second; err != nil || items != 1 {
+		t.Errorf("the one that stayed: %d sessions (%v), want the one there is", items, err)
+	}
+	if n := len(asked); n != 0 {
+		t.Errorf("tmux was asked %d times more: this has not shown what becomes of a shared question", n)
+	}
+}
+
+// Every account has a tmux server of its own, and one that does not answer takes
+// its whole limit. The others are asked beside it, not after it.
+func TestAttentionSessions_AMuteAccountTakesNobodysTime(t *testing.T) {
+	windows := map[string]string{
+		"root":  "",
+		"alice": markedLine("aaaaaaaaaaaa", "claude", time.Minute, time.Minute, "0", "", "", "", "done "+epochAgo(time.Minute)),
+		"dave":  markedLine("bbbbbbbbbbbb", "claude", time.Second, time.Minute, "0", "", "", "", "working "+epochAgo(time.Minute)),
+	}
+	h, m := attentionHost(t, windows)
+	h.Cmd = &ctxCommander{m, func(ctx context.Context, args []string) (string, error) {
+		if slices.Contains(args, h.socketPath(h.panel)) {
+			<-ctx.Done()
+			return "", ctx.Err()
+		}
+		return m.RunCtx(ctx, "env", args...)
+	}}
+	start := time.Now()
+	saw, err := h.AttentionSessions(context.Background())
+	if took := time.Since(start); took > 2*attentionLimit {
+		t.Errorf("took %v, want one account's limit of %v", took, attentionLimit)
+	}
+	if err == nil || !strings.Contains(err.Error(), "root") || strings.Contains(err.Error(), "alice") || strings.Contains(err.Error(), "dave") {
+		t.Errorf("err = %v, want it to name root alone", err)
+	}
+	if len(saw.Items) != 1 || saw.Items[0].ID != "aaaaaaaaaaaa" || saw.Working != 1 {
+		t.Errorf("%+v, want what alice's and dave's servers said", saw)
+	}
 }
 
 // The order is the same on every read, whatever order the servers answer in.
