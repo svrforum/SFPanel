@@ -96,7 +96,7 @@ async function recordUsageScans(page: Page) {
     if (url.pathname !== '/api/v1/disks/usage') return false
     const { path } = route.request().postDataJSON() as { path: string }
     usage.push(path)
-    await route.fulfill({ json: { success: true, data: { path, size: 0, children: [] } } })
+    await route.fulfill({ json: { success: true, data: [{ path, size: 0, children: [] }] } })
     return true
   })
   return usage
@@ -146,7 +146,7 @@ async function slowUsageScans(page: Page, delays: Record<string, number>) {
     const { path } = route.request().postDataJSON() as { path: string }
     await new Promise((r) => setTimeout(r, delays[path] ?? 0))
     const child = { path: `${path}/inside-${path.split('/').pop()}`, size: 1024 ** 3, children: [] }
-    await route.fulfill({ json: { success: true, data: { path, size: 1024 ** 3, children: [child] } } }).catch(() => {})
+    await route.fulfill({ json: { success: true, data: [{ path, size: 1024 ** 3, children: [child] }] } }).catch(() => {})
     answered.push(path)
     return true
   })

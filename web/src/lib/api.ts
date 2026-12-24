@@ -974,7 +974,7 @@ class ApiClient {
   }
 
   runBackupNow() {
-    return this.request<{ message: string; name: string }>('/system/backup/schedule/run', { method: 'POST' })
+    return this.request<{ message: string; name: string }>('/system/backup/schedule/run', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   async downloadBackupFile(name: string): Promise<Blob> {
@@ -1202,11 +1202,11 @@ class ApiClient {
   }
 
   stopContainer(id: string) {
-    return this.request(`/docker/containers/${id}/stop`, { method: 'POST' })
+    return this.request(`/docker/containers/${id}/stop`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   restartContainer(id: string) {
-    return this.request(`/docker/containers/${id}/restart`, { method: 'POST' })
+    return this.request(`/docker/containers/${id}/restart`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   inspectContainer(id: string) {
@@ -1227,7 +1227,7 @@ class ApiClient {
   }
 
   removeContainer(id: string) {
-    return this.request(`/docker/containers/${id}`, { method: 'DELETE' })
+    return this.request(`/docker/containers/${id}`, { method: 'DELETE', timeout: LONG_OP_TIMEOUT })
   }
 
   pauseContainer(id: string) {
@@ -1278,7 +1278,7 @@ class ApiClient {
   }
 
   removeImage(id: string) {
-    return this.request(`/docker/images/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    return this.request(`/docker/images/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: LONG_OP_TIMEOUT })
   }
 
   checkImageUpdates() {
@@ -1298,7 +1298,7 @@ class ApiClient {
   }
 
   removeVolume(name: string) {
-    return this.request(`/docker/volumes/${name}`, { method: 'DELETE' })
+    return this.request(`/docker/volumes/${name}`, { method: 'DELETE', timeout: LONG_OP_TIMEOUT })
   }
 
   // Docker Networks
@@ -1327,23 +1327,23 @@ class ApiClient {
 
   // Docker - Prune
   pruneContainers() {
-    return this.request<import('@/types/api').PruneReport>('/docker/prune/containers', { method: 'POST' })
+    return this.request<import('@/types/api').PruneReport>('/docker/prune/containers', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   pruneImages() {
-    return this.request<import('@/types/api').PruneReport>('/docker/prune/images', { method: 'POST' })
+    return this.request<import('@/types/api').PruneReport>('/docker/prune/images', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   pruneVolumes() {
-    return this.request<import('@/types/api').PruneReport>('/docker/prune/volumes', { method: 'POST' })
+    return this.request<import('@/types/api').PruneReport>('/docker/prune/volumes', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   pruneNetworks() {
-    return this.request<import('@/types/api').PruneReport>('/docker/prune/networks', { method: 'POST' })
+    return this.request<import('@/types/api').PruneReport>('/docker/prune/networks', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   pruneAll() {
-    return this.request<import('@/types/api').PruneAllReport>('/docker/prune/all', { method: 'POST' })
+    return this.request<import('@/types/api').PruneAllReport>('/docker/prune/all', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   // Docker - Hub Search
@@ -1623,7 +1623,7 @@ class ApiClient {
     const q = permanent ? '&permanent=true' : ''
     return this.request<{ path: string; trashed: boolean }>(
       `/files?path=${encodeURIComponent(path)}${q}`,
-      { method: 'DELETE' },
+      { method: 'DELETE', timeout: LONG_OP_TIMEOUT },
     )
   }
 
@@ -1851,7 +1851,7 @@ class ApiClient {
   // Packages
   checkUpdates() {
     return this.request<{ updates: PackageUpdate[]; total: number; last_checked: string; warnings?: ApiWarning[] }>(
-      '/packages/updates',
+      '/packages/updates', { timeout: LONG_OP_TIMEOUT },
     )
   }
 
@@ -1920,6 +1920,7 @@ class ApiClient {
   removePackage(name: string) {
     return this.request('/packages/remove', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ name }),
     })
   }
@@ -2071,6 +2072,7 @@ class ApiClient {
   installSmartmontools() {
     return this.request<{ message: string; output: string }>('/disks/install-smartmontools', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
@@ -2094,17 +2096,23 @@ class ApiClient {
     return this.request<IOStat[]>('/disks/iostat')
   }
 
-  getDiskUsage(path: string, depth: number = 1) {
-    return this.request<DiskUsageEntry>('/disks/usage', {
+  // The answer is a list of one: the folder, with what is in it as children.
+  // Read as the folder itself, it had no size and no children, and every scan
+  // came out as "0 B" and an empty folder.
+  async getDiskUsage(path: string, depth: number = 1): Promise<DiskUsageEntry | null> {
+    const answer = await this.request<DiskUsageEntry[] | DiskUsageEntry>('/disks/usage', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ path, depth }),
     })
+    return Array.isArray(answer) ? answer[0] ?? null : answer
   }
 
   // Disk Management - Partitions
   createPartition(device: string, data: { start: string; end: string; fs_type: string; format?: boolean }) {
     return this.request(`/disks/${encodeURIComponent(device)}/partitions`, {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify(data),
     })
   }
@@ -2145,6 +2153,7 @@ class ApiClient {
   }) {
     return this.request<{ message: string; persisted: boolean }>('/filesystems/mount', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify(data),
     })
   }
@@ -2154,6 +2163,7 @@ class ApiClient {
   unmountFilesystem(mountPoint: string, forget = false) {
     return this.request<{ message: string; unmounted: boolean; forgot: boolean }>('/filesystems/unmount', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ mount_point: mountPoint, forget }),
     })
   }
@@ -2193,6 +2203,7 @@ class ApiClient {
   mountNetworkShare(mountPoint: string) {
     return this.request<{ message: string }>('/disks/network-shares/mount', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ mount_point: mountPoint }),
     })
   }
@@ -2200,6 +2211,7 @@ class ApiClient {
   unmountNetworkShare(mountPoint: string) {
     return this.request<{ message: string }>('/disks/network-shares/unmount', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ mount_point: mountPoint }),
     })
   }
@@ -2217,13 +2229,14 @@ class ApiClient {
   installNetworkShareTools(type: string) {
     return this.request<{ message: string; output: string }>(
       `/disks/network-shares/tools/install?type=${encodeURIComponent(type)}`,
-      { method: 'POST' },
+      { method: 'POST', timeout: LONG_OP_TIMEOUT },
     )
   }
 
   expandFilesystem(source: string) {
     return this.request<{ message: string; steps: string[] }>('/filesystems/expand', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ source }),
     })
   }
@@ -2287,6 +2300,7 @@ class ApiClient {
   resizeLV(data: { vg: string; name: string; size: string; shrink?: boolean }) {
     return this.request('/lvm/lvs/resize', {
       method: 'POST',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify(data),
     })
   }
@@ -2339,6 +2353,7 @@ class ApiClient {
   removeSwap(path: string) {
     return this.request('/swap', {
       method: 'DELETE',
+      timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ path }),
     })
   }
@@ -2379,7 +2394,7 @@ class ApiClient {
   }
 
   installWireGuard() {
-    return this.request<{ message: string; warnings?: ApiWarning[] }>('/network/wireguard/install', { method: 'POST' })
+    return this.request<{ message: string; warnings?: ApiWarning[] }>('/network/wireguard/install', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   getWireGuardInterfaces() {
@@ -2528,7 +2543,7 @@ class ApiClient {
   }
 
   installFail2ban() {
-    return this.request<{ message: string; warnings?: ApiWarning[] }>('/fail2ban/install', { method: 'POST' })
+    return this.request<{ message: string; warnings?: ApiWarning[] }>('/fail2ban/install', { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   getFail2banTemplates() {

@@ -727,19 +727,22 @@ func (h *Handler) GetDiskUsage(c echo.Context) error {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Invalid request body")
 	}
 
-	if err := validateDiskPath(req.Path); err != nil {
-		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidPath, err.Error())
+	// Nothing is changed here, and an absolute path cannot be read as a flag, so
+	// a folder is taken by any name it has: one with a space or in Korean too.
+	path := filepath.Clean(req.Path)
+	if !filepath.IsAbs(path) {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidPath, "path must be absolute")
 	}
 
 	// Ensure path exists
-	info, err := os.Stat(req.Path)
+	info, err := os.Stat(path)
 	if err != nil {
 		return response.Fail(c, http.StatusNotFound, response.ErrNotFound,
-			fmt.Sprintf("path does not exist: %s", req.Path))
+			fmt.Sprintf("path does not exist: %s", path))
 	}
 	if !info.IsDir() {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidPath,
-			fmt.Sprintf("path is not a directory: %s", req.Path))
+			fmt.Sprintf("path is not a directory: %s", path))
 	}
 
 	// Default depth
@@ -753,8 +756,14 @@ func (h *Handler) GetDiskUsage(c echo.Context) error {
 
 	depthStr := strconv.Itoa(depth)
 	// -x stays on one filesystem so pointing the explorer at / doesn't descend
-	// into mounted volumes, /proc-adjacent trees, or network mounts.
-	out, err := h.Cmd.RunCtx(c.Request().Context(), "du", "-b", "-x", "--max-depth="+depthStr, req.Path)
+	// into mounted volumes, /proc-adjacent trees, or network mounts. -B1 counts
+	// what the files take on the disk: -b counted their length, and a disk image
+	// of 100 GB with 5 GB in it was the largest thing on the disk. -0 because a
+	// name may hold a line break. The shell drops du's complaints about folders
+	// that went away meanwhile: the runner returns both streams as one, and one
+	// can land in the middle of an entry.
+	out, err := h.Cmd.RunCtx(c.Request().Context(), "sh", "-c",
+		`exec du -B1 -x -0 --max-depth="$1" -- "$2" 2>/dev/null`, "du", depthStr, path)
 	if err != nil {
 		// du may return non-zero on permission errors but still produce useful output
 		if len(out) == 0 {
@@ -763,11 +772,11 @@ func (h *Handler) GetDiskUsage(c echo.Context) error {
 		}
 	}
 
-	entries := parseDuOutput(out, req.Path)
+	entries := parseDuOutput(out, path)
 	return response.OK(c, entries)
 }
 
-// parseDuOutput parses du -b --max-depth output into a tree structure.
+// parseDuOutput parses du -0 --max-depth output into a tree structure.
 func parseDuOutput(data string, rootPath string) []DiskUsageEntry {
 	// Parse all entries first
 	type rawEntry struct {
@@ -776,12 +785,7 @@ func parseDuOutput(data string, rootPath string) []DiskUsageEntry {
 	}
 	allEntries := make([]rawEntry, 0)
 
-	scanner := bufio.NewScanner(strings.NewReader(data))
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
-		}
+	for _, line := range strings.Split(data, "\x00") {
 		// Format: "12345\t/path/to/dir"
 		parts := strings.SplitN(line, "\t", 2)
 		if len(parts) != 2 {
@@ -801,43 +805,34 @@ func parseDuOutput(data string, rootPath string) []DiskUsageEntry {
 		return allEntries[i].path < allEntries[j].path
 	})
 
-	// Build tree structure
-	entryMap := make(map[string]*DiskUsageEntry)
+	// Each folder with the folders directly in it, down to the last level: a
+	// child is copied into its parent, so its own children have to be in it.
+	inside := make(map[string][]rawEntry)
 	for _, e := range allEntries {
-		entry := &DiskUsageEntry{
-			Path:     e.path,
-			Size:     e.size,
-			Children: []DiskUsageEntry{},
+		if e.path != rootPath {
+			dir := filepath.Dir(e.path)
+			inside[dir] = append(inside[dir], e)
 		}
-		entryMap[e.path] = entry
+	}
+	var build func(e rawEntry) DiskUsageEntry
+	build = func(e rawEntry) DiskUsageEntry {
+		entry := DiskUsageEntry{Path: e.path, Size: e.size, Children: []DiskUsageEntry{}}
+		for _, child := range inside[e.path] {
+			entry.Children = append(entry.Children, build(child))
+		}
+		return entry
 	}
 
-	// Link children to parents
-	result := make([]DiskUsageEntry, 0)
+	// The folder asked for with what is in it, or everything found in a flat
+	// list when it is not among the entries.
 	for _, e := range allEntries {
-		parentPath := filepath.Dir(e.path)
-		entry := entryMap[e.path]
-
 		if e.path == rootPath {
-			// This is the root entry
-			continue
-		}
-
-		if parent, ok := entryMap[parentPath]; ok {
-			parent.Children = append(parent.Children, *entry)
+			return []DiskUsageEntry{build(e)}
 		}
 	}
-
-	// Return the root entry with its children, or the flat list if no root
-	if root, ok := entryMap[rootPath]; ok {
-		result = append(result, *root)
-	} else {
-		// Fallback: return flat list
-		for _, e := range allEntries {
-			entry := entryMap[e.path]
-			result = append(result, *entry)
-		}
+	result := make([]DiskUsageEntry, 0, len(allEntries))
+	for _, e := range allEntries {
+		result = append(result, DiskUsageEntry{Path: e.path, Size: e.size, Children: []DiskUsageEntry{}})
 	}
-
 	return result
 }

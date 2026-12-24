@@ -44,6 +44,26 @@ var longProxyPaths = []string{
 	// client bounds it.
 	"/system/update",
 	"/disks/network-shares/tools/install",
+	// A mount waits for a server that is slow to answer or a journal to be
+	// replayed; an unmount for everything still to be written.
+	"/disks/network-shares/mount",
+	"/disks/network-shares/unmount",
+	"/filesystems/mount",
+	"/filesystems/unmount",
+	"/filesystems/expand",
+	"/lvm/lvs/resize",
+	// Adding up a folder with millions of files.
+	"/disks/usage",
+	// apt-get, an update of the package lists included: a repository that does
+	// not answer costs thirty seconds a try.
+	"/packages/updates",
+	"/disks/install-smartmontools",
+	"/network/wireguard/install",
+	"/fail2ban/install",
+	// One question to a registry per image, and gigabytes of layers to delete.
+	"/docker/images/updates",
+	"/docker/prune/",
+	"/system/backup/schedule/run",
 	// A group task's preview asks every target node for its verdicts, and a
 	// follower sends it on to the leader.
 	"/api/v1/cluster/task-runs/plan",
@@ -51,6 +71,18 @@ var longProxyPaths = []string{
 	// follower sends on to the leader: it reads up to 50 files from
 	// GitHub one after another.
 	"/api/v1/cluster/tasks/import",
+}
+
+// longProxyWrites are long only for a request that changes something: stopping
+// a container with a minute of grace, deleting an image, mkfs on a new
+// partition, deleting a folder from another disk than the trash. The reads on
+// the same paths are asked every few seconds.
+var longProxyWrites = []string{
+	"/docker/containers",
+	"/docker/images/",
+	"/docker/volumes/",
+	"/partitions",
+	"/api/v1/files",
 }
 
 // ProxyTimeoutFor is how long a proxied request may take, on the sending
@@ -67,13 +99,15 @@ func ProxyTimeoutFor(path string) time.Duration {
 	return localHTTPTimeout
 }
 
-// ProxyTimeoutForRequest is ProxyTimeoutFor with the method: creating a container
-// pulls its image when it is not there, while listing them, the same path, is
-// asked every few seconds and stays short.
+// ProxyTimeoutForRequest is ProxyTimeoutFor with the method: see longProxyWrites.
 func ProxyTimeoutForRequest(method, path string) time.Duration {
-	bare, _, _ := strings.Cut(path, "?")
-	if method == http.MethodPost && strings.HasSuffix(bare, "/docker/containers") {
-		return localHTTPLongTimeout
+	if method != http.MethodGet && method != http.MethodHead {
+		bare, _, _ := strings.Cut(path, "?")
+		for _, p := range longProxyWrites {
+			if strings.Contains(bare, p) {
+				return localHTTPLongTimeout
+			}
+		}
 	}
 	return ProxyTimeoutFor(path)
 }
