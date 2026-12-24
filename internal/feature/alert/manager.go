@@ -27,8 +27,7 @@ func logger() *slog.Logger { return slog.With("component", "alert") }
 //
 // *cluster.Manager already satisfies this with its LocalNodeID() method, so
 // nothing in cmd/sfpanel/main.go needs an adapter. The interface exists to
-// keep this package free of the heavyweight cluster import (and to make
-// table-driven tests trivial — see fakeNodeIdentity in manager_test.go).
+// make table-driven tests trivial — see fakeNodeIdentity in manager_test.go.
 type NodeIdentity interface {
 	LocalNodeID() string
 }

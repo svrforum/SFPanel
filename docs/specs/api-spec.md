@@ -7441,6 +7441,155 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 ---
 
+## 알림 연결 API (`/api/v1/alerts/connection`)
+
+패널이 스스로 보내는 알림이 가는 곳: Telegram 대화방, Discord 웹훅, 또는 다른 웹훅 하나. 클러스터에 하나, 클러스터에 속하지 않은 패널에 하나입니다. 아래의 채널·규칙(`/alerts/channels`, `/alerts/rules`)과는 따로입니다 — 그쪽은 서버마다 자기 것이고 스스로 보냅니다.
+
+- **인증 필요**: 예 (모두). 매니저에만 있습니다(에이전트는 `404`).
+- `GET`은 받은 매니저가 자기 복제 상태에서 답하므로 리더가 없어도 됩니다. 나머지는 리더가 합니다: 실제로 보낼 서버가 시험도 해야 하기 때문입니다. 다른 매니저가 받으면 리더로 넘깁니다. `?node=`는 붙이지 않습니다.
+- **토큰과 웹훅 주소는 들어가기만 합니다.** 어떤 답에도 끝 네 글자(`secret_tail`)만 나오고, 로그와 감사 기록에는 나오지 않습니다.
+- 서비스가 거절한 이유는 우리 말(`details.reason`)로 바꿔 답합니다. Telegram의 401도 `400`입니다 — 웹은 401을 자기 세션이 끝난 것으로 읽습니다.
+- 본문은 64 KiB까지입니다(넘으면 핸들러 전에 `413`).
+- 저장되는 곳과 클러스터를 만들고 떠날 때 옮겨지는 것은 `docs/specs/cluster-ops.md`의 "The alert connection".
+
+### 연결의 모양
+
+`POST …/telegram`을 뺀 모든 라우트가 지금의 연결로 답합니다.
+
+```json
+{
+  "success": true,
+  "data": {
+    "connected": true,
+    "kind": "telegram",
+    "name": "alpha_alerts_bot",
+    "chat": "서버 알림",
+    "secret_tail": "5f1c",
+    "base_url": "https://192.0.2.10:3628",
+    "lang": "ko",
+    "off": ["share_down"],
+    "done_after_min": 10,
+    "updated_at": "2026-12-25T09:00:00Z",
+    "updated_by": "admin",
+    "last_sent_at": "2026-12-25T09:00:00Z",
+    "failure": null,
+    "managers": 3,
+    "sender": "alpha-node"
+  }
+}
+```
+
+연결이 없으면 `{ "connected": false, "managers": 3, "sender": "alpha-node" }`뿐입니다.
+
+| 필드 | 설명 |
+|------|------|
+| `kind` | `telegram` · `discord` · `webhook` |
+| `name` | 봇의 사용자 이름(`@` 없이). Telegram이 아니면 `""` |
+| `chat` | 대화방 이름, 이름을 모르면 대화방 ID. Telegram이 아니면 `""` |
+| `secret_tail` | 봇 토큰이나 웹훅 주소의 끝 네 글자 |
+| `base_url` | 메시지의 링크에 쓰는 패널 주소. `""`이면 링크가 없음 |
+| `off` | 끈 종류. 목록에 없는 종류는 보냄. 문제의 kind와 세션의 `session_asks`(승인·질문·오류·확인)·`session_done`(끝남) |
+| `done_after_min` | 세션이 끝났다고 알리는 기준: 2 · 10 · 30분 이상 일했을 때 |
+| `last_sent_at` | 메시지가 마지막으로 나간 때(시험 메시지 포함). 없으면 `null` |
+| `failure` | 알림이 나가지 못하는 이유와 언제부터인지 `{ "reason", "since" }`, 나가고 있으면 `null`. `reason`은 아래 표의 것 |
+| `managers` | 매니저 수. 과반을 잃으면 리더가 없어 알림도 멈춤. 클러스터가 아니면 1 |
+| `sender` | 지금 보내는 서버(리더)의 이름. 리더가 없으면 `""`, 클러스터가 아니면 이 서버 |
+
+### GET /api/v1/alerts/connection
+지금의 연결.
+
+### PUT /api/v1/alerts/connection
+연결합니다. 있던 연결은 바뀝니다. 토큰을 확인하고, 진짜 알림과 같은 길로 시험 메시지를 보내고(버튼은 `<base_url>/settings?tab=alerts`), **서비스가 그것을 받았을 때만 저장합니다.** 거절되면 있던 연결이 그대로 남습니다.
+
+**Request Body:**
+```json
+{
+  "kind": "telegram",
+  "bot_token": "<봇 토큰>",
+  "chat_id": "-1001234567890",
+  "chat_title": "서버 알림",
+  "url": "",
+  "base_url": "https://192.0.2.10:3628",
+  "lang": "ko",
+  "off": [],
+  "done_after_min": 10
+}
+```
+
+| 필드 | 설명 |
+|------|------|
+| `bot_token`, `chat_id`, `chat_title` | Telegram일 때. `chat_id`는 숫자 ID나 공개 채널의 `@이름` |
+| `url` | Discord(`https://discord.com/api/webhooks/…`)나 웹훅(http·https)일 때 |
+| `base_url` | `http(s)://호스트[:포트]`만. 경로·쿼리·사용자 정보가 있으면 거절(`link`). 비우면 링크 없는 메시지 |
+| `lang` | `ko` · `en` (없으면 `en`) |
+| `off` | 끌 종류. 이 버전이 모르는 종류도 받아 둠 |
+| `done_after_min` | 2 · 10 · 30 (없으면 10) |
+
+- 답에 나오지 않는 값은 되돌려 보낼 수 없으므로, **비워 둔 토큰·웹훅 주소·대화방은 같은 종류로 저장된 것을 씁니다.**
+- 같은 봇의 같은 대화방(토큰만 새로 만든 것 포함)이나 같은 웹훅이면 이미 보낸 것을 다시 보내지 않습니다. 다른 곳이면 지금 열려 있는 것부터 알립니다.
+- 그룹이 슈퍼그룹이 되어 ID가 바뀌었으면 새 ID로 보내고 새 ID를 저장합니다.
+
+### PATCH /api/v1/alerts/connection
+`base_url`, `lang`, `off`, `done_after_min` 중 보낸 것만 바꿉니다. 시험 메시지는 보내지 않습니다.
+
+### DELETE /api/v1/alerts/connection
+연결을 끊습니다. 없어도 `200`입니다. 처음 연결한 때만 남습니다(다시 이었을 때 그사이의 문제를 알리기 위해서).
+
+### POST /api/v1/alerts/connection/test
+저장된 연결로 시험 메시지를 보냅니다. 받아들여지면 `last_sent_at`이 바뀌고 `failure`가 지워집니다. 거절되면 이유로 답하고 아무것도 바꾸지 않습니다.
+
+### POST /api/v1/alerts/connection/telegram
+토큰이 어느 봇의 것인지와 그 봇이 쓸 수 있는 대화방. 아무것도 저장하지 않습니다. 본문 `{ "bot_token": "…" }`의 토큰을 비우면 저장된 것을 씁니다.
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "bot": "alpha_alerts_bot",
+    "chats": [{ "id": "-1001234567890", "title": "서버 알림", "type": "supergroup" }]
+  }
+}
+```
+
+`chats`는 지난 하루 안에 누가 봇에게 말했거나 봇이 들어간 대화방이고(`type`: `private` · `group` · `supergroup` · `channel`), 최근 것이 먼저입니다. 봇이 쫓겨나거나 차단된 곳은 빠집니다. 오간 말은 읽지 않고 버리고, 봇을 쓰는 다른 프로그램에서 메시지를 빼앗지 않습니다(`offset` 없이 읽음).
+
+아직 없으면 `[]`입니다. 봇에게 아무 말이나 보낸 뒤 다시 부릅니다. 그룹에서는 봇에게 `/`로 시작하는 말만 보이므로 `/start`를 보내거나 봇을 다시 초대합니다. 계속 `[]`이면 봇의 메시지를 읽는 다른 프로그램이 먼저 가져간 것일 수 있습니다: Telegram은 이것을 알려 주지 않으므로 대화방 ID를 직접 넣습니다.
+
+### 알림 연결 오류 코드
+
+| 코드 | HTTP 상태 | details | 의미 |
+|------|-----------|---------|------|
+| `ALERT_CONNECTION_REFUSED` | 400 | `reason`, `busy`면 `bot` | 고쳐야 할 것이 있음. `token`(그런 봇이 없거나 토큰이 바뀜), `chat`(봇이 모르는 대화방), `blocked`(봇이 차단됐거나 쓸 권한이 없음), `link`(`base_url`이 주소가 아님), `busy`(다른 프로그램이 이 봇의 메시지를 받고 있어 대화방을 찾을 수 없음 — `bot`은 봇 이름, 대화방 ID를 직접 넣으면 됨), `url`(웹훅 주소가 아니거나 거기서 받지 않음) |
+| `ALERT_CONNECTION_UNREACHABLE` | 502 | `reason`, 알면 `retry_after`(초) | 지금 보낼 수 없음. `network`(답이 없거나 그 서비스의 답이 아님), `rate`(너무 많이 보냄), `other` |
+| `ALERT_NOT_CONNECTED` | 409 | — | `PATCH`·`…/test`인데 연결이 없음(다른 창에서 끊음). `404`가 아닌 이유: 이 라우트가 없는 옛 버전의 리더가 `404 NOT_FOUND`로 답함 |
+| `CLUSTER_NOT_RUNNING` | 409 | — | 클러스터 멤버인데 클러스터가 켜지지 않음. 이 서버의 표에 대신 저장하지 않음. `GET`도 같음 |
+| `INVALID_VALUE` | 400 | — | `kind`·`lang`·`off`·`done_after_min`이 정해진 값이 아님 |
+| `INVALID_BODY` | 400 | — | 읽을 수 없는 본문 |
+| `INTERNAL_ERROR` | 503 | — | 리더가 없거나, 막 뽑힌 리더가 따라잡는 중. 아무것도 보내지 않음 |
+| `INTERNAL_ERROR` | 500 | — | 저장된 연결을 읽거나 쓰지 못함 |
+
+### 웹훅이 받는 본문
+
+규칙의 웹훅 채널이 보내는 것과 같은 필드에 `link`와 `silent`를 더한 JSON입니다. 2xx가 아니면(리디렉션 포함) 받지 않은 것으로 봅니다.
+
+```json
+{
+  "text": "`web`이 비정상 종료했어요\n열기: https://192.0.2.10:3628/…",
+  "title": "SFPanel",
+  "message": "`web`이 비정상 종료했어요",
+  "severity": "warning",
+  "source": "SFPanel",
+  "timestamp": "2026-12-25T09:00:00Z",
+  "link": "https://192.0.2.10:3628/…",
+  "silent": false
+}
+```
+
+이름은 `` ` `` 사이에 옵니다. `severity`는 소리 없는 메시지면 `info`, 아니면 `warning`.
+
+---
+
 ## WebSocket API
 
 모든 WebSocket 엔드포인트는 쿼리 파라미터 `?token=<JWT>`로 인증합니다.
@@ -8075,7 +8224,9 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | GET | `/api/v1/agents/settings` | O | 클러스터의 연결값 (저장 전이면 `saved: false`) |
 | PUT | `/api/v1/agents/settings` | O | 연결값 저장 (리더, 정규화 뒤 검사, 64 KiB) |
 
-### 알림 시스템 (11개)
+### 알림 시스템 (17개)
+
+`/alerts/connection`은 매니저 전용(쓰기는 리더). 상세는 위의 "알림 연결 API".
 
 | 메서드 | 경로 | 인증 | 설명 |
 |--------|------|------|------|
@@ -8090,6 +8241,12 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | DELETE | `/api/v1/alerts/rules/:id` | O | 규칙 삭제 |
 | GET | `/api/v1/alerts/history` | O | 알림 발송 이력 |
 | DELETE | `/api/v1/alerts/history` | O | 이력 전체 삭제 |
+| GET | `/api/v1/alerts/connection` | O | 패널의 알림이 가는 곳 (비밀은 끝 네 글자만) |
+| PUT | `/api/v1/alerts/connection` | O | 연결: 시험 메시지가 받아들여지면 저장 (리더, 64 KiB) |
+| PATCH | `/api/v1/alerts/connection` | O | 링크 주소·언어·끈 종류·끝남 기준 변경 (리더, 64 KiB) |
+| DELETE | `/api/v1/alerts/connection` | O | 연결 끊기 (리더) |
+| POST | `/api/v1/alerts/connection/test` | O | 시험 메시지 (리더) |
+| POST | `/api/v1/alerts/connection/telegram` | O | 봇 확인과 대화방 찾기 (리더, 64 KiB) |
 
 **스키마 요약:**
 - **채널** (`alert_channels`): `{ id, type:"discord"|"telegram"|"webhook", name, config, enabled }`. `config`는 Discord `{"webhook_url":"…"}` / Telegram `{"bot_token":"…","chat_id":"…"}` / Webhook `{"webhook_url":"https://…"}`(v0.25.0+, Slack/Mattermost 호환 — `text` + 구조화 필드 POST). 생성·수정 본문의 `config`는 이 객체 그대로 보내며, 같은 JSON을 담은 문자열도 받습니다 — 저장은 어느 쪽이든 객체 텍스트이고, 객체가 아니면 `400 INVALID_VALUE`(#116 전에는 객체를 보내면 `400 INVALID_BODY`로 거부됐음). 수정은 부분 갱신이라 생략한 필드는 `enabled`까지 저장된 값을 유지합니다. 목록 응답의 `config`는 시크릿 키를 마스킹한 JSON 텍스트(문자열)입니다. `…/test`는 해당 채널로 테스트 알림 1건 발송.

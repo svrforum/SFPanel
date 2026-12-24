@@ -550,6 +550,21 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	alerts.DELETE("/rules/:id", alertHandler.DeleteRule)
 	alerts.GET("/history", alertHandler.ListHistory)
 	alerts.DELETE("/history", alertHandler.ClearHistory)
+	if !agent {
+		// Where the panel's own alerts go: one connection for the cluster, or
+		// for this server alone, and none on an agent, which holds no bot
+		// token. The managers read their own copy and the leader does the rest.
+		// The bodies carry the secret and are replicated, so they are capped at
+		// 64 KiB.
+		connection := featureAlert.NewConnectionHandler(database, getMgr, clusterHandler.MemberNotRunning)
+		connectionBody := echoMw.BodyLimit("64KiB")
+		alerts.GET("/connection", connection.Get)
+		alerts.PUT("/connection", connection.Put, connectionBody)
+		alerts.PATCH("/connection", connection.Patch, connectionBody)
+		alerts.DELETE("/connection", connection.Delete)
+		alerts.POST("/connection/test", connection.Test)
+		alerts.POST("/connection/telegram", connection.FindChats, connectionBody)
+	}
 
 	// Processes
 	processesHandler := &featureProcess.Handler{}

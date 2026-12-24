@@ -454,6 +454,25 @@ const (
 	// changing one that is already stored. Such a rule is saved and never
 	// fires (#132). Details: type.
 	ErrAlertRuleTypeNotEvaluated = "ALERT_RULE_TYPE_NOT_EVALUATED"
+
+	// ErrAlertConnectionRefused is returned (HTTP 400) when the alert
+	// connection cannot be made as asked, or its test message was refused.
+	// Never 401, whatever the service said: the web takes one for its own
+	// session's end. Details: reason — token (no such bot, or not any more),
+	// chat (none the bot knows), blocked (one it may not write in), link (the
+	// panel's address is not http(s)://host[:port]), busy (another program
+	// reads the bot's messages; bot has its name) or url (the webhook's address
+	// takes none).
+	ErrAlertConnectionRefused = "ALERT_CONNECTION_REFUSED"
+	// ErrAlertConnectionUnreachable is returned (HTTP 502) when the service
+	// did not take the message for a reason that is not the operator's to
+	// change. Details: reason — network (no answer), rate (too many messages;
+	// retry_after has the seconds, when the service says) or other.
+	ErrAlertConnectionUnreachable = "ALERT_CONNECTION_UNREACHABLE"
+	// ErrAlertNotConnected is returned (HTTP 409) for a change or a test of
+	// the alert connection when there is none: somebody has cut it since the
+	// page was read. Not 404, which a leader older than these routes answers.
+	ErrAlertNotConnected = "ALERT_NOT_CONNECTED"
 )
 
 // System update error codes
@@ -495,7 +514,9 @@ const (
 	// ErrClusterNotRunning is returned (HTTP 409) by init and join on a node
 	// whose config says it belongs to a cluster while its cluster service is
 	// not running — the start failed at boot. Either operation would replace
-	// or delete the membership still on disk.
+	// or delete the membership still on disk. The alert connection's routes
+	// answer with it there too: the cluster's is out of reach, and the node's
+	// own is not it.
 	ErrClusterNotRunning = "CLUSTER_NOT_RUNNING"
 	// ErrClusterTokenKind is the cluster handlers' code (HTTP 400) for
 	// cluster.ErrTokenKind: a join token offered for another kind of node than

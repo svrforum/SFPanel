@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/svrforum/SFPanel/internal/auth"
+	"github.com/svrforum/SFPanel/internal/feature/alert/channels"
 )
 
 // The task and task-run routes that take a body refuse one over 1 MiB before
@@ -107,5 +108,41 @@ func TestServerAgentSettingsHaveABodyLimit(t *testing.T) {
 	// Outside a cluster the handler answers 400 Cluster not configured.
 	if rec := send(1 << 10); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Cluster not configured") {
 		t.Errorf("PUT /api/v1/agents/settings with a 1 KiB body = %d %s, want its handler's 400", rec.Code, rec.Body)
+	}
+}
+
+// The alert connection's bodies carry its secret and are replicated: over
+// 64 KiB they are refused before their handler reads them.
+func TestTheAlertConnectionHasABodyLimit(t *testing.T) {
+	// Nothing here is a token, so nobody is asked; if somebody were, it would
+	// not be Telegram.
+	channels.TelegramURL = "http://127.0.0.1:1"
+	router := buildRouter(t, "")
+	tok, err := auth.GenerateToken("admin", testJWTKey, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(method, path string, size int) *httptest.ResponseRecorder {
+		body := `{"kind":"pager","bot_token":"` + strings.Repeat("x", size) + `"}`
+		r := httptest.NewRequest(method, "/api/v1/alerts/connection"+path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Authorization", "Bearer "+tok)
+		return serve(router, "127.0.0.1:5000", r)
+	}
+	for _, route := range []struct {
+		method, path string
+		status       int
+		code         string // the handler's own answer to such a body
+	}{
+		{http.MethodPut, "", http.StatusBadRequest, "INVALID_VALUE"},
+		{http.MethodPatch, "", http.StatusConflict, "ALERT_NOT_CONNECTED"},
+		{http.MethodPost, "/telegram", http.StatusBadRequest, "ALERT_CONNECTION_REFUSED"},
+	} {
+		if rec := send(route.method, route.path, 64<<10); rec.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("%s %s with a body over 64 KiB = %d %s, want 413", route.method, route.path, rec.Code, rec.Body)
+		}
+		if rec := send(route.method, route.path, 1<<10); rec.Code != route.status || !strings.Contains(rec.Body.String(), `"`+route.code+`"`) {
+			t.Errorf("%s %s with a 1 KiB body = %d %s, want its handler's %d %s", route.method, route.path, rec.Code, rec.Body, route.status, route.code)
+		}
 	}
 }

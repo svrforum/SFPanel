@@ -76,8 +76,8 @@ func routeSet(e *echo.Echo) map[string]bool {
 
 // expectedManagerOnlyRoutes is what an agent does not serve: login and the
 // accounts behind it, cluster management, the source side of a stack
-// migration (plan C's manager brokers it), the cluster dashboard push and
-// the SPA. Sorted.
+// migration (plan C's manager brokers it), the alert connection, the cluster
+// dashboard push and the SPA. Sorted.
 var expectedManagerOnlyRoutes = func() []string {
 	s := []string{
 		"POST /api/v1/auth/login",
@@ -156,6 +156,14 @@ var expectedManagerOnlyRoutes = func() []string {
 
 		"GET /api/v1/agents/settings",
 		"PUT /api/v1/agents/settings",
+
+		// The panel's own alerts go to one place, and an agent sends none.
+		"GET /api/v1/alerts/connection",
+		"PUT /api/v1/alerts/connection",
+		"PATCH /api/v1/alerts/connection",
+		"DELETE /api/v1/alerts/connection",
+		"POST /api/v1/alerts/connection/test",
+		"POST /api/v1/alerts/connection/telegram",
 
 		"GET /api/v1/docker/compose/cluster-stacks",
 		"POST /api/v1/docker/compose/:project/migrate/preflight",
