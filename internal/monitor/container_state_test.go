@@ -52,6 +52,7 @@ func recordEvent(t *testing.T, db *sql.DB, id, typ string, at time.Time, code ..
 type fakeContainers struct {
 	states map[string]container.State
 	policy container.RestartPolicyMode // of every one of them
+	labels map[string]string
 
 	mu             sync.Mutex
 	asked          []string
@@ -85,6 +86,7 @@ func (f *fakeContainers) GetContainer(ctx context.Context, id string) (container
 	}
 	return container.InspectResponse{
 		ContainerJSONBase: &container.ContainerJSONBase{ID: id, State: &st, HostConfig: &container.HostConfig{RestartPolicy: container.RestartPolicy{Name: f.policy}}},
+		Config:            &container.Config{Labels: f.labels},
 	}, nil
 }
 
@@ -412,7 +414,7 @@ func TestJudgeContainers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := openMigratedDB(t)
-			docker := &fakeContainers{states: map[string]container.State{}, policy: tc.policy}
+			docker := &fakeContainers{states: map[string]container.State{}, policy: tc.policy, labels: map[string]string{"com.docker.compose.project": "shop"}}
 			if tc.inspect != nil {
 				docker.states["id"] = *tc.inspect
 			}
@@ -449,6 +451,51 @@ func TestJudgeContainers(t *testing.T) {
 				t.Errorf("\n got %+v\nwant %+v", got, want)
 			}
 		})
+	}
+}
+
+// docker run, typed to try something out and over in a few minutes, is not an
+// app that went down.
+func TestAFailureOfSomethingStartedByHand(t *testing.T) {
+	now := time.Now()
+	const never = -1 * time.Second
+	for _, tc := range []struct {
+		name   string
+		policy container.RestartPolicyMode
+		labels map[string]string
+		ran    time.Duration
+		want   bool
+	}{
+		{name: "ended after nine minutes", policy: container.RestartPolicyDisabled, ran: 9 * time.Minute, want: true},
+		{name: "ended after nine minutes, made without a word on restarting", ran: 9 * time.Minute, want: true},
+		{name: "could not be started", policy: container.RestartPolicyDisabled, ran: never, want: true},
+		{name: "ended after ten minutes", policy: container.RestartPolicyDisabled, ran: 10 * time.Minute},
+		{name: "to be started again after a failure", policy: container.RestartPolicyOnFailure, ran: 9 * time.Minute},
+		{name: "of a stack", policy: container.RestartPolicyDisabled, labels: map[string]string{"com.docker.compose.project": "shop"}, ran: 9 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := container.Summary{ID: "id", State: "exited", Status: "Exited (1) 1 hour ago"}
+			finished := now.Add(-time.Hour)
+			state := container.State{Status: "exited", ExitCode: 1, StartedAt: finished.Add(-tc.ran).Format(time.RFC3339Nano), FinishedAt: finished.Format(time.RFC3339Nano)}
+			if tc.ran == never {
+				row.State, row.Status = "created", "Created"
+				state = container.State{Status: "created", ExitCode: 128, Error: portTaken, StartedAt: time.Time{}.Format(time.RFC3339Nano), FinishedAt: time.Time{}.Format(time.RFC3339Nano)}
+			}
+			docker := &fakeContainers{states: map[string]container.State{"id": state}, policy: tc.policy, labels: tc.labels}
+			got, err := JudgeContainers(context.Background(), openMigratedDB(t), docker, []container.Summary{row}, now)
+			if err != nil || len(got) != 1 || got[0].Trouble != TroubleFailed {
+				t.Fatalf("%+v, %v", got, err)
+			}
+			if got[0].OneOff != tc.want {
+				t.Errorf("one-off %v, want %v", got[0].OneOff, tc.want)
+			}
+		})
+	}
+
+	// Not known is not harmless.
+	list := []container.Summary{{ID: "id", State: "exited", Status: "Exited (1) 1 hour ago"}}
+	if got, err := JudgeContainers(context.Background(), openMigratedDB(t), &fakeContainers{}, list, now); err != nil || len(got) != 1 || got[0].OneOff {
+		t.Errorf("not to be inspected: %+v, %v", got, err)
 	}
 }
 

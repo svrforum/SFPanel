@@ -199,6 +199,7 @@ type ContainerVerdict struct {
 	Dead        bool // Docker could not remove it
 	OOMKilled   bool
 	StartFailed bool // it could not be started, the first time or after an earlier end
+	OneOff      bool // somebody started it by hand, to try something (startedByHand)
 }
 
 const (
@@ -208,6 +209,9 @@ const (
 
 	// inspectsAtOnce is how many containers Docker is asked about side by side.
 	inspectsAtOnce = 8
+
+	// oneOffRun is how long what somebody tries by hand is taken to last at most.
+	oneOffRun = 10 * time.Minute
 )
 
 // inspectTimeout is how long Docker has to describe the containers, all of them
@@ -315,6 +319,13 @@ func loopOf(inspect inspectFunc, id string, ended unasked, now time.Time) (time.
 	return since, ok
 }
 
+// startedByHand reports whether a container that lasted ran was made to try
+// something: nothing would start it again, and no compose project has it.
+func startedByHand(res container.InspectResponse, ran time.Duration) bool {
+	return res.ContainerJSONBase != nil && res.HostConfig != nil && res.Config != nil &&
+		res.HostConfig.RestartPolicy.IsNone() && res.Config.Labels["com.docker.compose.project"] == "" && ran < oneOffRun
+}
+
 // judgeEnd completes v, the verdict on a container that is dead, ended with a
 // code other than 0 or was never up. It is false while there is nothing to say
 // of it.
@@ -341,6 +352,7 @@ func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row containe
 	started, _ := time.Parse(time.RFC3339Nano, state.StartedAt)
 	finished, _ := time.Parse(time.RFC3339Nano, state.FinishedAt)
 	v.Trouble, v.Code, v.OOMKilled = TroubleFailed, state.ExitCode, state.OOMKilled
+	v.OneOff = startedByHand(res, finished.Sub(started))
 	if dead {
 		v.Dead = true
 		return true, nil
