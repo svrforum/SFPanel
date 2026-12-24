@@ -18,6 +18,7 @@
 **홈서버·VPS·NAS를 위한 올인원 서버 관리 웹 패널.** 단일 Go 바이너리 하나로 Docker·방화벽·디스크·네트워크·터미널·앱스토어까지 — 설치 즉시, 런타임 의존성 없이.
 
 - 🪶 **단일 바이너리** — Go 백엔드 + 임베디드 React SPA. SQLite 내장(CGO-free), 외부 의존성 0. `curl | sudo bash` 한 줄이면 끝.
+- 🔔 **무엇이 나를 기다리는지 먼저** — 홈 한 화면에 모든 서버의 확인할 것과 답을 기다리는 터미널 세션을 모으고, Telegram(또는 Discord·웹훅)만 한 번 이으면 규칙을 만들지 않아도 알려 줍니다.
 - 🐳 **Docker는 선택** — 소켓이 있으면 컨테이너·Compose 스택까지 관리하고, 없으면 해당 메뉴만 빠지고 나머지는 그대로 동작.
 - 🤖 **브라우저 안의 AI 코딩 세션** — Claude Code·Codex·Gemini CLI를 서버에서 띄우고, 탭을 닫아도 세션이 살아 있어 휴대폰에서 이어서 작업.
 - 🔒 **보안 기본 탑재** — 신규 설치는 HTTPS(자체 CA) 기본, JWT + TOTP 2FA + 일회용 복구 코드, 로그인 rate-limit, 파괴적 작업 type-to-confirm.
@@ -38,7 +39,8 @@
 
 | 영역 | 내용 |
 |------|------|
-| **대시보드** | 리소스 상태·조치가 필요한 알림 중심 구성, CPU·메모리·디스크·네트워크 실시간 모니터링(WebSocket), 24시간 히스토리 차트(구간 선택·데이터 표), Docker 요약, 사용자 지정 바로가기 |
+| **홈** | 모든 서버의 확인할 것(비정상 종료·반복 재시작한 컨테이너, 실패한 서비스·백업, 찬 디스크, 빠진 RAID·ZFS 디스크, 끊긴 서버와 네트워크 드라이브, 만료될 인증서)과 기다리는 터미널 세션을 한 화면에, 아는 것은 넘기기, 서버마다 한 줄 |
+| **대시보드** | 한 서버의 CPU·메모리·디스크·네트워크 실시간 모니터링(WebSocket), 24시간 히스토리 차트(구간 선택·데이터 표), Docker 요약, 사용자 지정 바로가기 |
 | **Docker** | 컨테이너·이미지·볼륨·네트워크(검색·필터·정렬, 네트워크 연결/해제), Compose 스택(배포 전 변경 미리보기·서비스별 상세·업데이트 현재→대상 digest·롤백), 위험 설정 확인 절차(docker.sock·호스트 네임스페이스 등은 확인 후 허용, 패널 비밀 경로 마운트는 차단), Hub 검색, 리소스 정리, 노드 간 스택 콜드 마이그레이션(정의·.env·볼륨/바인드 데이터·이미지 이전, retain/delete/clone, 전송 속도 제한) |
 | **앱스토어** | 큐레이션된 **90+** 셀프호스팅 앱 원클릭 설치(\*arr·Nextcloud·Vaultwarden·Immich·AdGuard·Authentik·Forgejo 등). 추천 배지·정렬·검색, "업데이트 있음" 배지, 데이터 보존 삭제, 설치 후 헬스 체크 |
 | **파일 관리** | 브라우저 파일 탐색기 + Monaco 에디터, 재귀 검색, 복사·다중선택 삭제, 업로드/다운로드 |
@@ -51,7 +53,7 @@
 | **패키지** | APT 검색/설치/업그레이드 + Docker·Node.js·Claude·Codex·Gemini 원클릭 설치(실시간 SSE 스트리밍) |
 | **보안·감사** | 패널 HTTPS(자체 CA, 신규 설치 기본), JWT + TOTP 2FA + 일회용 복구 코드, 브라우저 재시작 후 세션 복구, bcrypt, 로그인 rate-limit(5회→5분), 감사 로그(사용자·IP·경로·상태·노드) |
 | **백업·업데이트** | 설정 백업/복원, 예약 백업(보존 개수), 웹 셀프 업데이트(SSE + cosign/SHA-256 검증·자동 .bak 스냅샷·워치독 롤백) |
-| **알림** | 조건 기반 규칙 + 채널(Discord·Telegram·Webhook=Slack/Mattermost 호환) + 알림 이력 |
+| **알림** | 규칙 없이: 홈의 확인할 것과 기다리는 세션을 Telegram·Discord·웹훅으로(종류별 끄기, 이름과 상태만 보냄) · 직접 만든 규칙: 조건 기반 규칙 + 채널(Discord·Telegram·Webhook=Slack/Mattermost 호환) + 이력 |
 | **클러스터** (선택) | Raft 멀티노드(자동 리더 선출·mTLS·조인 토큰), 실시간 오버뷰 WS, `?node=` 투명 프록시, 어느 노드에서나 시작하는 롤링 업데이트 |
 | **그 외** | 한국어/English(자동 감지) · 반응형 + PWA · 시스템 튜닝 프로파일 · 데스크탑 앱(Tauri, Win/macOS/Linux) · Android 앱 |
 
@@ -90,7 +92,7 @@ internal/
 │   ├── network/             # 인터페이스, WireGuard (피어/QR), Tailscale
 │   ├── packages/            # APT, Docker, Node.js, Claude, Codex, Gemini
 │   ├── cluster/             # 클러스터 관리 API
-│   ├── alert/               # 알림 채널 (Discord/Telegram), 규칙, 이력
+│   ├── alert/               # 알림 연결 (Telegram/Discord/웹훅)과 보내기, 직접 만든 규칙
 │   ├── system/              # 업데이트, 백업/복원, 예약 백업, 튜닝
 │   ├── appstore/            # 앱스토어 (런타임 카탈로그 fetch + catalog.json 번들, 90+ 앱)
 │   ├── services/            # systemd 서비스

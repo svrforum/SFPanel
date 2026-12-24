@@ -18,6 +18,7 @@
 **An all-in-one server management web panel for homelabs, VPSes and NAS boxes.** One single Go binary manages Docker, firewall, disk, network, terminal and an app store — ready the moment it's installed, with zero runtime dependencies.
 
 - 🪶 **Single binary** — Go backend + embedded React SPA. SQLite built in (CGO-free), zero external dependencies. One `curl | sudo bash` and you're done.
+- 🔔 **What waits for you comes first** — Home puts everything that needs you, on every server, and every terminal session that waits for an answer on one screen. Connect Telegram (or Discord, or a webhook) once and it reaches you there, with no rules to write.
 - 🐳 **Docker optional** — if the socket is reachable it manages containers and Compose stacks; if not, only those menus disappear and everything else keeps working.
 - 🤖 **AI coding sessions in the browser** — run Claude Code, Codex and Gemini CLI on the server; sessions survive a closed tab, so you can pick up where you left off on your phone.
 - 🔒 **Security built in** — HTTPS by default on fresh installs (own CA), JWT + TOTP 2FA + one-time recovery codes, login rate-limiting, type-to-confirm on destructive actions.
@@ -40,7 +41,8 @@
 
 | Area | What it does |
 |------|------|
-| **Dashboard** | Organised around resource health and actionable alerts; real-time CPU/memory/disk/network monitoring (WebSocket), 24-hour history charts (range selection, data table), Docker summary, configurable shortcuts |
+| **Home** | What needs you on every server (containers that crashed or keep restarting, failed services and backups, full disks, disks missing from RAID or ZFS, servers and network drives that are gone, certificates about to expire) and the terminal sessions that wait, on one screen; put aside what you know about; one line per server |
+| **Dashboard** | One server: live CPU, memory, disk and network (WebSocket), 24-hour history charts (range selection, data table), Docker summary, custom shortcuts |
 | **Docker** | Containers, images, volumes, networks (search, filters, sorting, network connect/disconnect); Compose stacks (change preview before deploy, per-service detail, current→target digest updates, rollback); risky-setting confirmation (docker.sock, host namespaces and the like are allowed after confirmation; mounting the panel's own secrets is refused); Hub search; resource pruning; node-to-node cold stack migration (compose + .env + volume/bind-mount data + images, retain/delete/clone disposition, optional transfer rate limit) |
 | **App Store** | One-click install of **90+** curated self-hosted apps (\*arr, Nextcloud, Vaultwarden, Immich, AdGuard, Authentik, Forgejo and more). Recommended badges, sorting & search, "update available" badge, keep-data uninstall, post-install health check |
 | **File manager** | In-browser file explorer + Monaco editor, recursive search, copy/multi-select delete, upload/download |
@@ -53,7 +55,7 @@
 | **Packages** | APT search/install/upgrade + one-click install of Docker, Node.js, Claude, Codex, Gemini (live SSE streaming) |
 | **Security · Audit** | Panel HTTPS (own CA, default on fresh installs), JWT + TOTP 2FA + one-time recovery codes, session restore after a browser restart, bcrypt, login rate-limiting (5 tries → 5 min), audit log (user, IP, path, status, node) |
 | **Backup · Update** | Config backup/restore, scheduled backups (retention count), web self-update (SSE + cosign/SHA-256 verification, automatic .bak snapshot, watchdog rollback) |
-| **Alerts** | Condition-based rules + channels (Discord, Telegram, Webhook = Slack/Mattermost compatible) + alert history |
+| **Alerts** | Without rules: what needs you on Home and the sessions that wait, to Telegram, Discord or a webhook (each kind can be switched off; only names and states are sent) · Your own rules: conditions, channels (Discord, Telegram, webhook compatible with Slack and Mattermost) and history |
 | **Cluster** (optional) | Raft multi-node (automatic leader election, mTLS, join tokens), live overview WS, transparent `?node=` proxy, rolling updates startable from any node |
 | **More** | Korean/English (auto-detect) · responsive + PWA · system tuning profiles · desktop app (Tauri, Win/macOS/Linux) |
 
@@ -92,7 +94,7 @@ internal/
 │   ├── network/             # Interfaces, WireGuard (peers/QR), Tailscale
 │   ├── packages/            # APT, Docker, Node.js, Claude, Codex, Gemini
 │   ├── cluster/             # Cluster management API
-│   ├── alert/               # Alert channels (Discord/Telegram), rules, history
+│   ├── alert/               # The alert connection (Telegram/Discord/webhook) and sending; your own rules
 │   ├── system/              # Update, backup/restore, scheduled backups, tuning
 │   ├── appstore/            # App store (runtime catalog fetch + catalog.json bundle, 90+ apps)
 │   ├── services/            # systemd services
