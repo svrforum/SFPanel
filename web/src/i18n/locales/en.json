@@ -456,6 +456,7 @@
     }
   },
   "docker": {
+    "streamCut": "The connection was lost, so whether this finished is not known. Refresh to see the state.",
     "migrate": {
       "action": "Migrate to node",
       "title": "Migrate \"{{stack}}\" to another node",
@@ -511,12 +512,16 @@
       "noStacks": "No stacks found",
       "selectStack": "Select a stack from the list",
       "backToList": "Back to the stack list",
+      "healthcheckUnsaved": "There are unsaved edits. A healthcheck is applied to the saved file, and the edits here are lost.",
+      "healthcheckUnsavedTitle": "Discard your edits and continue?",
+      "healthcheckUnsavedAction": "Discard and continue",
       "services": "Services",
       "editor": "Editor",
       "logs": "Logs",
       "running": "Running",
       "partial": "Partial",
       "stopped": "Stopped",
+      "unknown": "Unknown",
       "serviceCount": "{{running}}/{{total}}",
       "restartService": "Restart Service",
       "stopService": "Stop Service",
@@ -787,6 +792,8 @@
       "checkUpdates": "Check for New Images",
       "updateAvailable": "New image",
       "updatesFound": "{{count}} new image(s)",
+      "updatesUnchecked_one": "{{count}} image could not be checked for a new version.",
+      "updatesUnchecked_other": "{{count}} images could not be checked for a new version.",
       "upToDate": "All images are up to date",
       "updateCheckFailed": "Failed to check for new images",
       "count": "{{count}} images"
@@ -4482,6 +4489,7 @@
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
     "refreshSuccess": "Catalog refreshed successfully",
+    "keptData": "An earlier uninstall kept this app's data. If the app has a database, give it the password it had then, or it will not open.",
     "staleCatalog": "Offline — showing the last cached catalog. Press refresh to retry.",
     "all": "All",
     "featured": "Featured",

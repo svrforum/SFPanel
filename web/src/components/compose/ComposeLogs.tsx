@@ -95,7 +95,9 @@ export default function ComposeLogs({ project, serviceNames }: ComposeLogsProps)
 
     const wsPath = `/ws/docker/compose/${encodeURIComponent(project)}/logs`
     const extraParams: Record<string, string> = {}
-    if (tail > 0) extraParams.tail = String(tail)
+    // 0 is All: what the server and this viewer hold at most. Left out, the
+    // server gave its own hundred.
+    extraParams.tail = String(tail || 10000)
     if (selectedService) extraParams.service = selectedService
 
     let disposed = false

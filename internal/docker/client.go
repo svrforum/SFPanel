@@ -591,8 +591,16 @@ func (c *Client) PullImage(ctx context.Context, ref string) (io.ReadCloser, erro
 
 // RemoveImage removes an image by ID or reference.
 func (c *Client) RemoveImage(ctx context.Context, id string) error {
+	defer c.imagesCache.invalidate()
 	_, err := c.cli.ImageRemove(ctx, id, image.RemoveOptions{Force: true, PruneChildren: true})
 	return err
+}
+
+// ForgetLists drops the cached lists after something outside this client (a
+// compose command, a finished pull) changed what they hold.
+func (c *Client) ForgetLists() {
+	c.containersCache.invalidate()
+	c.imagesCache.invalidate()
 }
 
 // InspectImage returns detailed information about an image.
@@ -748,6 +756,7 @@ func (c *Client) PruneContainers(ctx context.Context) (container.PruneReport, er
 
 // PruneImages removes dangling images.
 func (c *Client) PruneImages(ctx context.Context) (image.PruneReport, error) {
+	defer c.imagesCache.invalidate()
 	return c.cli.ImagesPrune(ctx, filters.Args{})
 }
 

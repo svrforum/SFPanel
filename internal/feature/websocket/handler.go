@@ -2,13 +2,16 @@ package websocket
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/gorilla/websocket"
 	"github.com/labstack/echo/v4"
 	"github.com/svrforum/SFPanel/internal/api/response"
@@ -193,6 +196,25 @@ const (
 	frameBatchDelay = 25 * time.Millisecond
 )
 
+// validText is frame as a text frame may carry it: a browser has to close the
+// socket on one that is not UTF-8.
+func validText(frame []byte) []byte {
+	return bytes.ToValidUTF8(frame, []byte("\uFFFD"))
+}
+
+// demuxLogs takes Docker's framing off the logs of a container without a TTY.
+// Each write comes behind an 8-byte header whose length is binary: read line by
+// line, a write of 2,688 bytes held a newline in its header and one of a blank
+// line was all header, and what was left of them reached the page as junk.
+func demuxLogs(framed io.Reader) io.Reader {
+	pr, pw := io.Pipe()
+	go func() {
+		_, err := stdcopy.StdCopy(pw, pw, framed)
+		_ = pw.CloseWithError(err)
+	}()
+	return pr
+}
+
 // batchFrames drains lines into write until lines closes or ctx ends. Every
 // line must already end with its newline. write returns false to stop.
 func batchFrames(ctx context.Context, lines <-chan []byte, write func([]byte) bool) {
@@ -266,7 +288,7 @@ func ContainerLogsWS(dockerFn func() *docker.Client, jwtSecret func() string) ec
 		// payload riding the operator's session) can't ask for "all"
 		// against a container with weeks of logs and force the docker
 		// daemon to read megabytes off disk into a single WS write.
-		if n, err := parseInt(tail); err == nil && n > 10000 {
+		if n, err := parseInt(tail); tail == "all" || (err == nil && n > 10000) {
 			tail = "10000"
 		}
 		timestamps := c.QueryParam("timestamps") == "true"
@@ -310,16 +332,18 @@ func ContainerLogsWS(dockerFn func() *docker.Client, jwtSecret func() string) ec
 		writer := &safeWSWriter{conn: ws}
 		startWSKeepalive(ctx, ws, writer)
 
+		plain := io.Reader(logReader)
+		if info, err := dockerClient.GetContainer(ctx, containerID); err == nil && info.Config != nil && !info.Config.Tty {
+			plain = demuxLogs(logReader)
+		}
+
 		lines := make(chan []byte, 256)
 		go func() {
 			defer close(lines)
-			scanner := bufio.NewScanner(logReader)
+			scanner := bufio.NewScanner(plain)
 			commonExec.PrepareScanner(scanner)
 			for scanner.Scan() {
 				line := scanner.Bytes()
-				if len(line) > 8 && (line[0] == 1 || line[0] == 2) {
-					line = line[8:]
-				}
 				// Copied: the scanner reuses its buffer and the batcher
 				// holds lines past the next Scan.
 				out := make([]byte, 0, len(line)+1)
@@ -336,7 +360,7 @@ func ContainerLogsWS(dockerFn func() *docker.Client, jwtSecret func() string) ec
 		go func() {
 			defer close(scanDone)
 			batchFrames(ctx, lines, func(frame []byte) bool {
-				return writer.WriteMessage(websocket.TextMessage, frame) == nil
+				return writer.WriteMessage(websocket.TextMessage, validText(frame)) == nil
 			})
 		}()
 
@@ -399,7 +423,7 @@ func ComposeLogsWS(composeManager *docker.ComposeManager, jwtSecret func() strin
 		go func() {
 			defer close(streamDone)
 			batchFrames(ctx, lines, func(frame []byte) bool {
-				if writeErr := writer.WriteMessage(websocket.TextMessage, frame); writeErr != nil {
+				if writeErr := writer.WriteMessage(websocket.TextMessage, validText(frame)); writeErr != nil {
 					cancel()
 					return false
 				}
@@ -507,7 +531,10 @@ func ContainerExecWS(dockerFn func() *docker.Client, jwtSecret func() string, au
 				if err != nil {
 					return
 				}
-				if err := writer.WriteMessage(websocket.TextMessage, buf[:n]); err != nil {
+				// Binary: a read ends wherever it ends, in the middle of a
+				// letter too, and a browser closes the socket on a text frame
+				// that is not whole UTF-8. A few KB of Korean did it.
+				if err := writer.WriteMessage(websocket.BinaryMessage, buf[:n]); err != nil {
 					return
 				}
 			}

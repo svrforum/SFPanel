@@ -71,9 +71,9 @@ export default function DockerImages() {
       await api.pullImageStream(image, (event) => {
         if (event.id) {
           if (reached.get(event.id) === event.status) return
-          reached.set(event.id, event.status)
+          reached.set(event.id, event.status ?? '')
           appendOutputTask(task, `[${event.id}] ${event.status}\n`)
-        } else {
+        } else if (event.status) {
           appendOutputTask(task, event.status + '\n')
         }
       })
@@ -117,9 +117,11 @@ export default function DockerImages() {
       const results = await api.checkImageUpdates()
       setUpdateResults(results)
       const updateCount = results.filter(r => r.has_update).length
+      const unchecked = results.filter(r => r.error).length
+      if (unchecked > 0) toast.warning(t('docker.images.updatesUnchecked', { count: unchecked }))
       if (updateCount > 0) {
         toast.info(t('docker.images.updatesFound', { count: updateCount }))
-      } else {
+      } else if (unchecked === 0) {
         toast.success(t('docker.images.upToDate'))
       }
     } catch (err: unknown) {

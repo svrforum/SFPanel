@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -435,6 +436,15 @@ func (h *Handler) PullImage(c echo.Context) error {
 
 	decoder := json.NewDecoder(reader)
 	flusher := c.Response()
+	send := func(event any) {
+		data, _ := json.Marshal(event)
+		fmt.Fprintf(flusher, "data: %s\n\n", data)
+		flusher.Flush()
+	}
+	// Docker answers 200 and reports a failure (no space, no such tag) as one
+	// more line of the stream; a connection lost ends it early. Either way the
+	// image is not there, and "complete" is not what follows.
+	failed := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -445,16 +455,21 @@ func (h *Handler) PullImage(c echo.Context) error {
 		}
 		var event map[string]interface{}
 		if err := decoder.Decode(&event); err != nil {
+			if err != io.EOF {
+				failed = true
+				send(map[string]string{"error": "the pull ended before it was done: " + response.SanitizeOutput(err.Error())})
+			}
 			break
 		}
-		data, _ := json.Marshal(event)
-		fmt.Fprintf(flusher, "data: %s\n\n", data)
-		flusher.Flush()
+		if event["error"] != nil {
+			failed = true
+		}
+		send(event)
 	}
-
-	completeData, _ := json.Marshal(map[string]string{"status": "complete", "image": req.Image})
-	fmt.Fprintf(flusher, "data: %s\n\n", completeData)
-	flusher.Flush()
+	h.Docker.ForgetLists()
+	if !failed {
+		send(map[string]string{"status": "complete", "image": req.Image})
+	}
 	return nil
 }
 

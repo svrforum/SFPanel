@@ -20,3 +20,8 @@ export function stackCounts(projects: ComposeProjectWithStatus[]): Record<StackF
 export function matchesStackFilter(p: ComposeProjectWithStatus, search: string, filter: StackFilter): boolean {
   return p.name.toLowerCase().includes(search.toLowerCase()) && (filter === 'all' || p.real_status === filter)
 }
+
+/** Services running out of those there are, or a dash where Docker could not be asked: "0/0" says stopped. */
+export function stackTally(p: Pick<ComposeProjectWithStatus, 'real_status' | 'running_count' | 'service_count'>): string {
+  return p.real_status === 'unknown' ? '—' : `${p.running_count}/${p.service_count}`
+}

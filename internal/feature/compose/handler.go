@@ -287,7 +287,7 @@ func (h *Handler) UpdateProject(c echo.Context) error {
 // Query params: removeImages=true, removeVolumes=true
 func (h *Handler) DeleteProject(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 	removeImages := c.QueryParam("removeImages") == "true"
 	removeVolumes := c.QueryParam("removeVolumes") == "true"
 
@@ -306,7 +306,7 @@ func (h *Handler) DeleteProject(c echo.Context) error {
 // ProjectUp starts a compose project (docker compose up -d).
 func (h *Handler) ProjectUp(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.Up(ctx, name)
 	if err != nil {
@@ -318,7 +318,7 @@ func (h *Handler) ProjectUp(c echo.Context) error {
 // ProjectDown stops a compose project (docker compose down).
 func (h *Handler) ProjectDown(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.Down(ctx, name)
 	if err != nil {
@@ -329,7 +329,7 @@ func (h *Handler) ProjectDown(c echo.Context) error {
 
 // ProjectStop preserves containers and networks while stopping their processes.
 func (h *Handler) ProjectStop(c echo.Context) error {
-	output, err := h.Compose.Stop(c.Request().Context(), c.Param("project"))
+	output, err := h.Compose.Stop(finish(c), c.Param("project"))
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrComposeError, response.SanitizeOutput(output))
 	}
@@ -385,7 +385,7 @@ func (h *Handler) UpdateEnv(c echo.Context) error {
 func (h *Handler) RestartService(c echo.Context) error {
 	project := c.Param("project")
 	service := c.Param("service")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.RestartService(ctx, project, service)
 	if err != nil {
@@ -398,7 +398,7 @@ func (h *Handler) RestartService(c echo.Context) error {
 func (h *Handler) StopService(c echo.Context) error {
 	project := c.Param("project")
 	service := c.Param("service")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.StopService(ctx, project, service)
 	if err != nil {
@@ -411,7 +411,7 @@ func (h *Handler) StopService(c echo.Context) error {
 func (h *Handler) StartService(c echo.Context) error {
 	project := c.Param("project")
 	service := c.Param("service")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.StartService(ctx, project, service)
 	if err != nil {
@@ -452,6 +452,22 @@ func (h *Handler) ValidateProject(c echo.Context) error {
 	})
 }
 
+// failureText is what compose printed, or the error where it never ran: an
+// update or rollback refused before that answered with an empty message.
+func failureText(output string, err error) string {
+	if strings.TrimSpace(output) == "" {
+		output = err.Error()
+	}
+	return response.SanitizeOutput(output)
+}
+
+// finish is the context of a command that has to see itself through once
+// begun. Tied to the request, a stop or a down that outlived the browser's
+// patience (or its tab) was killed with half the stack still up.
+func finish(c echo.Context) context.Context {
+	return context.WithoutCancel(c.Request().Context())
+}
+
 // CheckStackUpdates checks for image updates in a compose project.
 func (h *Handler) CheckStackUpdates(c echo.Context) error {
 	name := c.Param("project")
@@ -467,11 +483,11 @@ func (h *Handler) CheckStackUpdates(c echo.Context) error {
 // UpdateStack pulls latest images and recreates containers.
 func (h *Handler) UpdateStack(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.UpdateStack(ctx, name)
 	if err != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrComposeError, response.SanitizeOutput(output))
+		return response.Fail(c, http.StatusInternalServerError, response.ErrComposeError, failureText(output, err))
 	}
 	return response.OK(c, map[string]string{"output": output})
 }
@@ -479,11 +495,11 @@ func (h *Handler) UpdateStack(c echo.Context) error {
 // RollbackStack restores previous image versions.
 func (h *Handler) RollbackStack(c echo.Context) error {
 	name := c.Param("project")
-	ctx := c.Request().Context()
+	ctx := finish(c)
 
 	output, err := h.Compose.RollbackStack(ctx, name)
 	if err != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrComposeError, response.SanitizeOutput(output))
+		return response.Fail(c, http.StatusInternalServerError, response.ErrComposeError, failureText(output, err))
 	}
 	return response.OK(c, map[string]string{"output": output})
 }

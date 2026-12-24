@@ -453,6 +453,7 @@
     }
   },
   "docker": {
+    "streamCut": "연결이 끊겨 끝까지 됐는지 알 수 없어요. 새로고침해 상태를 확인하세요.",
     "migrate": {
       "action": "서버 간 이전",
       "title": "\"{{stack}}\" 다른 서버로 이전",
@@ -508,12 +509,16 @@
       "noStacks": "스택이 없어요",
       "selectStack": "왼쪽에서 스택을 선택하세요",
       "backToList": "스택 목록으로 돌아가기",
+      "healthcheckUnsaved": "저장하지 않은 편집이 있어요. 헬스체크를 적용하면 저장된 파일을 기준으로 바뀌고, 지금 편집한 내용은 사라져요.",
+      "healthcheckUnsavedTitle": "편집한 내용을 버리고 계속할까요?",
+      "healthcheckUnsavedAction": "버리고 계속",
       "services": "서비스",
       "editor": "에디터",
       "logs": "로그",
       "running": "실행 중",
       "partial": "일부 실행",
       "stopped": "중지됨",
+      "unknown": "확인 못 함",
       "serviceCount": "{{running}}/{{total}}",
       "restartService": "서비스 재시작",
       "stopService": "서비스 중지",
@@ -784,6 +789,7 @@
       "checkUpdates": "새 이미지 확인",
       "updateAvailable": "새 이미지 있음",
       "updatesFound": "새 이미지 {{count}}개",
+      "updatesUnchecked": "이미지 {{count}}개는 새 버전이 있는지 확인하지 못했어요.",
       "upToDate": "모든 이미지가 최신 상태예요",
       "updateCheckFailed": "새 이미지 확인 실패",
       "count": "{{count}}개 이미지"
@@ -4461,6 +4467,7 @@
     "refresh": "새로고침",
     "refreshing": "새로고침 중…",
     "refreshSuccess": "카탈로그를 새로고침했어요",
+    "keptData": "전에 지울 때 남겨 둔 데이터가 있어요. 데이터베이스를 쓰는 앱이면 그때 쓰던 비밀번호를 그대로 넣어야 열려요.",
     "staleCatalog": "오프라인 — 캐시된 카탈로그를 표시 중이에요. 새로고침을 눌러 다시 시도하세요.",
     "all": "전체",
     "featured": "추천",

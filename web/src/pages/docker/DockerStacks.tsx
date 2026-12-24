@@ -20,7 +20,7 @@ import { ContainerStateBadge } from '@/components/docker/ContainerStateBadge'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { isRiskyRefusal, riskLines } from '@/lib/composeRisk'
-import { matchesStackFilter, stackCounts, type StackFilter } from '@/pages/docker/stackList'
+import { matchesStackFilter, stackCounts, stackTally, type StackFilter } from '@/pages/docker/stackList'
 import { useConfirm } from '@/components/ConfirmDialog'
 import type { ComposeProjectWithStatus, ComposeService, StackUpdateCheck, RollbackInfo } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -272,6 +272,17 @@ export default function DockerStacks() {
   const [rollingBack, setRollingBack] = useState(false)
   const [rollbackInfo, setRollbackInfo] = useState<RollbackInfo | null>(null)
   const [healthcheckTarget, setHealthcheckTarget] = useState<ComposeService | null>(null)
+  // It writes the saved file and loads that into the editor, over whatever was
+  // being typed there.
+  const openHealthcheck = async (svc: ComposeService) => {
+    if (editorDirty && !(await confirm({
+      title: t('docker.stacks.healthcheckUnsavedTitle'),
+      description: t('docker.stacks.healthcheckUnsaved'),
+      confirmLabel: t('docker.stacks.healthcheckUnsavedAction'),
+      danger: true,
+    }))) return
+    setHealthcheckTarget(svc)
+  }
 
   // Deploy/update progress modal (shared stream handler)
   const { progress, runProgressStream } = useStackProgress()
@@ -539,9 +550,11 @@ export default function DockerStacks() {
       const result = await api.checkStackUpdates(selectedName)
       if (latestSelectedRef.current !== identity) return
       setUpdateCheck(result)
+      const unchecked = result.images.filter((img) => img.error).length
+      if (unchecked > 0) toast.warning(t('docker.images.updatesUnchecked', { count: unchecked }))
       if (result.has_updates) {
         toast.info(t('docker.stacks.updateAvailable'))
-      } else {
+      } else if (unchecked === 0) {
         toast.success(t('docker.stacks.upToDate'))
       }
     } catch (err: unknown) {
@@ -553,6 +566,7 @@ export default function DockerStacks() {
 
   const handleUpdate = async () => {
     if (!selectedName) return
+    const identity = latestSelectedRef.current
     try {
       await runProgressStream(t('docker.stacks.updating'), (onEvent) => api.updateStackStream(selectedName, onEvent))
       toast.success(t('docker.stacks.updateSuccess'))
@@ -562,9 +576,14 @@ export default function DockerStacks() {
       // An update that failed has still written its rollback point (the server
       // records it before it pulls) and may have recreated some services: the
       // rollback button and the lists must show that, not the state before.
-      setUpdateCheck(null)
-      api.hasRollback(selectedName).then(r => setRollbackInfo(r)).catch(() => {})
-      await Promise.all([fetchProjects(false), fetchServices(selectedName)])
+      // All of it is this stack's: another may have been opened meanwhile, and
+      // was then offered this one's rollback.
+      const here = () => latestSelectedRef.current === identity
+      if (here()) {
+        setUpdateCheck(null)
+        api.hasRollback(selectedName).then(r => { if (here()) setRollbackInfo(r) }).catch(() => {})
+      }
+      await Promise.all([fetchProjects(false), here() ? fetchServices(selectedName) : undefined])
     }
   }
 
@@ -666,7 +685,7 @@ export default function DockerStacks() {
               {statusIcon(p.real_status)}
               <span className="text-body font-medium truncate min-w-0 flex-1">{p.name}</span>
               <span className="text-caption text-muted-foreground shrink-0">
-                {p.running_count}/{p.service_count}
+                {stackTally(p)}
               </span>
             </div>
           ))}
@@ -698,7 +717,7 @@ export default function DockerStacks() {
                   p.real_status === 'partial' ? 'bg-warning/10 text-warning' :
                   'bg-secondary text-muted-foreground'
                 }`}>
-                  {p.running_count}/{p.service_count}
+                  {stackTally(p)}
                 </span>
               </div>
               <div className="flex items-center gap-1 mt-2 pt-2 border-t border-border/50">
@@ -761,7 +780,15 @@ export default function DockerStacks() {
               ['partial', t('docker.stacks.partial')],
               ['stopped', t('docker.stacks.stopped')],
             ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={stackFilter === key} className={`rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${stackFilter === key ? 'bg-primary/10 ring-1 ring-primary' : 'bg-secondary/50'}`} onClick={() => setStackFilter(key)}><span className="block text-2xl font-semibold">{overviewCounts[key]}</span><span className="text-sm">{label}</span></button>)}</div>
-            {overviewNotRunning.slice(0, 5).map((p) => <Button key={p.name} variant="outline" onClick={() => navigate(`${basePath}/${encodeURIComponent(p.name)}`)}>{p.name} · {p.running_count}/{p.service_count}</Button>)}
+            {overviewNotRunning.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {overviewNotRunning.slice(0, 5).map((p) => (
+                  <Button key={p.name} variant="outline" onClick={() => navigate(`${basePath}/${encodeURIComponent(p.name)}`)}>
+                    {p.name} · {stackTally(p)}
+                  </Button>
+                ))}
+              </div>
+            )}
           </section>
         ) : (
           <div className="space-y-4">
@@ -1040,7 +1067,7 @@ export default function DockerStacks() {
                               svc={svc}
                               actionLoading={actionLoading}
                               onAction={handleServiceAction}
-                              onHealthcheck={setHealthcheckTarget}
+                              onHealthcheck={(svc) => void openHealthcheck(svc)}
                               onInspect={setInspectService}
                               onLogs={setLogService}
                               onShell={setShellService}
@@ -1082,7 +1109,7 @@ export default function DockerStacks() {
                         svc={svc}
                         actionLoading={actionLoading}
                         onAction={handleServiceAction}
-                        onHealthcheck={setHealthcheckTarget}
+                        onHealthcheck={(svc) => void openHealthcheck(svc)}
                         onInspect={setInspectService}
                         onLogs={setLogService}
                         onShell={setShellService}

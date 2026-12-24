@@ -58,6 +58,11 @@ var longProxyPaths = []string{
 // /docker/compose/, so everything else here was cut off at thirty seconds on
 // the far side while the sender waited five minutes.
 func ProxyTimeoutFor(path string) time.Duration {
+	// Creating a container pulls its image when it is not there. By suffix:
+	// the rest under this path (stats, inspect) stays short.
+	if strings.HasSuffix(path, "/docker/containers") {
+		return localHTTPLongTimeout
+	}
 	for _, p := range longProxyPaths {
 		if strings.Contains(path, p) {
 			return localHTTPLongTimeout

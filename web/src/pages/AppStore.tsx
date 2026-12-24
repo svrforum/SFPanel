@@ -111,9 +111,10 @@ export default function AppStore() {
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      await api.refreshAppStore()
-      toast.success(t('appStore.refreshSuccess'))
-      setStale(false)
+      const { stale: kept } = await api.refreshAppStore()
+      if (kept) toast.warning(t('appStore.staleCatalog'))
+      else toast.success(t('appStore.refreshSuccess'))
+      setStale(!!kept)
       await loadData(selectedCategory)
     } catch {
       toast.error(t('appStore.loadFailed'))

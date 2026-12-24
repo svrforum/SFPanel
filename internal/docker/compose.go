@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -67,7 +69,7 @@ type ComposeProjectWithStatus struct {
 	ComposeProject
 	ServiceCount int    `json:"service_count"`
 	RunningCount int    `json:"running_count"`
-	RealStatus   string `json:"real_status"` // running, partial, stopped
+	RealStatus   string `json:"real_status"` // running, partial, stopped, unknown
 }
 
 // ComposeManager manages Docker Compose projects by scanning a base directory
@@ -213,8 +215,60 @@ func findComposeFile(dir string) string {
 // It first checks running containers' config_files label (which points to the
 // real compose file used during deployment), then falls back to findComposeFile.
 func (m *ComposeManager) resolveComposeFilePath(ctx context.Context, name string) (yamlPath string, dir string) {
+	files, dir := m.resolveComposeFiles(ctx, name)
+	if len(files) == 0 {
+		return "", dir
+	}
+	return files[0], dir
+}
+
+// composeOverrideNames are the files compose adds to the main one by itself,
+// in its own order; it takes the first there is.
+var composeOverrideNames = []string{
+	"compose.override.yml",
+	"compose.override.yaml",
+	"docker-compose.override.yml",
+	"docker-compose.override.yaml",
+}
+
+// withOverrides is the list of files a compose command has to name: naming one
+// (-f) turns off compose's own search for the override beside it, and a stack
+// deployed from the panel came up without its override's ports, volumes and
+// passwords. also holds the files the running containers were made from.
+func withOverrides(primary string, also []string) []string {
+	files := []string{primary}
+	add := func(path string) {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() && !slices.Contains(files, path) {
+			files = append(files, path)
+		}
+	}
+	for _, f := range also {
+		add(f)
+	}
+	for _, name := range composeOverrideNames {
+		path := filepath.Join(filepath.Dir(primary), name)
+		if _, err := os.Stat(path); err == nil {
+			add(path)
+			break
+		}
+	}
+	return files
+}
+
+// composeCommand is the argument list of a compose command over files.
+func composeCommand(files []string, args ...string) []string {
+	out := []string{"compose"}
+	for _, f := range files {
+		out = append(out, "-f", f)
+	}
+	return append(out, args...)
+}
+
+// resolveComposeFiles returns every compose file of a project, the main one
+// first, and the directory they are in.
+func (m *ComposeManager) resolveComposeFiles(ctx context.Context, name string) (files []string, dir string) {
 	if err := m.validateProjectName(name); err != nil {
-		return "", ""
+		return nil, ""
 	}
 	projectDir := filepath.Join(m.baseDir, name)
 
@@ -232,12 +286,19 @@ func (m *ComposeManager) resolveComposeFilePath(ctx context.Context, name string
 				if configFiles == "" {
 					continue
 				}
-				// config_files may contain comma-separated paths; use the first one
-				primaryFile := strings.SplitN(configFiles, ",", 2)[0]
-				if strings.HasPrefix(primaryFile, projectDir+string(filepath.Separator)) {
-					if _, err := os.Stat(primaryFile); err == nil {
-						return primaryFile, filepath.Dir(primaryFile)
+				// Comma-separated, the main file first. Only what lies in the
+				// project's own directory is the panel's to run.
+				var own []string
+				for _, f := range strings.Split(configFiles, ",") {
+					if strings.HasPrefix(f, projectDir+string(filepath.Separator)) {
+						own = append(own, f)
 					}
+				}
+				if len(own) == 0 || own[0] != strings.SplitN(configFiles, ",", 2)[0] {
+					continue
+				}
+				if _, err := os.Stat(own[0]); err == nil {
+					return withOverrides(own[0], own[1:]), filepath.Dir(own[0])
 				}
 			}
 		}
@@ -246,9 +307,9 @@ func (m *ComposeManager) resolveComposeFilePath(ctx context.Context, name string
 	// Fallback: find compose file in project root directory
 	composeFile := findComposeFile(projectDir)
 	if composeFile != "" {
-		return filepath.Join(projectDir, composeFile), projectDir
+		return withOverrides(filepath.Join(projectDir, composeFile), nil), projectDir
 	}
-	return "", projectDir
+	return nil, projectDir
 }
 
 // ResolveComposeFile is the public entry to find the compose YAML file
@@ -434,7 +495,9 @@ func (m *ComposeManager) DeleteProject(ctx context.Context, name string, removeI
 		return err
 	}
 
-	args := []string{"down"}
+	// A service taken out of the file leaves its container running, and with
+	// the stack gone there was nothing left to stop it from.
+	args := append([]string{"down"}, m.orphanFlag(ctx, name)...)
 	if removeImages {
 		args = append(args, "--rmi", "all")
 	}
@@ -463,6 +526,37 @@ func (m *ComposeManager) DeleteProject(ctx context.Context, name string, removeI
 	return m.removeProjectDir(filepath.Join(m.baseDir, name))
 }
 
+// orphanFlag is --remove-orphans when every container of the compose project
+// is this directory's. Compose tells projects apart by name alone, and another
+// directory of the same name elsewhere on the host is the same project to it:
+// its containers would be the "orphans".
+func (m *ComposeManager) orphanFlag(ctx context.Context, name string) []string {
+	if m.DockerClient() == nil {
+		return nil
+	}
+	containers, err := m.DockerClient().ListContainers(ctx)
+	if err != nil {
+		return nil
+	}
+	dir := filepath.Join(m.baseDir, name)
+	ours := func(c container.Summary) bool {
+		at := c.Labels["com.docker.compose.project.working_dir"]
+		return at == dir || strings.HasPrefix(at, dir+string(filepath.Separator))
+	}
+	projects := map[string]bool{}
+	for _, c := range containers {
+		if ours(c) {
+			projects[c.Labels["com.docker.compose.project"]] = true
+		}
+	}
+	for _, c := range containers {
+		if projects[c.Labels["com.docker.compose.project"]] && !ours(c) {
+			return nil
+		}
+	}
+	return []string{"--remove-orphans"}
+}
+
 // Up starts a compose project in detached mode.
 func (m *ComposeManager) Up(ctx context.Context, name string) (string, error) {
 	return m.runCompose(ctx, name, "up", "-d")
@@ -470,7 +564,7 @@ func (m *ComposeManager) Up(ctx context.Context, name string) (string, error) {
 
 // Down stops a compose project.
 func (m *ComposeManager) Down(ctx context.Context, name string) (string, error) {
-	return m.runCompose(ctx, name, "down")
+	return m.runCompose(ctx, name, append([]string{"down"}, m.orphanFlag(ctx, name)...)...)
 }
 
 // DownWithVolumes runs `docker compose down -v` and RETURNS the error, unlike
@@ -503,11 +597,15 @@ func (m *ComposeManager) ValidateDraft(ctx context.Context, name, yaml string) (
 	}
 	ctx, cancel := context.WithTimeout(ctx, resolveConfigTimeout)
 	defer cancel()
-	path, dir := m.resolveComposeFilePath(ctx, name)
-	if path == "" {
+	files, dir := m.resolveComposeFiles(ctx, name)
+	if len(files) == 0 {
 		return "Compose file not found", fmt.Errorf("compose file not found")
 	}
-	cmd := exec.CommandContext(ctx, "docker", "compose", "--project-directory", dir, "-p", name, "-f", "-", "config", "--quiet")
+	// No -p: compose makes the project's name out of the directory's, as it
+	// does for a deploy. Given as it stands, a name with a capital or a dot in
+	// it is refused, and such a stack could not be deployed from the editor.
+	args := append([]string{"compose", "--project-directory", dir}, composeCommand(append([]string{"-"}, files[1:]...), "config", "--quiet")[1:]...)
+	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(yaml)
 	out, err := cmd.CombinedOutput()
@@ -607,12 +705,12 @@ func (m *ComposeManager) runComposeStdout(ctx context.Context, name string, args
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	yamlPath, dir := m.resolveComposeFilePath(ctx, name)
-	if yamlPath == "" {
+	files, dir := m.resolveComposeFiles(ctx, name)
+	if len(files) == 0 {
 		return "", fmt.Errorf("no compose file found in %q", name)
 	}
 
-	cmdArgs := append([]string{"compose", "-f", yamlPath}, args...)
+	cmdArgs := composeCommand(files, args...)
 	cmd := exec.CommandContext(ctx, "docker", cmdArgs...)
 	cmd.Dir = dir // Set working directory so .env is picked up
 	var stderr bytes.Buffer
@@ -642,16 +740,26 @@ func (m *ComposeManager) runCompose(ctx context.Context, name string, args ...st
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	yamlPath, dir := m.resolveComposeFilePath(ctx, name)
-	if yamlPath == "" {
+	files, dir := m.resolveComposeFiles(ctx, name)
+	if len(files) == 0 {
 		return "", fmt.Errorf("no compose file found in %q", name)
 	}
 
-	cmdArgs := append([]string{"compose", "-f", yamlPath}, args...)
+	cmdArgs := composeCommand(files, args...)
+	defer m.forgetLists()
 	cmd := exec.CommandContext(ctx, "docker", cmdArgs...)
 	cmd.Dir = dir // Set working directory so .env is picked up
 	output, err := cmd.CombinedOutput()
 	return string(output), err
+}
+
+// forgetLists drops the cached container and image lists, which a compose
+// command has just made out of date: a stack stopped a moment ago went on
+// reading "running" until they ran out.
+func (m *ComposeManager) forgetLists() {
+	if c := m.DockerClient(); c != nil {
+		c.ForgetLists()
+	}
 }
 
 // runComposeStream executes a docker compose command and streams output line by line.
@@ -670,12 +778,13 @@ func (m *ComposeManager) runComposeStream(ctx context.Context, name string, onLi
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
 
-	yamlPath, dir := m.resolveComposeFilePath(ctx, name)
-	if yamlPath == "" {
+	files, dir := m.resolveComposeFiles(ctx, name)
+	if len(files) == 0 {
 		return fmt.Errorf("no compose file found in %q", name)
 	}
+	defer m.forgetLists()
 
-	cmdArgs := append([]string{"compose", "-f", yamlPath}, args...)
+	cmdArgs := composeCommand(files, args...)
 	cmd := exec.CommandContext(ctx, "docker", cmdArgs...)
 	cmd.Dir = dir
 
@@ -728,7 +837,10 @@ func (m *ComposeManager) UpdateStackStream(ctx context.Context, name string, onL
 
 	var rollback []rollbackEntry
 	for _, svc := range services {
-		if svc.Image == "" {
+		// An image pinned by digest is the same one after any pull, and a
+		// digest cannot be tagged: one in the manifest failed the whole
+		// rollback, with the services before it already moved back.
+		if svc.Image == "" || strings.Contains(svc.Image, "@") {
 			continue
 		}
 		inspect, inspErr := m.DockerClient().InspectImage(ctx, svc.Image)
@@ -892,9 +1004,14 @@ func (m *ComposeManager) ListProjectsWithStatus(ctx context.Context) ([]ComposeP
 	// Fallback: key by project name (lowercase)
 	byName := make(map[string]*projectStats)
 
+	// Not "stopped 0/0": what is running is not known.
+	unread := m.DockerClient() == nil
 	if m.DockerClient() != nil {
 		containers, cErr := m.DockerClient().ListContainersCached(ctx)
-		if cErr == nil {
+		if cErr != nil {
+			unread = true
+			slog.Warn("stack list: containers could not be read", "component", "docker", "error", cErr)
+		} else {
 			for _, c := range containers {
 				proj := c.Labels["com.docker.compose.project"]
 				if proj == "" {
@@ -952,7 +1069,9 @@ func (m *ComposeManager) ListProjectsWithStatus(ctx context.Context) ([]ComposeP
 			pwStatus.RunningCount = ps.runningCount
 		}
 
-		if pwStatus.ServiceCount == 0 {
+		if unread {
+			pwStatus.RealStatus = "unknown"
+		} else if pwStatus.ServiceCount == 0 {
 			pwStatus.RealStatus = "stopped"
 		} else if pwStatus.RunningCount == pwStatus.ServiceCount {
 			pwStatus.RealStatus = "running"
@@ -1057,7 +1176,7 @@ func (m *ComposeManager) CheckStackUpdates(ctx context.Context, name string) (*S
 		return nil, err
 	}
 
-	result := &StackUpdateCheck{Project: name}
+	result := &StackUpdateCheck{Project: name, Images: []ImageUpdateStatus{}}
 	checked := make(map[string]bool)
 
 	for _, svc := range services {
@@ -1099,7 +1218,10 @@ func (m *ComposeManager) UpdateStack(ctx context.Context, name string) (string, 
 
 	var rollback []rollbackEntry
 	for _, svc := range services {
-		if svc.Image == "" {
+		// An image pinned by digest is the same one after any pull, and a
+		// digest cannot be tagged: one in the manifest failed the whole
+		// rollback, with the services before it already moved back.
+		if svc.Image == "" || strings.Contains(svc.Image, "@") {
 			continue
 		}
 		inspect, inspErr := m.DockerClient().InspectImage(ctx, svc.Image)
@@ -1159,13 +1281,30 @@ func (m *ComposeManager) RollbackStack(ctx context.Context, name string) (string
 	// continuing: a partial rollback followed by `up -d --force-recreate`
 	// would produce a mixed-version stack, which is worse than leaving
 	// the current (already-working) images in place.
+	//
+	// All of them are checked before the first is touched, for the same reason.
+	kept := entries[:0]
 	for _, e := range entries {
+		if strings.Contains(e.Image, "@") {
+			continue // from a manifest written before these were left out
+		}
 		if !validImageID.MatchString(e.ImageID) {
 			return "", fmt.Errorf("rollback aborted: invalid image ID %q in rollback manifest", e.ImageID)
 		}
 		if !validImageRef.MatchString(e.Image) {
 			return "", fmt.Errorf("rollback aborted: invalid image reference %q in rollback manifest", e.Image)
 		}
+		if c := m.DockerClient(); c != nil {
+			if _, err := c.InspectImage(ctx, e.ImageID); err != nil {
+				return "", fmt.Errorf("rollback aborted: the previous image of %s is no longer on this server", e.Service)
+			}
+		}
+		kept = append(kept, e)
+	}
+	if len(kept) == 0 {
+		return "", fmt.Errorf("nothing to roll back: every image is pinned by digest")
+	}
+	for _, e := range kept {
 		cmd := exec.CommandContext(ctx, "docker", "tag", e.ImageID, e.Image)
 		if out, tagErr := cmd.CombinedOutput(); tagErr != nil {
 			return string(out), fmt.Errorf("tag %s → %s failed: %w", e.ImageID, e.Image, tagErr)

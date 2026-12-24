@@ -984,6 +984,8 @@ export interface AppStoreAppDetail {
   installed: boolean
   installed_at?: string
   port_status?: PortStatus[]
+  /** Volumes an earlier uninstall kept: a database in them has the password it was made with. */
+  kept_data?: boolean
 }
 
 export interface AppStoreInstalledApp {

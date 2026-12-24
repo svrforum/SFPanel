@@ -400,6 +400,11 @@ func relayWindowFor(path string) time.Duration {
 	if strings.HasSuffix(path, "/migrate") || strings.HasSuffix(path, "/migrate-source") || path == "/api/v1/cluster/update" {
 		return 2 * time.Hour
 	}
+	// A deploy or an update of a stack pulls its images: thirty minutes is
+	// what runComposeStream gives it on the node itself.
+	if strings.HasSuffix(path, "/up-stream") || strings.HasSuffix(path, "/update-stream") || strings.HasSuffix(path, "/images/pull") {
+		return 31 * time.Minute
+	}
 	return 5 * time.Minute
 }
 

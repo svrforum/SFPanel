@@ -90,12 +90,15 @@ export default function ContainerShell({ containerId }: ContainerShellProps) {
 
       ws.onopen = () => {
         setConnected(true)
+        // xterm reports a size only when it changes, and it was fitted before
+        // there was a socket: the shell kept Docker's own until the window moved.
+        ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }))
         term.focus()
       }
 
       ws.onmessage = (event) => {
         if (disposed) return
-        term.write(event.data)
+        term.write(typeof event.data === 'string' ? event.data : new Uint8Array(event.data as ArrayBuffer))
       }
 
       ws.onerror = () => {

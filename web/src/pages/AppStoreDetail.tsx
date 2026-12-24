@@ -636,13 +636,17 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                   </button>
                 </div>
 
+                {detail.kept_data && (
+                  <p role="note" className="mb-4 rounded-xl bg-warning/10 p-3 text-caption">{t('appStore.keptData')}</p>
+                )}
+
                 {/* Simple mode: env form */}
                 {installMode === 'simple' && detail.app.env.length > 0 && (
                   <div className="space-y-3 mb-5">
                     {detail.app.env.map((envDef) => (
                       <div key={envDef.key} className="space-y-1.5">
                         <label htmlFor={`app-env-${envDef.key}`} className="text-caption font-medium text-foreground">
-                          {envDef.label[lang] || envDef.label['en'] || envDef.key}
+                          {envDef.label?.[lang] || envDef.label?.['en'] || envDef.key}
                           {envDef.required && <span className="text-destructive ml-0.5">*</span>}
                         </label>
                         {envDef.type === 'select' && envDef.options ? (

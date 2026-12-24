@@ -34,6 +34,12 @@ describe('runStackStream', () => {
     ]), () => {})).resolves.toBeUndefined()
   })
 
+  // Another server's deploy relayed through this one: the relay was cut at its
+  // limit, and the page said "Started".
+  it('rejects when the stream ended without saying it was complete', async () => {
+    await expect(runStackStream(stream([{ phase: 'up', line: 'pulling web' }]), () => {})).rejects.toThrow()
+  })
+
   it('passes a request failure through unchanged', async () => {
     await expect(runStackStream(async () => { throw new Error('Deploy failed') }, () => {}))
       .rejects.toThrow('Deploy failed')

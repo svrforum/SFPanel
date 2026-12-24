@@ -134,6 +134,7 @@ const NETWORK_ERROR_FALLBACK = 'Could not reach the panel. Check the network or 
 
 // Same, for the request that reached the panel and got no answer in time.
 const TIMEOUT_ERROR_FALLBACK = 'The panel did not answer in time. Try again.'
+const STREAM_CUT_FALLBACK = 'The connection was lost, so whether this finished is not known.'
 
 // translate is how this module reaches i18next. The client runs outside React,
 // so it has no useTranslation(); the i18n bootstrap calls setApiTranslator once
@@ -1180,9 +1181,11 @@ class ApiClient {
   }
 
   createContainer(spec: import('@/types/api').CreateContainerSpec) {
+    // Pulls the image when it is not there.
     return this.request<{ id: string; message: string }>('/docker/containers', {
       method: 'POST',
       body: JSON.stringify(spec),
+      timeout: LONG_OP_TIMEOUT,
     })
   }
 
@@ -1245,15 +1248,25 @@ class ApiClient {
 
   async pullImageStream(
     imageName: string,
-    onProgress: (event: { status: string; progress?: string; id?: string }) => void
+    onProgress: (event: { status?: string; progress?: string; id?: string; error?: string }) => void
   ): Promise<void> {
     const res = await fetch(this.withNode('/docker/images/pull'), {
       method: 'POST',
       headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ image: imageName }),
     })
-    if (!res.ok) throw new Error('Pull failed')
-    await this.readSSEStream(res, onProgress)
+    if (!res.ok) throw await errorFromResponse(res)
+    // The answer is 200 before the pull has begun: how it went is in the
+    // stream, and a stream that just ends is a pull that was cut off.
+    let failure: string | null = null
+    let complete = false
+    await this.readSSEStream(res, (event: { status?: string; progress?: string; id?: string; error?: string }) => {
+      if (event.error) failure = event.error
+      else if (event.status === 'complete' && !event.id) complete = true
+      else onProgress(event)
+    })
+    if (failure !== null) throw new Error(failure)
+    if (!complete) throw new Error(translate('docker.streamCut', STREAM_CUT_FALLBACK))
   }
 
   removeImage(id: string) {
@@ -1261,7 +1274,7 @@ class ApiClient {
   }
 
   checkImageUpdates() {
-    return this.request<import('@/types/api').ImageUpdateStatus[]>('/docker/images/updates')
+    return this.request<import('@/types/api').ImageUpdateStatus[]>('/docker/images/updates', { timeout: LONG_OP_TIMEOUT })
   }
 
   // Docker Volumes
@@ -1365,11 +1378,11 @@ class ApiClient {
     if (options?.removeImages) params.set('removeImages', 'true')
     if (options?.removeVolumes) params.set('removeVolumes', 'true')
     const qs = params.toString()
-    return this.request(`/docker/compose/${project}${qs ? '?' + qs : ''}`, { method: 'DELETE' })
+    return this.request(`/docker/compose/${project}${qs ? '?' + qs : ''}`, { method: 'DELETE', timeout: LONG_OP_TIMEOUT })
   }
 
   composeUp(project: string) {
-    return this.request(`/docker/compose/${project}/up`, { method: 'POST' })
+    return this.request(`/docker/compose/${project}/up`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   applyHealthcheck(
@@ -1488,7 +1501,7 @@ class ApiClient {
   }
 
   composeDown(project: string) {
-    return this.request(`/docker/compose/${project}/down`, { method: 'POST' })
+    return this.request(`/docker/compose/${project}/down`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   getComposeServices(project: string) {
@@ -1496,15 +1509,15 @@ class ApiClient {
   }
 
   restartComposeService(project: string, service: string) {
-    return this.request(`/docker/compose/${project}/services/${service}/restart`, { method: 'POST' })
+    return this.request(`/docker/compose/${project}/services/${service}/restart`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   stopComposeService(project: string, service: string) {
-    return this.request(`/docker/compose/${project}/services/${service}/stop`, { method: 'POST' })
+    return this.request(`/docker/compose/${project}/services/${service}/stop`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   startComposeService(project: string, service: string) {
-    return this.request(`/docker/compose/${project}/services/${service}/start`, { method: 'POST' })
+    return this.request(`/docker/compose/${project}/services/${service}/start`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   getComposeEnv(project: string) {
@@ -1519,19 +1532,21 @@ class ApiClient {
   }
 
   composeStop(project: string) {
-    return this.request(`/docker/compose/${encodeURIComponent(project)}/stop`, { method: 'POST' })
+    return this.request(`/docker/compose/${encodeURIComponent(project)}/stop`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   validateCompose(project: string, yaml?: string) {
     return this.request<import('@/types/api').ComposeValidationResult>(`/docker/compose/${encodeURIComponent(project)}/validate`, { method: 'POST', body: yaml === undefined ? undefined : JSON.stringify({ yaml }) })
   }
 
-  checkStackUpdates(project: string) {
-    return this.request<import('@/types/api').StackUpdateCheck>(`/docker/compose/${encodeURIComponent(project)}/check-updates`, { method: 'POST' })
+  async checkStackUpdates(project: string) {
+    const check = await this.request<import('@/types/api').StackUpdateCheck>(`/docker/compose/${encodeURIComponent(project)}/check-updates`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
+    // A server older than 0.108 answers null for a stack without containers.
+    return { ...check, images: check.images ?? [] }
   }
 
   rollbackStack(project: string) {
-    return this.request<{ output: string }>(`/docker/compose/${encodeURIComponent(project)}/rollback`, { method: 'POST' })
+    return this.request<{ output: string }>(`/docker/compose/${encodeURIComponent(project)}/rollback`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   hasRollback(project: string) {
@@ -2640,7 +2655,7 @@ class ApiClient {
   }
 
   refreshAppStore() {
-    return this.request<{ message: string; apps: number; categories: number }>('/appstore/refresh', { method: 'POST' })
+    return this.request<{ message: string; apps: number; categories: number; stale?: boolean }>('/appstore/refresh', { method: 'POST' })
   }
 
   getAppStoreStatus() {
