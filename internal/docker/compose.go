@@ -70,6 +70,8 @@ type ComposeService struct {
 	// StopRequested: it ended with a code other than 0 because someone stopped
 	// it. The handler fills it in, from events this package does not read.
 	StopRequested bool `json:"stop_requested,omitempty"`
+	// StartFailed: it could not be started. The handler fills this in too.
+	StartFailed bool `json:"start_failed,omitempty"`
 }
 
 // ComposeProjectWithStatus extends ComposeProject with runtime service counts.

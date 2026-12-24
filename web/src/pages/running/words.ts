@@ -22,6 +22,7 @@ export function exitText(c: RunningContainer, t: TFunction, lang: string): strin
 export function containerWord(c: RunningContainer, t: TFunction): { text: string; tone: StatusPillTone } {
   const problem = containerProblem(c) !== null
   if (c.state.toLowerCase() === 'dead') return { text: t('running.state.dead'), tone: 'destructive' }
+  if (c.startFailed) return { text: t('running.state.startFailed'), tone: 'destructive' }
   switch (c.health) {
     case 'running':
       return { text: t('running.state.running'), tone: 'success' }
@@ -57,11 +58,12 @@ export function stackWord(s: RunningStack, attention: boolean, t: TFunction): { 
 
 /**
  * What a stack's service line says of a container that is not plainly
- * running: how it ended, or its state word. Nothing for one that runs.
+ * running: how it ended, or its state word. Nothing for one that runs. The
+ * end Docker gives with a start that failed is of the run before it.
  */
 export function serviceNote(c: RunningContainer, t: TFunction, lang: string): string | null {
   if (c.health === 'running') return null
-  if (c.state.toLowerCase() === 'exited') return exitText(c, t, lang)
+  if (c.state.toLowerCase() === 'exited' && !c.startFailed) return exitText(c, t, lang)
   return containerWord(c, t).text
 }
 

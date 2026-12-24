@@ -15,9 +15,12 @@ export type ContainerHealth = 'running' | 'unhealthy' | 'restarting' | 'stopped'
  * "crashed" is a non-zero exit, which is the one an operator wants surfaced;
  * `Exited (0)` is somebody stopping something on purpose and is not news. Nor
  * is a stop that ends with 137 or 143, which only `stopRequested` tells: the
- * row's `stop_requested`, absent from a server too old to say.
+ * row's `stop_requested`, absent from a server too old to say. A container that
+ * could not be started is no better off than one that crashed, and only
+ * `startFailed`, the row's `start_failed`, tells it: with its port taken, say,
+ * Docker lists it as "created", like one nobody has started yet.
  */
-export function containerHealth(state: string, status?: string, stopRequested?: boolean): ContainerHealth {
+export function containerHealth(state: string, status?: string, stopRequested?: boolean, startFailed?: boolean): ContainerHealth {
   const s = (state || '').toLowerCase()
   const text = (status || '').toLowerCase()
 
@@ -27,6 +30,7 @@ export function containerHealth(state: string, status?: string, stopRequested?: 
     // "(health: starting)" is not a failure; it is a container still booting.
     return text.includes('(unhealthy)') ? 'unhealthy' : 'running'
   }
+  if (startFailed) return 'crashed'
   if (s === 'exited' || s === 'dead') {
     const code = exitCode(text)
     return code !== null && code !== 0 && !stopRequested ? 'crashed' : 'stopped'
@@ -71,8 +75,8 @@ export function compareForSummary(
  * twin is TroubleOf with JudgeContainers in internal/monitor/container_state.go;
  * both are held to testdata/container_trouble.json beside it.
  */
-export function containerNeedsAttention(state: string, status = '', stopRequested?: boolean) {
-  return state.toLowerCase() === 'dead' || needsAttention(containerHealth(state, status, stopRequested))
+export function containerNeedsAttention(state: string, status = '', stopRequested?: boolean, startFailed?: boolean) {
+  return state.toLowerCase() === 'dead' || needsAttention(containerHealth(state, status, stopRequested, startFailed))
 }
 
 /** Docker's routes absent (404), or there and saying Docker is not: no Docker, which is not a failure. */

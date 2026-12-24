@@ -59,6 +59,9 @@ type containerWithMetrics struct {
 	// StopRequested: it ended with a code other than 0 because someone
 	// stopped it, which is no failure.
 	StopRequested bool `json:"stop_requested,omitempty"`
+	// StartFailed: it could not be started. Its state is "created", or that of
+	// an earlier end.
+	StartFailed bool `json:"start_failed,omitempty"`
 }
 
 // safeLen returns the length of a string slice, safely handling nil.
@@ -114,11 +117,11 @@ func (h *Handler) ListContainers(c echo.Context) error {
 		}
 	}
 
-	stopped := monitor.RequestedStops(ctx, h.DB, h.Docker, containers)
+	stopped, startFailed := monitor.RequestedStops(ctx, h.DB, h.Docker, containers)
 
 	out := make([]containerWithMetrics, 0, len(containers))
 	for _, summary := range containers {
-		row := containerWithMetrics{Summary: summary, StopRequested: stopped[summary.ID]}
+		row := containerWithMetrics{Summary: summary, StopRequested: stopped[summary.ID], StartFailed: startFailed[summary.ID]}
 		if a, ok := avgs[summary.ID]; ok {
 			if a.cpuV {
 				v := a.cpu

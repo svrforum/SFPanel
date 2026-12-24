@@ -358,9 +358,10 @@ func (h *Handler) GetProjectServices(c echo.Context) error {
 	for _, s := range services {
 		containers = append(containers, container.Summary{ID: s.ContainerID, State: s.State, Status: s.Status})
 	}
-	stopped := monitor.RequestedStops(ctx, h.DB, h.Compose.DockerClient(), containers)
+	stopped, startFailed := monitor.RequestedStops(ctx, h.DB, h.Compose.DockerClient(), containers)
 	for i := range services {
 		services[i].StopRequested = stopped[services[i].ContainerID]
+		services[i].StartFailed = startFailed[services[i].ContainerID]
 	}
 	return response.OK(c, services)
 }

@@ -237,6 +237,44 @@ for (const width of [390, 1440]) {
  })
 }
 
+// A taken port leaves a container as compose made it. It was shown like one
+// that nobody has started yet.
+for (const width of [390, 1440]) {
+ test(`a container that could not be started needs attention at ${width}px`, async ({page,context}) => {
+  await fixture(context)
+  await page.setViewportSize({width,height:900})
+  const row = (name: string, extra: object) => ({Id:name,Names:['/'+name],Image:'nginx:latest',State:'created',Status:'Created',Ports:[],Created:1750000000,Labels:{},...extra})
+  const again = {State:'exited',Status:'Exited (128) 7 days ago'}
+  await page.route('**/api/v1/docker/containers', route=>route.fulfill({json:{success:true,data:[
+   row('waits',{}), row('port-taken',{start_failed:true}), row('port-taken-again',{...again,start_failed:true}),
+  ]}}))
+  await page.route('**/api/v1/docker/compose/alpha/services', route=>route.fulfill({json:{success:true,data:[
+   {name:'port-taken',container_id:'port-taken',image:'nginx:latest',state:'created',status:'Created',ports:'',start_failed:true},
+   {name:'waits',container_id:'waits',image:'nginx:latest',state:'created',status:'Created',ports:''},
+  ]}}))
+  const failed = page.getByText('Could not start',{exact:true}).filter({visible:true})
+  const waiting = page.getByText('Created',{exact:true}).and(page.getByTitle('Created')).filter({visible:true})
+
+  await page.goto('/docker/containers')
+  await expect(page.getByRole('button',{name:/^Needs attention/})).toHaveText('Needs attention2')
+  await expect(failed).toHaveCount(2)
+  for (const badge of await failed.all()) {
+   await expect(badge).toHaveClass(/text-destructive/)
+   // The table cuts what is wider than its column, and these are its longest words.
+   expect(await badge.evaluate((el) => (el.closest('td')?.getBoundingClientRect().right ?? Infinity) - el.getBoundingClientRect().right)).toBeGreaterThanOrEqual(0)
+  }
+  await expect(waiting).toHaveClass(/text-muted-foreground/)
+  await page.getByText('port-taken',{exact:true}).filter({visible:true}).click()
+  await expect(page.getByRole('dialog').getByText('Could not start',{exact:true})).toBeVisible()
+
+  await page.goto('/docker/stacks/alpha')
+  await expect(failed).toHaveCount(1)
+  await expect(failed).toHaveClass(/text-destructive/)
+  await expect(waiting).toHaveClass(/text-muted-foreground/)
+  expect(await page.locator('main').evaluate((main) => main.scrollWidth <= main.clientWidth)).toBeTruthy()
+ })
+}
+
 // A deploy pulls images for minutes. Its output is the shared dialog now: it
 // is set aside, followed to another page, and its marked lines keep their tone.
 test('a stack deploy is set aside, followed from another page, and read when it ends', async ({page,context}) => {

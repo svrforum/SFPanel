@@ -34,10 +34,10 @@ describe('containerHealth', () => {
 describe('containerNeedsAttention', () => {
   const HEALTH: Record<string, ContainerHealth> = { failed: 'crashed', restarting: 'restarting', unhealthy: 'unhealthy' }
 
-  it.each(containerTrouble)('$state, "$status", stop requested $stop_requested: "$trouble"', ({ state, status, stop_requested, trouble }) => {
-    expect(containerNeedsAttention(state, status, stop_requested)).toBe(trouble !== '')
+  it.each(containerTrouble)('$state, "$status", stop requested $stop_requested, start failed $start_failed: "$trouble"', ({ state, status, stop_requested, start_failed, trouble }) => {
+    expect(containerNeedsAttention(state, status, stop_requested, start_failed)).toBe(trouble !== '')
     // A dead container is told by its state: it has no code to be crashed by.
-    if (trouble && state !== 'dead') expect(containerHealth(state, status, stop_requested)).toBe(HEALTH[trouble])
+    if (trouble && state !== 'dead') expect(containerHealth(state, status, stop_requested, start_failed)).toBe(HEALTH[trouble])
   })
 
   it('counts a non-zero exit from a server that does not say who ended it', () => {

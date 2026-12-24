@@ -250,6 +250,26 @@ test('a container somebody stopped is no finding, in a stack or by itself', asyn
   await expect(region(page, 'Needs attention 5')).not.toContainText(/cache|drawer/)
 })
 
+// Docker lists one whose port was taken as created, or with the end of the run
+// before: seven days ago here, for a start that failed just now.
+test('a container that could not be started is a finding, in words of its own', async ({ page }) => {
+  await mock(page, { extra: [
+    ctr('shop-web-1', 'running', 'Up 1 hour', 'shop'), { ...ctr('shop-db-1', 'created', 'Created', 'shop'), start_failed: true },
+    { ...ctr('drawer', 'exited', 'Exited (128) 7 days ago'), start_failed: true },
+  ] as ReturnType<typeof ctr>[] })
+  await page.goto('/cluster/running')
+  const attention = region(page, 'Needs attention 7')
+  await expect(attention).toContainText('shop · alpha-node — 1 of 2 services running. db could not start. Open stack')
+  await expect(attention).toContainText('drawer · alpha-node — Could not start. View logs')
+  const alphaRegion = region(page, 'alpha-node')
+  const tileOf = (name: string) => alphaRegion.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) })
+  await expect(tileOf('shop')).toContainText('db Could not start')
+  await expect(tileOf('shop')).toHaveClass(/border-destructive/)
+  await expect(tileOf('drawer')).toContainText('Could not start')
+  await expect(tileOf('drawer')).not.toContainText('ago')
+  await expect(tileOf('drawer')).toHaveClass(/border-destructive/)
+})
+
 test('a node whose containers fail shows why and a retry, and the others stay drawn', async ({ page }) => {
   const state = await mock(page, { bravo: true })
   await page.goto('/cluster/running')

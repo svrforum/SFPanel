@@ -373,6 +373,16 @@ test('healthy resources and intentionally stopped containers do not raise an ala
   await expect(page.getByRole('region', { name: 'Needs Attention', exact: true })).toHaveCount(0)
 })
 
+// Docker lists it as created, which is how one looks that waits to be started.
+test('a container that could not be started is counted as one that failed', async ({ page }) => {
+  await fixture(page, async (route, url) => url.pathname.endsWith('/docker/containers')
+    ? (await route.fulfill({ json: { success: true, data: [{ ...containers[0], State: 'created', Status: 'Created', start_failed: true }, { ...containers[1], State: 'created', Status: 'Created' }] } }), true)
+    : false)
+  await page.goto('/dashboard')
+  await expect(panel(page)).toContainText('1Needs attention')
+  await expect(panel(page)).toContainText('1Stopped')
+})
+
 // mdadm --detail joins its state words with commas, so the dashboard and the
 // RAID tab read the state word by word.
 const md0 = { name: 'md0', level: 'raid1', state: 'clean, degraded', size: 1e12, devices: [{ device: 'sda1', state: 'active' }, { device: 'sdb1', state: 'faulty' }], active: 1, total: 2, failed: 1, spare: 0 }

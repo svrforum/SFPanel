@@ -512,6 +512,26 @@ func TestReplayedEventsAreNotStoredOrDispatchedTwice(t *testing.T) {
 	}
 }
 
+// A disk that is full refuses the record. What happened is news all the same,
+// and that is when the operator's rules are wanted.
+func TestAnEventThatCannotBeWrittenIsStillDispatched(t *testing.T) {
+	db := openTestDBForEvents(t)
+	if _, err := db.Exec(`CREATE TRIGGER refuse BEFORE INSERT ON container_events BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	disp := &fakeDispatcher{}
+	daemon := &keepingDaemon{kept: []events.Message{containerEvent("die", time.Now().Add(-time.Minute))}}
+	if err := streamOnce(context.Background(), db, daemon, disp); err != io.EOF {
+		t.Fatal(err)
+	}
+	if got := storedEvents(t, db); len(got) != 0 {
+		t.Fatalf("stored %v in a table that refuses it", got)
+	}
+	if got, want := disp.types(), []string{"die"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("dispatched %v, want %v", got, want)
+	}
+}
+
 // Events of hours ago would raise the operator's own alerts for what is long
 // over, so a panel that was off for longer reads back a quarter of an hour.
 func TestTheListenerReadsBackFifteenMinutesAtMost(t *testing.T) {

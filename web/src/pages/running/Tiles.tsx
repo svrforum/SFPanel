@@ -87,7 +87,7 @@ export function ContainerTile({ container, scope, nodeId }: { container: Running
   const { t, i18n } = useTranslation()
   const attention = containerProblem(container) !== null
   const word = containerWord(container, t)
-  const exited = container.state.toLowerCase() === 'exited'
+  const exited = container.state.toLowerCase() === 'exited' && !container.startFailed
   return (
     <li className={cn(tileClass, attention && tileAttention)}>
       <div className="flex items-start justify-between gap-2">
