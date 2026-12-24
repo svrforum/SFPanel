@@ -85,10 +85,10 @@ test('with nothing written, the new version comes with the next section and not 
   await page.waitForTimeout(700)
   expect(await samePage(page)).toBe(true)
   await expect(notice(page)).toHaveCount(0)
-  await menu(page, 'Files').click()
+  await menu(page, 'System').click()
   await expect.poll(() => samePage(page)).toBe(false)
-  await expect(page).toHaveURL(/\/files$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Files' })).toBeVisible()
+  await expect(page).toHaveURL(/\/services$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'System' })).toBeVisible()
 })
 
 test('or as soon as nobody looks at the tab, unless a form was being filled in', async ({ page }) => {
@@ -187,6 +187,23 @@ test.describe('on a phone', () => {
     await setHidden(page, true)
     await expect.poll(() => samePage(page)).toBe(false)
   })
+})
+
+// The server of the new version does not have the old one's parts any more, so
+// a page not opened yet cannot be. The tab reloaded to get the new ones, over
+// the edit; now that page says it could not be shown, and the edit is where it was.
+test('a page whose part went with the old version does not cost the edit on another one', async ({ page }) => {
+  await open(page, '/docker/stacks/alpha')
+  // The page's own file, as the build names it and as the dev server does.
+  for (const part of ['**/assets/Logs-*.js', '**/src/pages/Logs.tsx*']) await page.route(part, (route) => route.fulfill({ status: 404, body: '' }))
+  await writeInStack(page, 'services: HALF-DONE')
+  await menu(page, 'Logs').click()
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+  expect(await samePage(page)).toBe(true)
+  await menu(page, 'Docker').click()
+  await page.getByRole('button', { name: /^alpha/ }).first().click()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await expect(page.locator('.view-lines')).toContainText('HALF-DONE')
 })
 
 // The access token is renewed by itself after a day. The drafts hung on the
