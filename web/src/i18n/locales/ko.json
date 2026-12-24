@@ -92,6 +92,10 @@
       "resources": "리소스",
       "foldCurrent": "{{fold}}: {{tab}}"
     },
+    "newVersion": {
+      "title": "패널이 새 버전으로 바뀌었어요",
+      "reload": "새로고침"
+    },
     "logout": "로그아웃",
     "collapse": "사이드바 접기",
     "expand": "사이드바 펼치기",

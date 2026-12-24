@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUp, BookmarkPlus, Keyboard, ListChecks, Loader2, Paperclip, PenLine, Plus, Settings2, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { holdPage } from '@/lib/pageHold'
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -113,6 +114,9 @@ export function TerminalInput({ kind, sessionKey, onSendKey, onSubmit, onAttach 
   const setDraft = useCallback((text: string) => {
     if (sessionKey) setDrafts((all) => ({ ...all, [sessionKey]: text }))
   }, [sessionKey])
+  // Written to any of them and not sent: the panel does not reload over it.
+  const written = Object.values(drafts).some((text) => text.trim() !== '')
+  useEffect(() => (written ? holdPage('message') : undefined), [written])
 
   // What floats over the page (toasts) stands on this area, whose height is
   // the text's: it is written over the tab bar's (index.css, --foot), with the

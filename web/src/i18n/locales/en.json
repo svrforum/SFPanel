@@ -92,6 +92,10 @@
       "resources": "Resources",
       "foldCurrent": "{{fold}}: {{tab}}"
     },
+    "newVersion": {
+      "title": "The panel has a new version",
+      "reload": "Reload"
+    },
     "logout": "Logout",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",

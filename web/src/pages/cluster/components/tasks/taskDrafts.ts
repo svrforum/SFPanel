@@ -1,11 +1,9 @@
 import type { TaskModel, TaskView } from '@/types/api'
+import { createDrafts } from '@/lib/pageHold'
 import { blankTask, hasYamlComments } from './taskForm'
 
-// Drafts of the task editor, kept while the panel stays open: going to
-// another menu and back finds the change where it was left. A reload or a
-// closed tab loses them, which is why the editor asks first (beforeunload).
-// Keyed by what the editor was opened for: edit:<id>, or new:<the task a
-// clone was taken from, or nothing>.
+// Drafts of the task editor, keyed by what it was opened for: edit:<id>, or
+// new:<the task a clone was taken from, or nothing>.
 
 export type EditorView = 'form' | 'yaml'
 
@@ -19,25 +17,17 @@ export interface TaskDraft {
   formatted: { yaml: string; model: TaskModel } | null
 }
 
-const drafts = new Map<string, TaskDraft>()
+const drafts = createDrafts<TaskDraft>()
 
 export const draftKey = (taskId: string | undefined, from: string | null) => (taskId ? `edit:${taskId}` : `new:${from ?? ''}`)
 
-export function readDraft(key: string): TaskDraft | undefined {
-  return drafts.get(key)
-}
-
-export function keepDraft(key: string, draft: TaskDraft): void {
-  drafts.set(key, draft)
-}
-
-export function dropDraft(key: string): void {
-  drafts.delete(key)
-}
+export const readDraft = drafts.read
+export const keepDraft = drafts.keep
+export const dropDraft = drafts.drop
 
 /** A task deleted: its edit draft goes with it. */
 export function dropTaskDrafts(taskId: string): void {
-  drafts.delete(draftKey(taskId, null))
+  drafts.drop(draftKey(taskId, null))
 }
 
 /** A model to edit in the form. */

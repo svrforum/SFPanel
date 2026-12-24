@@ -10,6 +10,7 @@ import { bridgeServer, buildBridge, publishBridge } from '@/lib/panelBridge'
 import { carriesNode, CLUSTER_MODE_KEY, LOCAL_ID_KEY } from '@/lib/serverScope'
 import { keepTitlePrefix } from '@/lib/aiSessions'
 import { enterView } from '@/lib/motion'
+import { sectionOpened } from '@/lib/newVersion'
 import { useTerminalCompact, useTerminalFocus } from '@/lib/terminalLayout'
 import { NODE_CHANGED } from '@/lib/nodeSelection'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -21,6 +22,7 @@ import SidebarSkeleton from '@/components/SidebarSkeleton'
 import BottomNav from '@/components/BottomNav'
 import { OutputTray } from '@/components/OutputTray'
 import { ClusterUpdateChip } from '@/components/ClusterUpdateChip'
+import { NewVersionChip } from '@/components/NewVersionChip'
 import MoreMenu from '@/components/MoreMenu'
 import { ScopeBar } from '@/components/server/ScopeBar'
 import type { ClusterStatus, DashboardOverview } from '@/types/api'
@@ -151,6 +153,8 @@ export default function Layout() {
     shownSection.current = sectionKey
     const main = mainRef.current
     if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true })
+    // And it is the moment a new version of the panel is loaded.
+    sectionOpened()
   }, [sectionKey])
 
   // And it opens from its top and rises into place. The view is the
@@ -339,6 +343,7 @@ export default function Layout() {
           under the header of the terminal, whose foot is where it is typed
           into. The terminal's search box hangs in that corner too. */}
       <div
+        data-corner={isTerminal ? 'head' : 'foot'}
         className={cn(
           'pointer-events-none fixed z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 *:pointer-events-auto',
           !isTerminal ? 'right-4 bottom-[calc(var(--foot)+1rem)]'
@@ -346,6 +351,7 @@ export default function Layout() {
               : 'right-6 top-17 group-has-[[data-terminal-search]]/shell:top-32',
         )}
       >
+        <NewVersionChip />
         <ClusterUpdateChip />
         <OutputTray />
       </div>

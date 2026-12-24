@@ -412,6 +412,13 @@
   }
 }
 
+/* While something floats in the corner at the foot (Layout) the page scrolls
+   that much further: the buttons at the end of a form end up in that corner,
+   and Save lay under the notice that waited for it. */
+div:has(> [data-corner="foot"]:not(:empty)) > main {
+  padding-bottom: calc(var(--foot) + 5.5rem);
+}
+
 /* A row that scrolls sideways without a scrollbar fades where there is more of
    it (hooks/useScrollHint). Three tabs that filled a phone to the pixel hid
    the fourth without a trace. */

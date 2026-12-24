@@ -100,6 +100,7 @@ import type {
 } from '@/types/api'
 import type { TFunction } from 'i18next'
 import { CODE_DEFAULTS, CODE_DETAIL_FORMATS, CODE_MESSAGES } from './codeMessages'
+import { heldWhile, holding } from './pageHold'
 import type { ApiWarning } from './warnings'
 
 const API_PATH = '/api/v1'
@@ -295,6 +296,8 @@ async function tokenRefused(res: Response): Promise<boolean> {
   return body?.error?.code === 'INVALID_TOKEN' || body?.error?.code === 'MISSING_TOKEN'
 }
 
+type RequestOptions = RequestInit & { local?: boolean; node?: string; timeout?: number; _retried?: boolean }
+
 class ApiClient {
   private token: string | null = null
   private refreshToken: string | null = null
@@ -370,7 +373,19 @@ class ApiClient {
     }
   }
 
+  private readonly signedOut = new Set<() => void>()
+
+  /** `fn` is called when the session is ended here, and not when its token is renewed: the same person goes on working. */
+  onSignOut(fn: () => void): void {
+    this.signedOut.add(fn)
+  }
+
   clearToken() {
+    this.forgetToken()
+    for (const fn of this.signedOut) fn()
+  }
+
+  private forgetToken() {
     this.token = null
     this.refreshToken = null
     // The boot attempt's answer is cached for the page's lifetime, and a
@@ -556,7 +571,16 @@ class ApiClient {
   // that reads several nodes at once (the running board) cannot move the
   // selection the rest of the panel follows. A manager answers its own id
   // itself, so the local node may be named too.
-  async request<T>(path: string, options: RequestInit & { local?: boolean; node?: string; timeout?: number; _retried?: boolean } = {}): Promise<T> {
+  //
+  // A write holds the page until it is answered (lib/pageHold), as the streams
+  // and uploads below do: the server ends the work of a request whose page has
+  // gone.
+  request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const answer = this.exchange<T>(path, options)
+    return options.method && options.method !== 'GET' ? heldWhile(answer) : answer
+  }
+
+  private async exchange<T>(path: string, options: RequestOptions): Promise<T> {
     const { local, node, timeout = 30000, _retried, ...fetchOptions } = options
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -633,7 +657,9 @@ class ApiClient {
           return this.request<T>(path, { ...options, _retried: true })
         }
       }
-      this.clearToken()
+      // Not clearToken: nobody signed out. What is being written stays held,
+      // and the browser asks before it goes with the page.
+      this.forgetToken()
       window.location.href = this.isTauri ? '/connect' : '/login'
       throw new Error('Session expired')
     }
@@ -904,9 +930,9 @@ class ApiClient {
   // update running, the quorum guard, a downgrade, an agent relay's code)
   // rejects with its code like any request(). An event with no step is the
   // cluster relay's `event: error` when the node's stream broke.
-  async runUpdateStream(
+  runUpdateStream = holding(async (
     onProgress: (event: { step?: string; message: string }) => void
-  ): Promise<'up_to_date' | 'streamed'> {
+  ): Promise<'up_to_date' | 'streamed'> => {
     const res = await fetch(this.withNode('/system/update'), {
       method: 'POST',
       headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
@@ -918,7 +944,7 @@ class ApiClient {
     }
     await this.readSSEStream<{ step?: string; message: string }>(res, onProgress)
     return 'streamed'
-  }
+  })
 
   /**
    * POST to a raw-text streaming endpoint and hand chunks to the caller as
@@ -927,11 +953,11 @@ class ApiClient {
    * installs silently ran on the local node). The proxy's streaming allowlist
    * already covers these paths, so withNode is safe here.
    */
-  async postTextStream(
+  postTextStream = holding(async (
     path: string,
     onChunk: (text: string) => void,
     opts: { body?: BodyInit | null; headers?: Record<string, string>; signal?: AbortSignal } = {}
-  ): Promise<void> {
+  ): Promise<void> => {
     const res = await fetch(this.withNode(path), {
       method: 'POST',
       headers: this.streamHeaders(opts.headers ?? {}),
@@ -947,17 +973,17 @@ class ApiClient {
       if (done) break
       onChunk(decoder.decode(value, { stream: true }))
     }
-  }
+  })
 
   // System backup/restore
-  async downloadBackup(): Promise<Blob> {
+  downloadBackup = holding(async (): Promise<Blob> => {
     const res = await fetch(this.withNode('/system/backup'), {
       method: 'POST',
       headers: this.streamHeaders(),
     })
     if (!res.ok) throw await errorFromResponse(res)
     return res.blob()
-  }
+  })
 
   getBackupSchedule() {
     return this.request<{
@@ -1081,7 +1107,7 @@ class ApiClient {
   }
 
   // not_restored: stack files that could not be written. The rest is in.
-  async restoreBackup(file: File): Promise<{ not_restored?: string[] }> {
+  restoreBackup = holding(async (file: File): Promise<{ not_restored?: string[] }> => {
     const formData = new FormData()
     formData.append('backup', file)
     const res = await fetch(this.withNode('/system/restore'), {
@@ -1092,7 +1118,7 @@ class ApiClient {
     // Read like request(): a refusal for the node's role is worded by its code.
     if (!res.ok) throw await errorFromResponse(res)
     return (await res.json()).data ?? {}
-  }
+  })
 
   listProcesses() {
     return this.request<{ processes: ProcessInfo[]; total: number }>(
@@ -1254,10 +1280,10 @@ class ApiClient {
     return this.request<DockerImage[]>('/docker/images')
   }
 
-  async pullImageStream(
+  pullImageStream = holding(async (
     imageName: string,
     onProgress: (event: { status?: string; progress?: string; id?: string; error?: string }) => void
-  ): Promise<void> {
+  ): Promise<void> => {
     const res = await fetch(this.withNode('/docker/images/pull'), {
       method: 'POST',
       headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
@@ -1275,7 +1301,7 @@ class ApiClient {
     })
     if (failure !== null) throw new Error(failure)
     if (!complete) throw new Error(translate('docker.streamCut', STREAM_CUT_FALLBACK))
-  }
+  })
 
   removeImage(id: string) {
     return this.request(`/docker/images/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: LONG_OP_TIMEOUT })
@@ -1429,29 +1455,29 @@ class ApiClient {
     )
   }
 
-  async composeUpStream(
+  composeUpStream = holding(async (
     project: string,
     onEvent: (event: { phase: string; line: string }) => void
-  ): Promise<void> {
+  ): Promise<void> => {
     const nodeParam = this._currentNode ? `?node=${this._currentNode}` : ''
     const res = await fetch(`${this.apiBase}/docker/compose/${encodeURIComponent(project)}/up-stream${nodeParam}`, {
       method: 'POST', headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
     })
     if (!res.ok) throw new Error('Deploy failed')
     await this.readSSEStream(res, onEvent)
-  }
+  })
 
-  async updateStackStream(
+  updateStackStream = holding(async (
     project: string,
     onEvent: (event: { phase: string; line: string }) => void
-  ): Promise<void> {
+  ): Promise<void> => {
     const nodeParam = this._currentNode ? `?node=${this._currentNode}` : ''
     const res = await fetch(`${this.apiBase}/docker/compose/${encodeURIComponent(project)}/update-stream${nodeParam}`, {
       method: 'POST', headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
     })
     if (!res.ok) throw new Error('Update failed')
     await this.readSSEStream(res, onEvent)
-  }
+  })
 
   // migratePreflight runs the source-side dry-run for a node-to-node migration,
   // on the current node, which is the source the stack lives on. Slow (sizes
@@ -1472,11 +1498,11 @@ class ApiClient {
   // is the agent stack's host access the operator said yes to: the lines of
   // the pre-flight's compose-risky warning, as shown. The target refuses each
   // risky finding of an agent's stack that is not among them.
-  async migrateStream(
+  migrateStream = holding(async (
     project: string,
     body: { targetNodeId: string; disposition: MigrateDisposition; overwriteAcked: boolean; acknowledgedRisks?: string[]; rateLimitMbps?: number },
     onEvent: (event: MigratePhaseEvent) => void,
-  ): Promise<void> {
+  ): Promise<void> => {
     const nodeId = this._currentNode
     const nodeParam = nodeId ? `?node=${encodeURIComponent(nodeId)}` : ''
     const res = await fetch(`${this.apiBase}/docker/compose/${encodeURIComponent(project)}/migrate${nodeParam}`, {
@@ -1484,7 +1510,7 @@ class ApiClient {
     })
     if (!res.ok) throw await errorFromResponse(res)
     await this.readSSEStream<MigratePhaseEvent>(res, onEvent)
-  }
+  })
 
   private async readSSEStream<T = { phase: string; line: string }>(
     res: Response,
@@ -1653,12 +1679,12 @@ class ApiClient {
     )
   }
 
-  uploadFile(
+  uploadFile = holding((
     destPath: string,
     file: File,
     onProgress?: (percent: number) => void,
     opts?: { overwrite?: boolean; signal?: AbortSignal },
-  ): Promise<void> {
+  ): Promise<void> => {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       // An upload used to be unstoppable short of reloading the page. The
@@ -1708,7 +1734,7 @@ class ApiClient {
       formData.append('file', file)
       xhr.send(formData)
     })
-  }
+  })
 
   async downloadFile(path: string): Promise<Blob> {
     const headers: Record<string, string> = {}
@@ -2045,7 +2071,7 @@ class ApiClient {
   // One file into the session's upload directory on the node it runs on
   // (POST /ai/sessions/:id/upload); answers with its absolute path there. The
   // error carries the server's code, for the page to say what went wrong.
-  uploadAISessionFile(id: string, file: File): Promise<{ path: string; name: string; size: number }> {
+  uploadAISessionFile = holding((id: string, file: File): Promise<{ path: string; name: string; size: number }> => {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', this.withNode(`/ai/sessions/${encodeURIComponent(id)}/upload`))
@@ -2062,7 +2088,7 @@ class ApiClient {
       form.append('file', file)
       xhr.send(form)
     })
-  }
+  })
 
   // Disk Management - Tool Status
   checkSmartmontools() {
@@ -2699,12 +2725,12 @@ class ApiClient {
    * envelope before any SSE — surfaced as a thrown Error carrying the server
    * error `code` so callers can keep their code-specific toasts.
    */
-  async installAppStream<T = { phase: string; line: string }>(
+  installAppStream = holding(async <T = { phase: string; line: string }>(
     appId: string,
     body: unknown,
     onEvent: (event: T) => void,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<void> => {
     const res = await fetch(this.withNode(`/appstore/apps/${encodeURIComponent(appId)}/install`), {
       method: 'POST',
       headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
@@ -2725,7 +2751,7 @@ class ApiClient {
       throw err
     }
     await this.readSSEStream<T>(res, onEvent)
-  }
+  })
 
   // Cluster
   getClusterStatus() {
@@ -2881,7 +2907,7 @@ class ApiClient {
   // there — so the button works from any node, whichever node is selected.
   // waveSize is sent only when given: an older leader ignores the field, and
   // without agents there is no wave to size.
-  clusterUpdateStream(mode: 'rolling' | 'simultaneous', onEvent: (e: ClusterUpdateEvent) => void, leaderId?: string, waveSize?: number): Promise<void> {
+  clusterUpdateStream = holding((mode: 'rolling' | 'simultaneous', onEvent: (e: ClusterUpdateEvent) => void, leaderId?: string, waveSize?: number): Promise<void> => {
     return new Promise((resolve, reject) => {
       if (!this.token) return reject(new Error('No token'))
       const target = leaderId ? `?node=${encodeURIComponent(leaderId)}` : ''
@@ -2910,7 +2936,7 @@ class ApiClient {
         pump().catch(reject)
       }).catch(reject)
     })
-  }
+  })
 
   // ---- Group tasks ----
   // Every manager answers these from its own replicated state and passes the
