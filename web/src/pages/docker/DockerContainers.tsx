@@ -10,6 +10,7 @@ import { ContainerStateBadge } from '@/components/docker/ContainerStateBadge'
 import { useDockerResource } from '@/hooks/useDockerResource'
 import ResourceStatus from '@/components/ResourceStatus'
 import { api } from '@/lib/api'
+import { formatDate } from '@/lib/utils'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import ContainerInspect from '@/components/docker/ContainerInspect'
@@ -155,7 +156,7 @@ function ContainerRow({
       <TableCell className="text-muted-foreground text-caption font-mono truncate" title={formatPorts(c.Ports)}>
         {formatPorts(c.Ports)}
       </TableCell>
-      <TableCell className="text-muted-foreground text-caption truncate" title={new Date(c.Created * 1000).toLocaleString()}>{relativeSince(new Date(c.Created * 1000).toISOString(), i18n.language)}</TableCell>
+      <TableCell className="text-muted-foreground text-caption truncate max-lg:hidden" title={formatDate(c.Created)}>{relativeSince(new Date(c.Created * 1000).toISOString(), i18n.language)}</TableCell>
       <TableCell className="text-right whitespace-nowrap">
         <div className="flex items-center justify-end gap-1">
           <Button
@@ -1044,7 +1045,7 @@ export default function DockerContainers() {
             <TableHead className="text-caption w-[9%]">{t('docker.containers.status')}</TableHead>
             <TableHead className="text-caption w-[9%]">{t('docker.containers.resources')}</TableHead>
             <TableHead className="text-caption w-[10%]">{t('docker.containers.ports')}</TableHead>
-            <TableHead className="text-caption w-[9%]">{t('common.created')}</TableHead>
+            <TableHead className="text-caption w-[9%] max-lg:hidden">{t('common.created')}</TableHead>
             {/* The six row buttons at 32px, or 44px on a touch screen
                 (index.css); a share of the width left them too narrow a
                 column, and they ran over the date beside it. */}

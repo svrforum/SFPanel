@@ -37,7 +37,7 @@ export default function Running({ scope = 'node' }: { scope?: 'node' | 'cluster'
 
 function Stat({ label, value, testId, tone }: { label: string; value: string; testId: string; tone?: string }) {
   return (
-    <div data-testid={testId} className="flex min-w-[6.5rem] flex-col-reverse rounded-2xl bg-card px-4 py-2.5">
+    <div data-testid={testId} className="flex min-w-0 flex-col-reverse justify-end break-keep rounded-2xl bg-card px-4 py-2.5 sm:min-w-[6.5rem]">
       <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className={cn('text-xl font-bold tabular-nums', tone)}>{value}</dd>
     </div>

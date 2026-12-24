@@ -16,7 +16,6 @@ import {
   ChevronRight,
   Home,
   Loader2,
-  Search,
   Copy,
   X,
   ArrowUp,
@@ -45,6 +44,7 @@ import { ListLoadState } from '@/components/ListLoadState'
 import { formatBytes, formatDate, parentPath, pathJoin, downloadBlob, cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/SearchInput'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -1296,31 +1296,29 @@ export default function Files() {
               {t('files.hiddenCount', { count: hiddenCount, defaultValue: '{{count}} hidden' })}
             </span>
           )}
-          <div className="relative min-w-0 flex-1 sm:flex-none">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSearch()
-                else if (e.key === 'Escape' && searchActive) exitSearch()
-              }}
-              placeholder={t('files.searchPlaceholder')}
-              aria-label={t('files.search')}
-              className="h-8 w-full pl-8 pr-8 sm:w-56"
-            />
+          <SearchInput
+            className="min-w-0 flex-1 sm:w-56 sm:flex-none"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSearch()
+              else if (e.key === 'Escape' && searchActive) exitSearch()
+            }}
+            placeholder={t('files.searchPlaceholder')}
+            aria-label={t('files.search')}
+          >
             {(searchActive || searchQuery) && (
               <button
                 type="button"
                 onClick={exitSearch}
                 title={t('files.searchClear')}
                 aria-label={t('files.searchClear')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
               >
                 {searchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
               </button>
             )}
-          </div>
+          </SearchInput>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* List stays the default: it shows size, date, owner and permissions

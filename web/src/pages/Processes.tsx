@@ -406,7 +406,7 @@ export default function Processes() {
           </h2>
           <p className="text-body text-muted-foreground mt-1">{t('processes.subtitle')}</p>
         </div>
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
+        <span className="inline-flex shrink-0 items-center whitespace-nowrap px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
           {t('processes.total', { count: allProcesses.length })}
         </span>
       </div>

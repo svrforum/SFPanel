@@ -240,7 +240,7 @@ export default function DiskFilesystems() {
               <TableHead className="text-caption">{t('disk.filesystems.size')}</TableHead>
               <TableHead className="text-caption">{t('disk.filesystems.used')}</TableHead>
               <TableHead className="text-caption">{t('disk.filesystems.available')}</TableHead>
-              <TableHead className="text-caption min-w-[160px]">{t('disk.filesystems.usage')}</TableHead>
+              <TableHead className="text-caption min-w-[110px] lg:min-w-[160px]">{t('disk.filesystems.usage')}</TableHead>
               <TableHead className="text-caption">{t('disk.filesystems.mountPoint')}</TableHead>
               <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
             </TableRow>

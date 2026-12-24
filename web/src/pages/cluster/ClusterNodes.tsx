@@ -352,7 +352,7 @@ export default function ClusterNodes() {
                   <TableHead>{t('cluster.nodes.group')}</TableHead>
                   <TableHead>{t('cluster.nodes.labels')}</TableHead>
                   <TableHead>{t('cluster.nodes.lastSeen')}</TableHead>
-                  <TableHead>{t('cluster.nodes.apiAddress')}</TableHead>
+                  <TableHead className="max-lg:hidden">{t('cluster.nodes.apiAddress')}</TableHead>
                   <TableHead>{t('common.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -373,7 +373,7 @@ export default function ClusterNodes() {
                     <TableCell className="text-body"><NodeGroup node={node} /></TableCell>
                     <TableCell>{labelChips(node)}</TableCell>
                     <TableCell className="text-body text-muted-foreground">{seen(node)}</TableCell>
-                    <TableCell className="text-body text-muted-foreground">{node.api_address}</TableCell>
+                    <TableCell className="text-body text-muted-foreground max-lg:hidden">{node.api_address}</TableCell>
                     <TableCell>{menu(node)}</TableCell>
                   </TableRow>
                 ))}

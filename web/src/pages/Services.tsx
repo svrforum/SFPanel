@@ -402,12 +402,12 @@ export default function Services() {
             </div>
             {/* The state and what changes it: beside the name, four buttons
                 left it "accounts-…". */}
-            <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
                 {stateBadge(svc)}
                 {bootBadge(svc)}
               </div>
-              <div className="flex items-center shrink-0">
+              <div className="ml-auto flex shrink-0 items-center">
                 <Button
                   variant="ghost"
                   size="icon-xs"
