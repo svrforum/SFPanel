@@ -576,9 +576,13 @@ not the Raft data, so a manager's has no alert connection in it. The backup of a
 panel that is in no cluster has its own, token included, like the channels of
 its rules.
 
-**Mixed versions.** A leader on a release from before the connection answers
-its routes `404`: update that server first, or hand the leadership to one that
-is updated (`sudo sfpanel cluster leader-transfer <node-id>`).
+**Mixed versions.** While a manager on a release from before the connection
+leads, no alert goes out, about any server, and its routes answer `404`: update
+that server first, or hand the leadership to one that is updated (`sudo sfpanel
+cluster leader-transfer <node-id>`). The role can go back to an older manager by
+itself, in an election or because that one reaches more agents (§ The leader
+goes to the manager that reaches the most agents), and then the alerts stop
+again. So update all the managers, or look now and then which one leads.
 
 ---
 
