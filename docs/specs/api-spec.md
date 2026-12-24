@@ -137,7 +137,7 @@ WebSocket 중계는 업그레이드 전에 같은 이유로 거부하며, 이때
 
 ### 감사 로그 제외
 
-AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/auth/login`, `/api/v1/auth/setup`은 비밀번호 보호를 위해 제외됩니다.
+AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/auth/login`, `/api/v1/auth/setup`은 비밀번호 보호를 위해 제외됩니다. `POST /api/v1/alerts/connection/telegram`은 거절된 것만 기록합니다: 알림을 연결하는 화면이 대화방을 찾는 동안 몇 초마다 부르고, 바꾸는 것이 없습니다.
 
 ---
 

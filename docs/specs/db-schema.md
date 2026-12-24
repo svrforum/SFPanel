@@ -183,7 +183,7 @@ API 요청 감사 로그 테이블. 모든 인증된 API 요청의 메서드, �
 - v0.5.5: `node_id` 컬럼 추가 (`ALTER TABLE audit_logs ADD COLUMN node_id TEXT NOT NULL DEFAULT ''`)
 
 **사용처:**
-- `api/middleware/audit.go` — AuditMiddleware에서 인증된 **비-GET/HEAD/OPTIONS** 요청만 자동 기록 (`INSERT`, 비동기). `/api/v1/auth/login`, `/api/v1/auth/setup`은 제외 (비밀번호 보호)
+- `api/middleware/audit.go` — AuditMiddleware에서 인증된 **비-GET/HEAD/OPTIONS** 요청만 자동 기록 (`INSERT`, 비동기). `/api/v1/auth/login`, `/api/v1/auth/setup`은 제외 (비밀번호 보호). 알림을 받을 대화방 찾기(`POST /api/v1/alerts/connection/telegram`)는 거절된 것만 기록
 - `feature/audit/handler.go` — 감사 로그 목록 조회 (`SELECT ... ORDER BY id DESC LIMIT ? OFFSET ?`), 페이지네이션 지원 (page, limit 파라미터)
 - `feature/audit/handler.go` — 감사 로그 전체 삭제 (`DELETE FROM audit_logs`)
 
