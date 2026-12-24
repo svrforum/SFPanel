@@ -340,7 +340,8 @@ func (h *Handler) serverRunning(acct Account) bool {
 // restores the account's PATH (nvm, whatever its .bashrc adds) and
 // localBinPath then puts ~/.local/bin first — the line probeScript runs too,
 // so the card and the session resolve the same binary; the wrapper drops into
-// an interactive shell when the tool exits instead of closing the session.
+// an interactive shell when the tool exits instead of closing the session
+// (toolWrapper).
 //
 // The wrapper is -lic, not -l -c: what an account's .bashrc adds to PATH sits
 // below the early return the Debian/Ubuntu .bashrc files open with, so a
@@ -391,8 +392,38 @@ func sessionCommands(term, id, cwd, tool, profile string, acct Account, launchAr
 	if tool == ToolShell {
 		return append(argv, shell, "-l")
 	}
-	argv = append(argv, shell, "-lic", fmt.Sprintf(`%s; command "$0" "$@"; exec %s -l`, localBinPath, shell), tool)
+	argv = append(argv, shell, "-lic", toolWrapper(shell), tool)
 	return append(argv, launchArgv...)
+}
+
+// toolWrapper is the script of the shell a tool runs in: the tool, by its own
+// name and arguments ($0 and $@), and when that has ended a login shell in its
+// place.
+//
+// A tool can also be suspended: Ctrl+Z, after which Claude Code itself says to
+// type fg. It is a job of the wrapper then, and bash ends its stopped jobs before
+// it execs anything: the shell that took the wrapper's place had killed the tool,
+// and answered fg with "no such job". So for as long as the tool is stopped the
+// operator gets a shell beside it, and it comes back when they leave that one or
+// type fg there. That fg is a function the shell is handed; it takes a job of the
+// shell's own first, as anybody would expect of it. The last shell is not handed
+// it, where it would end the session.
+//
+// The function that does it calls itself and does not loop: Ctrl+Z breaks out of
+// every loop the job was started in. The trap is for a Ctrl+C that comes before
+// the tool has taken the terminal over: bash ends a script whose command died of
+// one, and with it went the session.
+//
+// Exporting a function is bash's alone; under a plain sh all stays as it was. And
+// no ${…} in here: systemd-run would expand it (spawnArgv).
+func toolWrapper(shell string) string {
+	run, last := `command "$0" "$@"; `, "exec "+shell+" -l"
+	if filepath.Base(shell) != "bash" {
+		return localBinPath + "; " + run + last
+	}
+	return localBinPath + `; function aside { [ -n "$(builtin jobs -s)" ] || return; ` +
+		`function fg { if [ -n "$(builtin jobs)" ]; then builtin fg "$@"; else exit; fi; }; export -f fg; ` + shell + ` -l; unset -f fg; ` +
+		`builtin fg >/dev/null; aside; }; trap : INT; ` + run + `aside; ` + last
 }
 
 // spawnArgv builds the one command that creates a session (spec §1):

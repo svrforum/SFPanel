@@ -229,9 +229,9 @@ func validateLaunch(tool string, o LaunchOptions) error {
 // and it validates first so no unvalidated argv can be built.
 //
 // What it returns is appended, element by element, to the wrapper the module
-// already spawns (sessionCommands):
+// already spawns (sessionCommands, toolWrapper):
 //
-//	bash -lic '<localBinPath>; command "$0" "$@"; exec bash -l' <tool> <argv…>
+//	bash -lic '<localBinPath>; … command "$0" "$@"; … exec bash -l' <tool> <argv…>
 //
 // `"$@"` expands each element as its own word, so no token is ever re-parsed
 // by a shell. That is what makes 추가 인자 safe, and it is why nothing here

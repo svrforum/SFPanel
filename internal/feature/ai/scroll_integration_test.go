@@ -148,9 +148,11 @@ func touchAttach(t *testing.T, cmd string) (run func(args ...string) string, wri
 	}
 }
 
+// waitFor waits for what has to come. How soon is not asked: a login shell takes
+// ten seconds to start on a machine that builds something else beside the tests.
 func waitFor(t *testing.T, check func() bool, message string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
 		if check() {
 			return

@@ -474,6 +474,12 @@ func realTmux(t *testing.T) (h *Handler, window func(id string) liveWindow) {
 	}
 	h = newTestHandler(t, nil)
 	h.Cmd = exec.NewCommander()
+	// The home every shell on the server has, as the skeleton makes one: Debian's
+	// /etc/profile resets PATH. A history would be written while it is cleaned up.
+	h.panel.Home = t.TempDir()
+	if err := os.WriteFile(filepath.Join(h.panel.Home, ".profile"), []byte("PATH=\"$HOME/.local/bin:$PATH\"\nunset HISTFILE\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(h.socketPath(h.panel)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -503,6 +509,20 @@ func mustTmux(t *testing.T, h *Handler, args ...string) {
 // as sed, since a pane whose command is a shell is one whose tool is gone.
 const ringer = `stty -echo; exec sed -u 's/.*/\x07/'`
 
+// startTool has the panel's own command start a session on the real tmux, with
+// a script in the place of the tool.
+func startTool(t *testing.T, h *Handler, id, tool, script string, launchArgv ...string) {
+	t.Helper()
+	bin := filepath.Join(h.panel.Home, ".local", "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustTmux(t, h, sessionCommands("screen-256color", id, "/", tool, "", h.panel, launchArgv)...)
+}
+
 // ring has the session's program ring, and waits for tmux to have written it
 // down. Its clock is in seconds.
 func ring(t *testing.T, h *Handler, window func(string) liveWindow, id, what string) liveWindow {
@@ -523,7 +543,6 @@ func ring(t *testing.T, h *Handler, window func(string) liveWindow, id, what str
 // window_bell_flag, the only sign before, does not.
 func TestTheBellIsRecordedAttachedAndDetached(t *testing.T) {
 	h, window := realTmux(t)
-	h.panel.Home = t.TempDir()
 	const id = "aaaaaaaaaaaa"
 	// The panel's chain up to new-session, with a program that rings on demand.
 	argv := sessionCommands("screen-256color", id, "/", ToolShell, "", h.panel, nil)
