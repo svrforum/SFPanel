@@ -171,7 +171,7 @@ func TestAToolsWordIsNotTheNextOnes(t *testing.T) {
 	until("sleep", "fg", "Enter")
 	asks("brought back")
 
-	number, _, _ := strings.Cut(strings.TrimSpace(show(t, h, id, MarkPID)), " ")
+	number, _, _ := strings.Cut(strings.TrimSpace(paneOption(t, h, id, MarkPID)), " ")
 	pid, err := strconv.Atoi(number)
 	if err != nil {
 		t.Fatalf("the hook did not write whose word it is: %v", err)
@@ -183,8 +183,8 @@ func TestAToolsWordIsNotTheNextOnes(t *testing.T) {
 	nextByHand("with the first killed")
 }
 
-// show is a pane option as it is.
-func show(t *testing.T, h *Handler, id, option string) string {
+// paneOption is an option of the session's pane, "" when it is not set.
+func paneOption(t *testing.T, h *Handler, id, option string) string {
 	t.Helper()
 	out, err := h.tmux(h.panel, "show-options", "-pqv", "-t", id, option)
 	if err != nil {

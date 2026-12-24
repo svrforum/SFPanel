@@ -239,6 +239,7 @@ func TestSessionEvent_OnlySomebodyWhoTypesStartsNewWork(t *testing.T) {
 	}
 	screen := func() string { return p.run("capture-pane", "-p", "-t", p.id) }
 	within("nobody attached", func() bool { return p.run("list-clients") != "" })
+	time.Sleep(500 * time.Millisecond) // the terminal answers what tmux asks of a new one
 	before := p.touched()
 	later := before.Add(typedWithin + time.Second) // of a session nobody touches from here on
 
