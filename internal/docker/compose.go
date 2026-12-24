@@ -64,6 +64,9 @@ type ComposeService struct {
 	Status         string `json:"status"`
 	Ports          string `json:"ports"`
 	HasHealthcheck bool   `json:"has_healthcheck"`
+	// ImageID is the image the container runs, which is not always the one
+	// Image names now.
+	ImageID string `json:"-"`
 }
 
 // ComposeProjectWithStatus extends ComposeProject with runtime service counts.
@@ -977,38 +980,8 @@ func (m *ComposeManager) UpdateStackStream(ctx context.Context, name string, onL
 		return fmt.Errorf("docker client not available")
 	}
 
-	// Save current image IDs for rollback
-	services, err := m.GetProjectServices(ctx, name)
-	if err != nil {
-		return fmt.Errorf("get services: %w", err)
-	}
-
-	var rollback []rollbackEntry
-	for _, svc := range services {
-		// An image pinned by digest is the same one after any pull, and a
-		// digest cannot be tagged: one in the manifest failed the whole
-		// rollback, with the services before it already moved back.
-		if svc.Image == "" || strings.Contains(svc.Image, "@") {
-			continue
-		}
-		inspect, inspErr := m.DockerClient().InspectImage(ctx, svc.Image)
-		if inspErr == nil {
-			rollback = append(rollback, rollbackEntry{
-				Service: svc.Name,
-				Image:   svc.Image,
-				ImageID: inspect.ID,
-			})
-		}
-	}
-
-	if len(rollback) > 0 {
-		rbData, _ := json.Marshal(rollback)
-		rbPath := filepath.Join(m.baseDir, name, ".sfpanel-rollback.json")
-		// Abort if the manifest can't be written (e.g. full disk): updating
-		// without a rollback path silently loses the recovery option.
-		if err := writeFileAtomic(rbPath, rbData, 0600); err != nil {
-			return fmt.Errorf("write rollback manifest: %w", err)
-		}
+	if err := m.writeRollbackManifest(ctx, name); err != nil {
+		return err
 	}
 
 	onLine("[pull] Pulling latest images...")
@@ -1071,7 +1044,8 @@ func (m *ComposeManager) GetProjectServices(ctx context.Context, name string) ([
 		services = append(services, ComposeService{
 			Name:        svcName,
 			ContainerID: c.ID,
-			Image:       c.Image,
+			Image:       m.DockerClient().imageRef(ctx, c),
+			ImageID:     c.ImageID,
 			State:       c.State,
 			Status:      c.Status,
 			Ports:       ports,
@@ -1270,6 +1244,41 @@ type rollbackEntry struct {
 	ImageID string `json:"image_id"`
 }
 
+// writeRollbackManifest records what each service runs now, before an update
+// replaces it: the image behind the container, not the one its tag names. With
+// a newer image pulled and not yet applied the two differ, and going back
+// brought back the new one. It is an error when the manifest cannot be written
+// (a full disk): updating without a way back silently loses that option.
+func (m *ComposeManager) writeRollbackManifest(ctx context.Context, name string) error {
+	services, err := m.GetProjectServices(ctx, name)
+	if err != nil {
+		return fmt.Errorf("get services: %w", err)
+	}
+	var entries []rollbackEntry
+	seen := map[string]bool{}
+	for _, svc := range services {
+		// An image pinned by digest is the same one after any pull, and a
+		// digest cannot be tagged: one in the manifest failed the whole
+		// rollback, with the services before it already moved back.
+		if seen[svc.Name] || svc.ImageID == "" || !namedImage(svc.Image) {
+			continue
+		}
+		seen[svc.Name] = true
+		entries = append(entries, rollbackEntry{Service: svc.Name, Image: svc.Image, ImageID: svc.ImageID})
+	}
+	if len(entries) == 0 {
+		return nil
+	}
+	data, err := json.Marshal(entries)
+	if err != nil {
+		return err
+	}
+	if err := writeFileAtomic(filepath.Join(m.baseDir, name, ".sfpanel-rollback.json"), data, 0600); err != nil {
+		return fmt.Errorf("write rollback manifest: %w", err)
+	}
+	return nil
+}
+
 // CheckStackUpdates checks each unique image in a compose project for available updates.
 func (m *ComposeManager) CheckStackUpdates(ctx context.Context, name string) (*StackUpdateCheck, error) {
 	if m.DockerClient() == nil {
@@ -1282,15 +1291,19 @@ func (m *ComposeManager) CheckStackUpdates(ctx context.Context, name string) (*S
 	}
 
 	result := &StackUpdateCheck{Project: name, Images: []ImageUpdateStatus{}}
-	checked := make(map[string]bool)
-
+	running := make(map[string][]string) // reference -> the images its containers run
+	refs := []string{}
 	for _, svc := range services {
-		img := svc.Image
-		if img == "" || checked[img] {
-			continue
+		if svc.Image == "" || strings.HasPrefix(svc.Image, "sha256:") {
+			continue // made from an image's bare ID: there is nothing to ask for
 		}
-		checked[img] = true
+		if _, ok := running[svc.Image]; !ok {
+			refs = append(refs, svc.Image)
+		}
+		running[svc.Image] = append(running[svc.Image], svc.ImageID)
+	}
 
+	for _, img := range refs {
 		status, err := m.DockerClient().CheckImageUpdate(ctx, img)
 		if err != nil {
 			result.Images = append(result.Images, ImageUpdateStatus{
@@ -1298,6 +1311,15 @@ func (m *ComposeManager) CheckStackUpdates(ctx context.Context, name string) (*S
 				Error: err.Error(),
 			})
 			continue
+		}
+		// What the name stands for here is not what a container runs: the
+		// newer image has been pulled, and `up` is all that is missing.
+		if local, err := m.DockerClient().InspectImage(ctx, img); err == nil && !strings.Contains(img, "@") {
+			for _, id := range running[img] {
+				if id != "" && id != local.ID {
+					status.Pulled, status.HasUpdate = true, true
+				}
+			}
 		}
 		result.Images = append(result.Images, *status)
 		if status.HasUpdate {
@@ -1315,38 +1337,8 @@ func (m *ComposeManager) UpdateStack(ctx context.Context, name string) (string, 
 		return "", fmt.Errorf("docker client not available")
 	}
 
-	// Save current image IDs for rollback
-	services, err := m.GetProjectServices(ctx, name)
-	if err != nil {
-		return "", fmt.Errorf("get services: %w", err)
-	}
-
-	var rollback []rollbackEntry
-	for _, svc := range services {
-		// An image pinned by digest is the same one after any pull, and a
-		// digest cannot be tagged: one in the manifest failed the whole
-		// rollback, with the services before it already moved back.
-		if svc.Image == "" || strings.Contains(svc.Image, "@") {
-			continue
-		}
-		inspect, inspErr := m.DockerClient().InspectImage(ctx, svc.Image)
-		if inspErr == nil {
-			rollback = append(rollback, rollbackEntry{
-				Service: svc.Name,
-				Image:   svc.Image,
-				ImageID: inspect.ID,
-			})
-		}
-	}
-
-	// Write rollback file. Abort if it can't be written (e.g. full disk):
-	// updating without a rollback path silently loses the recovery option.
-	if len(rollback) > 0 {
-		rbData, _ := json.Marshal(rollback)
-		rbPath := filepath.Join(m.baseDir, name, ".sfpanel-rollback.json")
-		if err := writeFileAtomic(rbPath, rbData, 0600); err != nil {
-			return "", fmt.Errorf("write rollback manifest: %w", err)
-		}
+	if err := m.writeRollbackManifest(ctx, name); err != nil {
+		return "", err
 	}
 
 	// Pull latest images
@@ -1464,11 +1456,8 @@ func (m *ComposeManager) GetRollbackInfo(ctx context.Context, name string) Rollb
 		services, sErr := m.GetProjectServices(ctx, name)
 		if sErr == nil {
 			for _, svc := range services {
-				if svc.Image != "" {
-					inspect, iErr := m.DockerClient().InspectImage(ctx, svc.Image)
-					if iErr == nil {
-						currImageMap[svc.Image] = inspect.ID
-					}
+				if svc.Image != "" && svc.ImageID != "" {
+					currImageMap[svc.Image] = svc.ImageID
 				}
 			}
 		}

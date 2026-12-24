@@ -579,6 +579,7 @@
       "checkUpdates": "새 이미지 확인",
       "checking": "확인 중…",
       "updateAvailable": "새 이미지 있음",
+      "updatePulled": "받아 둔 새 이미지가 있어요",
       "upToDate": "최신",
       "updateAll": "업데이트",
       "updating": "업데이트 중…",

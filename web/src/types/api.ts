@@ -717,6 +717,8 @@ export interface ImageUpdateStatus {
   remote_digest?: string
   current_created?: string
   has_update: boolean
+  /** A newer image than the container runs is on the server already; has_update is true with it. */
+  pulled?: boolean
   error?: string
 }
 

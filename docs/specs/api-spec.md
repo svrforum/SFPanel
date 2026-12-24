@@ -4611,12 +4611,12 @@ Compose 프로젝트의 서비스 이미지 업데이트 가능 여부 확인.
 
 **Request Body:** 없음 (빈 POST)
 
-**Response (200):** Docker ComposeManager.CheckStackUpdates 반환값
+**Response (200):** `{ project, images: [{ image, tag, current_id, current_digest, remote_digest, has_update, pulled, error }], has_updates }`. `image`는 컨테이너를 만들 때 쓴 이름입니다(이미지를 받기만 하고 올리지 않으면 Docker는 그 컨테이너를 `sha256:…`로 부릅니다). `pulled: true`는 컨테이너가 쓰는 것보다 새 이미지가 이 서버에 이미 있다는 뜻이며, 그때는 레지스트리에 닿지 않아도 `has_update`가 참입니다. 이름 없이 이미지 ID로 만든 컨테이너는 빠집니다.
 
 ---
 
 ### POST /api/v1/docker/compose/:project/update
-Compose 스택 업데이트 (이미지 풀 + 컨테이너 재생성). 업데이트 전 현재 이미지 정보를 저장하여 롤백을 지원합니다.
+Compose 스택 업데이트 (이미지 풀 + 컨테이너 재생성). 업데이트 전에 컨테이너가 **실제로 쓰고 있는** 이미지를 저장하여 롤백을 지원합니다(태그가 가리키는 이미지가 아님).
 
 - **인증 필요**: 예
 - **Docker**: 소켓이 없으면 `503 DOCKER_UNAVAILABLE`
@@ -7920,7 +7920,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | POST | `/api/v1/docker/prune/containers` | O | 중지된 컨테이너 정리 |
 | POST | `/api/v1/docker/prune/images` | O | 미사용 이미지 정리 |
 | POST | `/api/v1/docker/prune/volumes` | O | 미사용 볼륨 정리 |
-| POST | `/api/v1/docker/prune/networks` | O | 미사용 네트워크 정리 |
+| POST | `/api/v1/docker/prune/networks` | O | 컨테이너가 하나도 없는(멈춘 것도 없는) 네트워크 정리. Docker의 prune과 달리 멈춘 스택의 네트워크는 둔다 |
 | POST | `/api/v1/docker/prune/all` | O | 전체 정리 |
 
 ### Docker - Compose (36개)

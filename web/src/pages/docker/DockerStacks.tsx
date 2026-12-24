@@ -973,7 +973,7 @@ export default function DockerStacks() {
                 <div className="space-y-1">
                   {updateCheck.images.map(img => (
                     <div key={img.image} className="flex items-center gap-2 text-body min-w-0">
-                      {img.error ? (
+                      {img.error && !img.pulled ? (
                         <>
                           <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
                           <span className="font-mono text-caption truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
@@ -985,10 +985,10 @@ export default function DockerStacks() {
                             <span className="inline-block w-2 h-2 rounded-full bg-primary shrink-0" />
                             <span className="font-mono text-caption truncate min-w-0 flex-1" title={img.image}>{img.image}</span>
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0">
-                              {t('docker.stacks.updateAvailable')}
+                              {t(img.pulled ? 'docker.stacks.updatePulled' : 'docker.stacks.updateAvailable')}
                             </span>
                           </div>
-                          {img.current_digest && img.remote_digest && (
+                          {!img.pulled && img.current_digest && img.remote_digest && (
                             <span className="pl-4 font-mono text-caption text-muted-foreground truncate">
                               {img.current_digest} → {img.remote_digest}
                             </span>

@@ -800,7 +800,7 @@ SQLite (WAL 모드, busy_timeout 5000ms, `SetMaxOpenConns(4)`, 추가 프래그�
 | POST | `/api/v1/docker/prune/containers` | 중지된 컨테이너 정리 |
 | POST | `/api/v1/docker/prune/images` | 미사용 이미지 정리 |
 | POST | `/api/v1/docker/prune/volumes` | 미사용 볼륨 정리 |
-| POST | `/api/v1/docker/prune/networks` | 미사용 네트워크 정리 |
+| POST | `/api/v1/docker/prune/networks` | 컨테이너가 하나도 없는 네트워크 정리(멈춘 스택의 것은 둔다) |
 | POST | `/api/v1/docker/prune/all` | 전체 리소스 일괄 정리 |
 | GET | `/api/v1/docker/compose` | Compose 프로젝트 목록 (상태 포함) |
 | POST | `/api/v1/docker/compose` | Compose 프로젝트 생성 |

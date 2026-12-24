@@ -582,6 +582,7 @@
       "checkUpdates": "Check for New Images",
       "checking": "Checking…",
       "updateAvailable": "New image available",
+      "updatePulled": "A new image is already here",
       "upToDate": "Up to Date",
       "updateAll": "Update",
       "updating": "Updating…",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	cerrdefs "github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/events"
@@ -617,7 +619,32 @@ type ImageUpdateStatus struct {
 	RemoteDigest   string `json:"remote_digest,omitempty"`
 	CurrentCreated string `json:"current_created,omitempty"`
 	HasUpdate      bool   `json:"has_update"`
-	Error          string `json:"error,omitempty"`
+	// Pulled: a newer image than the container runs is on this server already.
+	// HasUpdate is true with it, whatever the registry said.
+	Pulled bool   `json:"pulled,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+// imageRef is the reference ctr was made from. Docker lists a container by its
+// image's bare ID once the tag has moved on to another image, which is what a
+// pull without a new `up` leaves behind. Read as a name, that ID was asked of
+// the registry ("registry unavailable"), hid the update that was already on
+// the disk, and went into the rollback manifest, where no tag can be made of it.
+func (c *Client) imageRef(ctx context.Context, ctr container.Summary) string {
+	if !strings.HasPrefix(ctr.Image, "sha256:") {
+		return ctr.Image
+	}
+	inspect, err := c.cli.ContainerInspect(ctx, ctr.ID)
+	if err != nil || inspect.Config == nil || inspect.Config.Image == "" {
+		return ctr.Image
+	}
+	return inspect.Config.Image
+}
+
+// namedImage reports whether ref names an image that a pull can bring a newer
+// one of: not one pinned by digest, and not an image's bare ID.
+func namedImage(ref string) bool {
+	return ref != "" && !strings.Contains(ref, "@") && !strings.HasPrefix(ref, "sha256:")
 }
 
 func parseImageTag(ref string) string {
@@ -765,9 +792,38 @@ func (c *Client) PruneVolumes(ctx context.Context) (volume.PruneReport, error) {
 	return c.cli.VolumesPrune(ctx, filters.Args{})
 }
 
-// PruneNetworks removes unused networks.
+// PruneNetworks removes the networks no container is on, running or not: the
+// ones the networks page marks unused. Docker's own prune takes every network
+// without a running container, those of a stopped stack among them, and its
+// containers then cannot be started again: they look for the network by an ID
+// that is gone.
 func (c *Client) PruneNetworks(ctx context.Context) (network.PruneReport, error) {
-	return c.cli.NetworksPrune(ctx, filters.Args{})
+	report := network.PruneReport{NetworksDeleted: []string{}}
+	// Read now, not from the cache: what was started a moment ago counts.
+	containers, err := c.cli.ContainerList(ctx, container.ListOptions{All: true})
+	if err != nil {
+		return report, err
+	}
+	networks, err := c.listNetworksWithContainers(ctx, containers)
+	if err != nil {
+		return report, err
+	}
+	var failed []error
+	for _, n := range networks {
+		// Docker's own three, and what a swarm shares between its nodes.
+		if n.InUse || n.Scope != "local" || n.Name == "bridge" || n.Name == "host" || n.Name == "none" {
+			continue
+		}
+		if err := c.cli.NetworkRemove(ctx, n.Id); err != nil {
+			// Put to use since, or removed by somebody else: neither is a fault.
+			if !cerrdefs.IsPermissionDenied(err) && !cerrdefs.IsConflict(err) && !cerrdefs.IsNotFound(err) {
+				failed = append(failed, fmt.Errorf("%s: %w", n.Name, err))
+			}
+			continue
+		}
+		report.NetworksDeleted = append(report.NetworksDeleted, n.Name)
+	}
+	return report, errors.Join(failed...)
 }
 
 // ---------- Docker Hub Search ----------
@@ -934,20 +990,21 @@ func (c *Client) listNetworksWithContainers(ctx context.Context, containers []co
 			name = strings.TrimPrefix(ctr.Names[0], "/")
 		}
 		if ctr.NetworkSettings != nil {
-			for _, net := range ctr.NetworkSettings.Networks {
-				if net != nil {
-					usageMap[net.NetworkID] = append(usageMap[net.NetworkID], name)
+			for netName, net := range ctr.NetworkSettings.Networks {
+				// A container that was made and never started has its networks by
+				// name only.
+				key := netName
+				if net != nil && net.NetworkID != "" {
+					key = net.NetworkID
 				}
+				usageMap[key] = append(usageMap[key], name)
 			}
 		}
 	}
 
 	result := make([]NetworkWithUsage, len(networks))
 	for i, net := range networks {
-		usedBy := usageMap[net.ID]
-		if usedBy == nil {
-			usedBy = []string{}
-		}
+		usedBy := append(append([]string{}, usageMap[net.ID]...), usageMap[net.Name]...)
 		result[i] = NetworkWithUsage{
 			Id:     net.ID,
 			Name:   net.Name,
