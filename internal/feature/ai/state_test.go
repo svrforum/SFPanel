@@ -529,10 +529,9 @@ func TestAttentionSessions_AServerThatIsJustLeaving(t *testing.T) {
 
 // The leader asks every thirty seconds, for ever. A tmux server that takes the
 // connection and never answers holds the client's output open even when the
-// client has been killed — the descriptor went to the server — so waiting for
-// the command to end is waiting for the server. The answer comes without it
-// after 3 s, and whoever asks next waits on the same question: a new one each
-// time would leave a process behind each time.
+// client has been killed, as the descriptor went to the server. The answer
+// comes without it after 3 s, whoever asks meanwhile waits on the same
+// question, and in the end no client is left behind.
 func TestAttentionSessions_AMuteServer(t *testing.T) {
 	if _, err := osExec.LookPath("tmux"); err != nil {
 		t.Skip("tmux required")
@@ -548,27 +547,17 @@ func TestAttentionSessions_AMuteServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conns := make(chan net.Conn, 8)
+	conns := make(chan net.Conn, 8) // kept, and never read
 	go func() {
 		for {
 			c, err := l.Accept()
 			if err != nil {
 				return
 			}
-			conns <- c // kept, and never read
+			conns <- c
 		}
 	}()
-	t.Cleanup(func() {
-		l.Close()
-		for {
-			select {
-			case c := <-conns:
-				c.Close()
-			default:
-				return
-			}
-		}
-	})
+	t.Cleanup(func() { l.Close() })
 	ask := func(what string, limit, least, most time.Duration) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), limit)
@@ -584,10 +573,19 @@ func TestAttentionSessions_AMuteServer(t *testing.T) {
 			t.Fatalf("%s: still waiting after 15 s", what)
 		}
 	}
-	ask("the first question", time.Minute, 2500*time.Millisecond, 8*time.Second)
-	ask("the next, while the first still hangs", time.Minute, 2500*time.Millisecond, 8*time.Second)
-	ask("one with a limit of its own", 300*time.Millisecond, 200*time.Millisecond, 2500*time.Millisecond)
-	if n := len(conns); n != 1 {
-		t.Errorf("%d clients were started, want the one that hangs", n)
+	first := make(chan struct{})
+	go func() { ask("the first question", time.Minute, 2500*time.Millisecond, 8*time.Second); close(first) }()
+	one := <-conns
+	defer one.Close()
+	ask("one that comes meanwhile, with a limit of its own", 300*time.Millisecond, 200*time.Millisecond, 2500*time.Millisecond)
+	<-first
+	if n := len(conns); n != 0 {
+		t.Errorf("%d more clients were started while the first question was on its way", n)
 	}
+	// The client that hung there is gone: all it had sent, and then the end.
+	_ = one.SetReadDeadline(time.Now().Add(10 * time.Second))
+	if _, err := io.Copy(io.Discard, one); err != nil {
+		t.Errorf("the client is still there: %v", err)
+	}
+	ask("the next", time.Minute, 0, 8*time.Second)
 }

@@ -323,13 +323,10 @@ type windowsQuestion struct {
 // returns when ctx is done, and it tells a server that is not there, which has
 // no sessions, from one that did not answer, whose sessions are unknown.
 //
-// The command itself may never return, whatever limit it is run with: a tmux
-// client hands its output descriptor to the server, so one that takes the
-// connection and reads nothing — an old server after tmux was upgraded, a
-// stopped one — holds the output open when the client has long been killed, and
-// Commander waits for the end of the output. The question is therefore left
-// behind, and whoever asks next waits on that one: asked every thirty seconds,
-// each would otherwise leave one more behind.
+// Home and the leader's round ask the same thing, and a server that answers
+// nothing, a stopped one or an old one after tmux was upgraded, takes every
+// client's whole limit: whoever asks while a question is on its way waits on
+// that one.
 func (h *Handler) askWindows(ctx context.Context, acct Account) (map[string]liveWindow, error) {
 	if _, err := os.Stat(h.socketPath(acct)); os.IsNotExist(err) {
 		return nil, nil // nothing started since the boot: /run is a tmpfs
