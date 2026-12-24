@@ -358,6 +358,18 @@ func TestAConnectionWithNothingSwitchedOff(t *testing.T) {
 	}
 }
 
+// The chat is shown by its title, in one line and cut short; by its ID when
+// that was typed in and nobody knows the title.
+func TestTheNameOfTheChat(t *testing.T) {
+	f := newConnectionFixture(t)
+	if got := f.connect("chat_title", " Ser\nvers  "+strings.Repeat("x", 300))["chat"]; got != "Ser vers "+strings.Repeat("x", 119) {
+		t.Errorf("a long title in two lines is %q", got)
+	}
+	if got := f.connect("chat_title", "", "chat_id", "@alpha_channel")["chat"]; got != "@alpha_channel" {
+		t.Errorf("a chat without a title is %q, want its ID", got)
+	}
+}
+
 func TestTheOtherTwoServices(t *testing.T) {
 	f := newConnectionFixture(t)
 	for _, tc := range []struct{ kind, url, path, tail string }{
@@ -604,6 +616,104 @@ func TestAChatThatMovedIsFollowed(t *testing.T) {
 	f.connect("chat_id", "")
 	if c, _ := f.stored(); c.ChatID != "-1009876" || c.ID != "c9" {
 		t.Fatalf("a stored chat that has moved since: %s with the chat %s, want c9 with the ID the chat has now", c.ID, c.ChatID)
+	}
+}
+
+// A message that arrives has to be followed by the connection being saved,
+// also when the operator has left the page meanwhile. One that nobody takes is
+// given up while the page still waits.
+func TestWhatIsTriedIsTriedToTheEnd(t *testing.T) {
+	f := newConnectionFixture(t)
+	ctx, leave := context.WithCancel(context.Background())
+	f.svc.refuse = func(c serviceCall) (int, string) {
+		if c.method == "sendMessage" {
+			leave()
+		}
+		return 0, ""
+	}
+	r := httptest.NewRequestWithContext(ctx, http.MethodPut, "/api/v1/alerts/connection", strings.NewReader(putBody()))
+	r.Header.Set("Content-Type", "application/json")
+	f.e.ServeHTTP(httptest.NewRecorder(), r)
+	if c, st := f.stored(); c == nil || !st.LastSentAt.Equal(christmas) {
+		t.Fatalf("the message arrived, and stored are %+v, %+v", c, st)
+	}
+
+	old := tryLimit
+	t.Cleanup(func() { tryLimit = old })
+	tryLimit = 200 * time.Millisecond
+	release := make(chan struct{})
+	defer close(release)
+	f.svc.refuse = func(serviceCall) (int, string) { <-release; return 0, "" }
+	start := time.Now()
+	code, ans := f.call(http.MethodPost, "/test", "")
+	wantFailure(t, "a service that does not answer", code, ans, http.StatusBadGateway, response.ErrAlertConnectionUnreachable, "network")
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("it took %v", took)
+	}
+}
+
+// B keeps the token by leaving it empty, and is still trying its message when
+// A replaces it. A has to wait, or B writes back the token A has replaced.
+func TestAChangeStartsFromWhatTheOneBeforeItLeft(t *testing.T) {
+	f := newConnectionFixture(t)
+	f.connect()
+	var once sync.Once
+	a := make(chan int, 1)
+	f.svc.refuse = func(c serviceCall) (int, string) {
+		if c.method != "sendMessage" || c.secret != tokenA {
+			return 0, ""
+		}
+		once.Do(func() {
+			go func() {
+				r := httptest.NewRequest(http.MethodPut, "/api/v1/alerts/connection", strings.NewReader(putBody("bot_token", tokenA2)))
+				r.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				f.e.ServeHTTP(rec, r)
+				a <- rec.Code
+			}()
+			// Without an order between the two, A is saved in this window.
+			select {
+			case code := <-a:
+				a <- code
+			case <-time.After(200 * time.Millisecond):
+			}
+		})
+		return 0, ""
+	}
+	f.connect("bot_token", "", "lang", "ko")
+	select {
+	case code := <-a:
+		if code != http.StatusOK {
+			t.Fatalf("A: %d", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("A never ended")
+	}
+	if c, _ := f.stored(); c.BotToken != tokenA2 {
+		t.Fatalf("stored …%s, want A's token …%s", secretTail(c.BotToken), secretTail(tokenA2))
+	}
+}
+
+// The panel's own store, as the cluster's: what a request notes down of its
+// message must not take what the alerts have sent meanwhile.
+func TestUpdatesOfAPanelsStateDoNotOverwriteEachOther(t *testing.T) {
+	st := &panelStore{db: openMigratedDB(t)}
+	if err := st.PutAlertConnection(notify.Connection{ID: "c1", Kind: notify.ViaTelegram}); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() {
+			if err := st.UpdateAlertState(func(s *notify.State) {
+				s.Sent = append(s.Sent, notify.Sent{Key: fmt.Sprint(i), Kind: "disk_full"})
+			}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if s, err := st.AlertState(); err != nil || len(s.Sent) != 20 {
+		t.Fatalf("%d of 20 updates are there (%v)", len(s.Sent), err)
 	}
 }
 

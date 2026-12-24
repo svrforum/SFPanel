@@ -109,15 +109,14 @@ func (s *panelStore) AlertSender() (string, int) {
 // every committed entry. A panel on its own leads itself.
 type place struct{ down, leader, caughtUp bool }
 
-const (
-	// caughtUpWait bounds the wait for the barrier a new leader's first write
-	// takes, as the task API's does.
-	caughtUpWait = 2 * time.Second
-	// tryLimit is how long the calls a request makes to a service may take
-	// together. A follower waits thirty seconds for the leader, and so does
-	// the page.
-	tryLimit = 12 * time.Second
-)
+// caughtUpWait bounds the wait for the barrier a new leader's first write
+// takes, as the task API's does.
+const caughtUpWait = 2 * time.Second
+
+// tryLimit is how long the calls a request makes to a service may take
+// together. A follower waits thirty seconds for the leader, and so does the
+// page. A variable so tests can shorten it.
+var tryLimit = 12 * time.Second
 
 // ConnectionHandler serves the alert connection's routes.
 type ConnectionHandler struct {
