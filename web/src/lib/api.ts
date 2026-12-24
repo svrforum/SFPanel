@@ -97,6 +97,7 @@ import type {
   AgentStatus,
   AgentSettingsInput,
   AgentSettingsView,
+  AttentionItem,
   AttentionReport,
   MutedAttention,
   AlertConnection,
@@ -119,20 +120,25 @@ function lvmReport<T>(data: LVMList<T>): LVMReport<T> {
   return { items: data?.items ?? [], warnings: data?.warnings ?? [] }
 }
 
-// The pages map over the lists: an answer that leaves one out reads as an
-// empty one, not as a crash.
+// Every server's answer is drawn beside the others': one that leaves a list
+// out, or holds what is no item, is read for the rest of it rather than taking
+// the page down.
+const listOf = <T>(list: T[] | null | undefined, kind: 'object' | 'string' = 'object'): T[] =>
+  (Array.isArray(list) ? list.filter((entry) => entry !== null && typeof entry === kind) : [])
+const itemsOf = (list: AttentionItem[] | null | undefined) => listOf(list).map((item) => ({ ...item, data: item.data ?? {} }))
+
 function attentionReport(data: Partial<AttentionReport> | null): AttentionReport {
   return {
     ...data,
     now: data?.now ?? new Date().toISOString(),
-    problems: data?.problems ?? [],
-    suggestions: data?.suggestions ?? [],
-    dismissed: data?.dismissed ?? [],
-    sessions: data?.sessions ?? [],
+    problems: itemsOf(data?.problems),
+    suggestions: itemsOf(data?.suggestions),
+    dismissed: itemsOf(data?.dismissed),
+    sessions: listOf(data?.sessions),
     working: data?.working ?? 0,
     guessing: data?.guessing ?? 0,
-    muted: data?.muted ?? [],
-    unread: data?.unread ?? [],
+    muted: listOf(data?.muted),
+    unread: listOf(data?.unread, 'string'),
   }
 }
 

@@ -81,6 +81,15 @@ describe('what a server says needs the operator', () => {
     expect(Number.isNaN(Date.parse(now))).toBe(false)
   })
 
+  // One server's answer is drawn beside all the others': one out of shape, from
+  // another version or from an agent gone wrong, must not take the page down.
+  it('is read for what can be read of it', async () => {
+    const { api } = await freshApi(ok({ now: report.now, problems: [null, 'x', { id: 'p1', kind: 'disk_full', subject: '/', since: report.now, level: 'problem' }], suggestions: 'none', sessions: {}, unread: [null, 'raid'] }))
+    expect(await api.getAttention('node-c')).toMatchObject({
+      problems: [{ id: 'p1', kind: 'disk_full', data: {} }], suggestions: [], sessions: [], unread: ['raid'],
+    })
+  })
+
   it('is null from a server older than the route, and an error from one that could not answer', async () => {
     expect(await (await freshApi(refused(404, 'NOT_FOUND'))).api.getAttention('node-c')).toBeNull()
     await expect((await freshApi(refused(502, 'CLUSTER_NODE_UNREACHABLE'))).api.getAttention('node-c'))

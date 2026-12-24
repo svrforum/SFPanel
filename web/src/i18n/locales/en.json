@@ -217,7 +217,7 @@
       "oneUnread": "This server could not be checked in full",
       "oneOld": "Update this server to see what needs attention",
       "noList": "The server list could not be loaded",
-      "noLeader": "Cut off from most managers. No alerts are sent meanwhile"
+      "noLeader": "Cut off from most of the managers. No alerts are sent meanwhile"
     },
     "problem": {
       "serverOffline": "The server is offline",
