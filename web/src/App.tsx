@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, startTransition, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
@@ -163,14 +163,17 @@ function SetupGuard({ children }: { children: React.ReactNode }) {
       .then((data) => {
         if (data.setup_required) {
           navigate('/setup', { replace: true })
+          // With the move, which the router makes a transition. By itself it
+          // is drawn first, at the address being left: that page's guard finds
+          // no session and draws the sign-in form of a panel without accounts.
+          startTransition(() => setChecking(false))
         } else {
           setupChecked = true
+          setChecking(false)
         }
       })
       .catch(() => {
         setupChecked = true
-      })
-      .finally(() => {
         setChecking(false)
       })
   }, [navigate, location.pathname])

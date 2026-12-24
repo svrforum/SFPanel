@@ -42,16 +42,19 @@ interface MockOptions {
   language?: string
   /** A browser without a session: its refresh is refused, and the form signs in. */
   signedOut?: boolean
+  /** A new panel: no account yet, and the first one can be made from here. */
+  firstRun?: boolean
 }
 
 async function mock(page: Page, opts: MockOptions = {}) {
   const requests: string[] = []
+  let account = !opts.firstRun
   await page.addInitScript(([language, signedOut]) => {
     if (!signedOut) sessionStorage.setItem('token', 'fixture-token')
     if (sessionStorage.getItem('fixture-seeded')) return
     sessionStorage.setItem('fixture-seeded', '1')
     localStorage.setItem('sfpanel_language', language as string)
-  }, [opts.language ?? 'en', !!opts.signedOut] as const)
+  }, [opts.language ?? 'en', !!(opts.signedOut || opts.firstRun)] as const)
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/v1', '')
@@ -63,7 +66,11 @@ async function mock(page: Page, opts: MockOptions = {}) {
       return
     }
     if (path === '/auth/login') data = { token: 'fixture-token' }
-    else if (path === '/auth/setup-status') data = { setup_required: false }
+    else if (path === '/auth/setup') {
+      account = true
+      data = { token: 'fixture-token' }
+    }
+    else if (path === '/auth/setup-status') data = { setup_required: !account, setup_allowed_from_here: true }
     else if (path === '/auth/ws-ticket') data = { ticket: 'fixture-ticket' }
     else if (path === '/cluster/status') data = opts.standalone
       ? { enabled: false }
@@ -295,6 +302,22 @@ test.describe('signing in', () => {
     expect(await page.evaluate(() => history.length)).toBe(before + 1)
     // The dashboard's own reads, which no other page makes.
     expect(requests.filter((r) => /^\/system\/(processes|metrics-history)/.test(r))).toEqual([])
+  })
+
+  // On its way to the form for the first account, a new panel drew the sign-in
+  // form: there is nothing to sign in to, and what was typed there was lost.
+  test('for the first time, making the account, goes the same way, and never by the sign-in form', async ({ page }) => {
+    await recordHistory(page)
+    const requests = await mock(page, { firstRun: true, standalone: true })
+    await page.goto('/')
+    await page.getByLabel('Confirm Password').waitFor()
+    expect(await page.evaluate(() => window.__urls!.filter((u) => u.includes('/login')))).toEqual([])
+    expect(requests).not.toContain('/auth/refresh')
+    await page.getByLabel('Password', { exact: true }).fill('fixture-password')
+    await page.getByLabel('Confirm Password').fill('fixture-password')
+    await page.getByRole('button', { name: 'Create Admin Account' }).click()
+    await expect(page).toHaveTitle('Home · SFPanel')
+    expect(await lastWrites(page)).toEqual(['push /dashboard', 'replace /home'])
   })
 
   test('in an installed app opens the start page its owner chose, once, and leaves a dashboard opened later alone', async ({ page }) => {
