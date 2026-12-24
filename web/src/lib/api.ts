@@ -1039,11 +1039,13 @@ class ApiClient {
     })
   }
 
-  extractArchive(path: string, dest: string) {
+  // Without overwrite, files already in dest answer 409 DESTINATION_EXISTS
+  // with their number and the first of their names, and nothing is written.
+  extractArchive(path: string, dest: string, opts?: { overwrite?: boolean }) {
     // skipped: links and devices, which extraction refuses to make.
     return this.request<{ dest: string; entries: number; skipped?: number }>('/files/extract', {
       method: 'POST',
-      body: JSON.stringify({ path, dest }),
+      body: JSON.stringify({ path, dest, overwrite: opts?.overwrite || undefined }),
       timeout: LONG_OP_TIMEOUT,
     })
   }

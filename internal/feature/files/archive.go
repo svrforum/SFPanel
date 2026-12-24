@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -242,6 +243,8 @@ func (h *Handler) ExtractArchive(c echo.Context) error {
 	var req struct {
 		Path string `json:"path"`
 		Dest string `json:"dest"`
+		// Overwrite lets the caller proceed after being told what is in the way.
+		Overwrite bool `json:"overwrite,omitempty"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, "Invalid request body")
@@ -255,6 +258,31 @@ func (h *Handler) ExtractArchive(c echo.Context) error {
 	req.Path = filepath.Clean(req.Path)
 	req.Dest = filepath.Clean(req.Dest)
 
+	lower := strings.ToLower(req.Path)
+	extract, names := extractTar, tarFiles
+	switch {
+	case strings.HasSuffix(lower, ".zip"):
+		extract, names = extractZip, zipFiles
+	case strings.HasSuffix(lower, ".tar.gz"), strings.HasSuffix(lower, ".tgz"), strings.HasSuffix(lower, ".tar"):
+	default:
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest,
+			"Only .tar, .tar.gz, .tgz and .zip can be extracted")
+	}
+
+	// Asked before a byte is written: found out on the way, half of the archive
+	// would be there already.
+	if !req.Overwrite {
+		taken, err := alreadyThere(req.Path, req.Dest, names)
+		if err != nil {
+			return response.Fail(c, http.StatusBadRequest, response.ErrFileError, response.SanitizeOutput(err.Error()))
+		}
+		if len(taken) > 0 {
+			return response.FailWith(c, http.StatusConflict, response.ErrDestinationExists,
+				fmt.Sprintf("%d files of the archive are already in %s", len(taken), req.Dest),
+				map[string]string{"count": strconv.Itoa(len(taken)), "names": strings.Join(taken[:min(len(taken), takenNamed)], "\n")})
+		}
+	}
+
 	if err := os.MkdirAll(req.Dest, 0o755); err != nil {
 		if os.IsPermission(err) {
 			return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied, "Permission denied")
@@ -262,22 +290,71 @@ func (h *Handler) ExtractArchive(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, response.SanitizeOutput(err.Error()))
 	}
 
-	var got extracted
-	var err error
-	lower := strings.ToLower(req.Path)
-	switch {
-	case strings.HasSuffix(lower, ".zip"):
-		got, err = extractZip(req.Path, req.Dest)
-	case strings.HasSuffix(lower, ".tar.gz"), strings.HasSuffix(lower, ".tgz"), strings.HasSuffix(lower, ".tar"):
-		got, err = extractTar(req.Path, req.Dest)
-	default:
-		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest,
-			"Only .tar, .tar.gz, .tgz and .zip can be extracted")
-	}
+	got, err := extract(req.Path, req.Dest)
 	if err != nil {
 		return response.Fail(c, http.StatusBadRequest, response.ErrFileError, response.SanitizeOutput(err.Error()))
 	}
 	return response.OK(c, map[string]interface{}{"dest": req.Dest, "entries": got.entries, "skipped": got.skipped})
+}
+
+// takenNamed is how many of the files in the way are named in the refusal.
+const takenNamed = 3
+
+// alreadyThere lists the files of an archive that extracting it into dest would
+// replace, by their name in the archive. Extraction removes what stands at a
+// name before it writes there, and neither the trash nor a copy keeps it.
+func alreadyThere(archivePath, dest string, names func(string, func(name string)) error) ([]string, error) {
+	if entries, err := os.ReadDir(dest); err != nil || len(entries) == 0 {
+		return nil, nil // nothing there, or nothing the extraction itself will not report
+	}
+	var taken []string
+	seen := map[string]bool{}
+	err := names(archivePath, func(name string) {
+		target, err := safeJoin(dest, name)
+		if err != nil || seen[target] {
+			return // refused when it comes to that entry
+		}
+		if _, err := os.Lstat(target); err == nil {
+			seen[target] = true
+			taken = append(taken, name)
+		}
+	})
+	return taken, err
+}
+
+func tarFiles(archivePath string, visit func(name string)) error {
+	tr, closeTar, err := openTar(archivePath)
+	if err != nil {
+		return err
+	}
+	defer closeTar()
+	for range maxArchiveEntries {
+		header, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if header.Typeflag == tar.TypeReg {
+			visit(header.Name)
+		}
+	}
+	return nil // too many: the extraction says so
+}
+
+func zipFiles(archivePath string, visit func(name string)) error {
+	r, err := zip.OpenReader(archivePath)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	for _, entry := range r.File[:min(len(r.File), maxArchiveEntries)] {
+		if entry.Mode().IsRegular() {
+			visit(entry.Name)
+		}
+	}
+	return nil
 }
 
 // mkdirAllContained creates a directory chain, refusing to traverse a symlink.
@@ -348,24 +425,31 @@ func safeJoin(dest, name string) (string, error) {
 // to name — they used to be counted as extracted.
 type extracted struct{ entries, skipped int }
 
-func extractTar(archivePath, dest string) (extracted, error) {
+// openTar opens a tar that may be gzipped.
+func openTar(archivePath string) (tr *tar.Reader, closeTar func(), err error) {
 	f, err := os.Open(archivePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	lower := strings.ToLower(archivePath)
+	if !strings.HasSuffix(lower, ".gz") && !strings.HasSuffix(lower, ".tgz") {
+		return tar.NewReader(f), func() { f.Close() }, nil
+	}
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	return tar.NewReader(gz), func() { gz.Close(); f.Close() }, nil
+}
+
+func extractTar(archivePath, dest string) (extracted, error) {
+	tr, closeTar, err := openTar(archivePath)
 	if err != nil {
 		return extracted{}, err
 	}
-	defer f.Close()
+	defer closeTar()
 
-	var reader io.Reader = f
-	if strings.HasSuffix(strings.ToLower(archivePath), ".gz") || strings.HasSuffix(strings.ToLower(archivePath), ".tgz") {
-		gz, err := gzip.NewReader(f)
-		if err != nil {
-			return extracted{}, err
-		}
-		defer gz.Close()
-		reader = gz
-	}
-
-	tr := tar.NewReader(reader)
 	// seen bounds the archive; got.entries is what was written.
 	var seen int
 	var got extracted

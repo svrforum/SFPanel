@@ -1031,7 +1031,7 @@ systemd 서비스 목록. `systemctl`이 없으면 빈 목록(200)입니다. 각
 ---
 
 ### POST /api/v1/files/write
-파일 작성/덮어쓰기. 상위 디렉토리가 없으면 자동 생성. 이미 있던 파일은 소유자와 권한을 그대로 유지하고, 이전 내용은 `<이름>.sfpanel.bak`에 남깁니다.
+파일 작성/덮어쓰기. 상위 디렉토리가 없으면 자동 생성. 이미 있던 파일은 소유자와 권한을 그대로 유지하고, 이전 내용은 같은 폴더의 `.<이름>.sfpanel.bak`에 남깁니다 — 폴더 안의 파일을 모두 읽는 프로그램(`interfaces.d`, `sites-enabled`)이 설정으로 읽지 않게 숨김 이름을 씁니다.
 
 - **인증 필요**: 예
 
@@ -1354,7 +1354,8 @@ systemd 서비스 목록. `systemctl`이 없으면 빈 목록(200)입니다. 각
 `.tar` / `.tar.gz` / `.tgz` / `.zip`을 지정한 디렉터리에 풉니다.
 
 - **인증 필요**: 예
-- **Body**: `{ "path": "/opt/backups/app.tar.gz", "dest": "/opt/restore" }`
+- **Body**: `{ "path": "/opt/backups/app.tar.gz", "dest": "/opt/restore", "overwrite": false }`
+- 아카이브의 파일과 이름이 같은 것이 목적지에 이미 있으면 **409 `DESTINATION_EXISTS`** — `details.count`는 그 수, `details.names`는 앞의 셋(줄바꿈으로 구분, 아카이브 안의 이름). 아직 아무것도 쓰지 않은 상태입니다. `overwrite: true`면 바꿉니다: 있던 것은 지우고 새로 쓰며 휴지통에도 남지 않습니다
 - **Response (200)**: `{ "dest": "/opt/restore", "entries": 12, "skipped": 1 }` — `entries`는 실제로 만든 항목, `skipped`는 아래 이유로 만들지 않은 링크·장치 수
 
 **보안상 세 겹의 방어가 있습니다.** 압축 해제는 이 모듈에서 가장 위험한 방향입니다.
