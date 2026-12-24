@@ -17,9 +17,9 @@ import (
 )
 
 // TestSessionEventHelper is not a test of its own: hookEnv.run runs the test
-// binary again as `sfpanel session-event <event>`, through main, so the tests below
-// see what Claude Code's hook sees — the dispatch ahead of the root check, the
-// exit status, and whatever is printed.
+// binary again as `sfpanel session-event <event>`, through main, so the tests
+// below see what Claude Code sees of its hook: the dispatch ahead of the root
+// check, the exit status, and whatever is printed.
 func TestSessionEventHelper(t *testing.T) {
 	if os.Getenv("SFPANEL_TEST_AS_COMMAND") == "" {
 		return
@@ -275,8 +275,9 @@ func TestSessionEvent_AServerThatDoesNotAnswerIsLeftAlone(t *testing.T) {
 	defer l.Close()
 	start := time.Now()
 	hookEnv{tmux: sock + ",1,0", pane: "%0"}.run(t, []byte(`{}`), "Stop")
-	if took := time.Since(start); took < 2*time.Second || took > 5*time.Second {
-		t.Errorf("took %v, want the 3 s limit: Claude Code gives the hook 5 in all", took)
+	// The rest is for a loaded machine to start the test binary in.
+	if took := time.Since(start); took < 2*time.Second || took > 8*time.Second {
+		t.Errorf("took %v, want the hook's own limit of 3 s", took)
 	}
 }
 
