@@ -6,6 +6,57 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.108.0] – 2026-12-24
+
+### Fixed — data
+
+- **Restoring a backup stopped the panel from ever starting again.** The panel goes on writing for two seconds after the restored database is in place, into the write-ahead log of the one it replaced. That log was left behind, and the next start replayed it over the restored database: "database disk image is malformed", at every start after it. The old log now goes with the old database.
+- **A restore failed, or left stacks out in silence, across file systems.** With `/var` on a partition of its own the config could not be moved into place, after the database had been swapped; with the stacks on another disk their files were skipped and the restore reported as complete. Everything is now staged beside where it goes before anything live is touched, and a stack file that still cannot be written is named.
+- A database over 100 MB could be backed up and not restored.
+- **Deleting a file after pressing Back removed another one of the same name.** The dialog named the file and the request was built from the folder open at that moment. Every action of a row now uses the row's own path, and the dialog shows it. Selected dotfiles that had been hidden again are no longer part of a bulk delete.
+- **A cron job was deleted, switched off or run by its line number,** whatever job stood on that line by then. The page now says which line it means and the server refuses another.
+- **Saving a file gave it to root,** took group write off it and wrote over a `.bak` the operator had made. The owner and the mode are kept, and the copy is called `<name>.sfpanel.bak`.
+- A text file whose first 8 KB were UTF-8 and the rest was not opened in the editor, and saving it destroyed that rest.
+- **Moving a stack to another server and deleting the source lost what was not copied.** Data in a volume without a name was neither copied nor mentioned. The check before a move now names it, and the files of the stack's folder that stay behind, and refuses to delete the source while there is such data. An override file moves with the stack, and the deleted folder goes to the trash.
+- An archive cut short by a full disk was reported as created, files of one name from several folders became one entry, and links an extraction refuses were counted as extracted.
+- Changing permissions cleared the setgid and sticky bits, and the dialog showed 644 for every folder that had one.
+
+### Fixed — what the panel said
+
+- **A container's CPU was its average since the host booted.** Docker's one-shot reading carries no earlier sample, and the rate was taken against zero: a container filling a core read 0.1%. The list, the details, the history and the averages were all affected. History recorded before this release keeps the old figures.
+- **A pull that failed was "pulled successfully", and a deploy on another server that was cut off was "completed".** Both are now told from the end of the stream, and a stack deploy has thirty minutes there as it has here.
+- **"All images are up to date" when none could be checked.** The ones that could not be are counted.
+- A stack list Docker could not fill showed every stack as stopped; it now says the state is not known. Lists are read again after a stack command instead of up to ten seconds later.
+- "Keep changes" on kernel tuning answered "saved" after the sixty seconds had undone them. "Reset to defaults" put back only the category applied last. An apply that failed left what it had already set.
+- The port map marked port 22 as having no rule on a server that lets the OpenSSH profile in. Rules by profile, by address and over every port are read now. A container port published on loopback is no longer called open.
+- An alert rule offered "All servers" and watched the one it was made on. The choice is gone, and the form says so.
+- A service that is stopped and disabled dropped off the list, with no way left to start it.
+- A log or a search that answered late was shown under the name of the one opened after it. Live view dropped every line that was JSON (the panel's own log among them) and repeated ten lines at every start.
+- A backup list that could not be read said there were no backups, and a server without Docker needed attention for good.
+
+### Fixed — stacks, containers and apps
+
+- **`docker-compose.override.yml` was ignored** by every action of the panel, which recreated containers without its ports, volumes and environment. If a stack has one, its next deploy from the panel applies it, as `docker compose up` does.
+- **Stop, down, delete, restart and rollback were killed after thirty seconds,** with half the stack still up. They are waited for, and finish even when the page is closed.
+- Deleting a stack left the containers of services taken out of its file, and the folder itself when the trash is on another disk.
+- PostgreSQL, MariaDB, MongoDB and Redis could not be installed from the app store: the form crashed. Their passwords are generated now, and Ghost asks for its database's. A password with a `$` or a `#` in it reached the app cut short.
+- A rollback with an image pinned by digest always failed, partway through. A stack with a capital or a dot in its name could not be deployed from the editor. Applying a healthcheck asks before it discards unsaved edits.
+- The container shell closed on a few KB of Korean text and kept Docker's default size; a log line of a certain length closed the log viewer.
+
+### Fixed — sessions
+
+- With the access token expired, the calls under `/auth` were not retried after the refresh: the dashboard's live figures came seconds late, logging out left the refresh cookie in force, and the token was put in the address of the socket, which a reverse proxy writes to its log. It never is now.
+- Two tabs that refreshed at the same moment signed each other out.
+
+### Changed
+
+- **Tablets and phones.** On a tablet the sidebar starts folded, and tables no longer stack a word one letter per line. A phone shows a service's whole name, a row of tabs fades where there is more of it, and every button and field is large enough for a finger. A program that writes its command line into its name no longer pushes CPU and memory off the process table.
+- One scale for how full something is: amber from 70%, red from 85%, on every page. There were four, and a disk at 69% was amber on one page and green on the next.
+- One search box and one name for a thing across the pages; the built-in logs have Korean names. Text on tinted grounds is darker in the light theme and lighter in the dark one.
+- Swappiness goes to 200, as the kernel's does.
+
+---
+
 ## [0.107.1] – 2026-12-14
 
 ### Fixed
