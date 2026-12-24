@@ -284,7 +284,7 @@ export default function Layout() {
 
   return (
     <ServerScopeContext.Provider value={scope}>
-    <div className="flex overflow-hidden bg-background" style={{ height: 'var(--app-h, 100dvh)' }}>
+    <div className="group/shell flex overflow-hidden bg-background" style={{ height: 'var(--app-h, 100dvh)' }}>
       {/* First thing a keyboard reaches: past the whole menu to the view. */}
       <a
         href="#main-content"
@@ -318,7 +318,7 @@ export default function Layout() {
         // tabIndex -1 takes programmatic focus (the skip link, a section
         // change) without a ring: nothing to press is shown focused.
         "flex-1 min-h-0 min-w-0 outline-none",
-        isTerminal ? "p-0 overflow-hidden" : "overflow-y-auto overflow-x-hidden px-5 py-4 pb-bottom-nav md:p-8 md:pb-8"
+        isTerminal ? "p-0 overflow-hidden" : "overflow-y-auto overflow-x-hidden px-5 py-4 pb-foot md:p-8 md:pb-8"
       )}>
         <ScopeBar />
         {/* The nodeKey key moved from <Outlet> to the boundary: remounting the
@@ -335,8 +335,20 @@ export default function Layout() {
         </div>
       </main>
 
-      <OutputTray />
-      <ClusterUpdateChip />
+      {/* What goes on elsewhere, in the corner: at the foot of a page, and
+          under the header of the terminal, whose foot is where it is typed
+          into. The terminal's search box hangs in that corner too. */}
+      <div
+        className={cn(
+          'pointer-events-none fixed z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 *:pointer-events-auto',
+          !isTerminal ? 'right-4 bottom-[calc(var(--foot)+1rem)]'
+            : terminalCompact ? 'right-2 top-13 group-has-[[data-terminal-search]]/shell:top-28'
+              : 'right-6 top-17 group-has-[[data-terminal-search]]/shell:top-32',
+        )}
+      >
+        <ClusterUpdateChip />
+        <OutputTray />
+      </div>
       <BottomNav onMorePress={() => openMore()} />
       <MoreMenu open={more.open} fromTerminal={more.fromTerminal} onOpenChange={setMoreOpen} />
     </div>

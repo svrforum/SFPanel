@@ -66,7 +66,7 @@ export function ServiceDetailDialog({
 
   return (
     <Dialog open={!!serviceName} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl sm:max-h-[80vh]">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('services.logsFor', { name: serviceName })}</DialogTitle>
         </DialogHeader>
@@ -115,7 +115,7 @@ export function ServiceDetailDialog({
           </div>
         ) : null}
 
-        <div ref={logContainerRef} className="bg-zinc-950 rounded-xl p-4 overflow-auto max-h-[60vh]">
+        <div ref={logContainerRef} className="bg-zinc-950 rounded-xl p-4 overflow-auto max-h-dialog-body">
           {logsLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-5 w-5 animate-spin text-gray-400" />

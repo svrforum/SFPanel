@@ -82,9 +82,9 @@ export function TailnetPickDialog({ tailnet, onClose, onAdd }: TailnetPickDialog
         {shown.length === 0 ? (
           <p className="text-body text-muted-foreground">{t('cluster.tasks.install.tailnet.noMatch')}</p>
         ) : (
-          // The list scrolls within half the screen, so the buttons below it
-          // stay in view on a phone.
-          <ul data-testid="install-tailnet-peers" className="max-h-[50vh] overflow-y-auto overscroll-contain rounded-xl border border-border divide-y divide-border">
+          // The list scrolls by itself, so the buttons below it stay in view
+          // on a phone, the keyboard up for the search or not.
+          <ul data-testid="install-tailnet-peers" className="max-h-dialog-body overflow-y-auto overscroll-contain rounded-xl border border-border divide-y divide-border">
             {shown.map((p) => {
               const box = `${id}-peer-${p.ip}`
               const can = pickable(p)

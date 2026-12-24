@@ -206,7 +206,7 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
           <div className="space-y-4">
             <div className="rounded-xl overflow-hidden border">
               <Editor
-                height="min(60vh, 500px)"
+                height="clamp(10rem, calc(var(--app-h, 100dvh) - 14rem), 500px)"
                 language={getLanguageFromFilename(target?.name ?? '')}
                 theme={theme}
                 value={content}

@@ -114,6 +114,21 @@ export function TerminalInput({ kind, sessionKey, onSendKey, onSubmit, onAttach 
     if (sessionKey) setDrafts((all) => ({ ...all, [sessionKey]: text }))
   }, [sessionKey])
 
+  // What floats over the page (toasts) stands on this area, whose height is
+  // the text's: it is written over the tab bar's (index.css, --foot), with the
+  // keyboard under it where one is up.
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    const page = document.documentElement
+    const observer = new ResizeObserver(() => page.style.setProperty('--foot', `calc(100dvh - var(--app-h, 100dvh) + ${el.offsetHeight}px)`))
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      page.style.removeProperty('--foot')
+    }
+  }, [])
+
   // Another kind of session has other pages.
   const [pagesOf, setPagesOf] = useState(kind)
   if (pagesOf !== kind) {

@@ -646,7 +646,7 @@ export default function Logs() {
               loading={logLoading}
               loadingText={t('logs.loading')}
               emptyText={t('logs.empty')}
-              className="flex-1 max-h-[calc(100vh-320px)] overflow-x-auto"
+              className="flex-1 max-h-[calc(var(--app-h,100dvh)-20rem)] overflow-x-auto"
               placeholder={
                 !selectedSource ? (
                   <div className="text-center space-y-2">

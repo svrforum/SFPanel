@@ -36,6 +36,10 @@ async function mock(page: Page) {
     if (path === '/auth/setup-status') data = { setup_required: false }
     else if (path === '/packages/docker-status') data = NOT_INSTALLED
     else if (path === '/cluster/status') data = { enabled: false }
+    else if (path === '/ai/sessions') data = []
+    else if (path === '/ai/tools') data = { tmux: { installed: true, supported: true, version: '3.4', min_version: '3.2' }, systemd_run: true, accounts: ['tester'], panel_account: 'tester', account: 'tester', tools: {}, attach_latest: true }
+    else if (path === '/terminal/info') data = { shell_user: 'tester', is_root: false, hostname: 'fixture' }
+    else if (path === '/terminal/sessions') data = { sessions: [] }
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -97,4 +101,36 @@ test('a second command is refused while one runs, and the first comes back into 
   await expect(dialog).toContainText('Operation completed')
   // The refused start wrote nothing into the first command's log.
   await expect(dialog.locator('pre')).toHaveText('Installing the engine\n')
+})
+
+// The foot of the terminal on a phone is its composer: the chip lay over Send,
+// and a tap that meant to send opened the task's log instead.
+test('on a phone the chip hangs under the terminal\'s header, clear of the composer and of the search box', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await mock(page)
+  await startAndSetAside(page)
+  // Above the tab bar on every other page.
+  const bar = (await page.locator('nav.fixed').boundingBox())!
+  const low = (await chip(page).boundingBox())!
+  expect(low.y + low.height).toBeLessThanOrEqual(bar.y)
+  expect(low.y).toBeGreaterThan(bar.y - 100)
+
+  await page.locator('nav.fixed').getByRole('link', { name: 'Terminal' }).click()
+  const composer = page.locator('[data-terminal-input]')
+  await expect(composer).toBeVisible()
+  const under = async (selector: string) => {
+    const above = (await page.locator(selector).boundingBox())!
+    const box = (await chip(page).boundingBox())!
+    return box.y - (above.y + above.height)
+  }
+  await expect.poll(() => under('header[data-terminal-chrome]')).toBeLessThan(16)
+  expect(await under('header[data-terminal-chrome]')).toBeGreaterThan(0)
+  const send = (await composer.getByRole('button', { name: 'Send', exact: true }).boundingBox())!
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), [send.x + send.width / 2, send.y + send.height / 2] as const)).toBe('Send')
+
+  // The search box hangs in the same corner; the chip makes room for it.
+  await page.keyboard.press('Control+Shift+F')
+  const search = (await page.locator('[data-terminal-search]').boundingBox())!
+  expect(search.height).toBeGreaterThan(30)
+  await expect.poll(() => under('[data-terminal-search]')).toBeGreaterThan(0)
 })

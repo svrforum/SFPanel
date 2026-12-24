@@ -26,6 +26,12 @@
 @utility max-h-sheet {
     max-height: calc(var(--app-h, 100dvh) - 1.5rem);
 }
+/* What fills a dialog and scrolls in it — a list, a log, a picture — leaves
+   the title and the buttons their room in the same window. Written in vh it
+   ignored the keyboard, and on a phone the buttons lay under it. */
+@utility max-h-dialog-body {
+    max-height: max(10rem, calc(var(--app-h, 100dvh) - 14rem));
+}
 
 @theme inline {
     --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
@@ -110,6 +116,13 @@
     --lh-body: 1.40625rem;
     --fs-heading: 1.0625rem;
     --lh-heading: 1.59375rem;
+    /* How high what is fixed along the foot of the window stands: a phone's
+       tab bar (a 56px row, the line over it, and under them the inset of the
+       home indicator), nothing on a wider screen. The terminal has its input
+       area there and no bar, and writes that height over this one
+       (TerminalInput). What floats — toasts, the chips in the corner, a bar
+       with Apply in it — stands on it. */
+    --foot: calc(57px + env(safe-area-inset-bottom, 0px));
     /* The page is a grey that a white card stands on without a shadow or
        a border. Text colours are a step darker than they were on the
        lighter page: a tinted pill on this grey read 4.37:1. */
@@ -283,6 +296,7 @@
         --lh-body: 1.3125rem;
         --fs-heading: 1rem;
         --lh-heading: 1.5rem;
+        --foot: 0px;
     }
 }
 
@@ -330,8 +344,8 @@
     .pb-safe {
         padding-bottom: env(safe-area-inset-bottom, 0px);
     }
-    .pb-bottom-nav {
-        padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    .pb-foot {
+        padding-bottom: var(--foot);
     }
     .no-scrollbar {
         -ms-overflow-style: none;
@@ -361,7 +375,15 @@
   main:not(:has([data-terminal-session])) [data-slot="select-trigger"],
   [data-slot="dialog-content"] [data-slot="select-trigger"],
   [data-slot="dialog-close"],
-  [data-slot="sheet-close"] {
+  [data-slot="sheet-close"],
+  /* A menu's entries are drawn outside the page and the dialogs, wherever the
+     menu was opened: 32px high, Remove was a finger's slip from Rename. */
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="select-item"] {
     min-height: 44px;
   }
   main:not(:has([data-terminal-session])) [data-size^="icon"],

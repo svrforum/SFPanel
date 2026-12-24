@@ -34,9 +34,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       // Low and in the middle, on every width: what was just done is said
       // where the eye already is, not in a corner of a wide screen.
       position="bottom-center"
-      // Clear the mobile BottomNav (h-14 = 56px) + the iOS home-indicator so
-      // success/error toasts don't land on top of the nav bar.
-      mobileOffset={{ bottom: "calc(56px + env(safe-area-inset-bottom, 0px) + 12px)" }}
+      // On what is fixed at the foot, not over it. Both offsets say so: the
+      // library keeps the mobile one to 600px, and a phone held sideways is
+      // wider than that and still has its tab bar.
+      offset={{ bottom: "calc(var(--foot) + 1.5rem)" }}
+      mobileOffset={{ bottom: "calc(var(--foot) + 0.75rem)" }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

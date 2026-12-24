@@ -679,13 +679,13 @@ export default function NetworkInterfaces() {
 
       {/* Floating Apply button, and after an apply the bar that keeps it, in
           the same place: where the operator just was, not at the top of a
-          page they may have scrolled away from. On a phone it clears the
+          page they may have scrolled away from. On a phone it stands on the
           bottom tab bar, which is drawn over anything of the same z-index
-          before it; the offset is the toaster's. The bar is the only thing on
+          before it, where the toaster is. The bar is the only thing on
           the page that matters while it shows, and it goes away on its own
           either way. */}
       {(confirmDeadline || hasChanges) && (
-        <div className="fixed bottom-[calc(56px_+_env(safe-area-inset-bottom,_0px)_+_12px)] md:bottom-6 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw_-_2.5rem)] md:max-w-xl">
+        <div className="fixed bottom-[calc(var(--foot)+0.75rem)] md:bottom-6 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw_-_2.5rem)] md:max-w-xl">
           {confirmDeadline ? (
             <ApplyConfirmBar
               deadline={confirmDeadline}

@@ -538,7 +538,7 @@ export default function CronJobs() {
               {t('cron.logsDescription')}{logsSource ? ` · ${logsSource}` : ''}
             </DialogDescription>
           </DialogHeader>
-          <div className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-[60vh] overflow-auto">
+          <div className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-dialog-body overflow-auto">
             <pre className="text-caption font-mono whitespace-pre-wrap break-words">
               {logsLoading ? t('common.loading') : (logsContent || t('cron.noLogs'))}
             </pre>

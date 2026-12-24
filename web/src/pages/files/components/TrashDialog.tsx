@@ -129,7 +129,7 @@ export function TrashDialog({ open, onOpenChange, onRestored }: {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[50vh] overflow-y-auto rounded-xl border">
+        <div className="max-h-dialog-body overflow-y-auto rounded-xl border">
           {error && !loading ? (
             <ListLoadState loading={false} error={error} errorTitle={t('files.trashLoadFailed')} onRetry={() => void load()} />
           ) : loading ? (

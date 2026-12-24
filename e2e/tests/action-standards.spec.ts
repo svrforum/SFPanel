@@ -126,3 +126,35 @@ test('a switch that is on is tinted; the filled look is left to the main button'
   expect([...tints]).toHaveLength(1)
   expect([...tints][0]).toMatch(/^primary text on (?!a primary fill)/)
 })
+
+// The toaster kept clear of the tab bar up to 600px and the bar shows to 768:
+// on a phone held sideways "created" lay across the tabs.
+for (const [name, width, height, gap] of [['upright', 390, 844, 12], ['held sideways', 740, 360, 24]] as const) {
+  test(`what was just done is said above the tab bar of a phone ${name}`, async ({ page }) => {
+    await open(page, '/docker/volumes')
+    await page.setViewportSize({ width, height })
+    await page.locator('[data-empty]').filter({ visible: true }).getByRole('button', { name: 'Create Volume' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox').first().fill('data')
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+    const toast = page.locator('[data-sonner-toast]')
+    await expect(toast).toBeVisible()
+    const bar = (await page.locator('nav.fixed').boundingBox())!
+    // Once it has stopped rising.
+    await expect.poll(async () => { const t = await toast.boundingBox(); return t ? Math.round(bar.y - (t.y + t.height)) : null }).toBe(gap)
+  })
+}
+
+// Menu entries are drawn outside the page, where the 44px rule for a finger did
+// not reach: Remove stood 32px high, a finger's slip from Rename.
+test('the entries of a menu are a finger high on a phone, and a mouse high on a desk', async ({ page }) => {
+  await open(page, '/docker/containers', { width: 390 })
+  await page.getByRole('button', { name: 'More actions' }).click()
+  const entry = page.getByRole('menuitem', { name: 'Clean up all' })
+  // offsetHeight: the menu grows as it opens, and a box is measured mid-way.
+  expect(await entry.evaluate((el: HTMLElement) => el.offsetHeight)).toBeGreaterThanOrEqual(44)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: 'More actions' }).click()
+  expect(await entry.evaluate((el: HTMLElement) => el.offsetHeight)).toBeLessThan(40)
+})

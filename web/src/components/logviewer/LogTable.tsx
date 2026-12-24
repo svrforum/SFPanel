@@ -11,11 +11,15 @@ import {
 } from './logViewUtils'
 import type { LogViewer } from './useLogViewer'
 
+// A floor that gives way on a short screen, where 500px was nearly the whole
+// of it, and to the keyboard a search brings up.
+const FLOOR = 'min-h-[min(500px,calc(var(--app-h,100dvh)*0.6))]'
+
 /**
- * The virtualized log table shared by the Logs page and the Firewall > Logs
- * tab: column-driven parsed rendering (pills, level colors, search-match
- * highlighting) plus the raw line view. The scroll container carries the
- * viewer's containerRef so search navigation and tail-follow work.
+ * The virtualized log table of the Logs page: column-driven parsed rendering
+ * (pills, level colors, search-match highlighting) plus the raw line view. The
+ * scroll container carries the viewer's containerRef so search navigation and
+ * tail-follow work.
  */
 export function LogTable({
   viewer,
@@ -59,28 +63,27 @@ export function LogTable({
   return (
     // The terminal's own surface tokens: the hard-coded #1e1e1e was a second
     // dark log surface beside --terminal, and its greys failed contrast on it.
-    // A focusable region, so the keyboard can scroll it too. Its floor gives
-    // way on a short screen, where 500px was nearly the whole of it.
+    // A focusable region, so the keyboard can scroll it too.
     <div
       ref={setContainerEl}
       tabIndex={0}
       role="region"
       aria-label={label}
-      className={cn('dark min-h-[min(500px,60dvh)] overflow-auto rounded-b-xl border bg-terminal text-terminal-foreground font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}
+      className={cn('dark overflow-auto rounded-b-xl border bg-terminal text-terminal-foreground font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', FLOOR, className)}
     >
       {placeholder ? (
-        <div className="flex items-center justify-center h-full min-h-[min(500px,60dvh)] text-gray-400">
+        <div className={cn('flex items-center justify-center h-full text-gray-400', FLOOR)}>
           {placeholder}
         </div>
       ) : loading && lines.length === 0 ? (
-        <div className="flex items-center justify-center h-full min-h-[min(500px,60dvh)] text-gray-400">
+        <div className={cn('flex items-center justify-center h-full text-gray-400', FLOOR)}>
           <div className="text-center space-y-2">
             <RefreshCw className="h-8 w-8 mx-auto text-gray-500 animate-spin" />
             <p>{loadingText}</p>
           </div>
         </div>
       ) : lines.length === 0 ? (
-        <div className="flex items-center justify-center h-full min-h-[min(500px,60dvh)] text-gray-400">
+        <div className={cn('flex items-center justify-center h-full text-gray-400', FLOOR)}>
           <div className="text-center space-y-2">
             <FileText className="h-12 w-12 mx-auto text-gray-500" />
             <p>{emptyText}</p>
