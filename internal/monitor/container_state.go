@@ -18,13 +18,14 @@ type Trouble string
 
 const (
 	TroubleFailed     Trouble = "failed"     // it ended with a code other than 0, or is dead
-	TroubleRestarting Trouble = "restarting" // it ends and is started again, over and over
+	TroubleRestarting Trouble = "restarting" // it ends and is started again, over and over (LoopSince)
 	TroubleUnhealthy  Trouble = "unhealthy"  // its own health check fails
 )
 
 // TroubleOf reads what is wrong with a container off the state and status
 // Docker lists it with. They do not say that a stop was asked for, which makes
-// a non-zero exit no trouble: that is for JudgeContainers. The web's twin is
+// a non-zero exit no trouble, nor whether a container between two runs has been
+// there before: that is for JudgeContainers. The web's twin is
 // containerNeedsAttention in lib/containerState.ts; both are held to
 // testdata/container_trouble.json.
 func TroubleOf(state, status string) Trouble {
@@ -84,14 +85,26 @@ func StopRequested(kill, stop, start, ts int64) bool {
 func RecentCrashTimes(db *sql.DB, containerID string, windowSec int) ([]int64, error) {
 	// A second more, as the caller measures its window from a later now.
 	from := time.Now().Add(-time.Duration(windowSec)*time.Second - time.Second).UnixMilli()
-	crashes, err := crashesSince(context.Background(), db, from, containerID)
-	return crashes[containerID], err
+	ended, err := unaskedEnds(context.Background(), db, from, containerID)
+	return ended[containerID].all, err
 }
 
-// crashesSince is RecentCrashTimes from a moment (unix ms) on, by container:
-// of containerID, or of every container when it is "".
-func crashesSince(ctx context.Context, db *sql.DB, from int64, containerID string) (map[string][]int64, error) {
-	query := `SELECT container_id, event_type, ts FROM container_events WHERE event_type IN ('kill','stop','start','die') AND ts >= ?`
+// unasked are the ends of a container that were no stop someone asked for,
+// oldest first.
+type unasked struct {
+	all    []int64     // in unix ms, whatever it ended with
+	failed []time.Time // with a code other than 0
+	fast   []time.Time // with 0, within fastRun of its start
+}
+
+// fastRun is how soon after its start a container that ends with 0 may never
+// have got to work: its command is wrong. Or it is a short job.
+const fastRun = time.Minute
+
+// unaskedEnds returns them from a moment (unix ms) on, by container: of
+// containerID, or of every container when it is "".
+func unaskedEnds(ctx context.Context, db *sql.DB, from int64, containerID string) (map[string]unasked, error) {
+	query := `SELECT container_id, event_type, ts, exit_code FROM container_events WHERE event_type IN ('kill','stop','start','die') AND ts >= ?`
 	args := []any{from - StopRequestWindow.Milliseconds()}
 	if containerID != "" {
 		query += ` AND container_id = ?`
@@ -104,11 +117,12 @@ func crashesSince(ctx context.Context, db *sql.DB, from int64, containerID strin
 	defer rows.Close()
 	type run struct{ kill, stop, start int64 }
 	runs := map[string]run{}
-	crashes := map[string][]int64{}
+	ended := map[string]unasked{}
 	for rows.Next() {
 		var id, typ string
 		var ts int64
-		if err := rows.Scan(&id, &typ, &ts); err != nil {
+		var code sql.NullInt64
+		if err := rows.Scan(&id, &typ, &ts, &code); err != nil {
 			return nil, err
 		}
 		r := runs[id]
@@ -121,7 +135,14 @@ func crashesSince(ctx context.Context, db *sql.DB, from int64, containerID strin
 			r.start = ts
 		case "die":
 			if ts >= from && !StopRequested(r.kill, r.stop, r.start, ts) {
-				crashes[id] = append(crashes[id], ts)
+				e, at := ended[id], time.UnixMilli(ts).UTC()
+				e.all = append(e.all, ts)
+				if !code.Valid || code.Int64 != 0 {
+					e.failed = append(e.failed, at)
+				} else if ts-r.start < fastRun.Milliseconds() {
+					e.fast = append(e.fast, at)
+				}
+				ended[id] = e
 			}
 		}
 		runs[id] = r
@@ -129,7 +150,7 @@ func crashesSince(ctx context.Context, db *sql.DB, from int64, containerID strin
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return crashes, nil
+	return ended, nil
 }
 
 // lastEvents returns when each kind of event of containerID was last recorded,
@@ -166,12 +187,12 @@ type ContainerVerdict struct {
 	ID, Name      string
 	Trouble       Trouble
 	StopRequested bool // only without a trouble
-	// Since is when it ended, or the first of the crashes, or when the health
-	// check began to fail. It is zero where nothing says: a container found
-	// restarting or unhealthy without the events that led there, or one Docker
-	// lists and cannot describe. It is zero with StartFailed and Dead too:
-	// Docker keeps no time of a start or a removal that failed, only of the
-	// end before it, which can be weeks older than the trouble.
+	// Since is when it ended, or the first of the ends that make the loop, or
+	// when the health check began to fail. It is zero where nothing says: a
+	// container found unhealthy without the events that led there, or one
+	// Docker lists and cannot describe. It is zero with StartFailed and Dead
+	// too: Docker keeps no time of a start or a removal that failed, only of
+	// the end before it, which can be weeks older than the trouble.
 	Since time.Time
 	// The rest is of a container that ended.
 	Code        int
@@ -181,12 +202,6 @@ type ContainerVerdict struct {
 }
 
 const (
-	// A container that runs for ten seconds or more before each crash waits a
-	// tenth of a second to be started again, and is running at nearly every
-	// look. So a loop is counted in crashes, as well as seen in the state.
-	crashLoopWindow = 10 * time.Minute
-	crashLoopCount  = 3
-
 	// eventDelay is how long an end can be in Docker's list before the events
 	// that explain it are recorded here.
 	eventDelay = 5 * time.Second
@@ -206,14 +221,14 @@ type inspectFunc func(id string) (container.InspectResponse, error)
 
 // JudgeContainers works out which of the listed containers are in trouble and
 // since when, from Docker and from the events the listener recorded. One that
-// is well, or ended with 0, gets no verdict, and neither does one that failed
-// less than eventDelay ago: the events that say it was stopped may still be on
-// their way.
+// is well, or ended with 0, gets no verdict. Nor does one that failed less than
+// eventDelay ago, as the events that say it was stopped may still be on their
+// way, or one between two runs that has not ended often enough to be a loop.
 //
 // An error means that not all of them could be judged, not that nothing is
 // wrong with the rest. The verdicts that come with it are true.
 func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, list []container.Summary, now time.Time) ([]ContainerVerdict, error) {
-	crashes, err := crashesSince(ctx, db, now.Add(-crashLoopWindow).UnixMilli(), "")
+	ended, err := unaskedEnds(ctx, db, now.Add(-loopWindow).UnixMilli(), "")
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +253,7 @@ func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, li
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			verdicts[i], errs[i] = judge(ctx, db, inspect, row, crashes[row.ID], now)
+			verdicts[i], errs[i] = judge(ctx, db, inspect, row, ended[row.ID], now)
 		}()
 	}
 	wg.Wait()
@@ -253,17 +268,18 @@ func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, li
 }
 
 // judge is what there is to say of one container, or nil.
-func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, crashed []int64, now time.Time) (*ContainerVerdict, error) {
+func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, ended unasked, now time.Time) (*ContainerVerdict, error) {
 	v := &ContainerVerdict{ID: row.ID, Name: containerDisplayName(row.Names), Trouble: TroubleOf(row.State, row.Status)}
-	if row.State == container.StateRunning && len(crashed) >= crashLoopCount {
-		v.Trouble = TroubleRestarting
+	if row.State == container.StateRunning || row.State == container.StateRestarting {
+		// A container that is up for a while before each crash is running at
+		// nearly every look, and one that dies once is between two runs at
+		// some. So a loop is counted in ends, not seen in the state.
+		if since, ok := loopOf(inspect, row.ID, ended, now); ok {
+			v.Trouble, v.Since = TroubleRestarting, since
+			return v, nil
+		}
 	}
 	switch v.Trouble {
-	case TroubleRestarting:
-		if len(crashed) > 0 {
-			v.Since = time.UnixMilli(crashed[0]).UTC()
-		}
-		return v, nil
 	case TroubleUnhealthy:
 		last, err := lastEvents(ctx, db, row.ID)
 		if err != nil {
@@ -282,6 +298,23 @@ func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.S
 	return nil, nil
 }
 
+// loopOf is LoopSince of a container that is up, or about to be again.
+func loopOf(inspect inspectFunc, id string, ended unasked, now time.Time) (time.Time, bool) {
+	since, ok := LoopSince(ended.failed, now, ended.fast...)
+	if !ok || len(ended.fast) == 0 {
+		return since, ok
+	}
+	// Ends with 0 are a trouble where a restart policy keeps bringing the
+	// container back. Without one somebody starts it each time, as a timer
+	// does with its job.
+	if res, err := inspect(id); err == nil && res.ContainerJSONBase != nil && res.HostConfig != nil {
+		if policy := res.HostConfig.RestartPolicy; !policy.IsAlways() && !policy.IsUnlessStopped() {
+			return LoopSince(ended.failed, now)
+		}
+	}
+	return since, ok
+}
+
 // judgeEnd completes v, the verdict on a container that is dead or ended with
 // a code other than 0. It is false while there is nothing to say of it.
 func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, now time.Time, v *ContainerVerdict) (bool, error) {
@@ -289,7 +322,11 @@ func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row containe
 	// what the list says of it.
 	code, _ := exitCode(row.Status)
 	state := &container.State{ExitCode: code}
-	if res, err := inspect(row.ID); err != nil {
+	res, err := inspect(row.ID)
+	if err != nil && ctx.Err() != nil {
+		return false, err // the caller is out of time, which says nothing of this one
+	}
+	if err != nil {
 		slog.Debug("container could not be inspected", "component", "docker", "container", v.Name, "error", err)
 	} else if res.ContainerJSONBase != nil && res.State != nil {
 		state = res.State
@@ -299,10 +336,6 @@ func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row containe
 		return false, nil // started again since the list was read
 	}
 
-	last, err := lastEvents(ctx, db, row.ID)
-	if err != nil {
-		return false, err
-	}
 	// Docker writes year 1 for a time there is none of.
 	started, _ := time.Parse(time.RFC3339Nano, state.StartedAt)
 	finished, _ := time.Parse(time.RFC3339Nano, state.FinishedAt)
@@ -318,6 +351,11 @@ func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row containe
 		return true, nil
 	}
 	v.Since = finished
+
+	last, err := lastEvents(ctx, db, row.ID)
+	if err != nil {
+		return false, err
+	}
 
 	// The start may be missing from the record, and the end too: the panel was
 	// down, or events are not recorded, or the rows are thirty days old.

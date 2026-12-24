@@ -51,6 +51,7 @@ func recordEvent(t *testing.T, db *sql.DB, id, typ string, at time.Time, code ..
 // inspected, and one whose id starts with stuck never answers.
 type fakeContainers struct {
 	states map[string]container.State
+	policy container.RestartPolicyMode // of every one of them
 
 	mu             sync.Mutex
 	asked          []string
@@ -82,7 +83,9 @@ func (f *fakeContainers) GetContainer(ctx context.Context, id string) (container
 	if !ok {
 		return container.InspectResponse{}, errors.New("RWLayer of container is unexpectedly nil")
 	}
-	return container.InspectResponse{ContainerJSONBase: &container.ContainerJSONBase{ID: id, State: &st}}, nil
+	return container.InspectResponse{
+		ContainerJSONBase: &container.ContainerJSONBase{ID: id, State: &st, HostConfig: &container.HostConfig{RestartPolicy: container.RestartPolicy{Name: f.policy}}},
+	}, nil
 }
 
 // The case table the web's containerNeedsAttention is held to as well. The two
@@ -116,15 +119,19 @@ func TestTroubleOf(t *testing.T) {
 		id := fmt.Sprintf("c%d", i)
 		list = append(list, container.Summary{ID: id, State: c.State, Status: c.Status})
 		recordEvent(t, db, id, "start", started)
-		if c.State != container.StateExited && c.State != container.StateDead {
-			continue
+		switch c.State {
+		case container.StateRestarting:
+			for ago := 5 * time.Minute; ago > 0; ago -= time.Minute {
+				recordEvent(t, db, id, "die", now.Add(-ago), 1)
+			}
+		case container.StateExited, container.StateDead:
+			if c.StopRequested {
+				recordEvent(t, db, id, "kill", finished.Add(-time.Second))
+			}
+			code, _ := exitCode(c.Status)
+			recordEvent(t, db, id, "die", finished, code)
+			docker.states[id] = container.State{Status: c.State, ExitCode: code, StartedAt: started.Format(time.RFC3339Nano), FinishedAt: finished.Format(time.RFC3339Nano)}
 		}
-		if c.StopRequested {
-			recordEvent(t, db, id, "kill", finished.Add(-time.Second))
-		}
-		recordEvent(t, db, id, "die", finished)
-		code, _ := exitCode(c.Status)
-		docker.states[id] = container.State{Status: c.State, ExitCode: code, StartedAt: started.Format(time.RFC3339Nano), FinishedAt: finished.Format(time.RFC3339Nano)}
 	}
 
 	verdicts, err := JudgeContainers(context.Background(), db, docker, list, now)
@@ -157,7 +164,7 @@ func TestJudgeContainers(t *testing.T) {
 	}
 
 	type event struct {
-		typ string
+		typ string // "done" is an end with 0, "die" one with another code, "end" one of which the code is not on record
 		ago time.Duration
 	}
 	const (
@@ -168,6 +175,8 @@ func TestJudgeContainers(t *testing.T) {
 	// Docker logs the die a moment after the end it stamps.
 	const logged = 40 * time.Millisecond
 	crash := func(at time.Duration) []event { return []event{{"die", at}, {"start", at - 100*time.Millisecond}} }
+	// done is a run of that length which ended with 0.
+	done := func(ran, at time.Duration) []event { return []event{{"start", at + ran}, {"done", at}} }
 
 	type verdict struct {
 		trouble                      Trouble
@@ -181,6 +190,7 @@ func TestJudgeContainers(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		state, status string
+		policy        container.RestartPolicyMode
 		inspect       *container.State // nil: Docker cannot inspect it
 		events        []event
 		want          verdict
@@ -255,6 +265,21 @@ func TestJudgeContainers(t *testing.T) {
 			want:   verdict{trouble: TroubleRestarting, since: 9 * m},
 		},
 		{
+			name: "running between ends whose code is not on record", state: "running", status: "Up 40 seconds",
+			events: []event{{"end", 9 * m}, {"end", 5 * m}, {"end", 40 * s}},
+			want:   verdict{trouble: TroubleRestarting, since: 9 * m},
+		},
+		{
+			name: "out of memory every four hours", state: "running", status: "Up 3 hours",
+			events: slices.Concat(crash(23*time.Hour), crash(19*time.Hour), crash(15*time.Hour), crash(11*time.Hour), crash(7*time.Hour), crash(3*time.Hour)),
+			want:   verdict{trouble: TroubleRestarting, since: 23 * time.Hour},
+		},
+		{
+			name: "running since its database came up", state: "running", status: "Up 3 minutes",
+			events: slices.Concat(crash(3*m+4*s), crash(3*m+3*s), crash(3*m+2*s), crash(3*m)),
+			want:   none,
+		},
+		{
 			name: "crashing and unhealthy", state: "running", status: "Up 40 seconds (unhealthy)",
 			events: slices.Concat(crash(9*m), crash(5*m), crash(40*s), []event{{"unhealthy", 10 * s}}),
 			want:   verdict{trouble: TroubleRestarting, since: 9 * m},
@@ -265,16 +290,58 @@ func TestJudgeContainers(t *testing.T) {
 			want:   none,
 		},
 		{
-			name: "the first of three crashes is too long ago", state: "running", status: "Up 40 seconds",
-			events: slices.Concat(crash(11*m), crash(5*m), crash(40*s)),
-			want:   none,
+			name: "between two runs of a loop", state: "restarting", status: "Restarting (1) 3 seconds ago",
+			events: slices.Concat(crash(9*m), crash(5*m), []event{{"die", 3 * s}}),
+			want:   verdict{trouble: TroubleRestarting, since: 9 * m},
 		},
 		{
-			name: "between two runs", state: "restarting", status: "Restarting (1) 3 seconds ago",
+			name: "between two runs, of which there were few", state: "restarting", status: "Restarting (1) 3 seconds ago",
 			events: slices.Concat(crash(40*s), []event{{"die", 3 * s}}),
-			want:   verdict{trouble: TroubleRestarting, since: 40 * s},
+			want:   none,
 		},
-		{name: "between two runs, no record", state: "restarting", status: "Restarting (1) 3 seconds ago", want: verdict{trouble: TroubleRestarting, since: -1}},
+		{name: "between two runs, no record", state: "restarting", status: "Restarting (1) 3 seconds ago", want: none},
+		{
+			// on-failure:3 has given up: nothing restarts it any more.
+			name: "ended for good after a loop", state: "exited", status: "Exited (1) 50 seconds ago", policy: container.RestartPolicyOnFailure,
+			inspect: ended(1, 50*s), events: slices.Concat(crash(5*m), crash(4*m), crash(2*m), []event{{"die", 50*s - logged}}),
+			want: verdict{trouble: TroubleFailed, since: 50 * s, code: 1},
+		},
+		{
+			name: "a wrong command, which ends with 0 at once", state: "running", status: "Up Less than a second", policy: container.RestartPolicyUnlessStopped,
+			inspect: &container.State{Status: container.StateRunning, Running: true},
+			events:  slices.Concat(done(s, 4*m), done(s, 3*m), done(s, 2*m), done(s, m)),
+			want:    verdict{trouble: TroubleRestarting, since: 4 * m},
+		},
+		{
+			name: "the same, between two runs of it", state: "restarting", status: "Restarting (0) 20 seconds ago", policy: container.RestartPolicyAlways,
+			inspect: &container.State{Status: container.StateRestarting, Running: true, Restarting: true},
+			events:  slices.Concat(done(s, 4*m), done(s, 3*m), done(s, 2*m), done(s, 20*s)),
+			want:    verdict{trouble: TroubleRestarting, since: 4 * m},
+		},
+		{
+			name: "the same, not to be inspected", state: "running", status: "Up Less than a second",
+			events: slices.Concat(done(s, 4*m), done(s, 3*m), done(s, 2*m), done(s, m)),
+			want:   verdict{trouble: TroubleRestarting, since: 4 * m},
+		},
+		{
+			// Nothing brings it back but a timer that starts it.
+			name: "a job of a few seconds, started every few minutes", state: "running", status: "Up 2 seconds", policy: container.RestartPolicyDisabled,
+			inspect: &container.State{Status: container.StateRunning, Running: true},
+			events:  slices.Concat(done(8*s, 20*m), done(8*s, 15*m), done(8*s, 10*m), done(8*s, 5*m)),
+			want:    none,
+		},
+		{
+			name: "that job, failing", state: "running", status: "Up 2 seconds", policy: container.RestartPolicyDisabled,
+			inspect: &container.State{Status: container.StateRunning, Running: true},
+			events:  slices.Concat(done(8*s, 25*m), crash(20*m), crash(15*m), crash(10*m), crash(5*m)),
+			want:    verdict{trouble: TroubleRestarting, since: 20 * m},
+		},
+		{
+			name: "works for two minutes, ends with 0 and is started again", state: "running", status: "Up 10 seconds", policy: container.RestartPolicyAlways,
+			inspect: &container.State{Status: container.StateRunning, Running: true},
+			events:  slices.Concat(done(2*m, 7*m), done(2*m, 5*m), done(2*m, 3*m), done(2*m, m)),
+			want:    none,
+		},
 
 		{
 			name: "unhealthy for the second time", state: "running", status: "Up 2 hours (unhealthy)",
@@ -317,12 +384,21 @@ func TestJudgeContainers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := openMigratedDB(t)
-			docker := &fakeContainers{states: map[string]container.State{}}
+			docker := &fakeContainers{states: map[string]container.State{}, policy: tc.policy}
 			if tc.inspect != nil {
 				docker.states["id"] = *tc.inspect
 			}
 			for _, ev := range tc.events {
-				recordEvent(t, db, "id", ev.typ, ago(ev.ago))
+				switch ev.typ {
+				case "done":
+					recordEvent(t, db, "id", "die", ago(ev.ago), 0)
+				case "die":
+					recordEvent(t, db, "id", "die", ago(ev.ago), 1)
+				case "end":
+					recordEvent(t, db, "id", "die", ago(ev.ago))
+				default:
+					recordEvent(t, db, "id", ev.typ, ago(ev.ago))
+				}
 			}
 			got, err := JudgeContainers(context.Background(), db, docker, []container.Summary{{ID: "id", Names: []string{"/web"}, State: tc.state, Status: tc.status}}, now)
 			if err != nil {
@@ -472,25 +548,27 @@ func TestWhatCannotBeReadIsAnError(t *testing.T) {
 	}
 
 	db.Close()
-	if got, err := JudgeContainers(context.Background(), db, docker, nil, time.Now()); err == nil {
+	if got, err := JudgeContainers(context.Background(), db, &fakeContainers{}, nil, time.Now()); err == nil {
 		t.Errorf("no database: %+v and no error", got)
 	}
 }
 
+// The operator's own rule counts every end nobody asked for, whatever its code.
 func TestRecentCrashTimes(t *testing.T) {
 	db := openMigratedDB(t)
 	now := time.Now()
 	at := func(seconds int) time.Time { return now.Add(-time.Duration(seconds) * time.Second) }
+	recordEvent(t, db, "web", "die", at(50), 0)
 	for _, ev := range []struct {
 		id, typ string
 		ago     int
 	}{
-		{"web", "start", 900}, {"web", "die", 700}, // before the window
-		{"web", "start", 699}, {"web", "die", 500},
+		{"web", "start", 900}, {"web", "die", 650}, // before the window, in the minute that is read for its kills
+		{"web", "start", 649}, {"web", "die", 500},
 		{"web", "start", 499}, {"web", "kill", 401}, {"web", "stop", 400}, {"web", "die", 400}, // docker restart
 		{"web", "start", 399}, {"db", "die", 350}, {"web", "die", 300},
 		// docker stop --timeout 120, obeyed after a hundred seconds.
-		{"web", "start", 299}, {"web", "kill", 200}, {"web", "stop", 100}, {"web", "die", 100},
+		{"web", "start", 299}, {"web", "kill", 200}, {"web", "stop", 100}, {"web", "die", 100}, {"web", "start", 60},
 	} {
 		recordEvent(t, db, ev.id, ev.typ, at(ev.ago))
 	}
@@ -498,7 +576,7 @@ func TestRecentCrashTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{at(500).UnixMilli(), at(300).UnixMilli()}; !reflect.DeepEqual(got, want) {
+	if want := []int64{at(500).UnixMilli(), at(300).UnixMilli(), at(50).UnixMilli()}; !reflect.DeepEqual(got, want) {
 		t.Errorf("crashes %v, want %v", got, want)
 	}
 }
