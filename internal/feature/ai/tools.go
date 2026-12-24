@@ -134,23 +134,33 @@ func (h *Handler) shellAs(acct Account, script, arg string) (string, error) {
 	return h.Cmd.RunWithTimeout(20*time.Second, argv[0], argv[1:]...)
 }
 
-func (h *Handler) toolStatus(acct Account, tool string) ToolStatus {
+// toolProbe is what the account's login shell finds for the tool, remembered
+// for toolTTL. It never goes to the network: a session that is about to start
+// asks it for the version (claudeHooks), and may not wait for a download server
+// the way the tool's card can (toolStatus).
+func (h *Handler) toolProbe(acct Account, tool string) toolMemoEntry {
 	key := acct.Name + "\x00" + tool
 	h.memoMu.Lock()
 	e, ok := h.toolMemo[key]
 	h.memoMu.Unlock()
-	if !ok || h.now().Sub(e.at) >= toolTTL {
-		out, err := h.shellAs(acct, probeScript, tool)
-		e = toolMemoEntry{at: h.now()}
-		if err == nil {
-			if p, v, ok := parseProbe(out); ok {
-				e.installed, e.path, e.version = true, p, v
-			}
-		}
-		h.memoMu.Lock()
-		h.toolMemo[key] = e
-		h.memoMu.Unlock()
+	if ok && h.now().Sub(e.at) < toolTTL {
+		return e
 	}
+	out, err := h.shellAs(acct, probeScript, tool)
+	e = toolMemoEntry{at: h.now()}
+	if err == nil {
+		if p, v, ok := parseProbe(out); ok {
+			e.installed, e.path, e.version = true, p, v
+		}
+	}
+	h.memoMu.Lock()
+	h.toolMemo[key] = e
+	h.memoMu.Unlock()
+	return e
+}
+
+func (h *Handler) toolStatus(acct Account, tool string) ToolStatus {
+	e := h.toolProbe(acct, tool)
 	st := ToolStatus{Installed: e.installed, Version: e.version, Path: e.path}
 	if rel, ok := loginFiles[tool]; ok && acct.Home != "" {
 		if _, err := os.Stat(filepath.Join(acct.Home, rel)); err == nil {

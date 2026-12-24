@@ -260,7 +260,8 @@ func (h *Handler) spawnLock(acct Account) *sync.Mutex {
 //
 // The launch options are turned into an argv here rather than handed in ready
 // made: toolArgv validates before it builds, so there is no way to reach a
-// spawn with an argv nothing checked.
+// spawn with an argv nothing checked. What makes the tool report its state goes
+// ahead of them (reportArgv), once the directory its file lies in is there.
 func (h *Handler) spawn(id, cwd, tool, profile string, acct Account, launch LaunchOptions) error {
 	launchArgv, err := toolArgv(tool, launch)
 	if err != nil {
@@ -269,6 +270,7 @@ func (h *Handler) spawn(id, cwd, tool, profile string, acct Account, launch Laun
 	if err := h.ensureSocketDir(acct); err != nil {
 		return fmt.Errorf("could not prepare the session socket directory: %w", err)
 	}
+	launchArgv = append(h.reportArgv(acct, tool, launch), launchArgv...)
 	mu := h.spawnLock(acct)
 	mu.Lock()
 	defer mu.Unlock()
@@ -566,8 +568,18 @@ func (h *Handler) RerunSession(c echo.Context) error {
 	// This is the one path where the options do reach a shell — the pane's own,
 	// which re-reads the line it is typed — and that is what validateLaunch's
 	// no-whitespace, no-metacharacter token rule is for. The spawn path never
-	// does (sessionCommands passes the words through the wrapper's "$@").
-	line := strings.Join(append([]string{row.Tool}, launchArgv...), " ")
+	// does (sessionCommands passes the words through the wrapper's "$@"). The
+	// panel's own words, a path among them, are quoted where they need it.
+	words := []string{row.Tool}
+	for _, arg := range h.reportArgv(acct, row.Tool, launch) {
+		words = append(words, typedWord(arg))
+	}
+	line := strings.Join(append(words, launchArgv...), " ")
+	// A call of its own, and no reason to give up: a pane that keeps the last
+	// run's marks is only wrong about its state until the tool says otherwise.
+	if out, err := h.tmux(acct, freshMarks(row.ID)...); err != nil {
+		slog.Warn("ai could not clear a session's marks before its rerun", "component", "ai", "id", row.ID, "err", err, "out", response.SanitizeOutput(out))
+	}
 	if out, err := h.tmux(acct, "send-keys", "-t", row.ID, line, "Enter"); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrCommandFailed, response.SanitizeOutput(out))
 	}

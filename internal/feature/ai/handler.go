@@ -8,6 +8,7 @@ package ai
 
 import (
 	"database/sql"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -81,6 +82,12 @@ type Handler struct {
 	tmuxVer    string                     // `tmux -V` minus its prefix
 	tmuxVerAt  time.Time                  // when tmuxVer was probed; zero = never
 
+	// exe is the path of this binary, which Claude Code runs as its hooks
+	// (reporting.go). An update puts the new one in the same place, so the hooks
+	// of a session outlive it. "" when the panel could not find out.
+	exe     string
+	hooksMu sync.Mutex // one writer of the hook files at a time
+
 	now func() time.Time
 }
 
@@ -89,6 +96,10 @@ type Handler struct {
 // the panel is not root and /run/sfpanel is out of reach.
 func NewHandler(db *sql.DB, cmd exec.Commander, stacksPath, stateDir string) *Handler {
 	isRoot := func() bool { return os.Geteuid() == 0 }
+	exe, err := os.Executable()
+	if err != nil {
+		slog.Warn("ai does not know the panel's own path; sessions start without their hooks", "component", "ai", "err", err)
+	}
 	return &Handler{
 		DB:         db,
 		Cmd:        cmd,
@@ -101,6 +112,7 @@ func NewHandler(db *sql.DB, cmd exec.Commander, stacksPath, stateDir string) *Ha
 		fchown:     func(f *os.File, uid, gid int) error { return f.Chown(uid, gid) },
 		toolMemo:   map[string]toolMemoEntry{},
 		latestMemo: map[string]latestMemoEntry{},
+		exe:        exe,
 		now:        time.Now,
 	}
 }

@@ -1,0 +1,304 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	featureAI "github.com/svrforum/SFPanel/internal/feature/ai"
+)
+
+// TestSessionEventHelper is not a test of its own: hookEnv.run runs the test
+// binary again as `sfpanel session-event <event>`, through main, so the tests below
+// see what Claude Code's hook sees — the dispatch ahead of the root check, the
+// exit status, and whatever is printed.
+func TestSessionEventHelper(t *testing.T) {
+	if os.Getenv("SFPANEL_TEST_AS_COMMAND") == "" {
+		return
+	}
+	os.Args = append([]string{"sfpanel"}, os.Args[slices.Index(os.Args, "--")+1:]...)
+	main()
+	os.Exit(0)
+}
+
+// hookPane is a pane on a tmux server of the test's own, standing in for the
+// one a session's tool runs in.
+type hookPane struct {
+	t              *testing.T
+	sock, id, tmux string // tmux is what tmux puts in $TMUX there
+}
+
+func needTmux(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("tmux"); err != nil {
+		t.Skip("tmux required")
+	}
+}
+
+func newHookPane(t *testing.T) hookPane {
+	t.Helper()
+	return startPane(t, filepath.Join(t.TempDir(), "s"))
+}
+
+func startPane(t *testing.T, sock string) hookPane {
+	t.Helper()
+	needTmux(t)
+	p := hookPane{t: t, sock: sock}
+	p.run("new-session", "-d", "-x", "80", "-y", "24", "cat")
+	t.Cleanup(func() { _ = exec.Command("tmux", "-f", "/dev/null", "-S", p.sock, "kill-server").Run() })
+	p.id = p.run("display-message", "-p", "#{pane_id}")
+	p.tmux = p.sock + "," + p.run("display-message", "-p", "#{pid}") + ",0"
+	return p
+}
+
+func (p hookPane) run(args ...string) string {
+	p.t.Helper()
+	out, err := exec.Command("tmux", append([]string{"-f", "/dev/null", "-S", p.sock}, args...)...).CombinedOutput()
+	if err != nil {
+		p.t.Fatalf("tmux %v: %v: %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// mark is a pane option, "" when it is not set; seen is on the session.
+func (p hookPane) mark(option string) string {
+	return p.run("show-options", "-pqv", "-t", p.id, option)
+}
+func (p hookPane) seen() string { return p.run("show-options", "-qv", "-t", p.id, featureAI.MarkSeen) }
+
+func (p hookPane) set(option, value string) { p.run("set-option", "-p", "-t", p.id, option, value) }
+
+// hookEnv is what tmux gives a program in a pane, and with it the hook. own is
+// where the account's default server has its socket: a directory of the test's,
+// always, so that a hook which should have left that server alone does not find
+// the one of whoever runs the tests.
+type hookEnv struct{ tmux, pane, own string }
+
+// run runs the command the way a hook is run and insists on what every hook
+// owes Claude Code: exit 0 and not a byte of output. Exit 2 would block the
+// prompt or keep Claude from stopping, and output is shown to the operator.
+func (e hookEnv) run(t *testing.T, stdin []byte, args ...string) {
+	t.Helper()
+	if e.own == "" {
+		e.own = t.TempDir()
+	}
+	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestSessionEventHelper$", "--", "session-event"}, args...)...)
+	cmd.Env = append(os.Environ(), "SFPANEL_TEST_AS_COMMAND=1", "SFPANEL_PORT=0", "TMUX="+e.tmux, "TMUX_PANE="+e.pane, "TMUX_TMPDIR="+e.own)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// Written by hand: os/exec hides a broken pipe, which is what a hook that
+	// exits before it has read everything gives Claude Code.
+	if _, err := in.Write(stdin); err != nil {
+		t.Errorf("session-event %v stopped reading: %v", args, err)
+	}
+	_ = in.Close()
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("session-event %v: %v, want exit 0", args, err)
+	}
+	if out.Len() > 0 {
+		t.Errorf("session-event %v printed %q, want nothing", args, out.String())
+	}
+}
+
+func (p hookPane) event(name, stdin string) {
+	p.t.Helper()
+	hookEnv{tmux: p.tmux, pane: p.id}.run(p.t, []byte(stdin), name)
+}
+
+// Every event the panel registers writes the word its session is in, and when.
+func TestSessionEvent(t *testing.T) {
+	p := newHookPane(t)
+	const question = `{"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`
+	for _, tc := range []struct{ event, stdin, want string }{
+		{"SessionStart", `{"source":"startup"}`, "ready"},
+		{"UserPromptSubmit", `{"prompt":"hello"}`, "working"},
+		{"Stop", `{"last_assistant_message":"done","background_tasks":[],"session_crons":[]}`, "done"},
+		{"Stop", `{"background_tasks":[{"type":"shell","status":"running"}],"session_crons":[]}`, "background"},
+		{"Stop", `{"background_tasks":[],"session_crons":[{"id":"cron-001","schedule":"0 9 * * 1-5"}]}`, "background"},
+		// A Stop that says nothing of either is still the end of a turn.
+		{"Stop", `{}`, "done"},
+		{"Stop", `{"background_tasks":null,"session_crons":null}`, "done"},
+		{"StopFailure", `{"error":"rate_limit"}`, "error"},
+		{"Interrupt", `{"source":"user","reason":"stop"}`, "ready"},
+		{"PermissionRequest", `{"tool_name":"Bash","tool_input":{"command":"true"}}`, "permission"},
+		{"PreToolUse", question, "question"},
+		{"PostToolUse", question, "working"},
+	} {
+		p.set(featureAI.MarkState, "before 1")
+		from := time.Now().Unix()
+		p.event(tc.event, tc.stdin)
+		word, at, _ := strings.Cut(p.mark(featureAI.MarkState), " ")
+		when, err := strconv.ParseInt(at, 10, 64)
+		if word != tc.want || err != nil || when < from || when > time.Now().Unix() {
+			t.Errorf("%s %s: state is %q %q, want %q and the time it ran", tc.event, tc.stdin, word, at, tc.want)
+		}
+	}
+}
+
+// Claude Code asks a permission hook about AskUserQuestion as well. The
+// question is already written down (PreToolUse), and it is not an approval.
+func TestSessionEvent_AQuestionIsNotAPermission(t *testing.T) {
+	p := newHookPane(t)
+	p.set(featureAI.MarkState, "question 100")
+	p.event("PermissionRequest", `{"tool_name":"AskUserQuestion","tool_input":{}}`)
+	if got := p.mark(featureAI.MarkState); got != "question 100" {
+		t.Errorf("state is %q, want the question left as it was", got)
+	}
+}
+
+// The turn starts with the prompt and lasts until the work does: one that
+// Claude Code starts by itself when a background task has ended, or that comes
+// while it is still at work, goes on with it. Anything else starts a new one.
+func TestSessionEvent_ATurnStartsOnceForOneStretchOfWork(t *testing.T) {
+	p := newHookPane(t)
+	for _, tc := range []struct {
+		before string
+		fresh  bool
+	}{
+		{"", true},
+		{"ready 90", true},
+		{"done 90", true},
+		{"error 90", true},
+		{"permission 90", true},
+		{"working 90", false},
+		{"background 90", false},
+	} {
+		p.run("set-option", "-p", "-u", "-t", p.id, featureAI.MarkState)
+		if tc.before != "" {
+			p.set(featureAI.MarkState, tc.before)
+		}
+		p.set(featureAI.MarkTurn, "80")
+		p.event("UserPromptSubmit", `{"prompt":"go on"}`)
+		state, turn := p.mark(featureAI.MarkState), p.mark(featureAI.MarkTurn)
+		if word, _, _ := strings.Cut(state, " "); word != "working" {
+			t.Errorf("after %q: state is %q, want working", tc.before, state)
+		}
+		if tc.fresh && (turn == "80" || "working "+turn != state) {
+			t.Errorf("after %q: the turn started at %q, want when the prompt came (%q)", tc.before, turn, state)
+		}
+		if !tc.fresh && turn != "80" {
+			t.Errorf("after %q: the turn started at %q, want the 80 it had: the same work goes on", tc.before, turn)
+		}
+	}
+}
+
+// The tool is gone: what it said last must not be read as the state of the
+// shell it leaves behind, or of a run started there by hand.
+func TestSessionEvent_SessionEndTakesTheMarksAway(t *testing.T) {
+	p := newHookPane(t)
+	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkBell} {
+		p.set(option, "1")
+	}
+	p.run("set-option", "-t", p.id, featureAI.MarkSeen, "1")
+	p.event("SessionEnd", `{"reason":"prompt_input_exit"}`)
+	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkBell} {
+		if got := p.mark(option); got != "" {
+			t.Errorf("%s is still %q", option, got)
+		}
+	}
+	if got := p.seen(); got != "" {
+		t.Errorf("%s is still %q", featureAI.MarkSeen, got)
+	}
+}
+
+// Nothing that goes wrong may reach the session: no output, exit 0, and
+// everything Claude Code writes is read (hookEnv.run asserts all three).
+func TestSessionEvent_FailsInSilence(t *testing.T) {
+	p := newHookPane(t)
+	garbage := bytes.Repeat([]byte("{not json\x00\xff"), 5<<20/11)
+
+	p.set(featureAI.MarkState, "before 1")
+	hookEnv{}.run(t, garbage, "Stop") // outside tmux
+	hookEnv{tmux: p.tmux}.run(t, garbage, "Stop")
+	hookEnv{tmux: p.tmux, pane: p.id + "; kill-server"}.run(t, garbage, "UserPromptSubmit")
+	hookEnv{tmux: filepath.Join(t.TempDir(), "gone") + ",1,0", pane: "%0"}.run(t, garbage, "Stop")
+	hookEnv{tmux: p.tmux, pane: p.id}.run(t, garbage, "NoSuchEvent")
+	hookEnv{tmux: p.tmux, pane: p.id}.run(t, garbage)
+	if got := p.mark(featureAI.MarkState); got != "before 1" {
+		t.Errorf("state is %q: a hook that could not know wrote something", got)
+	}
+	// The event itself is known from its name, whatever came with it.
+	hookEnv{tmux: p.tmux, pane: p.id}.run(t, garbage, "Stop")
+	if got := p.mark(featureAI.MarkState); !strings.HasPrefix(got, "done ") {
+		t.Errorf("state is %q after a Stop with unreadable input, want done", got)
+	}
+}
+
+// A pane id without a server is not a pane of the panel's: tmux would take it
+// for one on the account's own default server, where %0 is the operator's shell.
+func TestSessionEvent_LeavesTheAccountsOwnTmuxAlone(t *testing.T) {
+	own := t.TempDir()
+	sock := filepath.Join(own, "tmux-"+strconv.Itoa(os.Getuid()), "default")
+	if err := os.Mkdir(filepath.Dir(sock), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := startPane(t, sock)
+	reach := exec.Command("tmux", "has-session")
+	reach.Env = append(os.Environ(), "TMUX=", "TMUX_TMPDIR="+own)
+	if out, err := reach.CombinedOutput(); err != nil {
+		t.Fatalf("fixture: this is not where tmux looks for its default server: %v: %s", err, out)
+	}
+	hookEnv{pane: p.id, own: own}.run(t, []byte(`{}`), "Stop")
+	if got := p.mark(featureAI.MarkState); got != "" {
+		t.Errorf("the hook wrote %q into a tmux that is not the panel's", got)
+	}
+}
+
+// Claude Code waits for the hook. A tmux server that takes the connection and
+// never answers — an old one, after tmux was upgraded under it — may hold a
+// session up for the hook's own three seconds, not for as long as it hangs.
+func TestSessionEvent_AServerThatDoesNotAnswerIsLeftAlone(t *testing.T) {
+	needTmux(t)
+	sock := filepath.Join(t.TempDir(), "mute")
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	start := time.Now()
+	hookEnv{tmux: sock + ",1,0", pane: "%0"}.run(t, []byte(`{}`), "Stop")
+	if took := time.Since(start); took < 2*time.Second || took > 5*time.Second {
+		t.Errorf("took %v, want the 3 s limit: Claude Code gives the hook 5 in all", took)
+	}
+}
+
+// What the operator asked and what Claude answered pass through the hook's
+// input. None of it may stay anywhere the panel — or another program of the
+// account — could read it back.
+func TestSessionEvent_NothingOfTheConversationIsKept(t *testing.T) {
+	p := newHookPane(t)
+	const canary = "canary-7f3a"
+	for _, ev := range featureAI.ClaudeEvents {
+		p.event(ev.Name, fmt.Sprintf(`{"prompt":%q,"last_assistant_message":%q,"error_details":%q,"tool_name":"Bash","tool_input":{"command":%q},
+			"background_tasks":[{"type":"shell","command":%q}],"session_crons":[{"prompt":%q}]}`, canary, canary, canary, canary, canary, canary))
+		for _, scope := range [][]string{{"-s"}, {"-g"}, {"-gw"}, {"-t", p.id}, {"-w", "-t", p.id}, {"-p", "-t", p.id}} {
+			if got := p.run(append([]string{"show-options"}, scope...)...); strings.Contains(got, canary) {
+				t.Errorf("%s left the conversation in tmux's options %v: %s", ev.Name, scope, got)
+			}
+		}
+		for _, scope := range []string{"-g", "-t"} {
+			args := []string{"show-environment", scope}
+			if scope == "-t" {
+				args = append(args, p.id)
+			}
+			if got := p.run(args...); strings.Contains(got, canary) {
+				t.Errorf("%s left the conversation in tmux's environment: %s", ev.Name, got)
+			}
+		}
+	}
+}

@@ -15,7 +15,7 @@ import (
 // open more panes beside the one it runs in; when the session was last looked
 // at belongs to the session.
 const (
-	// MarkState is "<word> <epoch>", from Claude Code's hooks.
+	// MarkState is "<word> <epoch>", from Claude Code's hooks (ClaudeEvents).
 	MarkState = "@sfpanel_state"
 	// MarkTurn is when the work the state belongs to began.
 	MarkTurn = "@sfpanel_turn"
@@ -128,7 +128,7 @@ func saidState(word string, at, turn, drawn, touched, now time.Time) sessionStat
 }
 
 // readState reads MarkState. The account owns the tmux server it is on and can
-// write anything there: only a word the hooks write, with a time and nothing
+// write anything there: only a word ClaudeEvents has, with a time and nothing
 // after it, is a state.
 func readState(mark string, now time.Time) (word string, at time.Time, ok bool) {
 	word, stamp, _ := strings.Cut(mark, " ")
