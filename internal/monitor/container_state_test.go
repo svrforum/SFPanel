@@ -1,0 +1,419 @@
+package monitor
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/docker/docker/api/types/container"
+	sfdb "github.com/svrforum/SFPanel/internal/db"
+)
+
+// openMigratedDB is a database with the panel's own schema and one connection,
+// so a query made while another's rows are still open hangs instead of passing.
+func openMigratedDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	if err := sfdb.RunMigrations(db); err != nil {
+		t.Fatalf("migrations: %v", err)
+	}
+	return db
+}
+
+func recordEvent(t *testing.T, db *sql.DB, id, typ string, at time.Time) {
+	t.Helper()
+	if _, err := db.Exec(`INSERT INTO container_events (container_id, container_name, ts, event_type) VALUES (?, ?, ?, ?)`, id, id, at.UnixMilli(), typ); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// fakeContainers inspects from a map. One it does not hold cannot be
+// inspected, and one in stuck never answers.
+type fakeContainers struct {
+	states map[string]container.State
+	stuck  string
+	asked  []string
+}
+
+func (f *fakeContainers) ListContainers(context.Context) ([]container.Summary, error) {
+	return nil, errors.New("the list is the caller's")
+}
+
+func (f *fakeContainers) GetContainer(ctx context.Context, id string) (container.InspectResponse, error) {
+	f.asked = append(f.asked, id)
+	if id == f.stuck {
+		<-ctx.Done()
+		return container.InspectResponse{}, ctx.Err()
+	}
+	st, ok := f.states[id]
+	if !ok {
+		return container.InspectResponse{}, errors.New("RWLayer of container is unexpectedly nil")
+	}
+	return container.InspectResponse{ContainerJSONBase: &container.ContainerJSONBase{ID: id, State: &st}}, nil
+}
+
+// The case table the web's containerNeedsAttention is held to as well. The two
+// words Docker lists a container with do not say that its end was asked for;
+// JudgeContainers finds that out, so every row is also put before it, with the
+// events such a container leaves.
+func TestTroubleOf(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "container_trouble.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		State         string  `json:"state"`
+		Status        string  `json:"status"`
+		StopRequested bool    `json:"stop_requested"`
+		Trouble       Trouble `json:"trouble"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("%d cases, %v", len(cases), err)
+	}
+
+	now := time.Date(2026, 12, 24, 13, 0, 0, 0, time.UTC)
+	started, finished := now.Add(-2*time.Hour), now.Add(-time.Hour)
+	db := openMigratedDB(t)
+	docker := &fakeContainers{states: map[string]container.State{}}
+	var list []container.Summary
+	for i, c := range cases {
+		if got := TroubleOf(c.State, c.Status); !c.StopRequested && got != c.Trouble {
+			t.Errorf("%s, %q: %q, want %q", c.State, c.Status, got, c.Trouble)
+		}
+		id := fmt.Sprintf("c%d", i)
+		list = append(list, container.Summary{ID: id, State: c.State, Status: c.Status})
+		recordEvent(t, db, id, "start", started)
+		if c.State != container.StateExited && c.State != container.StateDead {
+			continue
+		}
+		if c.StopRequested {
+			recordEvent(t, db, id, "kill", finished.Add(-time.Second))
+		}
+		recordEvent(t, db, id, "die", finished)
+		code, _ := exitCode(c.Status)
+		docker.states[id] = container.State{Status: c.State, ExitCode: code, StartedAt: started.Format(time.RFC3339Nano), FinishedAt: finished.Format(time.RFC3339Nano)}
+	}
+
+	verdicts, err := JudgeContainers(context.Background(), db, docker, list, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]ContainerVerdict{}
+	for _, v := range verdicts {
+		got[v.ID] = v
+	}
+	for i, c := range cases {
+		if v := got[list[i].ID]; v.Trouble != c.Trouble {
+			t.Errorf("%s, %q, stop requested %v: judged %q, want %q", c.State, c.Status, c.StopRequested, v.Trouble, c.Trouble)
+		}
+	}
+}
+
+func TestJudgeContainers(t *testing.T) {
+	now := time.Date(2026, 12, 24, 13, 0, 0, 0, time.UTC)
+	ago := func(d time.Duration) time.Time { return now.Add(-d) }
+	stamp := func(d time.Duration) string { return ago(d).Format(time.RFC3339Nano) }
+	// ended is a container that ran for an hour and ended with code.
+	ended := func(code int, finished time.Duration) *container.State {
+		return &container.State{Status: container.StateExited, ExitCode: code, StartedAt: stamp(finished + time.Hour), FinishedAt: stamp(finished)}
+	}
+	oomKilled := func(s *container.State) *container.State { s.OOMKilled = true; return s }
+	notStarted := func(s *container.State) *container.State {
+		s.Error = "driver failed programming external connectivity: port is already allocated"
+		return s
+	}
+
+	type event struct {
+		typ string
+		ago time.Duration
+	}
+	const (
+		s = time.Second
+		m = time.Minute
+	)
+	// Docker logs the die a moment after the end it stamps.
+	const logged = 40 * time.Millisecond
+	crash := func(at time.Duration) []event { return []event{{"die", at}, {"start", at - 100*time.Millisecond}} }
+
+	type verdict struct {
+		trouble                      Trouble
+		stopRequested                bool
+		since                        time.Duration // before now; -1 for not known
+		code                         int
+		dead, oomKilled, startFailed bool
+	}
+	none := verdict{}
+
+	for _, tc := range []struct {
+		name          string
+		state, status string
+		inspect       *container.State // nil: Docker cannot inspect it
+		events        []event
+		want          verdict
+	}{
+		{
+			name: "ended by itself", state: "exited", status: "Exited (1) 10 minutes ago",
+			inspect: ended(1, 10*m), events: []event{{"die", 10*m - logged}},
+			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 1},
+		},
+		{
+			name: "docker stop", state: "exited", status: "Exited (137) 10 minutes ago",
+			inspect: ended(137, 10*m), events: []event{{"start", 70 * m}, {"kill", 10*m + 3*s}, {"die", 10*m - logged}},
+			want: verdict{stopRequested: true, since: 10 * m, code: 137},
+		},
+		{
+			name: "stopped between two restarts, which has no process to signal", state: "exited", status: "Exited (1) 10 minutes ago",
+			inspect: ended(1, 10*m), events: []event{{"start", 10*m + 5*s}, {"die", 10*m - logged}, {"stop", 9*m + 50*s}},
+			want: verdict{stopRequested: true, since: 10 * m, code: 1},
+		},
+		{
+			name: "a signal it outlived by ninety seconds", state: "exited", status: "Exited (1) 10 minutes ago",
+			inspect: ended(1, 10*m), events: []event{{"start", 70 * m}, {"kill", 10*m + 90*s}, {"die", 10*m - logged}},
+			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 1},
+		},
+		{
+			name: "stopped, started and ended by itself", state: "exited", status: "Exited (143) 10 minutes ago",
+			inspect: ended(143, 10*m), events: []event{{"kill", 10*m + 30*s}, {"stop", 10*m + 29*s}, {"die", 10*m + 29*s}, {"start", 10*m + 28*s}, {"die", 10*m - logged}},
+			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 143},
+		},
+
+		{name: "SIGTERM, no record", state: "exited", status: "Exited (143) 2 months ago", inspect: ended(143, 60*24*time.Hour), want: verdict{stopRequested: true, since: 60 * 24 * time.Hour, code: 143}},
+		{name: "SIGINT, no record", state: "exited", status: "Exited (130) 2 months ago", inspect: ended(130, 60*24*time.Hour), want: verdict{stopRequested: true, since: 60 * 24 * time.Hour, code: 130}},
+		{name: "SIGKILL, no record", state: "exited", status: "Exited (137) 2 months ago", inspect: ended(137, 60*24*time.Hour), want: verdict{stopRequested: true, since: 60 * 24 * time.Hour, code: 137}},
+		{name: "out of memory, no record", state: "exited", status: "Exited (137) 2 months ago", inspect: oomKilled(ended(137, 60*24*time.Hour)), want: verdict{trouble: TroubleFailed, since: 60 * 24 * time.Hour, code: 137, oomKilled: true}},
+		{name: "another code, no record", state: "exited", status: "Exited (1) 2 months ago", inspect: ended(1, 60*24*time.Hour), want: verdict{trouble: TroubleFailed, since: 60 * 24 * time.Hour, code: 1}},
+		{
+			// The record ends with the run before: the panel was down since.
+			name: "SIGTERM, of which only an earlier run is on record", state: "exited", status: "Exited (143) 10 minutes ago",
+			inspect: ended(143, 10*m), events: []event{{"start", 3 * time.Hour}, {"die", 2 * time.Hour}},
+			want: verdict{stopRequested: true, since: 10 * m, code: 143},
+		},
+		{
+			name: "stopped, and started while nobody was recording", state: "exited", status: "Exited (1) 10 minutes ago",
+			inspect: ended(1, 10*m), events: []event{{"start", 3 * time.Hour}, {"kill", 2*time.Hour + s}, {"stop", 2 * time.Hour}, {"die", 2 * time.Hour}},
+			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 1},
+		},
+		{
+			name: "the host went down after the signal: the end is not on record", state: "exited", status: "Exited (1) 10 minutes ago",
+			inspect: ended(1, 10*m), events: []event{{"start", 70 * m}, {"kill", 10*m + 2*s}},
+			want: verdict{stopRequested: true, since: 10 * m, code: 1},
+		},
+
+		{
+			name: "stopped, and could not be started again", state: "exited", status: "Exited (128) 10 minutes ago",
+			inspect: notStarted(ended(128, 10*m)), events: []event{{"start", 70 * m}, {"kill", 10*m + s}, {"stop", 10 * m}, {"die", 10 * m}},
+			want: verdict{trouble: TroubleFailed, since: 10 * m, code: 128, startFailed: true},
+		},
+
+		{name: "ended three seconds ago", state: "exited", status: "Exited (1) 3 seconds ago", inspect: ended(1, 3*s), want: none},
+		{name: "ended five seconds ago", state: "exited", status: "Exited (1) 5 seconds ago", inspect: ended(1, 5*s), want: verdict{trouble: TroubleFailed, since: 5 * s, code: 1}},
+		{
+			// The page that stopped it reads its list at once.
+			name: "stopped three seconds ago", state: "exited", status: "Exited (143) 3 seconds ago",
+			inspect: ended(143, 3*s), events: []event{{"start", 63 * m}, {"kill", 4 * s}, {"die", 3*s - logged}},
+			want: verdict{stopRequested: true, since: 3 * s, code: 143},
+		},
+
+		{
+			name: "running between its crashes", state: "running", status: "Up 40 seconds",
+			events: slices.Concat(crash(9*m), crash(5*m), crash(40*s)),
+			want:   verdict{trouble: TroubleRestarting, since: 9 * m},
+		},
+		{
+			name: "crashing and unhealthy", state: "running", status: "Up 40 seconds (unhealthy)",
+			events: slices.Concat(crash(9*m), crash(5*m), crash(40*s), []event{{"unhealthy", 10 * s}}),
+			want:   verdict{trouble: TroubleRestarting, since: 9 * m},
+		},
+		{
+			name: "ended three times, once on request", state: "running", status: "Up 40 seconds",
+			events: slices.Concat(crash(9*m), []event{{"kill", 5*m + s}}, crash(5*m), crash(40*s)),
+			want:   none,
+		},
+		{
+			name: "the first of three crashes is too long ago", state: "running", status: "Up 40 seconds",
+			events: slices.Concat(crash(11*m), crash(5*m), crash(40*s)),
+			want:   none,
+		},
+		{
+			name: "between two runs", state: "restarting", status: "Restarting (1) 3 seconds ago",
+			events: slices.Concat(crash(40*s), []event{{"die", 3 * s}}),
+			want:   verdict{trouble: TroubleRestarting, since: 40 * s},
+		},
+		{name: "between two runs, no record", state: "restarting", status: "Restarting (1) 3 seconds ago", want: verdict{trouble: TroubleRestarting, since: -1}},
+
+		{
+			name: "unhealthy for the second time", state: "running", status: "Up 2 hours (unhealthy)",
+			events: []event{{"start", 2 * time.Hour}, {"unhealthy", 60 * m}, {"healthy", 50 * m}, {"unhealthy", 4 * m}},
+			want:   verdict{trouble: TroubleUnhealthy, since: 4 * m},
+		},
+		{
+			name: "unhealthy, of which only the run before is on record", state: "running", status: "Up 1 hour (unhealthy)",
+			events: []event{{"start", 5 * time.Hour}, {"unhealthy", 4 * time.Hour}, {"start", time.Hour}},
+			want:   verdict{trouble: TroubleUnhealthy, since: -1},
+		},
+		{
+			name: "unhealthy, last recorded healthy", state: "running", status: "Up 1 hour (unhealthy)",
+			events: []event{{"start", time.Hour}, {"unhealthy", 30 * m}, {"healthy", 20 * m}},
+			want:   verdict{trouble: TroubleUnhealthy, since: -1},
+		},
+
+		{
+			name: "dead, whoever stopped it", state: "dead", status: "Dead",
+			inspect: &container.State{Status: container.StateDead, Dead: true, ExitCode: 137, Error: "device or resource busy", StartedAt: stamp(2 * time.Hour), FinishedAt: stamp(time.Hour)},
+			events:  []event{{"start", 2 * time.Hour}, {"kill", time.Hour + s}, {"stop", time.Hour}, {"die", time.Hour}},
+			want:    verdict{trouble: TroubleFailed, since: time.Hour, code: 137, dead: true},
+		},
+
+		{
+			name: "started again since the list was read", state: "exited", status: "Exited (1) 10 minutes ago",
+			inspect: &container.State{Status: container.StateRunning, Running: true, StartedAt: stamp(s), FinishedAt: stamp(10 * m)},
+			want:    none,
+		},
+		{
+			name: "ended by itself, not to be inspected", state: "exited", status: "Exited (1) 10 minutes ago",
+			events: []event{{"start", 70 * m}, {"die", 10 * m}},
+			want:   verdict{trouble: TroubleFailed, since: -1, code: 1},
+		},
+		{
+			name: "docker stop, not to be inspected", state: "exited", status: "Exited (1) 10 minutes ago",
+			events: []event{{"start", 70 * m}, {"kill", 10*m + s}, {"die", 10 * m}},
+			want:   verdict{stopRequested: true, since: -1, code: 1},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := openMigratedDB(t)
+			docker := &fakeContainers{states: map[string]container.State{}}
+			if tc.inspect != nil {
+				docker.states["id"] = *tc.inspect
+			}
+			for _, ev := range tc.events {
+				recordEvent(t, db, "id", ev.typ, ago(ev.ago))
+			}
+			got, err := JudgeContainers(context.Background(), db, docker, []container.Summary{{ID: "id", Names: []string{"/web"}, State: tc.state, Status: tc.status}}, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == none {
+				if len(got) != 0 {
+					t.Errorf("%+v, want no verdict", got)
+				}
+				return
+			}
+			want := ContainerVerdict{
+				ID: "id", Name: "web", Trouble: tc.want.trouble, StopRequested: tc.want.stopRequested, Code: tc.want.code,
+				Dead: tc.want.dead, OOMKilled: tc.want.oomKilled, StartFailed: tc.want.startFailed,
+			}
+			if tc.want.since >= 0 {
+				want.Since = ago(tc.want.since)
+			}
+			if len(got) != 1 || got[0] != want {
+				t.Errorf("\n got %+v\nwant %+v", got, want)
+			}
+		})
+	}
+}
+
+// What runs, and what ended with 0, is asked nothing more: the list is read
+// every few seconds, and most of it is that.
+func TestOnlyAFailedEndIsInspected(t *testing.T) {
+	docker := &fakeContainers{states: map[string]container.State{"bad": {ExitCode: 1}}}
+	list := []container.Summary{
+		{ID: "up", State: "running", Status: "Up 2 hours"},
+		{ID: "ill", State: "running", Status: "Up 2 hours (unhealthy)"},
+		{ID: "job", State: "exited", Status: "Exited (0) 2 hours ago"},
+		{ID: "new", State: "created", Status: "Created"},
+		{ID: "bad", State: "exited", Status: "Exited (1) 2 hours ago"},
+	}
+	if _, err := JudgeContainers(context.Background(), openMigratedDB(t), docker, list, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"bad"}; !reflect.DeepEqual(docker.asked, want) {
+		t.Errorf("inspected %v, want %v", docker.asked, want)
+	}
+}
+
+// Docker lists a container whose start waits on a share that is gone, and
+// answers no question about it. The others are still judged, and so is it, by
+// what the list and the record say.
+func TestAContainerThatDoesNotAnswerHidesNoOther(t *testing.T) {
+	prev := inspectTimeout
+	inspectTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { inspectTimeout = prev })
+
+	now := time.Now()
+	db := openMigratedDB(t)
+	recordEvent(t, db, "stuck", "die", now.Add(-time.Hour))
+	docker := &fakeContainers{stuck: "stuck", states: map[string]container.State{
+		"other": {Status: "exited", ExitCode: 3, FinishedAt: now.Add(-time.Hour).UTC().Format(time.RFC3339Nano)},
+	}}
+	list := []container.Summary{
+		{ID: "stuck", State: "exited", Status: "Exited (2) 1 hour ago"},
+		{ID: "other", State: "exited", Status: "Exited (3) 1 hour ago"},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	got, err := JudgeContainers(ctx, db, docker, list, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Code != 2 || got[0].Trouble != TroubleFailed || got[1].Code != 3 || got[1].Trouble != TroubleFailed {
+		t.Errorf("%+v", got)
+	}
+}
+
+// Not read is not "nothing is wrong".
+func TestWhatCannotBeReadIsAnError(t *testing.T) {
+	db := openMigratedDB(t)
+	docker := &fakeContainers{stuck: "stuck"}
+	list := []container.Summary{{ID: "stuck", State: "exited", Status: "Exited (1) 1 hour ago"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	got, err := JudgeContainers(ctx, db, docker, list, time.Now())
+	if !errors.Is(err, context.DeadlineExceeded) || len(docker.asked) != 1 {
+		t.Errorf("out of time after %d inspects: %+v, %v", len(docker.asked), got, err)
+	}
+
+	db.Close()
+	if got, err := JudgeContainers(context.Background(), db, docker, nil, time.Now()); err == nil {
+		t.Errorf("no database: %+v and no error", got)
+	}
+}
+
+func TestRecentCrashTimes(t *testing.T) {
+	db := openMigratedDB(t)
+	now := time.Now()
+	at := func(seconds int) time.Time { return now.Add(-time.Duration(seconds) * time.Second) }
+	for _, ev := range []struct {
+		id, typ string
+		ago     int
+	}{
+		{"web", "start", 900}, {"web", "die", 700}, // before the window
+		{"web", "start", 699}, {"web", "die", 500},
+		{"web", "start", 499}, {"web", "kill", 401}, {"web", "stop", 400}, {"web", "die", 400}, // docker restart
+		{"web", "start", 399}, {"db", "die", 350}, {"web", "die", 300},
+		// docker stop --timeout 120, obeyed after a hundred seconds.
+		{"web", "start", 299}, {"web", "kill", 200}, {"web", "stop", 100}, {"web", "die", 100},
+	} {
+		recordEvent(t, db, ev.id, ev.typ, at(ev.ago))
+	}
+	got, err := RecentCrashTimes(db, "web", 600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{at(500).UnixMilli(), at(300).UnixMilli()}; !reflect.DeepEqual(got, want) {
+		t.Errorf("crashes %v, want %v", got, want)
+	}
+}

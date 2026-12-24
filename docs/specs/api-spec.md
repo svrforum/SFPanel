@@ -1990,6 +1990,8 @@ data: [DONE]
 
 > 참고: Docker SDK의 원본 구조체를 반환하므로 필드명이 PascalCase입니다.
 
+- `stop_requested`: 0이 아닌 코드로 끝났지만 누군가 멈추라고 한 컨테이너에만 `true`로 붙습니다. 이런 컨테이너는 실패로 세지 않습니다. 기록된 Docker 이벤트(`container_events`)로 판정하고, 그 종료의 기록이 없으면 코드 130·137·143을 멈춘 것으로 봅니다(메모리 부족으로 끝난 것은 제외). 멈춘 뒤 다시 시작하지 못한 컨테이너에는 붙지 않습니다. Compose 서비스 목록(`GET /docker/compose/:project/services`)의 행에도 같은 필드가 있습니다.
+
 ---
 
 #### POST /api/v1/docker/containers

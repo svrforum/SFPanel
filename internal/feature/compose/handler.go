@@ -18,12 +18,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/docker/docker/api/types/container"
 	"github.com/labstack/echo/v4"
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/cluster"
 	"github.com/svrforum/SFPanel/internal/composex"
 	"github.com/svrforum/SFPanel/internal/docker"
 	"github.com/svrforum/SFPanel/internal/githubapi"
+	"github.com/svrforum/SFPanel/internal/monitor"
 	"gopkg.in/yaml.v3"
 )
 
@@ -351,6 +353,14 @@ func (h *Handler) GetProjectServices(c echo.Context) error {
 	}
 	if services == nil {
 		services = []docker.ComposeService{}
+	}
+	containers := make([]container.Summary, 0, len(services))
+	for _, s := range services {
+		containers = append(containers, container.Summary{ID: s.ContainerID, State: s.State, Status: s.Status})
+	}
+	stopped := monitor.RequestedStops(ctx, h.DB, h.Compose.DockerClient(), containers)
+	for i := range services {
+		services[i].StopRequested = stopped[services[i].ContainerID]
 	}
 	return response.OK(c, services)
 }

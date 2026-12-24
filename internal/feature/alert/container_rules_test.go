@@ -238,3 +238,26 @@ func openAlertTestDB(t *testing.T) *sql.DB {
 		exit_code INTEGER, detail TEXT)`)
 	return db
 }
+
+// docker stop --timeout 120, obeyed after a hundred seconds: the signal is
+// too long before the end to go by, and Docker's own word that the container
+// was stopped comes with it.
+func TestContainerDown_AStopObeyedLateIsNotAnOutage(t *testing.T) {
+	db := openAlertTestDB(t)
+	db.Exec(`INSERT INTO alert_rules (name,type,condition,channel_ids,severity,cooldown,node_scope,node_ids,enabled) VALUES
+		('down-all', 'container_down', '{"container_pattern":"*"}', '[]', 'warning', 0, 'all', '[]', 1)`)
+	const end = 1714742400000
+	db.Exec(`INSERT INTO container_events (container_id, container_name, ts, event_type) VALUES
+		('slow', 'slow', ?, 'start'), ('slow', 'slow', ?, 'kill'), ('slow', 'slow', ?, 'stop'),
+		('hup', 'hup', ?, 'start'), ('hup', 'hup', ?, 'kill')`,
+		end-900_000, end-100_000, end-3, end-900_000, end-100_000)
+
+	chDisp := &fakeChannelDispatcher{}
+	disp := NewContainerDispatcher(db, chDisp)
+	for _, name := range []string{"slow", "hup"} {
+		disp.Dispatch(context.Background(), &AlertContainerEvent{ID: name, Name: name, Type: "die", TS: end})
+	}
+	if chDisp.count != 1 || chDisp.lastFire.Subject != "hup" {
+		t.Errorf("%d alerts, the last for %q; want one, for the container that lived through its signal", chDisp.count, chDisp.lastFire.Subject)
+	}
+}

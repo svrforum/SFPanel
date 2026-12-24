@@ -67,6 +67,9 @@ type ComposeService struct {
 	// ImageID is the image the container runs, which is not always the one
 	// Image names now.
 	ImageID string `json:"-"`
+	// StopRequested: it ended with a code other than 0 because someone stopped
+	// it. The handler fills it in, from events this package does not read.
+	StopRequested bool `json:"stop_requested,omitempty"`
 }
 
 // ComposeProjectWithStatus extends ComposeProject with runtime service counts.

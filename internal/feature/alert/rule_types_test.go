@@ -66,12 +66,13 @@ func fireEverything(t *testing.T, db *sql.DB, identity NodeIdentity) map[int]boo
 	d := NewContainerDispatcherWithIdentity(db, m, identity)
 	for _, ev := range listenerEvents {
 		// The listener stores an event before dispatching it, which is what
-		// the restart-loop count reads.
+		// the restart-loop count reads. Each is of a container of its own: a
+		// stop before the die would be the reason for it.
 		ts := time.Now().UnixMilli()
-		if _, err := db.Exec(`INSERT INTO container_events (container_id, container_name, ts, event_type) VALUES ('c1', 'app', ?, ?)`, ts, ev); err != nil {
+		if _, err := db.Exec(`INSERT INTO container_events (container_id, container_name, ts, event_type) VALUES (?, 'app', ?, ?)`, "c-"+ev, ts, ev); err != nil {
 			t.Fatal(err)
 		}
-		d.Dispatch(context.Background(), &AlertContainerEvent{ID: "c1", Name: "app", Type: ev, TS: ts})
+		d.Dispatch(context.Background(), &AlertContainerEvent{ID: "c-" + ev, Name: "app", Type: ev, TS: ts})
 	}
 	NewLanDispatcherWithIdentity(db, m, identity).Dispatch(context.Background(), &AlertLanEvent{
 		Network:   "10.20.30.0/24",

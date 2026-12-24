@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/svrforum/SFPanel/internal/monitor"
 )
 
 // containerPatternCache memoises shell-glob → *regexp.Regexp translations.
@@ -65,8 +67,8 @@ func matchContainerPattern(pattern, name string) bool {
 
 // evaluateRestartLoop returns true when at least `threshold` of the
 // supplied crash timestamps fall within the last `windowSec` seconds.
-// Caller fetches the recent crashes from container_events (recentCrashTimes);
-// this function is pure logic for testability.
+// Caller fetches the recent crashes from container_events
+// (monitor.RecentCrashTimes); this function is pure logic for testability.
 func evaluateRestartLoop(crashTimesMillis []int64, threshold, windowSec int) bool {
 	if threshold <= 0 || len(crashTimesMillis) < threshold {
 		return false
@@ -95,26 +97,6 @@ type AlertFire struct {
 	// subject: the container's name for a container rule, what lanRules
 	// names for a LAN rule, and "" for a host metric rule.
 	Subject string
-}
-
-// stopRequestWindow is how long before a die the kill event of a stop
-// someone asked for can come. Docker records a kill event for every signal it
-// sends on request — docker stop, kill and restart, rm -f, compose stop and
-// down, the panel's own buttons — and none for a crash, an exit of the
-// container's own or an OOM kill. A stop that is not obeyed within its
-// timeout, 10 seconds unless set otherwise, ends in a SIGKILL: another kill
-// event, just before the die. A minute covers the default and a one-minute
-// stop_grace_period. A signal the container lives through, a SIGHUP reload
-// say, cannot be told from a stop for a minute after it: a crash inside that
-// minute counts as a stop.
-const stopRequestWindow = 60 * time.Second
-
-// requestedStop reports whether a die at ts was a stop someone asked for,
-// given the container's last kill and last start before it (0 for none): a
-// kill after the last start, and at most stopRequestWindow before the die. A
-// start after the kill makes the die the next run's, as after a restart.
-func requestedStop(kill, start, ts int64) bool {
-	return kill > start && ts-kill <= stopRequestWindow.Milliseconds()
 }
 
 // ChannelDispatcher is implemented by the existing alert manager. We
@@ -149,7 +131,7 @@ var containerRules = map[string]containerRule{
 	// producing duplicate fires.
 	"container_down": {event: "die"},
 	"container_oom":  {event: "oom", severity: "critical"},
-	// Counted over the rule's window in crashes: see recentCrashTimes.
+	// Counted over the rule's window in crashes: see monitor.RecentCrashTimes.
 	"container_restart_loop": {event: "die"},
 	// Docker emits `health_status: unhealthy` (parsed to "unhealthy" by
 	// monitor/docker_events.go) when a container's healthcheck transitions
@@ -251,11 +233,11 @@ func (d *ContainerDispatcher) Dispatch(ctx context.Context, ev *AlertContainerEv
 				continue
 			}
 		case "container_restart_loop":
-			// Counted in crashes; see recentCrashTimes.
+			// Counted in crashes; see monitor.RecentCrashTimes.
 			if requested {
 				continue
 			}
-			times, qerr := d.recentCrashTimes(ev.ID, cond.WindowSeconds)
+			times, qerr := monitor.RecentCrashTimes(d.db, ev.ID, cond.WindowSeconds)
 			if qerr != nil || !evaluateRestartLoop(times, cond.ThresholdCount, cond.WindowSeconds) {
 				continue
 			}
@@ -277,61 +259,21 @@ func (d *ContainerDispatcher) Dispatch(ctx context.Context, ev *AlertContainerEv
 }
 
 // stopRequested reports whether ev, a die, was a stop someone asked Docker
-// for, from the kill and start events the events listener stored before it
-// (see requestedStop). With no history to read it is a crash, and alerts.
+// for, from the events the events listener stored before it (see
+// monitor.StopRequested). With no history to read it is a crash, and alerts.
 func (d *ContainerDispatcher) stopRequested(ev *AlertContainerEvent) bool {
-	var kill, start int64
+	var kill, stop, start int64
 	err := d.db.QueryRow(
-		`SELECT COALESCE(MAX(CASE event_type WHEN 'kill' THEN ts END), 0), COALESCE(MAX(CASE event_type WHEN 'start' THEN ts END), 0)
-		FROM container_events WHERE container_id=? AND event_type IN ('kill','start') AND ts BETWEEN ? AND ?`,
-		ev.ID, ev.TS-stopRequestWindow.Milliseconds(), ev.TS,
-	).Scan(&kill, &start)
+		`SELECT COALESCE(MAX(CASE event_type WHEN 'kill' THEN ts END), 0), COALESCE(MAX(CASE event_type WHEN 'stop' THEN ts END), 0),
+			COALESCE(MAX(CASE event_type WHEN 'start' THEN ts END), 0)
+		FROM container_events WHERE container_id=? AND event_type IN ('kill','stop','start') AND ts BETWEEN ? AND ?`,
+		ev.ID, ev.TS-monitor.StopRequestWindow.Milliseconds(), ev.TS,
+	).Scan(&kill, &stop, &start)
 	if err != nil {
 		slog.Warn("container stop history query failed", "container", ev.Name, "error", err)
 		return false
 	}
-	return requestedStop(kill, start, ev.TS)
-}
-
-// recentCrashTimes returns when containerID died in the last windowSec
-// seconds other than by a stop someone asked for. Docker sends a restart event
-// for docker restart and none when the restart policy brings a crashed
-// container back, which is a die and then a start, so a crash loop is counted
-// in crashes: counting restart events found the restarts someone asked for,
-// and never a loop.
-func (d *ContainerDispatcher) recentCrashTimes(containerID string, windowSec int) ([]int64, error) {
-	cutoff := time.Now().Add(-time.Duration(windowSec)*time.Second - time.Second).UnixMilli()
-	rows, err := d.db.Query(
-		`SELECT event_type, ts FROM container_events WHERE container_id=? AND event_type IN ('kill','start','die') AND ts >= ? ORDER BY ts, id`,
-		containerID, cutoff-stopRequestWindow.Milliseconds(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var kill, start int64
-	var out []int64
-	for rows.Next() {
-		var typ string
-		var ts int64
-		if err := rows.Scan(&typ, &ts); err != nil {
-			return nil, err
-		}
-		switch typ {
-		case "kill":
-			kill = ts
-		case "start":
-			start = ts
-		case "die":
-			if ts >= cutoff && !requestedStop(kill, start, ts) {
-				out = append(out, ts)
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return monitor.StopRequested(kill, stop, start, ev.TS)
 }
 
 func formatAlertMessage(typ string, ev *AlertContainerEvent, requested bool) string {
