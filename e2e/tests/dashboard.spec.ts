@@ -53,7 +53,7 @@ test('desktop prioritizes problems and shortcuts, with actionable cards and cont
   await page.setViewportSize({ width: 1440, height: 1000 })
   const { sockets } = await fixture(page)
   await page.goto('/dashboard')
-  await expect(page.getByRole('heading', { name: 'demo-server' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
   const issues = page.getByRole('region', { name: 'Needs Attention', exact: true })
   await expect(issues).toContainText('Last backup failed')
   await expect(issues).toContainText('92%')

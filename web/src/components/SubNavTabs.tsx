@@ -2,23 +2,17 @@ import { useEffect, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { NavLink, matchPath, useLocation } from 'react-router-dom'
-import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { tabItem, tabItemOpen, tabStrip, tabThumb } from '@/components/ui/tab-strip'
 import { useActiveThumb } from '@/hooks/useActiveThumb'
 import { useScrollHint } from '@/hooks/useScrollHint'
 import { useServerScope } from '@/hooks/useServerScope'
-import type { NavFold } from '@/lib/navigation'
+import type { NavFold, NavStripItem } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
-export interface SubNavItem {
-  to: string
-  icon: LucideIcon
-  /** i18n key, translated inside the component. */
-  label: string
-  /** Drawn inside the strip's menu of this name, which stands where the first of its items would. */
-  fold?: NavFold
-}
+/** What the registry gives a strip (lib/navigation); the label is an i18n key, translated here. */
+export type SubNavItem = NavStripItem
 
 const tabClass = (active: boolean) => cn(tabItem, active && tabItemOpen)
 

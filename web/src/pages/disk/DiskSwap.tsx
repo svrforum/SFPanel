@@ -225,7 +225,7 @@ export default function DiskSwap() {
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex items-center justify-end gap-2">
         <RefreshButton onClick={fetchSwap} loading={loading} />

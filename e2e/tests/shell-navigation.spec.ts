@@ -22,7 +22,7 @@ async function mock(page: Page) {
     else if (path.endsWith('/alerts/channels') || path.endsWith('/alerts/rules')) data = []
     else if (path.endsWith('/audit/logs')) data = { logs: [], total: 0 }
     else if (path.endsWith('/appstore/categories') || path.endsWith('/appstore/apps')) data = []
-    else if (path.endsWith('/docker/compose') || path.endsWith('/docker/containers')) data = []
+    else if (path.endsWith('/docker/compose') || path.endsWith('/docker/containers') || path.endsWith('/cron')) data = []
     await route.fulfill({ json: { success: true, data } })
   })
 }
@@ -108,8 +108,8 @@ test('system groups five pages as tabs at their old addresses', async ({ page })
   await mock(page)
   await page.goto('/processes')
   await expect(page.getByRole('heading', { level: 1, name: 'System' })).toBeVisible()
-  // The page's own name sits under the menu's.
-  await expect(page.getByRole('heading', { level: 2, name: 'Processes' })).toBeVisible()
+  // The page's own name is under the menu's, for a list of headings: the open tab shows it.
+  await expect(page.getByRole('heading', { level: 2, name: 'Processes' })).toBeAttached()
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   const tabs = page.getByRole('navigation', { name: 'System' }).getByRole('link')
   expect(await tabs.evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual(['/services', '/processes', '/cron', '/packages', '/tuning'])
@@ -125,18 +125,50 @@ test('Docker carries the app store as its last tab; the dashboard its running ta
   await mock(page)
   await page.goto('/appstore')
   await expect(page.getByRole('heading', { level: 1, name: 'Docker' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'App Store' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'App Store' })).toBeAttached()
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await expect(page.getByRole('navigation', { name: 'Docker' }).getByRole('link', { name: 'App Store' })).toHaveAttribute('aria-current', 'page')
   await page.goto('/running')
-  await expect(page.getByRole('main').getByRole('link', { name: 'Running here' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { level: 1, name: 'Running here' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Running here' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+  await expect(page).toHaveTitle('Running here · SFPanel')
 })
 
-// The dashboard reads the overview the shell already asked for; the tab
-// layout between them has to hand the shell's context on. Counted on a
+// The head is the frame's: a page hands up what it can do and writes no head
+// of its own. One ⋯ at most, and none on a page that has nothing for it.
+test('what a page can do stands at the end of its head, behind one menu', async ({ page }) => {
+  await mock(page)
+  await page.goto('/docker/stacks')
+  const head = page.getByRole('main').locator('header').first()
+  const more = head.getByRole('button', { name: 'More actions' })
+  await expect(more).toHaveCount(1)
+  await more.click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Clean up all'])
+  await page.keyboard.press('Escape')
+
+  // The page beside it has another: the menu follows the page.
+  await page.getByRole('navigation', { name: 'Docker' }).getByRole('link', { name: 'App Store' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'App Store' })).toBeAttached()
+  await expect(more).toHaveCount(1)
+  await more.click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Refresh'])
+  await page.keyboard.press('Escape')
+
+  await page.goto('/cron')
+  await expect(head.getByRole('button', { name: 'New Task' })).toBeVisible()
+  await more.click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Logs'])
+  await page.keyboard.press('Escape')
+
+  await page.goto('/logs')
+  await expect(page.getByRole('heading', { level: 1, name: 'Logs' })).toBeVisible()
+  await expect(head.getByRole('button')).toHaveCount(0)
+})
+
+// The dashboard reads the overview the shell already asked for; the frame
+// between them has to hand the shell's context on. Counted on a
 // production build: the dev server's strict mode runs the shell's read twice.
-test('the dashboard still reuses the shell\'s overview through its tab layout', async ({ page }) => {
+test('the dashboard still reuses the shell\'s overview through the frame', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (r) => { if (r.url().includes('/api/v1/system/overview')) asked.push(r.url()) })
   await mock(page)

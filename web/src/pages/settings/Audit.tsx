@@ -67,7 +67,7 @@ export default function Audit() {
   }, [loadAuditLogs])
 
   return (
-    <div className="space-y-6 mt-6">
+    <div className="space-y-6">
       <div className="bg-card rounded-2xl p-6">
         <div className="flex items-center justify-between mb-4">
           <div>

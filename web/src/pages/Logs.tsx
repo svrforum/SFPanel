@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/PageHeader'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { formatBytes, downloadBlob } from '@/lib/utils'
@@ -299,8 +298,6 @@ export default function Logs() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('logs.title')} subtitle={t('logs.subtitle')} />
-
       {/* How it works */}
       <GuideAccordion
         title={t('logs.guideTitle')}
@@ -645,7 +642,7 @@ export default function Logs() {
           ) : (
             <LogTable
               viewer={viewer}
-              label={selectedSourceData ? sourceName(selectedSourceData) : t('logs.title')}
+              label={selectedSourceData ? sourceName(selectedSourceData) : t('layout.nav.logs')}
               lines={logLines}
               loading={logLoading}
               loadingText={t('logs.loading')}

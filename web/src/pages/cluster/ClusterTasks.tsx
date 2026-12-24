@@ -151,20 +151,19 @@ export default function ClusterTasks() {
         : null
 
   const task = taskId ? tasks?.find((x) => x.id === taskId) : undefined
+  const history = (
+    <TaskRunHistory
+      runs={runs}
+      error={runsError}
+      onRetry={() => {
+        setRunsError(null)
+        loadRuns()
+      }}
+    />
+  )
   let pane
   if (runId) pane = <TaskRunView key={runId} runId={runId} onStatus={loadRuns} />
-  else if (isHistory) {
-    pane = (
-      <TaskRunHistory
-        runs={runs}
-        error={runsError}
-        onRetry={() => {
-          setRunsError(null)
-          loadRuns()
-        }}
-      />
-    )
-  }
+  else if (isHistory) pane = history
   else if (isNew || isEdit) {
     pane = (
       <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}>
@@ -180,14 +179,8 @@ export default function ClusterTasks() {
     const version = task ? `${task.id}\n${task.updated_at ?? ''}\n${task.source.sha ?? ''}` : taskId
     pane = tasks === null ? null : <TaskRunSetup key={version} task={task} prefill={prefill} onDeleted={loadTasks} />
   }
-  else {
-    pane = (
-      <section data-testid="task-pane-none" className="hidden md:block rounded-2xl bg-card p-5 space-y-2">
-        <h2 className="text-lg font-semibold">{t('cluster.tasks.empty.title')}</h2>
-        <p className="text-body text-muted-foreground">{t('cluster.tasks.empty.description')}</p>
-      </section>
-    )
-  }
+  // No task chosen: what ran, and how it went. A phone shows the list alone.
+  else pane = <div className="hidden md:block">{history}</div>
 
   const listState = tasks === null && (
     <ListLoadState

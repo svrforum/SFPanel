@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/PageHeader'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { SETTINGS_TABS, settingsRedirect, settingsTab, settingsTabScope, type SettingsTab } from '@/lib/settingsTabs'
@@ -26,6 +25,9 @@ const TAB_LABEL: Record<SettingsTab, string> = {
   alerts: 'settings.tabAlerts',
   audit: 'settings.tabAuditLog',
 }
+
+// 16px under the strip on every tab, as under the head's own on every other page (Tabs itself leaves 8).
+const UNDER_TABS = 'mt-2'
 
 // The same six tabs in both modes. Where a tab's values are saved is said
 // once, by the scope line above the page in a cluster, not here.
@@ -80,9 +82,7 @@ export default function Settings() {
   )
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
-
+    <div className="space-y-4">
       {statusError && (
         <ListLoadState
           loading={false}
@@ -100,22 +100,22 @@ export default function Settings() {
           ))}
         </TabsList>
 
-        <TabsContent value="account">
+        <TabsContent value="account" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'account' && <Security />}</Suspense>
         </TabsContent>
-        <TabsContent value="browser">
+        <TabsContent value="browser" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'browser' && <General />}</Suspense>
         </TabsContent>
-        <TabsContent value="system">
+        <TabsContent value="system" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'system' && (<><Maintenance clusterEnabled={clusterEnabled} /><MovedSettings /></>)}</Suspense>
         </TabsContent>
-        <TabsContent value="https">
+        <TabsContent value="https" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'https' && <TLSCertificate />}</Suspense>
         </TabsContent>
-        <TabsContent value="alerts">
+        <TabsContent value="alerts" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'alerts' && <AlertSettings />}</Suspense>
         </TabsContent>
-        <TabsContent value="audit">
+        <TabsContent value="audit" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'audit' && <Audit />}</Suspense>
         </TabsContent>
       </Tabs>

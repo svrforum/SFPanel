@@ -76,7 +76,7 @@ test('a standalone panel opens create and join, with no tab row', async ({ page 
   await expect(page).toHaveURL(/\/cluster\/overview$/)
   await expect(page.getByRole('button', { name: 'Initialize Cluster' })).toBeVisible()
   await expect(tab(page, 'Group Tasks')).toHaveCount(0)
-  await expect(tab(page, 'Key Rotation')).toHaveCount(0)
+  await expect(tab(page, 'Nodes')).toHaveCount(0)
 })
 
 test('every other cluster address lands there too', async ({ page }) => {

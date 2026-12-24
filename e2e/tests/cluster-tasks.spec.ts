@@ -254,12 +254,12 @@ const items = (page: Page, name: string) => section(page, name).getByRole('link'
 
 // ------------------------------------------------------------------ tests --
 
-test('the cluster page keeps three tabs and group tasks is a page of its own', async ({ page }) => {
+test('the cluster page has its own two tabs and group tasks is a page of its own', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/overview')
   await expect(tab(page, 'Overview')).toHaveAttribute('aria-current', 'page')
   const row = tab(page, 'Overview').locator('..').getByRole('link')
-  expect(await row.evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual(['/cluster/overview', '/cluster/nodes', '/cluster/security'])
+  expect(await row.evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual(['/cluster/overview', '/cluster/nodes'])
   await page.goto('/cluster/tasks')
   await expect(list(page)).toBeVisible()
   await expect(tab(page, 'Overview')).toHaveCount(0)
@@ -336,7 +336,8 @@ test('a built-in task opened from its link stays chosen across a reload', async 
 test('every tasks route has its pane', async ({ page }) => {
   await mock(page)
   for (const [path, pane] of [
-    ['/cluster/tasks', 'task-pane-none'],
+    // No task chosen: what ran, instead of a card that explains the page.
+    ['/cluster/tasks', 'task-pane-history'],
     ['/cluster/tasks/new', 'task-pane-editor'],
     ['/cluster/tasks/runs', 'task-pane-history'],
     ['/cluster/tasks/runs/r-1', 'task-pane-run'],

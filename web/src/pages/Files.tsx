@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, Fragment, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/PageHeader'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Folder,
@@ -1205,8 +1204,6 @@ export default function Files() {
           </div>
         </div>
       )}
-      <PageHeader title={t('files.title')} />
-
       {/* Breadcrumb navigation / path input */}
       {editingPath ? (
         <div className="flex items-center gap-2">

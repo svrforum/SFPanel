@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { hrefWithNode } from '@/lib/serverScope'
 import Layout from '@/components/Layout'
+import Section from '@/components/Section'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ConfirmProvider } from '@/components/ConfirmDialog'
 import { PromptProvider } from '@/components/PromptDialog'
@@ -12,7 +13,6 @@ import { PromptProvider } from '@/components/PromptDialog'
 // Lazy-loaded pages for code splitting
 const Login = lazy(() => import('@/pages/Login'))
 const Setup = lazy(() => import('@/pages/Setup'))
-const DashboardTabs = lazy(() => import('@/pages/DashboardTabs'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Running = lazy(() => import('@/pages/Running'))
 const Docker = lazy(() => import('@/pages/Docker'))
@@ -26,12 +26,9 @@ const CronJobs = lazy(() => import('@/pages/CronJobs'))
 const Logs = lazy(() => import('@/pages/Logs'))
 const Processes = lazy(() => import('@/pages/Processes'))
 const Services = lazy(() => import('@/pages/Services'))
-const System = lazy(() => import('@/pages/System'))
-const Network = lazy(() => import('@/pages/Network'))
 const NetworkInterfaces = lazy(() => import('@/pages/network/NetworkInterfaces'))
 const NetworkWireGuard = lazy(() => import('@/pages/network/NetworkWireGuard'))
 const NetworkTailscale = lazy(() => import('@/pages/network/NetworkTailscale'))
-const Disk = lazy(() => import('@/pages/Disk'))
 const DiskOverview = lazy(() => import('@/pages/disk/DiskOverview'))
 const DiskUsage = lazy(() => import('@/pages/disk/DiskUsage'))
 const DiskPartitions = lazy(() => import('@/pages/disk/DiskPartitions'))
@@ -40,7 +37,6 @@ const DiskLVM = lazy(() => import('@/pages/disk/DiskLVM'))
 const DiskRAID = lazy(() => import('@/pages/disk/DiskRAID'))
 const DiskSwap = lazy(() => import('@/pages/disk/DiskSwap'))
 const DiskNetworkShares = lazy(() => import('@/pages/disk/DiskNetworkShares'))
-const Firewall = lazy(() => import('@/pages/Firewall'))
 const FirewallRules = lazy(() => import('@/pages/firewall/FirewallRules'))
 const FirewallPorts = lazy(() => import('@/pages/firewall/FirewallPorts'))
 const FirewallFail2ban = lazy(() => import('@/pages/firewall/FirewallFail2ban'))
@@ -208,87 +204,86 @@ export default function App() {
                 </ProtectedRoute>
               }>
                 <Route index element={<Navigate to="/dashboard" replace />} />
-                {/* Tab layouts without a path of their own: each page keeps its address. */}
-                <Route element={<DashboardTabs />}>
+                {/* Every page with a head: Section draws it from the menu registry, and a
+                    page added here gets it. Not Home, the terminal and the not-found page. */}
+                <Route element={<Section />}>
                   <Route path="dashboard" element={<Dashboard />} />
                   <Route path="running" element={<Running />} />
-                </Route>
-                <Route element={<Docker />}>
-                  <Route path="docker">
-                    <Route index element={<Navigate to="stacks" replace />} />
-                    <Route path="stacks" element={<DockerStacks />} />
-                    <Route path="stacks/:name" element={<DockerStacks />} />
-                    <Route path="containers" element={<DockerContainers />} />
-                    <Route path="images" element={<DockerImages />} />
-                    <Route path="volumes" element={<DockerVolumes />} />
-                    <Route path="networks" element={<DockerNetworks />} />
+                  <Route element={<Docker />}>
+                    <Route path="docker">
+                      <Route index element={<Navigate to="stacks" replace />} />
+                      <Route path="stacks" element={<DockerStacks />} />
+                      <Route path="stacks/:name" element={<DockerStacks />} />
+                      <Route path="containers" element={<DockerContainers />} />
+                      <Route path="images" element={<DockerImages />} />
+                      <Route path="volumes" element={<DockerVolumes />} />
+                      <Route path="networks" element={<DockerNetworks />} />
+                    </Route>
+                    <Route path="appstore" element={<AppStore />} />
+                    <Route path="appstore/:appId" element={<AppStore />} />
                   </Route>
-                  <Route path="appstore" element={<AppStore />} />
-                  <Route path="appstore/:appId" element={<AppStore />} />
+                  <Route path="cluster" element={<Cluster />}>
+                    <Route index element={<Navigate to="overview" replace />} />
+                    <Route path="overview" element={<ClusterOverview />} />
+                    <Route path="running" element={<Running scope="cluster" />} />
+                    <Route path="nodes" element={<ClusterNodes />} />
+                    <Route path="security" element={<ClusterSecurity />} />
+                    <Route path="tasks" element={<ClusterTasks />} />
+                    <Route path="tasks/new" element={<ClusterTasks />} />
+                    <Route path="tasks/runs" element={<ClusterTasks />} />
+                    <Route path="tasks/runs/:runId" element={<ClusterTasks />} />
+                    <Route path="tasks/:taskId" element={<ClusterTasks />} />
+                    <Route path="tasks/:taskId/edit" element={<ClusterTasks />} />
+                    {/* The token page became the add-agent dialog; old bookmarks open it. */}
+                    <Route path="tokens" element={<Navigate to="/cluster/nodes?add=agent" replace />} />
+                  </Route>
+                  <Route path="agents" element={<Agents />} />
+                  <Route path="map" element={<MapPage />}>
+                    <Route index element={<MapDevices />} />
+                    <Route path="rack" element={<MapRack />} />
+                  </Route>
+                  <Route path="files" element={<Files />} />
+                  <Route path="logs" element={<Logs />} />
+                  <Route path="services" element={<Services />} />
+                  <Route path="processes" element={<Processes />} />
+                  <Route path="cron" element={<CronJobs />} />
+                  <Route path="packages" element={<Packages />} />
+                  <Route path="tuning" element={<Tuning />} />
+                  <Route path="network">
+                    <Route index element={<Navigate to="interfaces" replace />} />
+                    <Route path="interfaces" element={<NetworkInterfaces />} />
+                    <Route path="wireguard" element={<NetworkWireGuard />} />
+                    <Route path="tailscale" element={<NetworkTailscale />} />
+                  </Route>
+                  <Route path="disk">
+                    <Route index element={<Navigate to="overview" replace />} />
+                    <Route path="overview" element={<DiskOverview />} />
+                    <Route path="usage" element={<DiskUsage />} />
+                    <Route path="partitions" element={<DiskPartitions />} />
+                    <Route path="filesystems" element={<DiskFilesystems />} />
+                    <Route path="lvm" element={<DiskLVM />} />
+                    <Route path="raid" element={<DiskRAID />} />
+                    <Route path="swap" element={<DiskSwap />} />
+                    <Route path="network-shares" element={<DiskNetworkShares />} />
+                  </Route>
+                  <Route path="firewall">
+                    <Route index element={<Navigate to="rules" replace />} />
+                    <Route path="rules" element={<FirewallRules />} />
+                    <Route path="ports" element={<FirewallPorts />} />
+                    <Route path="portmap" element={<Navigate to="/firewall/ports" replace />} />
+                    <Route path="fail2ban" element={<FirewallFail2ban />} />
+                    <Route path="docker" element={<FirewallDocker />} />
+                    <Route path="logs" element={<Navigate to="/logs?source=firewall" replace />} />
+                  </Route>
+                  <Route path="settings" element={<Settings />} />
                 </Route>
                 {/* The cluster-wide Docker screen is gone: the fleet board shows every
                     server's stacks. Outside the cluster page, so these redirect before
                     its single-server redirect can answer the old address instead. */}
                 <Route path="cluster/stacks" element={<Navigate to="/cluster/running" replace />} />
                 <Route path="cluster/stacks/:node/:name" element={<LegacyClusterStack />} />
-                <Route path="cluster" element={<Cluster />}>
-                  <Route index element={<Navigate to="overview" replace />} />
-                  <Route path="overview" element={<ClusterOverview />} />
-                  <Route path="running" element={<Running scope="cluster" />} />
-                  <Route path="nodes" element={<ClusterNodes />} />
-                  <Route path="security" element={<ClusterSecurity />} />
-                  <Route path="tasks" element={<ClusterTasks />} />
-                  <Route path="tasks/new" element={<ClusterTasks />} />
-                  <Route path="tasks/runs" element={<ClusterTasks />} />
-                  <Route path="tasks/runs/:runId" element={<ClusterTasks />} />
-                  <Route path="tasks/:taskId" element={<ClusterTasks />} />
-                  <Route path="tasks/:taskId/edit" element={<ClusterTasks />} />
-                  {/* The token page became the add-agent dialog; old bookmarks open it. */}
-                  <Route path="tokens" element={<Navigate to="/cluster/nodes?add=agent" replace />} />
-                </Route>
-                <Route path="agents" element={<Agents />} />
-                <Route path="map" element={<MapPage />}>
-                  <Route index element={<MapDevices />} />
-                  <Route path="rack" element={<MapRack />} />
-                </Route>
-                <Route path="files" element={<Files />} />
-                <Route path="logs" element={<Logs />} />
-                <Route element={<System />}>
-                  <Route path="services" element={<Services />} />
-                  <Route path="processes" element={<Processes />} />
-                  <Route path="cron" element={<CronJobs />} />
-                  <Route path="packages" element={<Packages />} />
-                  <Route path="tuning" element={<Tuning />} />
-                </Route>
-                <Route path="network" element={<Network />}>
-                  <Route index element={<Navigate to="interfaces" replace />} />
-                  <Route path="interfaces" element={<NetworkInterfaces />} />
-                  <Route path="wireguard" element={<NetworkWireGuard />} />
-                  <Route path="tailscale" element={<NetworkTailscale />} />
-                </Route>
-                <Route path="disk" element={<Disk />}>
-                  <Route index element={<Navigate to="overview" replace />} />
-                  <Route path="overview" element={<DiskOverview />} />
-                  <Route path="usage" element={<DiskUsage />} />
-                  <Route path="partitions" element={<DiskPartitions />} />
-                  <Route path="filesystems" element={<DiskFilesystems />} />
-                  <Route path="lvm" element={<DiskLVM />} />
-                  <Route path="raid" element={<DiskRAID />} />
-                  <Route path="swap" element={<DiskSwap />} />
-                  <Route path="network-shares" element={<DiskNetworkShares />} />
-                </Route>
-                <Route path="firewall" element={<Firewall />}>
-                  <Route index element={<Navigate to="rules" replace />} />
-                  <Route path="rules" element={<FirewallRules />} />
-                  <Route path="ports" element={<FirewallPorts />} />
-                  <Route path="portmap" element={<Navigate to="/firewall/ports" replace />} />
-                  <Route path="fail2ban" element={<FirewallFail2ban />} />
-                  <Route path="docker" element={<FirewallDocker />} />
-                  <Route path="logs" element={<Navigate to="/logs?source=firewall" replace />} />
-                </Route>
                 <Route path="terminal" element={<Terminal />} />
                 <Route path="ai" element={<Navigate to="/terminal" replace />} />
-                <Route path="settings" element={<Settings />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>

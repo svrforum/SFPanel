@@ -1,15 +1,12 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/PageHeader'
 import { Outlet, useMatch } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { ListLoadState } from '@/components/ListLoadState'
-import { SubNavTabs } from '@/components/SubNavTabs'
-import { Button } from '@/components/ui/button'
+import { PageActions } from '@/components/PageActions'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useServerScope } from '@/hooks/useServerScope'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
-import { navTabs } from '@/lib/navigation'
-import { cn } from '@/lib/utils'
 import type { MapContext } from './map/mapContext'
 import { settleMovedView, useClusterBoard, useNodeBoard } from './running/useRunningBoard'
 import { LoadingBlock } from '@/components/LoadingBlock'
@@ -39,11 +36,10 @@ function Loading() {
 }
 
 /**
- * The page's column and head. The devices read best at a column's width; a
+ * The page's column and its menu. The devices read best at a column's width; a
  * row of racks takes all the width there is, as the running board's canvas does.
  */
-function Frame({ subtitle, onRefresh, loading, children }: {
-  subtitle?: string
+function Frame({ onRefresh, loading, children }: {
   onRefresh?: () => void
   loading?: boolean
   children: ReactNode
@@ -51,16 +47,15 @@ function Frame({ subtitle, onRefresh, loading, children }: {
   const { t } = useTranslation()
   const wide = useMatch('/map/rack') !== null
   return (
-    <div className={cn('mx-auto space-y-4', !wide && 'max-w-[1400px]')}>
-      <PageHeader title={t('map.title')} subtitle={subtitle}>
-        {onRefresh && (
-          <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading}>
-            <RefreshCw className={cn(loading && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
+    <div className={wide ? 'space-y-4' : 'max-w-[1400px] space-y-4'}>
+      <PageActions
+        menu={onRefresh && (
+          <DropdownMenuItem onSelect={onRefresh} disabled={loading}>
+            <RefreshCw />
             {t('common.refresh')}
-          </Button>
+          </DropdownMenuItem>
         )}
-      </PageHeader>
-      <SubNavTabs items={navTabs('/map')} label={t('map.title')} />
+      />
       {/* A tab is first drawn when the servers answer — a change of state, not a
           navigation — and its code is fetched then. Without a boundary of its own
           the whole panel, menu and all, would give way to the app's loader meanwhile. */}
@@ -80,7 +75,7 @@ function ClusterMap() {
   if (state.phase === 'standalone') return <ServerMap />
   const onRefresh = () => { refresh(); setRound((r) => r + 1) }
   return (
-    <Frame subtitle={t('map.subtitleCluster')} onRefresh={onRefresh} loading={state.phase === 'ready' ? state.board.header.loading : state.phase === 'loading'}>
+    <Frame onRefresh={onRefresh} loading={state.phase === 'ready' ? state.board.header.loading : state.phase === 'loading'}>
       {state.phase === 'ready' ? (
         <Outlet context={{ sections: state.board.sections, scope: 'cluster', round, query, setQuery } satisfies MapContext} />
       ) : (
@@ -91,14 +86,13 @@ function ClusterMap() {
 }
 
 function ServerMap() {
-  const { t } = useTranslation()
   const { board, refresh } = useNodeBoard()
   const [round, setRound] = useState(0)
   const [query, setQuery] = useState('')
   useVisibleInterval(refresh, REFRESH_MS)
 
   return (
-    <Frame subtitle={t('map.subtitleServer')} onRefresh={() => { refresh(); setRound((r) => r + 1) }} loading={board.header.loading}>
+    <Frame onRefresh={() => { refresh(); setRound((r) => r + 1) }} loading={board.header.loading}>
       <Outlet context={{ sections: board.sections, scope: 'node', round, query, setQuery } satisfies MapContext} />
     </Frame>
   )

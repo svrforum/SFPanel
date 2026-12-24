@@ -1,16 +1,17 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useTranslation } from 'react-i18next'
-import { Server, RefreshCw, AlertTriangle, Plus, Loader2 } from 'lucide-react'
+import { Server, Plus, Loader2, ShieldCheck } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ClusterNode, ClusterStatus, ClusterNodeMetrics } from '@/types/api'
 import { useConfirm } from '@/components/ConfirmDialog'
-import { ListLoadState } from '@/components/ListLoadState'
+import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
+import { PageActions } from '@/components/PageActions'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
 import {
   ALL_NODES,
   GROUP_LABEL,
@@ -47,6 +48,7 @@ export default function ClusterNodes() {
   // null until the first list arrives: a failed refresh keeps the last one.
   const [nodes, setNodes] = useState<ClusterNode[] | null>(null)
   const [nodesError, setNodesError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [metrics, setMetrics] = useState<ClusterNodeMetrics[]>([])
   const [latest, setLatest] = useState<string | undefined>()
   const [localId, setLocalId] = useState('')
@@ -75,7 +77,7 @@ export default function ClusterNodes() {
   const following = useRef(false)
 
   // Background refreshes don't toggle the page-level loading spinner —
-  // only the initial mount and the Refresh button do. Calling
+  // only the initial mount and a retry do. Calling
   // setLoading(true) inside loadNodes would trip react-hooks/set-state-in-effect
   // because the interval below kicks it off synchronously.
   const loadNodes = useCallback(() => {
@@ -91,6 +93,7 @@ export default function ClusterNodes() {
         setNodes(n.value.nodes ?? [])
         setLocalId(n.value.local_id)
         setNodesError(null)
+        setUpdatedAt(Date.now())
       } else {
         setNodesError(message(n.reason))
       }
@@ -287,31 +290,21 @@ export default function ClusterNodes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('cluster.nodes.count', { count: nodes.length })}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
-            <RefreshCw className={cn("h-4 w-4 mr-1", loading && "animate-spin")} />
-            {t('common.refresh')}
-          </Button>
+      <PageActions
+        main={(
           <Button size="sm" onClick={() => setAddAgent(true)}>
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus />
             {t('cluster.addAgent.button')}
           </Button>
-        </div>
-      </div>
+        )}
+        menu={(
+          <DropdownMenuItem asChild>
+            <Link to="/cluster/security"><ShieldCheck />{t('cluster.nav.security')}</Link>
+          </DropdownMenuItem>
+        )}
+      />
 
-      {nodesError && (
-        <div role="status" className="bg-warning/10 text-warning rounded-xl p-3 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-body font-medium">{t('cluster.nodes.loadFailed')}</p>
-            <p className="text-caption opacity-80 mt-0.5 break-words">{nodesError}</p>
-          </div>
-        </div>
-      )}
+      <StaleListNote resource={{ loading, error: nodesError !== null, message: nodesError ?? '', updatedAt, retry: refresh }} />
 
       {changes.length > 0 && (
         <div className="space-y-2">

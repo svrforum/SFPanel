@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import ko from '../i18n/locales/ko.json'
 import en from '../i18n/locales/en.json'
 import addresses from './addresses.json'
-import { BOTTOM_NAV_ITEMS, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenuGroups, navFor, navOwner, navTabs, pageTitleKey } from './navigation'
+import { BOTTOM_NAV_ITEMS, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenuGroups, navFor, navOwner, navTabs, pageHead, pageTitleKey, viewKey } from './navigation'
 
 const at = (tree: unknown, key: string): unknown =>
   key.split('.').reduce<unknown>((n, p) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[p] : undefined), tree)
@@ -91,6 +91,56 @@ describe('the menu', () => {
 
   it('resolves every label key in ko and en', () => {
     const keys = NAV_ITEMS.flatMap((e) => [e.labelKey, ...(e.mobileLabelKey ? [e.mobileLabelKey] : []), ...(e.tabs ?? []).map((t) => t.labelKey)])
+    for (const tree of [ko, en]) expect(keys.filter((key) => typeof at(tree, key) !== 'string')).toEqual([])
+  })
+})
+
+describe('the head of a page', () => {
+  const head = (pathname: string, cluster: boolean | null) => {
+    const h = pageHead(pathname, cluster)
+    return h && { title: h.titleKey, tabs: h.tabs.map((t) => t.to), back: h.back?.to }
+  }
+
+  it("is its menu entry's name and the entry's tabs, and no strip for a page that has none beside it", () => {
+    expect(head('/processes', true)).toEqual({ title: 'layout.nav.system', tabs: ['/services', '/processes', '/cron', '/packages', '/tuning'], back: undefined })
+    expect(head('/docker/stacks/web', false)).toMatchObject({ title: 'layout.nav.docker', tabs: navTabs('/docker').map((t) => t.to) })
+    expect(head('/files', true)).toEqual({ title: 'layout.nav.files', tabs: [], back: undefined })
+    expect(head('/cluster/tasks/runs/7', true)).toEqual({ title: 'layout.nav.tasks', tabs: [], back: undefined })
+    expect(head('/no-such-page', true)).toBeNull()
+  })
+
+  // In a cluster the running board shows the same for every server.
+  it('puts what runs here beside the dashboard on a single server only', () => {
+    expect(head('/running', false)).toEqual({ title: 'layout.nav.dashboard', tabs: ['/dashboard', '/running'], back: undefined })
+    for (const cluster of [true, null]) {
+      expect(head('/dashboard', cluster)).toEqual({ title: 'layout.nav.dashboard', tabs: [], back: undefined })
+      expect(head('/running', cluster)).toEqual({ title: 'layout.tabs.runningHere', tabs: [], back: undefined })
+    }
+  })
+
+  it('leads from key rotation back to the server list, whose menu it is opened from', () => {
+    expect(head('/cluster/security', true)).toEqual({ title: 'cluster.nav.security', tabs: [], back: '/cluster/nodes' })
+    expect(head('/cluster/nodes', true)).toEqual({ title: 'layout.nav.cluster', tabs: ['/cluster/overview', '/cluster/nodes'], back: undefined })
+    // A single server has a cluster to create or join and nothing beside it.
+    expect(head('/cluster/overview', false)).toEqual({ title: 'layout.nav.cluster', tabs: [], back: undefined })
+    // Its name is the browser tab's too, and the app's list still has it as a tab.
+    expect(pageTitleKey('/cluster/security')).toBe('cluster.nav.security')
+    expect(navTabs('/cluster').map((t) => t.to)).toContain('/cluster/security')
+  })
+
+  // The shell takes the focus to a new view and lets it rise; a tab pressed in
+  // the strip keeps the focus and is there at once.
+  it('tells a move to another view from a tab of the same one', () => {
+    expect(viewKey('/services')).toBe(viewKey('/cron'))
+    expect(viewKey('/cluster/overview')).toBe(viewKey('/cluster/nodes'))
+    expect(viewKey('/cluster/nodes')).not.toBe(viewKey('/cluster/security'))
+    expect(viewKey('/cluster/nodes')).not.toBe(viewKey('/cluster/tasks'))
+    expect(viewKey('/no-such-page')).toBe('/no-such-page')
+  })
+
+  it('names every way back in ko and en', () => {
+    const keys = NAV_ITEMS.flatMap((e) => e.tabs ?? []).flatMap((t) => (t.back ? [t.back.labelKey] : []))
+    expect(keys).toHaveLength(1)
     for (const tree of [ko, en]) expect(keys.filter((key) => typeof at(tree, key) !== 'string')).toEqual([])
   })
 })

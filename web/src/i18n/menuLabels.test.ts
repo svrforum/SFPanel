@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import ko from './locales/ko.json'
-import en from './locales/en.json'
 
 const at = (tree: unknown, key: string): unknown =>
   key.split('.').reduce<unknown>((n, p) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[p] : undefined), tree)
 
-// One Korean name per menu, tab and action, the same wherever it appears.
+// One Korean name per menu, tab and action, the same wherever it appears. A
+// page's heading is its menu entry's name by construction (lib/navigation's
+// pageHead), so there is no second string to keep in step.
 const KO: Record<string, string> = {
   'layout.nav.cron': '예약 작업', 'cluster.nav.security': '키 교체',
   'firewall.tabs.rules': '방화벽 규칙', 'firewall.tabs.ports': '열린 포트', 'firewall.tabs.fail2ban': '접속 차단',
@@ -34,20 +35,9 @@ const KO: Record<string, string> = {
   'running.network.scan.installNmap': 'nmap 설치',
   'packages.elsewhere.title': '다른 화면에서 설치하는 것',
   'layout.nav.agents': '모니터링 에이전트',
+  'common.moreActions': '다른 동작', 'cluster.nodes.backTo': '서버 목록으로',
+  'running.view.showCanvas': '캔버스로 보기', 'running.view.showBoard': '보드로 보기',
 }
-// A page's <h1> is its menu label.
-const H1: [string, string][] = [
-  ['files.title', 'layout.nav.files'], ['logs.title', 'layout.nav.logs'], ['processes.title', 'layout.nav.processes'],
-  ['packages.title', 'layout.nav.packages'], ['disk.title', 'layout.nav.disk'], ['cron.title', 'layout.nav.cron'],
-  ['appStore.title', 'layout.nav.appstore'], ['services.title', 'layout.nav.services'], ['network.title', 'layout.nav.networkVpn'],
-  ['firewall.title', 'layout.nav.firewall'], ['docker.title', 'layout.nav.docker'], ['running.title', 'layout.nav.running'],
-  ['cluster.title', 'layout.nav.cluster'], ['settings.title', 'layout.nav.settings'], ['map.title', 'layout.nav.map'],
-  ['tuning.title', 'layout.nav.tuning'], ['agents.title', 'layout.nav.agents'],
-]
-
 describe('menu labels', () => {
   it.each(Object.entries(KO))('%s reads %s in Korean', (key, value) => expect(at(ko, key)).toBe(value))
-  it.each([['ko', ko], ['en', en]] as const)('every page heading is its menu label in %s', (_lang, tree) => {
-    expect(H1.filter(([h1, nav]) => at(tree, h1) !== at(tree, nav))).toEqual([])
-  })
 })

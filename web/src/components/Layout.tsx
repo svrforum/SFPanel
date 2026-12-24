@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { documentTitle, isTerminalRoute, navOwner, pageTitleKey } from '@/lib/navigation'
+import { documentTitle, isTerminalRoute, pageTitleKey, viewKey } from '@/lib/navigation'
 import { selectedNodeName } from '@/lib/clusterNodes'
 import { bridgeServer, buildBridge, publishBridge } from '@/lib/panelBridge'
 import { carriesNode, CLUSTER_MODE_KEY, LOCAL_ID_KEY } from '@/lib/serverScope'
@@ -34,8 +34,6 @@ const SIDEBAR_KEY = 'sfpanel-sidebar-collapsed'
 // (consumers should fall back to their own fetch).
 export interface LayoutOutletContext {
   overview: { data: DashboardOverview | null; node: string | null; at: number } | null
-  /** Cluster name of the server the pages act on (api.currentNode, else the attached node); null standalone, before the node list, or when the list lacks it. */
-  serverName: string | null
   /** The shell's belief about cluster mode: the last /cluster/status answer, seeded from localStorage; null before any. */
   clusterEnabled: boolean | null
   /** This page load's latest /cluster/status answer; null until one arrives. */
@@ -103,7 +101,6 @@ export default function Layout() {
   // The page's own name in the tab and the history list: it said "SFPanel" on
   // every route. A menu entry's pages carry the entry's name, except a tab
   // that is a screen of its own.
-  const owner = navOwner(location.pathname)
   const titleKey = pageTitleKey(location.pathname)
   const pageLabel = titleKey ? t(titleKey) : location.pathname === '/' ? null : t('layout.notFound.title')
   // In a cluster, a server page also names the server it acts on: the one
@@ -147,7 +144,7 @@ export default function Layout() {
   // tab just pressed keeps focus), and not when the page already put focus
   // somewhere inside the view itself (the terminal, an autofocused field).
   const mainRef = useRef<HTMLElement>(null)
-  const sectionKey = owner?.entry.to ?? location.pathname
+  const sectionKey = viewKey(location.pathname)
   const shownSection = useRef(sectionKey)
   useEffect(() => {
     if (shownSection.current === sectionKey) return
@@ -242,8 +239,8 @@ export default function Layout() {
   }, [nodeKey])
 
   const outletContext = useMemo<LayoutOutletContext>(
-    () => ({ overview, serverName, clusterEnabled, clusterStatus, openMore }),
-    [overview, serverName, clusterEnabled, clusterStatus, openMore],
+    () => ({ overview, clusterEnabled, clusterStatus, openMore }),
+    [overview, clusterEnabled, clusterStatus, openMore],
   )
 
   // Track the visual viewport height so the app shell shrinks when the mobile

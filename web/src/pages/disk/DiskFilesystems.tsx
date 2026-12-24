@@ -204,7 +204,7 @@ export default function DiskFilesystems() {
   const shownFilesystems = showOverlay ? filesystems : filesystems.filter((fs) => fs.fstype !== 'overlay')
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CountPill>{filesystems.length}</CountPill>

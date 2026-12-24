@@ -125,8 +125,11 @@ test('shows where each rotation stands', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/security')
 
-  // The cluster page's tab; the sidebar's datacenter menu has the same link.
-  await expect(page.getByRole('main').getByRole('link', { name: 'Key Rotation' })).toHaveAttribute('aria-current', 'page')
+  // A page opened from the server list's menu: its own name, and the way back.
+  await expect(page.getByRole('heading', { level: 1, name: 'Key Rotation' })).toBeVisible()
+  await expect(page).toHaveTitle('Key Rotation · SFPanel')
+  await expect(page.getByRole('main').getByRole('link', { name: 'Back to Nodes' })).toHaveAttribute('href', '/cluster/nodes')
+  await expect(page.getByRole('main').locator('[data-tab-thumb]')).toHaveCount(0)
   await expect(page.getByText("Rotate the cluster's secrets after a manager is converted to an agent or removed")).toBeVisible()
 
   const jwt = card(page, 'jwt')
@@ -361,24 +364,8 @@ test('says a refused stop did not stop the rotation', async ({ page }) => {
   await expect(alert).not.toContainText('The rotation did not start')
 })
 
-// The tab row scrolls on a phone but hides its scrollbar, and the last tab was
-// cut to "Se…" while it was the page open: reached from a link or a bookmark,
-// nothing showed which tab it was or that the row scrolls.
 test.describe('phone', () => {
   test.use({ viewport: { width: 360, height: 780 }, hasTouch: true })
-
-  test('the open tab is scrolled into the row', async ({ page }) => {
-    await mock(page)
-    await page.goto('/cluster/security')
-    const tab = page.getByRole('main').getByRole('link', { name: 'Key Rotation' })
-    await expect(tab).toHaveAttribute('aria-current', 'page')
-    const row = tab.locator('..')
-    await expect.poll(async () => {
-      const [t, r] = await Promise.all([tab.boundingBox(), row.boundingBox()])
-      if (!t || !r) return 'unmeasured'
-      return t.x >= r.x - 0.5 && t.x + t.width <= r.x + r.width + 0.5 ? 'inside' : `tab ${t.x}..${t.x + t.width}, row ${r.x}..${r.x + r.width}`
-    }).toBe('inside')
-  })
 
   // A phone's card showed the tick or cross with no heading: "supports
   // rotation" was a desktop column header only.

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { moreAction } from './helpers'
 
 // The network map's devices tab: each network the servers are on as a diagram
 // of what nmap found there, and each node from the inside. Mocked API only,
@@ -622,7 +623,7 @@ test('the port maps are read when the view opens and when the operator asks, not
   expect(state.portmap.length).toBe(asked)
   expect(state.scanReads).toBeLessThanOrEqual(2)
 
-  await page.getByRole('button', { name: 'Refresh' }).click()
+  await moreAction(page, 'Refresh')
   await expect.poll(() => state.portmap.length).toBeGreaterThanOrEqual(asked + 6)
 })
 

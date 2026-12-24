@@ -119,7 +119,7 @@ export default function DiskOverview() {
   const guestVolumes = disks.filter((d) => d.owner)
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Smartmontools Install Banner */}
       {smartmontoolsInstalled === false && (
         <div className="flex items-center gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-5 py-3.5" role="alert">

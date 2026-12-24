@@ -1,23 +1,13 @@
 import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
-import { SubNavTabs } from '@/components/SubNavTabs'
-import { PageHeader } from '@/components/PageHeader'
-import { navOwner, navTabs } from '@/lib/navigation'
 import type { LayoutOutletContext } from '@/components/Layout'
 
+/**
+ * What the pages under /cluster share, the fleet board and group tasks among
+ * them. The shell's context is handed on.
+ */
 export default function Cluster() {
-  const { t } = useTranslation()
   const { pathname } = useLocation()
   const ctx = useOutletContext<LayoutOutletContext | undefined>()
-  // The fleet board and group tasks sit under this address but are menu
-  // entries of their own: they carry neither the cluster's heading nor its
-  // tabs. Group tasks is headed by its menu name here; the board heads itself,
-  // with its controls beside the heading.
-  const entry = navOwner(pathname)?.entry.to ?? '/cluster'
-  const heading = entry === '/cluster' ? t('cluster.title') : entry === '/cluster/tasks' ? t('layout.nav.tasks') : null
-  // The tab row, only while the shell believes this panel is in a cluster: a
-  // standalone one has the form alone.
-  const tabs = ctx?.clusterEnabled === true && entry === '/cluster'
   // A standalone panel has a cluster to create or join and nothing else: the
   // other tabs each said only "Cluster not enabled". Only a definite answer
   // sends it there — a cluster node whose status read is late or fails keeps
@@ -29,12 +19,5 @@ export default function Cluster() {
   if (standalone && pathname !== '/cluster/overview') {
     return <Navigate to={pathname === '/cluster/running' ? '/running' : '/cluster/overview'} replace />
   }
-
-  return (
-    <div className="space-y-6">
-      {heading && <PageHeader title={heading} />}
-      {tabs && <SubNavTabs items={navTabs('/cluster')} />}
-      <Outlet />
-    </div>
-  )
+  return <Outlet context={ctx} />
 }

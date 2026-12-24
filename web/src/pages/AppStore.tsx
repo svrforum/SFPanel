@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { Search, RotateCcw, Loader2, Package, Info, ChevronDown, ChevronUp, X, AlertCircle, Star, ArrowDownUp, CheckCircle2 } from 'lucide-react'
+import { Search, RotateCcw, Package, Info, ChevronDown, ChevronUp, X, AlertCircle, Star, ArrowDownUp, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { appStoreIconUrl } from '@/lib/appstore'
+import { PageActions } from '@/components/PageActions'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import AppStoreDetailModal from '@/pages/AppStoreDetail'
 import type { LayoutOutletContext } from '@/components/Layout'
 import type { AppStoreCategory, AppStoreApp } from '@/types/api'
@@ -150,27 +152,15 @@ export default function AppStore() {
           <span>{t('appStore.staleCatalog')}</span>
         </div>
       )}
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-heading font-semibold">{t('appStore.title')}</h2>
-          <p className="text-body text-muted-foreground mt-1">{t('appStore.subtitle')}</p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-         
-          onClick={handleRefresh}
-          disabled={refreshing}
-        >
-          {refreshing ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-          ) : (
-            <RotateCcw className="h-4 w-4 mr-2" />
-          )}
-          {refreshing ? t('appStore.refreshing') : t('appStore.refresh')}
-        </Button>
-      </div>
+      <h2 className="sr-only">{t('layout.nav.appstore')}</h2>
+      <PageActions
+        menu={(
+          <DropdownMenuItem onSelect={() => { void handleRefresh() }} disabled={refreshing}>
+            <RotateCcw />
+            {refreshing ? t('appStore.refreshing') : t('appStore.refresh')}
+          </DropdownMenuItem>
+        )}
+      />
 
       {/* How it works */}
       <div className="bg-card rounded-2xl overflow-hidden">

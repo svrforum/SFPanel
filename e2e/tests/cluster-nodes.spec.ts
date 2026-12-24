@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { comeBack, moreAction } from './helpers'
 
 // The node list is one table for managers and agents. An agent's role is
 // empty, so the old table showed a blank in the role column for every agent,
@@ -63,6 +64,9 @@ async function mock(page: Page, opts: { failNodes?: () => boolean; statusHeld?: 
     else if (path === '/cluster/nodes') data = { nodes, local_id: 'm-1', is_leader: true }
     else if (path === '/cluster/overview') data = { name: 'lab', node_count: nodes.length, leader_id: 'm-1', nodes, metrics, latest_version: '0.80.0' }
     else if (path === '/cluster/events') data = { events: [] }
+    else if (path === '/cluster/rotation') data = {
+      jwt: { generation: 1, managers: [] }, proxy: { generation: 1, managers: [] }, agent_keys: { generation: 1, pending: 0, agents: [] }, ca: { current_pin: 'c'.repeat(64), raft_tls: true },
+    }
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -195,14 +199,32 @@ test('keeps the last list when a refresh fails', async ({ page }) => {
   await page.goto('/cluster/nodes')
   await expect(bodyRows(page)).toHaveCount(43)
 
+  // The list reads itself, every 15 s and when the tab comes back.
   fail = true
-  await page.getByRole('button', { name: 'Refresh' }).click()
-  await expect(page.getByText('Could not refresh the node list. Showing the last one.')).toBeVisible()
+  await comeBack(page)
+  const note = page.getByRole('status').filter({ hasText: 'Could not refresh' })
+  await expect(note).toContainText('leader unreachable')
   await expect(bodyRows(page)).toHaveCount(43)
 
   fail = false
-  await page.getByRole('button', { name: 'Refresh' }).click()
-  await expect(page.getByText('Could not refresh the node list. Showing the last one.')).toHaveCount(0)
+  await note.getByRole('button', { name: 'Retry' }).click()
+  await expect(note).toHaveCount(0)
+})
+
+// Used about once a year, so it is behind the list's ⋯ and not a tab beside it.
+test('key rotation is opened from the list and leads back to it, with the focus on the page', async ({ page }) => {
+  await mock(page)
+  await page.goto('/cluster/nodes')
+  await expect(page.getByRole('main').locator('header').first().getByRole('button', { name: 'Add agent' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Cluster' }).getByRole('link')).toHaveText(['Overview', 'Nodes'])
+  await moreAction(page, 'Key Rotation')
+  await expect(page).toHaveURL(/\/cluster\/security$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Key Rotation' })).toBeVisible()
+  // The menu it was picked in is gone with its page: the new view has the focus.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('main-content')
+  await page.getByRole('link', { name: 'Back to Nodes' }).click()
+  await expect(page).toHaveURL(/\/cluster\/nodes$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Cluster' })).toBeVisible()
 })
 
 test('a first load that fails says so and offers a retry, not "not enabled"', async ({ page }) => {
@@ -310,7 +332,7 @@ test('tells how to reset an agent it removes', async ({ page }) => {
   // A manager keeps the cluster's secrets: its removal points at rotating them.
   await choose(page, 'm-2', 'Remove node')
   await expect(page.getByText('Remove node m-2 from the cluster?')).toBeVisible()
-  await expect(page.getByRole('dialog')).toContainText('rotate them on the Key Rotation tab')
+  await expect(page.getByRole('dialog')).toContainText('rotate them under Nodes, ⋯, Key Rotation')
   await expect(page.getByText('sudo sfpanel agent reset --yes')).toHaveCount(0)
 })
 

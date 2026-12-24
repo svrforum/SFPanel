@@ -355,10 +355,11 @@ test("the app's move to an entry lands on its tab with the server", async ({ pag
 // keeps it): the fifteen paths of the first Android app's feature sheet, the
 // bookmarks and the links in old messages are all in it.
 const ADDRESSES: Record<string, string> = JSON.parse(readFileSync(resolve(__dirname, '../../web/src/lib/addresses.json'), 'utf8'))
-const SECTIONS: { name: string; at: RegExp; heading: string | RegExp; tabbed?: boolean }[] = [
+const SECTIONS: { name: string; at: RegExp; heading: string; tabbed?: boolean }[] = [
   { name: 'the terminal', at: /^\/terminal$/, heading: 'Terminal' },
-  { name: 'the dashboard', at: /^\/dashboard$/, heading: /^m-1/, tabbed: true },
-  { name: 'what runs here', at: /^\/running$/, heading: 'Running here', tabbed: true },
+  // Alone in a cluster, where the running board shows every server's: no strip.
+  { name: 'the dashboard', at: /^\/dashboard$/, heading: 'Dashboard' },
+  { name: 'what runs here', at: /^\/running$/, heading: 'Running here' },
   { name: 'Docker', at: /^\/(docker|appstore)\b/, heading: 'Docker', tabbed: true },
   { name: 'files', at: /^\/files$/, heading: 'Files' },
   { name: 'logs', at: /^\/logs$/, heading: 'Logs' },
@@ -370,7 +371,8 @@ const SECTIONS: { name: string; at: RegExp; heading: string | RegExp; tabbed?: b
   { name: 'the map', at: /^\/map\b/, heading: 'Network Map', tabbed: true },
   { name: 'group tasks', at: /^\/cluster\/tasks$/, heading: 'Group Tasks' },
   { name: 'the monitoring agents', at: /^\/agents$/, heading: 'Monitoring Agents' },
-  { name: 'the cluster', at: /^\/cluster(\/(overview|nodes|security))?$/, heading: 'Cluster', tabbed: true },
+  { name: 'the cluster', at: /^\/cluster(\/(overview|nodes))?$/, heading: 'Cluster', tabbed: true },
+  { name: 'key rotation', at: /^\/cluster\/security$/, heading: 'Key Rotation' },
   { name: 'settings', at: /^\/settings$/, heading: 'Settings' },
 ]
 // The pages about all servers name none, and neither does the account.
@@ -400,11 +402,9 @@ for (const { name, at, heading, tabbed } of SECTIONS) {
       await expect.soft(main.getByRole('heading', { level: 1 }), path).toHaveCount(1)
       if (path === '/terminal') await expect.soft(page.locator('[data-ai-workspace]'), path).toBeVisible()
       else await expect.soft(main.getByRole('heading', { level: 1 }), path).toBeVisible()
-      if (tabbed) {
-        // A strip is the thumb and its tabs; an open tab inside a fold lights the fold's button.
-        const strip = main.locator('[data-tab-thumb]').locator('..')
-        await expect.soft(strip.locator('[aria-current="page"]'), path).toHaveCount(1)
-      }
+      // A strip is the thumb and its tabs; an open tab inside a fold lights the fold's button.
+      if (tabbed) await expect.soft(main.locator('[data-tab-thumb]').locator('..').locator('[aria-current="page"]'), path).toHaveCount(1)
+      else await expect.soft(main.locator('header [data-tab-thumb]'), path).toHaveCount(0)
     }
   })
 }

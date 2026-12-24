@@ -259,20 +259,18 @@ export default function FirewallDocker() {
     // Surface the real failure (permissions, remote node, …): the chain is
     // named as missing only when the server says that is what failed.
     return (
-      <div className="mt-4">
-        <ListLoadState
-          loading={false}
-          error={error}
-          errorTitle={chainMissing ? t('firewall.docker.noDockerUserChain') : t('firewall.docker.loadError')}
-          onRetry={fetchData}
-        />
-      </div>
+      <ListLoadState
+        loading={false}
+        error={error}
+        errorTitle={chainMissing ? t('firewall.docker.noDockerUserChain') : t('firewall.docker.loadError')}
+        onRetry={fetchData}
+      />
     )
   }
 
   if (!dockerInstalled) {
     return (
-      <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground mt-4">
+      <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
         <Container className="h-8 w-8 mx-auto mb-2 opacity-40" />
         <p className="text-body">{t('firewall.docker.notInstalled')}</p>
       </div>
@@ -280,21 +278,8 @@ export default function FirewallDocker() {
   }
 
   return (
-    <div className="space-y-4 mt-4">
-      {/* Header */}
-      <div className="bg-card rounded-2xl p-5">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-primary/10">
-            <ShieldBan className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <span className="text-heading font-semibold">{t('firewall.docker.title')}</span>
-            <p className="text-caption text-muted-foreground mt-0.5">
-              {t('firewall.docker.description')}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <h2 className="sr-only">{t('firewall.tabs.docker')}</h2>
 
       {/* Published Ports Section */}
       <div className="flex items-center justify-between">

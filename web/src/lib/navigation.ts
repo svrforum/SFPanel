@@ -57,6 +57,15 @@ export interface NavTab {
    * the strip (the Android app's) show it as a tab.
    */
   fold?: NavFold
+  /** In the strip only in a cluster: a single server has nothing to show there. */
+  clusterOnly?: boolean
+  /** In the strip only on a single server: a cluster shows the same for every server elsewhere. In a cluster the address opens under the tab's own name. */
+  standaloneOnly?: boolean
+  /**
+   * Not a tab beside the others but a page opened from another one's menu: it
+   * stands in no strip, and its head has its own name and the way back there.
+   */
+  back?: { to: string; labelKey: string }
 }
 
 export interface NavEntry {
@@ -86,7 +95,7 @@ export const NAV_ITEMS: NavEntry[] = [
     to: '/dashboard', labelKey: 'layout.nav.dashboard', icon: LayoutDashboard, group: 'server', scope: 'server', bottomNav: true, mobileLabelKey: 'layout.mobileNav.dashboard',
     tabs: [
       { to: '/dashboard', labelKey: 'layout.tabs.summary', icon: LayoutDashboard },
-      { to: '/running', labelKey: 'layout.tabs.runningHere', icon: Boxes, ownTitle: true },
+      { to: '/running', labelKey: 'layout.tabs.runningHere', icon: Boxes, ownTitle: true, standaloneOnly: true },
     ],
   },
   {
@@ -156,8 +165,8 @@ export const NAV_ITEMS: NavEntry[] = [
     to: '/cluster', labelKey: 'layout.nav.cluster', icon: Server, group: 'fleet', scope: 'fleet',
     tabs: [
       { to: '/cluster/overview', labelKey: 'cluster.nav.overview', icon: LayoutDashboard },
-      { to: '/cluster/nodes', labelKey: 'cluster.nav.nodes', icon: Server },
-      { to: '/cluster/security', labelKey: 'cluster.nav.security', icon: ShieldCheck },
+      { to: '/cluster/nodes', labelKey: 'cluster.nav.nodes', icon: Server, clusterOnly: true },
+      { to: '/cluster/security', labelKey: 'cluster.nav.security', icon: ShieldCheck, clusterOnly: true, back: { to: '/cluster/nodes', labelKey: 'cluster.nodes.backTo' } },
     ],
   },
   { to: '/settings', labelKey: 'layout.nav.settings', icon: Settings, group: 'tail', scope: 'mixed' },
@@ -206,13 +215,53 @@ export function navOwner(pathname: string): NavOwner | null {
 export function pageTitleKey(pathname: string): string | null {
   const owner = navOwner(pathname)
   if (!owner) return null
-  return owner.tab?.ownTitle ? owner.tab.labelKey : owner.entry.labelKey
+  return owner.tab?.ownTitle || owner.tab?.back ? owner.tab.labelKey : owner.entry.labelKey
 }
 
-/** An entry's tab strip, in the shape SubNavTabs draws (label is the i18n key). */
-export function navTabs(entryTo: string): { to: string; icon: LucideIcon; label: string; fold?: NavFold }[] {
-  const entry = NAV_ITEMS.find((e) => e.to === entryTo)
-  return (entry?.tabs ?? []).map((tab) => ({ to: tab.to, icon: tab.icon, label: tab.labelKey, fold: tab.fold }))
+/** A tab in the shape SubNavTabs draws (label is the i18n key). */
+export interface NavStripItem {
+  to: string
+  icon: LucideIcon
+  label: string
+  fold?: NavFold
+}
+
+const stripItem = (tab: NavTab): NavStripItem => ({ to: tab.to, icon: tab.icon, label: tab.labelKey, fold: tab.fold })
+
+/** An entry's tabs, every one of them. What a page's strip draws of them is pageHead's to say. */
+export function navTabs(entryTo: string): NavStripItem[] {
+  return (NAV_ITEMS.find((e) => e.to === entryTo)?.tabs ?? []).map(stripItem)
+}
+
+export interface PageHead {
+  /** i18n key of the page's one level-1 heading. */
+  titleKey: string
+  /** The strip under it; empty for a page that has none beside it. */
+  tabs: NavStripItem[]
+  back?: { to: string; labelKey: string }
+}
+
+/**
+ * What stands at the head of the page at an address: its menu entry's name
+ * and the entry's tabs, or the page's own name when no strip has it. Null for
+ * a path no entry claims. While the panel's mode is not known (null) nothing
+ * is drawn that the answer might take away again.
+ */
+export function pageHead(pathname: string, cluster: boolean | null): PageHead | null {
+  const owner = navOwner(pathname)
+  if (!owner) return null
+  const { entry, tab } = owner
+  const alone = (t: NavTab) => t.back !== undefined || (t.standaloneOnly === true && cluster !== false)
+  if (tab && alone(tab)) return { titleKey: tab.labelKey, tabs: [], back: tab.back }
+  const drawn = (entry.tabs ?? []).filter((t) => !alone(t) && (!t.clusterOnly || cluster === true))
+  return { titleKey: entry.labelKey, tabs: drawn.length > 1 ? drawn.map(stripItem) : [] }
+}
+
+/** What the shell treats as one view: an entry's pages, whose tabs change it in place, and a page opened from one of them. */
+export function viewKey(pathname: string): string {
+  const owner = navOwner(pathname)
+  if (!owner) return pathname
+  return owner.tab?.back ? owner.tab.to : owner.entry.to
 }
 
 /**

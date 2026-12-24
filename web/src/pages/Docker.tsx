@@ -1,24 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Outlet, useOutletContext } from 'react-router-dom'
+import { Outlet, useMatch, useOutletContext } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import DockerPrune from '@/components/docker/DockerPrune'
 import { OutputDialog, useSSEOutput } from '@/components/OutputDialog'
-import { PageHeader } from '@/components/PageHeader'
-import { SubNavTabs } from '@/components/SubNavTabs'
+import { PageActions } from '@/components/PageActions'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { DockerStatusCard } from '@/pages/packages/components/DockerStatusCard'
 import { api } from '@/lib/api'
-import { navTabs } from '@/lib/navigation'
 import type { DockerStatus } from '@/types/api'
 
+// The strip's open tab, which takes the focus when the output dialog closes
+// over a card that went with the install (and its button with it).
+const openTab = () => document.querySelector<HTMLElement>('#main-content header [aria-current="page"]')
+
 /**
- * Docker's pages and the app store, as tabs at their own addresses. The app
- * store reads the overview the shell already fetched from the shell's
- * context, so the context is handed on.
+ * What Docker's pages and the app store share. The app store reads the
+ * overview the shell already fetched from the shell's context, so the context
+ * is handed on.
  *
  * A server where Docker is not installed gets the Packages page's Docker card
- * between the tabs and the page, to install it in place. The status is read
+ * above the page, to install it in place. The status is read
  * alongside the page, which does not wait for it; a Docker that is installed
  * but stopped gets no card, only each page's own error. Once the card reports
  * Docker installed it goes, and the page is mounted again so it reads again.
@@ -31,9 +33,8 @@ export default function Docker() {
   const output = useSSEOutput()
   const [docker, setDocker] = useState<DockerStatus | null>(null)
   const [reads, setReads] = useState(0)
-  // The tabs, whose open one takes the focus when the output dialog closes
-  // over a card that went with the install (and its button with it).
-  const tabs = useRef<HTMLDivElement>(null)
+  // The app store has a menu of its own, and nothing of Docker's to clean up.
+  const store = useMatch('/appstore/*') !== null
 
   useEffect(() => {
     let current = true
@@ -48,27 +49,26 @@ export default function Docker() {
   }, [])
 
   return (
-    <div className="space-y-4 docker-workspace">
-      <PageHeader title={t('docker.title')}>
-        <Button variant="outline" size="sm" onClick={() => setPruneOpen(true)}>
-          <Trash2 />
-          {t('docker.improvements.globalPrune')}
-        </Button>
-      </PageHeader>
-
-      <div ref={tabs}>
-        <SubNavTabs items={navTabs('/docker')} label={t('docker.title')} />
-      </div>
+    <div className="space-y-4">
+      {!store && (
+        <PageActions
+          menu={(
+            <DropdownMenuItem onSelect={() => setPruneOpen(true)}>
+              <Trash2 />
+              {t('docker.improvements.globalPrune')}
+            </DropdownMenuItem>
+          )}
+        />
+      )}
 
       {docker?.installed === false && <DockerStatusCard output={output} onStatus={onStatus} />}
 
-      {/* Content */}
-      <div key={reads} className="min-h-[calc(100vh-220px)]">
+      <div key={reads}>
         <Outlet context={useOutletContext()} />
       </div>
 
       <DockerPrune open={pruneOpen} onOpenChange={setPruneOpen} />
-      <OutputDialog state={output.state} onClose={output.closeOutput} returnFocus={() => tabs.current?.querySelector<HTMLElement>('a[aria-current="page"]')} />
+      <OutputDialog state={output.state} onClose={output.closeOutput} returnFocus={openTab} />
     </div>
   )
 }

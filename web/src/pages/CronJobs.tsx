@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Plus,
@@ -18,8 +18,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { GuideAccordion } from '@/components/GuideAccordion'
-import { ListLoadState } from '@/components/ListLoadState'
+import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
+import { PageActions } from '@/components/PageActions'
 import { StatusPill } from '@/components/StatusPill'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { CronJobDialog } from '@/pages/cron/components/CronJobDialog'
 import {
   Table,
@@ -39,6 +41,7 @@ import {
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/EmptyState'
 import { useListMotion } from '@/hooks/useListMotion'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 
 const SCHEDULE_KEYS: Record<string, string> = {
   '* * * * *': 'cron.scheduleDesc.everyMinute',
@@ -75,6 +78,7 @@ export default function CronJobs() {
   const [jobs, setJobs] = useState<CronJob[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [actionLoading, setActionLoading] = useState<number | null>(null)
   const [showAllTypes, setShowAllTypes] = useState(false)
 
@@ -112,25 +116,22 @@ export default function CronJobs() {
   const fetchJobs = useCallback(async () => {
     try {
       setLoading(true)
-      setError(null)
       const data = await api.getCronJobs()
       setJobs(data || [])
+      setError(null)
+      setUpdatedAt(Date.now())
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : String(err))
-      const message = err instanceof Error ? err.message : t('cron.fetchFailed')
-      toast.error(message)
+      setError(err instanceof Error ? err.message : t('cron.fetchFailed'))
     } finally {
       setLoading(false)
     }
   }, [t])
 
-  useEffect(() => {
-    fetchJobs()
-  }, [fetchJobs])
+  // A crontab changes by hand, and seldom: once a minute, and when the page
+  // comes back into view.
+  useVisibleInterval(fetchJobs, 60_000)
 
   const filteredJobs = showAllTypes ? jobs : jobs.filter((j) => j.type === 'job')
-
-  const jobCount = jobs.filter((j) => j.type === 'job').length
 
   const openCreateDialog = () => {
     setEditingJob(null)
@@ -236,27 +237,22 @@ export default function CronJobs() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-heading font-semibold">{t('cron.title')}</h2>
-          <p className="text-body text-muted-foreground mt-1">{t('cron.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={openLogs}>
-            <ScrollText />
-            {t('cron.logs')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={fetchJobs} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
+      <h2 className="sr-only">{t('layout.nav.cron')}</h2>
+      <PageActions
+        main={(
           <Button size="sm" onClick={openCreateDialog}>
             <Plus />
             {t('cron.newJob')}
           </Button>
-        </div>
-      </div>
+        )}
+        menu={(
+          <DropdownMenuItem onSelect={() => { void openLogs() }}>
+            <ScrollText />
+            {t('cron.logs')}
+          </DropdownMenuItem>
+        )}
+      />
+      <StaleListNote resource={{ loading, error: error !== null, message: error ?? '', updatedAt, retry: () => { void fetchJobs() } }} />
 
       {/* Guide */}
       <GuideAccordion
@@ -284,26 +280,18 @@ export default function CronJobs() {
         </div>
       </GuideAccordion>
 
-      {/* Filter bar */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-            {t('cron.count', { count: jobCount })}
-          </span>
-          <label className="flex items-center gap-2 text-body text-muted-foreground cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showAllTypes}
-              onChange={(e) => setShowAllTypes(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300"
-            />
-            {t('cron.showAll')}
-          </label>
-        </div>
-      </div>
+      <label className="flex w-fit items-center gap-2 text-body text-muted-foreground cursor-pointer">
+        <input
+          type="checkbox"
+          checked={showAllTypes}
+          onChange={(e) => setShowAllTypes(e.target.checked)}
+          className="h-4 w-4 rounded border-gray-300"
+        />
+        {t('cron.showAll')}
+      </label>
 
       {/* Load error / loading skeleton (first load only) */}
-      {jobs.length === 0 && (
+      {updatedAt === null && (
         <ListLoadState
           loading={loading}
           error={error}
@@ -313,8 +301,8 @@ export default function CronJobs() {
       )}
 
       {/* Mobile card view */}
-      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && jobs.length === 0 ? 'hidden' : ''}`}>
-        {filteredJobs.length === 0 && !loading && !error && (
+      <div ref={cardsRef} className={`md:hidden space-y-2 ${updatedAt === null ? 'hidden' : ''}`}>
+        {filteredJobs.length === 0 && (
           <EmptyState action={jobs.length === 0 ? <Button size="sm" onClick={openCreateDialog}><Plus />{t('cron.newJob')}</Button> : undefined}>
             {t('cron.empty')}
           </EmptyState>
@@ -385,7 +373,7 @@ export default function CronJobs() {
       </div>
 
       {/* Desktop table */}
-      <div className={`bg-card rounded-2xl overflow-hidden ${(error || loading) && jobs.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden ${updatedAt === null ? 'hidden' : 'hidden md:block'}`}>
         <Table>
             <TableHeader>
               <TableRow>
@@ -397,7 +385,7 @@ export default function CronJobs() {
               </TableRow>
             </TableHeader>
             <TableBody ref={rowsRef}>
-              {filteredJobs.length === 0 && !loading && !error && (
+              {filteredJobs.length === 0 && (
                 <TableRow>
                   <TableCell
                     colSpan={showAllTypes ? 5 : 4}

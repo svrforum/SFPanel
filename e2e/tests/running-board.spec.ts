@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { comeBack, moreAction } from './helpers'
 
 // The running board: what runs on every node, with what needs looking at on
 // top. Mocked API only: a cluster of an attached manager with stacks, an
@@ -261,20 +262,40 @@ test('a node whose containers fail shows why and a retry, and the others stay dr
 
 // The page's own line said "Loading…" for as long as the page stayed open
 // when the first read failed, above a body saying it could not be loaded.
-test('a first load that fails is said to have failed, in the header too', async ({ page }) => {
+test('a first load that fails is said once, where the list would be', async ({ page }) => {
   const state = await mock(page, { bravo: true, current: 'a-1' })
   await page.goto('/running')
   const main = page.getByRole('main')
-  await expect(main.getByRole('alert')).toContainText('docker: daemon timed out')
-  const header = main.locator('div').filter({ has: page.getByRole('heading', { name: 'Running here', level: 1 }) }).last()
-  await expect(header.getByRole('status')).toContainText('Unable to load data')
-  await expect(header).not.toContainText('Loading…')
+  const error = main.getByRole('alert')
+  await expect(error).toContainText('docker: daemon timed out')
+  await expect(main.getByText('Loading…')).toHaveCount(0)
+  // Nothing was ever read, so there is no older list to warn about.
+  await expect(main.getByText('Could not refresh')).toHaveCount(0)
   // Its retry asks again, and then there is nothing left to say.
   state.bravoFails = false
-  await header.getByRole('button', { name: 'Retry' }).click()
+  await error.getByRole('button', { name: 'Retry' }).click()
   await expect(main.getByRole('link', { name: 'cloud', exact: true })).toBeVisible()
-  await expect(header.getByRole('status')).toHaveCount(0)
-  await expect(header).not.toContainText('Loading…')
+  await expect(error).toHaveCount(0)
+})
+
+// The board is kept when the list of servers cannot be read again: the page's
+// first line says so, where it stood in the heading before.
+test('a board that could not be read again says so above it', async ({ page }) => {
+  await mock(page)
+  let down = false
+  await page.route('**/api/v1/cluster/overview', (route) => down
+    ? route.fulfill({ status: 503, json: { success: false, error: { code: 'INTERNAL_ERROR', message: 'leader unreachable' } } })
+    : route.fallback())
+  await page.goto('/cluster/running')
+  await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
+  down = true
+  await comeBack(page)
+  const note = page.getByRole('main').getByRole('status').filter({ hasText: 'Could not refresh' })
+  await expect(note).toBeVisible()
+  await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
+  down = false
+  await note.getByRole('button', { name: 'Retry' }).click()
+  await expect(note).toHaveCount(0)
 })
 
 test('a node list that answers after the page was left asks no node', async ({ page }) => {
@@ -301,8 +322,9 @@ test('a node list that answers after the page was left asks no node', async ({ p
 test('node scope on a single server: no node header, the same tiles', async ({ page }) => {
   await mock(page, { cluster: false })
   await page.goto('/running')
-  await expect(page.getByRole('heading', { name: 'Running here', level: 1 })).toBeVisible()
-  await expect(page.getByText('What runs on solo-server right now')).toBeVisible()
+  // A tab beside the dashboard's summary, which only a single server has.
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Running here' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('total-nodes')).toHaveCount(0)
   await expect(page.getByTestId('total-stacks')).toContainText('4')
   await expect(page.getByTestId('total-running')).toContainText('7')
@@ -477,10 +499,11 @@ test('both routes are titled by the screen', async ({ page }) => {
   await page.goto('/cluster/running')
   await expect(page.getByRole('heading', { name: '실행 현황', level: 1 })).toBeVisible()
   await expect(page).toHaveTitle('실행 현황 · SFPanel')
-  // The board heads its page: the cluster page's heading is not drawn above it.
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await page.goto('/running')
+  // In a cluster no strip has it: it is headed by its own name.
   await expect(page.getByRole('heading', { name: '실행 중인 항목', level: 1 })).toBeVisible()
+  await expect(page.getByRole('main').locator('[data-tab-thumb]')).toHaveCount(0)
   await expect(page).toHaveTitle('실행 중인 항목 · alpha-node · SFPanel')
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
 })
@@ -514,7 +537,7 @@ test('a view kept as network opens the map, once', async ({ page }) => {
   // No loop between the board and the map: Back leaves both.
   await page.goBack(); await expect(page).toHaveURL(/\/dashboard/)
   await page.goto('/cluster/running'); await expect(page).toHaveURL(/\/cluster\/running$/)
-  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
 })
 
 test('a view kept as rack opens the rack, even while the shell puts the server in the address', async ({ page }) => {
@@ -526,9 +549,10 @@ test('a view kept as rack opens the rack, even while the shell puts the server i
   await expect(page.getByTestId('rack-view')).toBeVisible()
 })
 
-test('the board has two views: board and canvas', async ({ page }) => {
+test('the board has two views, and its menu offers the one it is not in', async ({ page }) => {
   await mock(page); await page.goto('/cluster/running')
-  await expect(page.getByRole('group', { name: 'View' }).getByRole('button')).toHaveText(['Board', 'Canvas'])
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Show as canvas'])
 })
 
 // The canvas: the same data as a map. Its chunk (with the library) is asked
@@ -539,7 +563,7 @@ const canvas = (page: Page) => page.getByRole('application', { name: 'Running ca
 const box = (page: Page, name: string) => canvas(page).getByRole('group', { name, exact: true })
 
 async function chooseCanvas(page: Page) {
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Canvas' }).click()
+  await moreAction(page, 'Show as canvas')
   await expect(canvas(page)).toBeVisible({ timeout: 20_000 })
 }
 
@@ -549,20 +573,16 @@ test.describe('canvas', () => {
     page.on('request', (r) => { if (canvasChunk.test(r.url())) asked.push(r.url()) })
     await mock(page)
     await page.goto('/cluster/running')
-    const views = page.getByRole('group', { name: 'View' })
-    await expect(views.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true')
     await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
     expect(asked).toEqual([])
 
     await chooseCanvas(page)
     expect(asked.length).toBeGreaterThan(0)
-    await expect(views.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(views.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'false')
     await expect(page.getByTestId('total-stacks')).toHaveCount(0)
 
     await page.reload()
     await expect(canvas(page)).toBeVisible({ timeout: 20_000 })
-    await views.getByRole('button', { name: 'Board' }).click()
+    await moreAction(page, 'Show as board')
     await expect(canvas(page)).toHaveCount(0)
     await expect(page.getByTestId('total-stacks')).toContainText('4')
   })
@@ -729,8 +749,8 @@ test.describe('canvas', () => {
     await expect.poll(() => allBoxesInView(page)).toBe(true)
     await expect(canvas(page).getByRole('button', { name: 'Expand', exact: true })).toBeVisible()
     // And the page is there again.
-    await page.getByRole('button', { name: 'Refresh' }).focus()
-    await expect(page.getByRole('button', { name: 'Refresh' })).toBeFocused()
+    await page.getByRole('button', { name: 'More actions' }).focus()
+    await expect(page.getByRole('button', { name: 'More actions' })).toBeFocused()
   })
 
   // The canvas has no list of what needs attention above it: a tile says so
@@ -760,7 +780,7 @@ test.describe('canvas', () => {
     await expect(bravoBox.getByRole('link', { name: 'cloud', exact: true })).toBeVisible()
     await expect(bravoBox).not.toContainText('Could not refresh')
     state.bravoFails = true
-    await page.getByRole('button', { name: 'Refresh' }).click()
+    await comeBack(page)
     await expect(bravoBox).toContainText(/Could not refresh; showing what was seen at /)
     await expect(bravoBox.getByRole('link', { name: 'cloud', exact: true })).toBeVisible()
   })

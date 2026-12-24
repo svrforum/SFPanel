@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test'
+import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 // Shared auth helper for the e2e suite.
 //
@@ -32,6 +32,23 @@ export interface LoginOptions {
   baseURL?: string
   username?: string
   password?: string
+}
+
+// The tab is left and come back to, which is when a page that reads itself on a
+// timer (useVisibleInterval, usePolledResource) reads again at once.
+export async function comeBack(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+}
+
+// What a page can do besides its one main action is behind the ⋯ in its head.
+export async function moreAction(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: /^(More actions|다른 동작)$/ }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
 // Logs in via POST /api/v1/auth/login and returns the access token plus

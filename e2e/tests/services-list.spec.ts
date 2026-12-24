@@ -78,12 +78,18 @@ test('a list read that fails keeps the list under a note, without a toast', asyn
 
   down = true
   await page.clock.runFor(16_000)
-  const note = page.getByRole('status').filter({ hasText: 'Could not refresh the service list. Showing the last one.' })
-  await expect(note).toBeVisible()
+  const note = page.getByRole('status').filter({ hasText: 'Could not refresh' })
+  await expect(note).toContainText('systemctl timed out')
+  // Sixteen seconds old: nothing to say yet of its age.
+  await expect(note).not.toContainText('ago')
   await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()
   await expect(page.getByText('Action failed')).toHaveCount(0)
 
+  // Past three minutes it says how old the list is, too.
+  await page.clock.runFor(190_000)
+  await expect(note).toContainText(/Could not refresh · from 3 minutes ago/)
+
   down = false
-  await page.clock.runFor(16_000)
+  await note.getByRole('button', { name: 'Retry' }).click()
   await expect(note).toHaveCount(0)
 })

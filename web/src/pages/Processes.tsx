@@ -2,7 +2,6 @@ import { useState, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import {
-  Activity,
   RefreshCw,
   Skull,
   Loader2,
@@ -398,18 +397,7 @@ export default function Processes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-heading font-semibold flex items-center gap-2">
-            <Activity className="h-5 w-5" />
-            {t('processes.title')}
-          </h2>
-          <p className="text-body text-muted-foreground mt-1">{t('processes.subtitle')}</p>
-        </div>
-        <span className="inline-flex shrink-0 items-center whitespace-nowrap px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('processes.total', { count: allProcesses.length })}
-        </span>
-      </div>
+      <h2 className="sr-only">{t('layout.nav.processes')}</h2>
 
       {/* Resource summary cards */}
       {sysMetrics && (

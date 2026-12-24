@@ -513,7 +513,7 @@ export default function FirewallRules() {
     const badge = (on: boolean) =>
       `inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${on ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'}`
     return (
-      <div className="space-y-4 mt-4">
+      <div className="space-y-4">
         <div className="bg-card rounded-2xl p-5 space-y-4">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary/10 shrink-0">
@@ -562,7 +562,7 @@ export default function FirewallRules() {
   // Enable, which could only fail, read as a firewall turned off.
   if (status && !installed) {
     return (
-      <div className="space-y-4 mt-4">
+      <div className="space-y-4">
         <div className="bg-card rounded-2xl p-5">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary/10 shrink-0">
@@ -584,7 +584,7 @@ export default function FirewallRules() {
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Status Card */}
       <div className="bg-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

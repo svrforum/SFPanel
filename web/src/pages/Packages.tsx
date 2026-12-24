@@ -21,11 +21,7 @@ export default function Packages() {
 
   return (
     <div className="space-y-6">
-      {/* Page header */}
-      <div>
-        <h2 className="text-heading font-semibold">{t('packages.title')}</h2>
-        <p className="text-body text-muted-foreground mt-1">{t('packages.subtitle')}</p>
-      </div>
+      <h2 className="sr-only">{t('layout.nav.packages')}</h2>
 
       <TransactionBanner tx={tx} />
       <DockerStatusCard output={output} />

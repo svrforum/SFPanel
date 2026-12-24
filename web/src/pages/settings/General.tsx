@@ -15,7 +15,7 @@ export default function General() {
   ]
 
   return (
-    <div className="space-y-6 mt-6">
+    <div className="space-y-6">
       {/* Server Connection (Tauri only) */}
       {api.isTauri && api.serverUrl && (
         <div className="bg-card rounded-2xl p-5 mb-6">

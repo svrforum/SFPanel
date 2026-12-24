@@ -33,6 +33,7 @@ const answers: Record<string, unknown> = {
     { source: 'none', fstype: 'tmpfs', size: 1048576, used: 0, available: 1048576, use_percent: 0, mount_point: '/run/credentials/systemd-journald.service' },
   ],
   '/files': [],
+  '/cron': [],
   '/firewall/status': { active: false, rules: [] },
   '/network/status': { dns: { servers: [], search: [] }, routes: [], bonds: [], interfaces: [{
     name: 'enp2s0', type: 'ethernet', state: 'up', mac_address: '02:42:ac:11:00:02', mtu: 1500, speed: 1000, is_default: true,
@@ -82,6 +83,28 @@ for (const width of [360, 820]) {
     expect((await box(page.getByRole('row', { name: /\/dev\/sda2/ }))).height).toBeLessThan(80)
   })
 }
+
+// Each page wrote its own head, in five orders, and its first line began
+// anywhere from 180 to 600px down a phone. The frame draws one: a row of 44px
+// whether or not the page has a button in it, the tabs where there are some,
+// and 16px under them the page.
+test('every page begins at the same place under its head on a phone', async ({ page }) => {
+  test.setTimeout(90000)
+  await open(page, '/services', 360, 740)
+  for (const [path, tabbed] of [
+    ['/services', true], ['/cron', true], ['/firewall/rules', true], ['/disk/overview', true], ['/network/interfaces', true],
+    ['/files', false], ['/settings', false],
+  ] as const) {
+    await page.goto(path)
+    const head = page.getByRole('main').locator('header').first()
+    await expect(head.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(head.locator('[data-tab-thumb]')).toHaveCount(tabbed ? 1 : 0)
+    const row = await box(head.locator('> div').first())
+    expect(row.height, path).toBe(44)
+    const under = await box(page.locator('main header + *'))
+    expect(under.y - row.y, path).toBe(tabbed ? 44 + 16 + 48 + 16 : 44 + 16)
+  }
+})
 
 test('the tabs past the edge of a phone are hinted at, and the hint goes at the end', async ({ page }) => {
   await open(page, '/firewall/rules', 360, 740)

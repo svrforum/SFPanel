@@ -1,30 +1,41 @@
-import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { SubNavTabs, type SubNavItem } from '@/components/SubNavTabs'
+import { Button } from '@/components/ui/button'
+import { usePageActionsSlot } from '@/hooks/usePageActionsSlot'
 
 interface PageHeaderProps {
   /** The page's name: the one level-1 heading on the page. */
-  title: ReactNode
-  /** One line under the name: what the page is for, or what it covers now. */
-  subtitle?: ReactNode
-  /** What the page can do, beside the name; under it when there is no room beside. */
-  children?: ReactNode
-  className?: string
+  title: string
+  /** Where a page opened from another one's menu leads back to. */
+  back?: { to: string; label: string }
+  tabs?: SubNavItem[]
+  /** The strip's name among the page's navigations. */
+  tabsLabel?: string
 }
 
 /**
- * The head of a page, the same on every page: the name at the top step of
- * the type scale, a quieter line under it, and the page's own actions on the
- * right. A page that writes its heading by hand drifts from the others one
- * size and one margin at a time.
+ * The head of a page, the same on every page and at the same height: the name
+ * at the top step of the type scale with what the page can do at the end of
+ * its row (a page puts it there with PageActions), then the tabs. Section
+ * draws it, so a page has no head of its own to write and no line in it to
+ * say what the page is for.
  */
-export function PageHeader({ title, subtitle, children, className }: PageHeaderProps) {
+export function PageHeader({ title, back, tabs = [], tabsLabel }: PageHeaderProps) {
+  const { setSlot } = usePageActionsSlot()
   return (
-    <header className={cn('flex flex-wrap items-start justify-between gap-x-3 gap-y-2', className)}>
-      <div className="min-w-0">
-        <h1 className="text-display font-bold tracking-tight text-balance">{title}</h1>
-        {subtitle && <div className="mt-1 break-words text-body text-muted-foreground">{subtitle}</div>}
+    <header className="space-y-4">
+      <div className="flex min-h-11 items-center gap-2 md:pointer-fine:min-h-9">
+        {back && (
+          <Button asChild variant="ghost" size="icon-sm" className="-ml-2">
+            <Link to={back.to} aria-label={back.label} title={back.label}><ArrowLeft aria-hidden="true" /></Link>
+          </Button>
+        )}
+        <h1 className="min-w-0 flex-1 text-display font-bold tracking-tight text-balance">{title}</h1>
+        <div ref={setSlot} data-page-actions className="flex shrink-0 items-center gap-2 empty:hidden" />
       </div>
-      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
+      {/* Another entry's strip is another strip: its thumb is where its open tab is, not on its way from the last one's. */}
+      {tabs.length > 1 && <SubNavTabs key={tabs[0].to} items={tabs} label={tabsLabel} />}
     </header>
   )
 }

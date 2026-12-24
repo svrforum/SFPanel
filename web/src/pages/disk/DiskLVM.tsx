@@ -54,20 +54,18 @@ export default function DiskLVM() {
 
   if (loadError) {
     return (
-      <div className="mt-4">
-        <LoadFailure
-          error={loadError}
-          title={t('disk.lvm.fetchFailed')}
-          toolTitle={t('disk.lvm.toolMissing')}
-          command="apt install lvm2"
-          onRetry={fetchLVM}
-        />
-      </div>
+      <LoadFailure
+        error={loadError}
+        title={t('disk.lvm.fetchFailed')}
+        toolTitle={t('disk.lvm.toolMissing')}
+        command="apt install lvm2"
+        onRetry={fetchLVM}
+      />
     )
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex items-center justify-end">
         <RefreshButton onClick={fetchLVM} loading={loading} />

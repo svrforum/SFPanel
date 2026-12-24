@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw, ArrowUp, Folder, Loader2, AlertCircle } from 'lucide-react'
+import { RefreshCw, ArrowUp, Folder, AlertCircle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { formatBytes, pathBasename, pathParent } from '@/lib/utils'
 import { usagePathFromQuery } from '@/lib/filesystems'
@@ -78,17 +78,8 @@ export default function DiskUsage() {
   const maxSize = children.length > 0 ? children[0].size : 1
 
   return (
-    <div className="space-y-4 mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-heading font-bold">{t('disk.usage.title')}</h2>
-          <p className="text-body text-muted-foreground mt-0.5">{t('disk.usage.description')}</p>
-        </div>
-        <Button variant="outline" size="sm" className="gap-2" onClick={() => load(path)} disabled={loading}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          {t('common.refresh')}
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <h2 className="sr-only">{t('disk.tabs.usage')}</h2>
 
       {/* Path bar */}
       <div className="flex items-center gap-2">
@@ -125,6 +116,9 @@ export default function DiskUsage() {
         {data && (
           <span className="text-body font-semibold shrink-0">{formatBytes(data.size)}</span>
         )}
+        <Button variant="outline" size="icon-sm" className="shrink-0" title={t('common.refresh')} aria-label={t('common.refresh')} onClick={() => load(path)} disabled={loading}>
+          <RefreshCw className={loading ? 'animate-spin' : ''} />
+        </Button>
       </div>
       {pathInvalid && (
         <p id="usage-path-error" role="alert" className="text-caption text-destructive">{t('disk.usage.pathAbsolute')}</p>

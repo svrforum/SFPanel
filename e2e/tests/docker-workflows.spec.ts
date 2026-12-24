@@ -1,4 +1,5 @@
 import { test, expect, type BrowserContext } from '@playwright/test'
+import { moreAction } from './helpers'
 
 async function fixture(context: BrowserContext) {
  await context.addInitScript(()=>{sessionStorage.setItem('token','docker-fixture'); localStorage.setItem('sfpanel_language','en')})
@@ -126,7 +127,7 @@ test('global cleanup refreshes the active list and shows per-resource results', 
  const state = await fixture(context)
  await page.goto('/docker/images')
  await expect(page.locator('main').getByText(/nginx:latest/).filter({visible:true}).first()).toBeVisible()
- await page.getByRole('button',{name:'Clean up all',exact:true}).click()
+ await moreAction(page,'Clean up all')
  await page.getByRole('dialog').getByRole('button',{name:/Prune/}).click()
  await page.getByRole('dialog').last().getByRole('button',{name:'Prune Selected',exact:true}).click()
  await expect.poll(() => state.pruned).toBe(true)
