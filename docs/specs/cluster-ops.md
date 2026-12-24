@@ -540,9 +540,9 @@ API is `/api/v1/alerts/connection`, described in `api-spec.md`.
 
 - **Only the leader sends.** So whatever tries the connection runs on the
   leader too: finding the chat, the message that must be taken before anything
-  is saved, and the test. It is the leader that needs to reach
-  `api.telegram.org` or the webhook, from wherever the leader is. Every manager
-  answers what the connection is from its own copy, without a leader as well.
+  is saved, and the test. Any manager can become the leader, so each needs to
+  reach `api.telegram.org` or the webhook. Every manager answers what the
+  connection is from its own copy, without a leader as well.
 - **While there is no leader** nothing can be changed (`503`).
 - **Where it is kept.** In the replicated config map: `alerts/connection`, with
   the bot token or the webhook's address in plaintext, and `alerts/state`, what

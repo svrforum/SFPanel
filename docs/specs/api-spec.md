@@ -7443,7 +7443,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 ## 알림 연결 API (`/api/v1/alerts/connection`)
 
-패널이 스스로 보내는 알림이 가는 곳: Telegram 대화방, Discord 웹훅, 또는 다른 웹훅 하나. 클러스터에 하나, 클러스터에 속하지 않은 패널에 하나입니다. 아래의 채널·규칙(`/alerts/channels`, `/alerts/rules`)과는 따로입니다 — 그쪽은 서버마다 자기 것이고 스스로 보냅니다.
+패널이 스스로 보내는 알림이 가는 곳: Telegram 대화방, Discord 웹훅, 또는 다른 웹훅 하나. 클러스터에 하나, 클러스터에 속하지 않은 패널에 하나입니다. 직접 만든 규칙과 그 채널(`/alerts/rules`, `/alerts/channels`)은 따로입니다 — 그쪽은 서버마다 자기 것이고 스스로 보냅니다.
 
 - **인증 필요**: 예 (모두). 매니저에만 있습니다(에이전트는 `404`).
 - `GET`은 받은 매니저가 자기 복제 상태에서 답하므로 리더가 없어도 됩니다. 나머지는 리더가 합니다: 실제로 보낼 서버가 시험도 해야 하기 때문입니다. 다른 매니저가 받으면 리더로 넘깁니다. `?node=`는 붙이지 않습니다.
@@ -7575,9 +7575,9 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 ```json
 {
-  "text": "`web`이 비정상 종료했어요\n열기: https://192.0.2.10:3628/…",
+  "text": "컨테이너가 비정상 종료했어요 · `web`\n열기: https://192.0.2.10:3628/…",
   "title": "SFPanel",
-  "message": "`web`이 비정상 종료했어요",
+  "message": "컨테이너가 비정상 종료했어요 · `web`",
   "severity": "warning",
   "source": "SFPanel",
   "timestamp": "2026-12-25T09:00:00Z",
