@@ -890,7 +890,7 @@ func proxyToNodeGRPC(c echo.Context, targetNode *cluster.Node, mgr *cluster.Mana
 	// dereferencing is safe.
 	apiReq := buildProxyAPIRequest(c, mgr.LocalNodeID(), bodyBytes)
 
-	proxyTimeout := cluster.ProxyTimeoutFor(req.URL.Path)
+	proxyTimeout := cluster.ProxyTimeoutForRequest(req.Method, req.URL.Path)
 	ctx, cancel := context.WithTimeout(c.Request().Context(), proxyTimeout)
 	defer cancel()
 

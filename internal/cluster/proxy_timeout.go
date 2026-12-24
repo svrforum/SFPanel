@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"net/http"
 	"strings"
 	"time"
 )
@@ -58,15 +59,21 @@ var longProxyPaths = []string{
 // /docker/compose/, so everything else here was cut off at thirty seconds on
 // the far side while the sender waited five minutes.
 func ProxyTimeoutFor(path string) time.Duration {
-	// Creating a container pulls its image when it is not there. By suffix:
-	// the rest under this path (stats, inspect) stays short.
-	if strings.HasSuffix(path, "/docker/containers") {
-		return localHTTPLongTimeout
-	}
 	for _, p := range longProxyPaths {
 		if strings.Contains(path, p) {
 			return localHTTPLongTimeout
 		}
 	}
 	return localHTTPTimeout
+}
+
+// ProxyTimeoutForRequest is ProxyTimeoutFor with the method: creating a container
+// pulls its image when it is not there, while listing them, the same path, is
+// asked every few seconds and stays short.
+func ProxyTimeoutForRequest(method, path string) time.Duration {
+	bare, _, _ := strings.Cut(path, "?")
+	if method == http.MethodPost && strings.HasSuffix(bare, "/docker/containers") {
+		return localHTTPLongTimeout
+	}
+	return ProxyTimeoutFor(path)
 }

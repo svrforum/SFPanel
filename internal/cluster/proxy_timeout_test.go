@@ -135,3 +135,14 @@ func TestProxyKeepsOrdinaryRequestsShort(t *testing.T) {
 		}
 	}
 }
+
+// Creating a container pulls its image; listing them is the same path.
+func TestCreatingAContainerIsWaitedFor(t *testing.T) {
+	const path = "/api/v1/docker/containers"
+	if got := ProxyTimeoutForRequest(http.MethodPost, path); got != 5*time.Minute {
+		t.Errorf("POST: %v, want 5m", got)
+	}
+	if got := ProxyTimeoutForRequest(http.MethodGet, path); got != 30*time.Second {
+		t.Errorf("GET: %v, want 30s", got)
+	}
+}

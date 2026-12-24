@@ -145,6 +145,8 @@ func TestPutRack_OlderWriteChangesNothing(t *testing.T) {
 func TestPutRack_DeletedMark(t *testing.T) {
 	db := openDB(t)
 	h := newHandler(t, db, nodeCommander(true), nil)
+	// Within the thirty days a mark is kept, whenever this is run.
+	h.now = newClock(time.Date(2026, 11, 22, 13, 0, 0, 0, time.UTC)).now
 
 	putRackOK(t, h, "main", rackAt(liveRack("Main rack"), "2026-11-22T10:00:00Z"))
 	// The name and items of a deleted rack are dropped unread.
@@ -368,6 +370,8 @@ func TestPutRack_BodyNotJSON(t *testing.T) {
 func TestPutRack_RackLimit(t *testing.T) {
 	db := openDB(t)
 	h := newHandler(t, db, nodeCommander(true), nil)
+	// Within the thirty days a mark is kept, whenever this is run.
+	h.now = newClock(time.Date(2026, 11, 22, 13, 0, 0, 0, time.UTC)).now
 	for i := 0; i < 32; i++ {
 		putRackOK(t, h, fmt.Sprintf("r%02d", i), rackBody(liveRack(fmt.Sprintf("Rack %d", i))))
 	}

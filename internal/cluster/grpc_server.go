@@ -64,10 +64,10 @@ func (lc *loopbackClients) get(local LocalPanel, long bool) (*http.Client, error
 	return *target, nil
 }
 
-// requiresLongLocalTimeout reports whether a proxied path may legitimately run
-// longer than the default 30s loopback timeout.
-func requiresLongLocalTimeout(path string) bool {
-	return ProxyTimeoutFor(path) == localHTTPLongTimeout
+// requiresLongLocalTimeout reports whether a proxied request may legitimately
+// run longer than the default 30s loopback timeout.
+func requiresLongLocalTimeout(method, path string) bool {
+	return ProxyTimeoutForRequest(method, path) == localHTTPLongTimeout
 }
 
 // GRPCServer serves the ClusterService.
@@ -802,7 +802,7 @@ func forwardToLocalPanel(ctx context.Context, local LocalPanel, clients *loopbac
 
 	// Execute locally (reuse connection pool). Long-running paths get the
 	// 5-minute client so the loopback hop doesn't cap below the gRPC budget.
-	client, err := clients.get(local, requiresLongLocalTimeout(req.Path))
+	client, err := clients.get(local, requiresLongLocalTimeout(req.Method, req.Path))
 	if err != nil {
 		return &pb.APIResponse{
 			StatusCode: 500,
