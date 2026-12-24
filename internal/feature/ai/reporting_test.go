@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,9 +32,6 @@ func claudeHost(t *testing.T, m *exec.MockCommander, version string) *Handler {
 }
 
 func hooksPath(h *Handler) string { return filepath.Join(h.socketRoot, "claude-hooks.json") }
-func interruptHooksPath(h *Handler) string {
-	return filepath.Join(h.socketRoot, "claude-hooks-interrupt.json")
-}
 
 type hookFile struct {
 	Hooks map[string][]struct {
@@ -56,72 +54,50 @@ func readHookFile(t *testing.T, path string) hookFile {
 }
 
 // Claude Code opens a dialog and waits for a key when a settings file names an
-// event it does not know, so what the file lists is a contract with the
-// versions it is handed to: these, and Interrupt only in a file of its own.
+// event it does not know, so what the file lists is a contract with the oldest
+// version it is handed to: exactly these.
 func TestClaudeHooks_AreTheEventsTheVersionKnows(t *testing.T) {
 	want := map[string]string{ // event → matcher
-		"SessionStart":      "startup|resume|clear", // not compact: that one fires in the middle of a turn
+		"SessionStart":      "startup|resume|clear|fork", // not compact: that one fires in the middle of a turn
 		"UserPromptSubmit":  "",
 		"Stop":              "",
 		"StopFailure":       "",
+		"Interrupt":         "",
 		"PermissionRequest": "",
+		"Notification":      "permission_prompt|elicitation_dialog|elicitation_url_dialog",
 		"PreToolUse":        "AskUserQuestion",
 		"PostToolUse":       "AskUserQuestion",
 		"SessionEnd":        "",
 	}
-	for _, tc := range []struct {
-		version   string
-		interrupt bool
-	}{
-		{"2.1.145 (Claude Code)", false},
-		{"2.1.334 (Claude Code)", false},
-		{"2.1.335 (Claude Code)", true},
-		{"2.2.0 (Claude Code)", true},
-		{"3.0.1", true},
-	} {
-		h := claudeHost(t, tmuxMock(""), tc.version)
+	for _, version := range []string{"2.1.335 (Claude Code)", "2.1.358 (Claude Code)", "2.2.0 (Claude Code)", "3.0.1"} {
+		h := claudeHost(t, tmuxMock(""), version)
 		alice, _ := h.resolveAccount("alice")
 		if err := h.ensureSocketDir(alice); err != nil {
 			t.Fatal(err)
 		}
 		path, err := h.claudeHooks(alice, LaunchOptions{})
 		if err != nil {
-			t.Fatalf("%s: left out: %v", tc.version, err)
+			t.Fatalf("%s: left out: %v", version, err)
 		}
-		wantPath := hooksPath(h)
-		if tc.interrupt {
-			wantPath = interruptHooksPath(h)
+		if path != hooksPath(h) {
+			t.Errorf("%s: handed %s, want %s", version, path, hooksPath(h))
 		}
-		if path != wantPath {
-			t.Errorf("%s: handed %s, want %s", tc.version, path, wantPath)
-		}
-		f := readHookFile(t, path)
 		events := map[string]string{}
-		for name, groups := range f.Hooks {
+		for name, groups := range readHookFile(t, path).Hooks {
 			if len(groups) != 1 || len(groups[0].Hooks) != 1 {
-				t.Fatalf("%s: %s runs %d groups, want one hook", tc.version, name, len(groups))
+				t.Fatalf("%s: %s runs %d groups, want one hook", version, name, len(groups))
 			}
 			events[name] = groups[0].Matcher
 			hook := groups[0].Hooks[0]
 			if hook["type"] != "command" || hook["timeout"] != float64(5) || len(hook) != 3 {
-				t.Errorf("%s: %s = %v, want a command with a 5 s timeout and nothing else — two async hooks may land in either order", tc.version, name, hook)
+				t.Errorf("%s: %s = %v, want a command with a 5 s timeout and nothing else — two async hooks may land in either order", version, name, hook)
 			}
 			if got, want := hook["command"], "SFPANEL_PORT=0 '/bin/sh' session-event "+name+" >/dev/null 2>&1 || :"; got != want {
-				t.Errorf("%s: %s runs %q, want %q", tc.version, name, got, want)
+				t.Errorf("%s: %s runs %q, want %q", version, name, got, want)
 			}
 		}
-		_, hasInterrupt := events["Interrupt"]
-		delete(events, "Interrupt")
-		if hasInterrupt != tc.interrupt {
-			t.Errorf("%s: Interrupt registered: %v, want %v", tc.version, hasInterrupt, tc.interrupt)
-		}
-		if len(events) != len(want) {
-			t.Errorf("%s: events %v, want exactly %v", tc.version, events, want)
-		}
-		for name, matcher := range want {
-			if got, ok := events[name]; !ok || got != matcher {
-				t.Errorf("%s: %s registered %v with matcher %q, want %q", tc.version, name, ok, got, matcher)
-			}
+		if !maps.Equal(events, want) {
+			t.Errorf("%s: events %v, want exactly %v", version, events, want)
 		}
 	}
 }
@@ -130,7 +106,7 @@ func TestClaudeHooks_AreTheEventsTheVersionKnows(t *testing.T) {
 // Claude Code will not start on a file that is missing or cut short: it is put
 // right before each use, and never written in place.
 func TestClaudeHooks_FileIsReadableAndPutRightBeforeEachUse(t *testing.T) {
-	h := claudeHost(t, tmuxMock(""), "2.1.200 (Claude Code)")
+	h := claudeHost(t, tmuxMock(""), "2.1.340 (Claude Code)")
 	alice, _ := h.resolveAccount("alice")
 	if err := h.ensureSocketDir(alice); err != nil {
 		t.Fatal(err)
@@ -141,7 +117,7 @@ func TestClaudeHooks_FileIsReadableAndPutRightBeforeEachUse(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
-		if len(readHookFile(t, path).Hooks) != 8 {
+		if len(readHookFile(t, path).Hooks) != 10 {
 			t.Errorf("%s: the file does not hold the hooks", what)
 		}
 		info, err := os.Stat(path)
@@ -190,7 +166,7 @@ func TestClaudeHooks_TheCommandNeverReachesTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin, seen := filepath.Join(dir, "sfpanel"), filepath.Join(dir, "seen")
-	h := claudeHost(t, tmuxMock(""), "2.1.200 (Claude Code)")
+	h := claudeHost(t, tmuxMock(""), "2.1.340 (Claude Code)")
 	h.exe = bin
 	if err := h.ensureSocketDir(h.panel); err != nil {
 		t.Fatal(err)
@@ -228,7 +204,9 @@ func TestHooksAreLeftOut(t *testing.T) {
 		change  func(h *Handler)
 		reason  string
 	}{
-		"BeforeTheEventsWereThere": {version: "2.1.144 (Claude Code)", reason: "2.1.144"},
+		// From 2.1.335 there is an event for Esc: before it an approval that was
+		// declined with Esc would wait for ever.
+		"BeforeTheEventsWereThere": {version: "2.1.334 (Claude Code)", reason: "2.1.334"},
 		"WithoutAVersion":          {version: "", reason: "version"},
 		"WithAVersionThatIsNone":   {version: "unknown", reason: "version"},
 		"WhenTheOptionsBringSettings": {version: current, launch: LaunchOptions{Extra: []string{"--verbose", "--settings", "/etc/mine.json"}},
@@ -324,8 +302,8 @@ func TestSpawn_CarriesTheHooks(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("create: %s", rec.Body.String())
 	}
-	assertSpawnCarries(t, m, ToolClaude, []string{"--settings", interruptHooksPath(h), "--continue"})
-	if len(readHookFile(t, interruptHooksPath(h)).Hooks) != 9 {
+	assertSpawnCarries(t, m, ToolClaude, []string{"--settings", hooksPath(h), "--continue"})
+	if len(readHookFile(t, hooksPath(h)).Hooks) != 10 {
 		t.Error("the file the tool was handed does not hold the hooks")
 	}
 	// The row keeps what the operator chose, never the panel's own words: they
@@ -341,7 +319,7 @@ func TestSpawn_CarriesTheHooks(t *testing.T) {
 	if rec := call(t, h.RestartSession, http.MethodPost, "", rows[0].ID, ""); rec.Code != http.StatusOK {
 		t.Fatalf("restart: %s", rec.Body.String())
 	}
-	assertSpawnCarries(t, m, ToolClaude, []string{"--settings", interruptHooksPath(h), "--continue"})
+	assertSpawnCarries(t, m, ToolClaude, []string{"--settings", hooksPath(h), "--continue"})
 
 	for _, tool := range []string{ToolCodex, ToolGemini, ToolShell} {
 		m = noServerMock()
@@ -378,7 +356,7 @@ func TestRerun_TypesTheHooksAndClearsTheMarks(t *testing.T) {
 		}
 		last := m.Calls[len(m.Calls)-1]
 		i := slices.Index(last.Args, "send-keys")
-		if want := strings.Replace(tc.typed, "%s", interruptHooksPath(h), 1); i < 0 || len(last.Args) != i+5 || last.Args[i+3] != want {
+		if want := strings.Replace(tc.typed, "%s", hooksPath(h), 1); i < 0 || len(last.Args) != i+5 || last.Args[i+3] != want {
 			t.Fatalf("%s: typed %q, want %q as one argument", tc.tool, last.Args, want)
 		}
 		before := strings.Join(m.Calls[len(m.Calls)-2].Args, " ")
@@ -416,7 +394,7 @@ func TestRerun_QuotesAPathAShellWouldSplit(t *testing.T) {
 	last := m.Calls[len(m.Calls)-1]
 	line := last.Args[slices.Index(last.Args, "send-keys")+3]
 	words, err := osExec.Command("sh", "-c", `claude() { printf '%s\n' "$@"; }; `+line).Output()
-	if err != nil || string(words) != "--settings\n"+interruptHooksPath(h)+"\n" {
+	if err != nil || string(words) != "--settings\n"+hooksPath(h)+"\n" {
 		t.Errorf("a shell reads %q as the arguments %q (%v), want --settings and the path", line, words, err)
 	}
 }
@@ -443,7 +421,7 @@ func TestSpawn_FindsTheVersionItselfAndOffTheNetwork(t *testing.T) {
 			return nil
 		}
 		probes++
-		return &exec.MockResult{Output: "SFP\t/home/alice/.local/bin/claude\t2.1.200 (Claude Code)\n"}
+		return &exec.MockResult{Output: "SFP\t/home/alice/.local/bin/claude\t2.1.340 (Claude Code)\n"}
 	}}
 	for i := 0; i < 2; i++ {
 		if rec := call(t, h.CreateSession, http.MethodPost, `{"tool":"claude","cwd":"`+t.TempDir()+`","run_as":"alice"}`, "", ""); rec.Code != http.StatusOK {
@@ -460,7 +438,7 @@ func TestSpawn_FindsTheVersionItselfAndOffTheNetwork(t *testing.T) {
 	// The probe is the page's as well: the card needs no second one.
 	stubLatest(t, ToolClaude, "2.1.270", http.StatusOK)
 	alice, _ := h.resolveAccount("alice")
-	if st := h.toolStatus(alice, ToolClaude); st.Version != "2.1.200 (Claude Code)" || probes != 1 {
+	if st := h.toolStatus(alice, ToolClaude); st.Version != "2.1.340 (Claude Code)" || probes != 1 {
 		t.Errorf("status %+v after %d probes, want the answer the spawn already had", st, probes)
 	}
 }

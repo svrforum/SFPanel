@@ -34,17 +34,38 @@ const typedWithin = 10 * time.Second
 // just now, and tmux knows: session_activity is the last key, click or attach of
 // a client, and nothing a program does.
 func newWork(now time.Time) string {
-	at := func(word string) string { return "#{m:" + word + " *,#{" + featureAI.MarkState + "}}" }
+	left := "#{||:" + featureAI.StateIs(featureAI.ReasonBackground) + "," + featureAI.StateIs(featureAI.SaidShells) + "}"
 	untouched := "#{e|<|:#{session_activity}," + strconv.FormatInt(now.Add(-typedWithin).Unix(), 10) + "}"
-	return "#{?#{||:" + at(featureAI.SaidWorking) + ",#{&&:" + at(featureAI.ReasonBackground) + "," + untouched + "}},0,1}"
+	return "#{?#{||:" + featureAI.StateIs(featureAI.SaidWorking) + ",#{&&:" + left + "," + untouched + "}},0,1}"
 }
 
 // sessionEventInput is all that is looked at of a hook's input, which also
 // holds the prompt, the answer or the command.
 type sessionEventInput struct {
-	Tool       string            `json:"tool_name"`
-	Background []json.RawMessage `json:"background_tasks"`
-	Scheduled  []json.RawMessage `json:"session_crons"`
+	Tool       string `json:"tool_name"`
+	Notice     string `json:"notification_type"`
+	Background []struct {
+		Type string `json:"type"`
+	} `json:"background_tasks"`
+	Scheduled []json.RawMessage `json:"session_crons"`
+}
+
+// left is the state a turn leaves behind that has ended. Only shells are known
+// to run for ever; whatever else there is goes on with the work and starts a
+// turn when it is done, and so does what is scheduled.
+func (in sessionEventInput) left() string {
+	switch {
+	case len(in.Scheduled) > 0:
+		return featureAI.ReasonBackground
+	case len(in.Background) == 0:
+		return featureAI.ReasonDone
+	}
+	for _, task := range in.Background {
+		if task.Type != "shell" && task.Type != "monitor" {
+			return featureAI.ReasonBackground
+		}
+	}
+	return featureAI.SaidShells
 }
 
 // sessionEventCommand is `sfpanel session-event <event>`, the hook of a Claude
@@ -56,13 +77,13 @@ type sessionEventInput struct {
 // it, so nothing that goes wrong may show: it prints nothing and exits 0
 // whatever happens, and reads its input to the end, since whoever writes that
 // would see a closed pipe. The event's name is an argument; the input is
-// decoded only for the two events whose meaning is in it.
+// decoded only for the events whose meaning is in it.
 func sessionEventCommand(args []string, stdin io.Reader) {
 	var input sessionEventInput
 	i := -1
 	if len(args) > 0 {
 		i = slices.IndexFunc(featureAI.ClaudeEvents, func(ev featureAI.ClaudeEvent) bool { return ev.Name == args[0] })
-		if args[0] == "Stop" || args[0] == "PermissionRequest" {
+		if slices.Contains([]string{"Stop", "PermissionRequest", "Notification"}, args[0]) {
 			// An input that cannot be read is one that says nothing: the turn is
 			// over all the same.
 			_ = json.NewDecoder(stdin).Decode(&input)
@@ -84,7 +105,8 @@ func sessionEventCommand(args []string, stdin io.Reader) {
 	defer cancel()
 	// os/exec directly, with no output to collect: a tmux server that takes the
 	// connection and answers nothing keeps the client's output open after the
-	// client is killed, and Commander waits for the end of it.
+	// client is killed, and Commander gives that two seconds more, which is all
+	// that is left of the hook's five.
 	_ = exec.CommandContext(ctx, "tmux", argv...).Run()
 }
 
@@ -94,11 +116,15 @@ func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, 
 	if ev.State == "" {
 		return featureAI.ClearMarks(pane)
 	}
-	state := ev.State
+	// unless is a tmux condition under which the pane keeps the state it has. A
+	// session that waits for an answer goes on waiting when the turn around it
+	// ends, or when the next of its subagents asks: that is no new wait, and
+	// nobody is told of it once more.
+	state, unless := ev.State, ""
 	switch ev.Name {
 	case "Stop":
-		if len(input.Background) > 0 || len(input.Scheduled) > 0 {
-			state = featureAI.ReasonBackground
+		if state = input.left(); state != featureAI.ReasonDone {
+			unless = featureAI.Unanswered
 		}
 	case "PermissionRequest":
 		// Comes for the question tool as well, right after the PreToolUse that
@@ -106,8 +132,23 @@ func sessionEventMarks(ev featureAI.ClaudeEvent, input sessionEventInput, pane, 
 		if input.Tool == featureAI.AskTool {
 			return nil
 		}
+		unless = featureAI.Unanswered
+	case "Notification":
+		switch input.Notice {
+		case featureAI.NoticePermission:
+			// Nor is this one, which does not say what for.
+			unless = "#{||:" + featureAI.Unanswered + "," + featureAI.StateIs(featureAI.ReasonQuestion) + "}"
+		case featureAI.NoticeForm, featureAI.NoticeURL:
+			state = featureAI.ReasonQuestion
+		default:
+			return nil
+		}
 	}
 	at := strconv.FormatInt(now.Unix(), 10)
+	if unless != "" {
+		return []string{"if-shell", "-F", "-t", pane, "#{?" + unless + ",0,1}",
+			"set-option -p -t " + pane + " " + featureAI.MarkPID + " '" + tool + "' ; set-option -p -t " + pane + " " + featureAI.MarkState + " '" + state + " " + at + "'"}
+	}
 	var argv []string
 	if ev.Name == "UserPromptSubmit" {
 		argv = append(argv, "if-shell", "-F", "-t", pane, newWork(now), "set-option -p -t "+pane+" "+featureAI.MarkTurn+" "+at, ";")

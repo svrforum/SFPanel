@@ -140,7 +140,8 @@ func TestAToolsWordIsNotTheNextOnes(t *testing.T) {
 	}
 	asks := func(when string) {
 		t.Helper()
-		items, _, err := h.AttentionSessions(context.Background())
+		saw, err := h.AttentionSessions(context.Background())
+		items := saw.Items
 		if s := listSessions(t, h)[id]; s.State != StateWaiting || s.Reason != ReasonQuestion || !s.Reports {
 			t.Fatalf("%s: %+v, want waiting, question, and that it reports", when, s)
 		}
@@ -154,7 +155,8 @@ func TestAToolsWordIsNotTheNextOnes(t *testing.T) {
 			t.Fatalf("fixture: %s, it took its word back", when)
 		}
 		until("cat", "cat", "Enter")
-		items, _, err := h.AttentionSessions(context.Background())
+		saw, err := h.AttentionSessions(context.Background())
+		items := saw.Items
 		if s := listSessions(t, h)[id]; s.Reason == ReasonQuestion || s.Reports {
 			t.Errorf("the next one, %s: %+v, want the guess, and no claim that it reports", when, s)
 		}

@@ -47,7 +47,7 @@ func TestDeriveState(t *testing.T) {
 		name   string
 		w      liveWindow
 		state  string
-		reason string
+		reason string        // and " trailing"
 		since  time.Duration // before now; -1 is none
 		worked time.Duration
 	}{
@@ -90,7 +90,12 @@ func TestDeriveState(t *testing.T) {
 		{"a question asked, and how long it had worked", liveWindow{Command: "claude", Mark: mark("question", m), Turn: ago(4 * m), Activity: ago(m)}, StateWaiting, ReasonQuestion, m, 3 * m},
 
 		{"work in the background for 29 minutes", liveWindow{Command: "claude", Mark: mark("background", 29*m), Turn: ago(39 * m), Activity: ago(29 * m)}, StateWorking, ReasonBackground, 29 * m, 10 * m},
-		{"and for 31: it stalled at thirty", liveWindow{Command: "claude", Mark: mark("background", 31*m), Turn: ago(41 * m), Activity: ago(31 * m)}, StateWaiting, ReasonStalled, m, 10 * m},
+		// Nobody can tell a workflow that hangs from one that takes the night: it
+		// is at work until it says otherwise.
+		{"and for a night", liveWindow{Command: "claude", Mark: mark("background", 9*time.Hour), Turn: ago(10 * time.Hour), Activity: ago(9 * time.Hour)}, StateWorking, ReasonBackground, 9 * time.Hour, time.Hour},
+		// A shell left behind may be a build, or the dev server of a whole day.
+		{"a shell behind it for 29 minutes", liveWindow{Command: "claude", Mark: mark("shells", 29*m), Turn: ago(39 * m), Activity: ago(29 * m)}, StateWorking, ReasonBackground, 29 * m, 10 * m},
+		{"and for thirty: the turn has ended when it ended, with a shell behind it", liveWindow{Command: "claude", Mark: mark("shells", 30*m), Turn: ago(40 * m), Activity: ago(s)}, StateWaiting, "done trailing", 30 * m, 10 * m},
 
 		// 3. The bell, where the tool writes nothing (Codex).
 		{"a bell nobody answered, though the screen is redrawn", liveWindow{Command: "codex", BellAt: ago(m), Touched: ago(4 * m), Activity: ago(0)}, StateWaiting, ReasonAttention, m, 3 * m},
@@ -120,8 +125,12 @@ func TestDeriveState(t *testing.T) {
 		{"output to come is now", liveWindow{Command: "claude", Activity: ago(-time.Hour)}, StateWorking, "", -1, 0},
 	} {
 		got := deriveState(tc.w, testNow)
-		if got.State != tc.state || got.Reason != tc.reason {
-			t.Errorf("%s: %s/%q, want %s/%q", tc.name, got.State, got.Reason, tc.state, tc.reason)
+		reason := got.Reason
+		if got.Trailing {
+			reason += " trailing"
+		}
+		if got.State != tc.state || reason != tc.reason {
+			t.Errorf("%s: %s/%q, want %s/%q", tc.name, got.State, reason, tc.state, tc.reason)
 			continue
 		}
 		if tc.since < 0 != got.Since.IsZero() || tc.since >= 0 && !got.Since.Equal(ago(tc.since)) {
@@ -309,7 +318,7 @@ func TestAttentionSessions(t *testing.T) {
 			markedLine(id(2), "claude", m, 2*m, "0", seen, epochAgo(3*m), "", "permission "+epochAgo(m)),
 			markedLine(id(3), "claude", m, 2*m, "0", "", epochAgo(3*m), "", "question "+epochAgo(m)),
 			markedLine(id(4), "claude", m, 2*m, "0", seen, "", "", "error "+epochAgo(m)),
-			markedLine(id(5), "claude", 40*m, 45*m, "0", epochAgo(35*m), epochAgo(50*m), "", "background "+epochAgo(40*m)),
+			markedLine(id(5), "claude", 40*m, 45*m, "0", epochAgo(45*m), epochAgo(50*m), "", "shells "+epochAgo(40*m)),
 			markedLine(id(6), "claude", m, 2*m, "0", "", "", "", "ready "+epochAgo(m)),
 			markedLine(id(7), "bash", m, 2*m, "0", "", "", "", ""),
 			markedLine(id(8), "claude", s, 2*m, "0", "", "", "", "working "+epochAgo(m)),
@@ -326,7 +335,10 @@ func TestAttentionSessions(t *testing.T) {
 			markedLine(id(3), "claude", m, 2*m, "0", "", "", "", "done "+epochAgo(m)), // root's session by its row: not alice's to answer for
 			saidBy(markedLine("b00000000007", "claude", m, 4*m, "0", "", "", "", "permission "+epochAgo(m)), anotherProcess()),
 			saidBy(markedLine("b00000000008", "claude", 0, 4*m, "0", "", "", "", "working "+epochAgo(m)), anotherProcess()), // and no row: draws like anything does
-			"work\t1\tclaude\t0\t1\t0\t1\t0\t\t\t\tdone 1",                                                                  // not the panel's session
+			// Looked at five minutes after its turn ended, while a shell still ran
+			// behind it: that somebody has seen.
+			markedLine("b00000000009", "claude", 40*m, 45*m, "0", epochAgo(35*m), epochAgo(50*m), "", "shells "+epochAgo(40*m)),
+			"work\t1\tclaude\t0\t1\t0\t1\t0\t\t\t\tdone 1", // not the panel's session
 		}, "\n"),
 	})
 	for i := 0; i < 10; i++ {
@@ -340,18 +352,17 @@ func TestAttentionSessions(t *testing.T) {
 		}
 	}
 
-	items, working, err := h.AttentionSessions(context.Background())
+	saw, err := h.AttentionSessions(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
+	items := saw.Items
 	at := func(d time.Duration) *time.Time { v := ago(d).UTC(); return &v }
 	want := map[string]notify.SessionItem{
-		id(0): {Title: "t0", Tool: ToolClaude, Reason: ReasonDone, Since: ago(m), WorkedS: 540, ViewedAt: at(2 * m)},
-		id(2): {Title: "t2", Tool: ToolClaude, Reason: ReasonPermission, Since: ago(m), WorkedS: 120, ViewedAt: at(10 * s)},
-		id(3): {Title: "t3", Tool: ToolClaude, Reason: ReasonQuestion, Since: ago(m), WorkedS: 120},
-		// Looked at 35 minutes ago, five after the turn ended: that was the turn
-		// ending, not the half hour of nothing since.
-		id(5):          {Title: "t5", Tool: ToolClaude, Reason: ReasonStalled, Since: ago(10 * m), WorkedS: 600, ViewedAt: at(35 * m)},
+		id(0):          {Title: "t0", Tool: ToolClaude, Reason: ReasonDone, Since: ago(m), WorkedS: 540, ViewedAt: at(2 * m)},
+		id(2):          {Title: "t2", Tool: ToolClaude, Reason: ReasonPermission, Since: ago(m), WorkedS: 120, ViewedAt: at(10 * s)},
+		id(3):          {Title: "t3", Tool: ToolClaude, Reason: ReasonQuestion, Since: ago(m), WorkedS: 120},
+		id(5):          {Title: "t5", Tool: ToolClaude, Reason: ReasonDone, Trailing: true, Since: ago(40 * m), WorkedS: 600, ViewedAt: at(45 * m)},
 		"b00000000000": {Title: "c0", Tool: ToolCodex, Reason: ReasonAttention, Since: ago(m), WorkedS: 180},
 		"b00000000006": {Title: "b00000000006", Tool: ToolShell, Reason: ReasonDone, Since: ago(m)},
 	}
@@ -368,7 +379,7 @@ func TestAttentionSessions(t *testing.T) {
 			t.Errorf("%s (%s) is missing", id, w.Reason)
 			continue
 		}
-		if g.Title != w.Title || g.Tool != w.Tool || g.Reason != w.Reason || !g.Since.Equal(w.Since) || g.WorkedS != w.WorkedS ||
+		if g.Title != w.Title || g.Tool != w.Tool || g.Reason != w.Reason || g.Trailing != w.Trailing || !g.Since.Equal(w.Since) || g.WorkedS != w.WorkedS ||
 			(g.ViewedAt == nil) != (w.ViewedAt == nil) || g.ViewedAt != nil && !g.ViewedAt.Equal(*w.ViewedAt) {
 			t.Errorf("%s = %+v, want %+v", id, g, w)
 		}
@@ -376,15 +387,15 @@ func TestAttentionSessions(t *testing.T) {
 	// At work: 8 and 9 (in the background), Codex with its key since, Gemini by
 	// its output, and the row-less Claude that says so. Not top, which draws
 	// for ever.
-	if working != 5 {
-		t.Errorf("%d at work, want 5", working)
+	if saw.Working != 5 {
+		t.Errorf("%d at work, want 5", saw.Working)
 	}
 	// Reading is all it does: a row whose session is gone is the list's to
 	// stamp, and this answer may be a partial one.
 	if err := insertSession(h.DB, sessionRow{ID: "c00000000000", Tool: ToolClaude, Title: "gone", RunAs: "root", CWD: "/"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := h.AttentionSessions(context.Background()); err != nil {
+	if _, err := h.AttentionSessions(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if r, _, _ := getSessionRow(h.DB, "c00000000000"); r.EndedAt.Valid {
@@ -409,9 +420,9 @@ func TestAttentionSessions_OrderIsTotal(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			items, _, err := h.AttentionSessions(context.Background())
+			saw, err := h.AttentionSessions(context.Background())
 			ids := ""
-			for _, it := range items {
+			for _, it := range saw.Items {
 				ids += it.ID[:1]
 			}
 			if err != nil || ids != "cabde" {
@@ -428,9 +439,9 @@ func TestAttentionSessions_OrderIsTotal(t *testing.T) {
 func TestAttentionSessions_NoServerIsNoSessions(t *testing.T) {
 	none := func(t *testing.T, h *Handler) {
 		t.Helper()
-		items, working, err := h.AttentionSessions(context.Background())
-		if err != nil || items == nil || len(items) != 0 || working != 0 {
-			t.Errorf("got %v, %d at work, %v; want an empty list and no error", items, working, err)
+		saw, err := h.AttentionSessions(context.Background())
+		if err != nil || saw.Items == nil || len(saw.Items) != 0 || saw.Working != 0 {
+			t.Errorf("got %+v, %v; want an empty list and no error", saw, err)
 		}
 	}
 	t.Run("no tmux", func(t *testing.T) {
@@ -483,7 +494,8 @@ func TestAttentionSessions_AnAccountThatDoesNotAnswerIsAnError(t *testing.T) {
 		}
 		return answer(name, args)
 	}
-	items, _, err := h.AttentionSessions(context.Background())
+	saw, err := h.AttentionSessions(context.Background())
+	items := saw.Items
 	if err == nil || !strings.Contains(err.Error(), "alice") {
 		t.Errorf("err = %v, want it to name alice", err)
 	}
@@ -517,9 +529,9 @@ func TestAttentionSessions_AServerThatIsJustLeaving(t *testing.T) {
 			}
 			return &tc.then
 		}
-		items, _, err := h.AttentionSessions(context.Background())
-		if len(items) != tc.items || (err != nil) != tc.fails {
-			t.Errorf("a server that hangs up, %s: %+v (%v), want %d sessions, an error: %v", name, items, err, tc.items, tc.fails)
+		saw, err := h.AttentionSessions(context.Background())
+		if len(saw.Items) != tc.items || (err != nil) != tc.fails {
+			t.Errorf("a server that hangs up, %s: %+v (%v), want %d sessions, an error: %v", name, saw.Items, err, tc.items, tc.fails)
 		}
 		if asked != 2 {
 			t.Errorf("a server that hangs up, %s: asked %d times, want a second look and no third", name, asked)
@@ -563,7 +575,7 @@ func TestAttentionSessions_AMuteServer(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		defer cancel()
 		start, done := time.Now(), make(chan error, 1)
-		go func() { _, _, err := h.AttentionSessions(ctx); done <- err }()
+		go func() { _, err := h.AttentionSessions(ctx); done <- err }()
 		select {
 		case err := <-done:
 			if took := time.Since(start); err == nil || !strings.Contains(err.Error(), "did not answer") || took < least || took > most {

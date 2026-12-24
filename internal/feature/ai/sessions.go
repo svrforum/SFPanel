@@ -43,6 +43,8 @@ type Session struct {
 	State  string `json:"state"`
 	Reason string `json:"reason,omitempty"`
 	Since  string `json:"since,omitempty"`
+	// Trailing: the turn is over ("done"), and a shell still runs behind it.
+	Trailing bool `json:"trailing,omitempty"`
 	// Seen: somebody has looked at the session since then. Reports: the tool
 	// tells the panel its state, which is a guess otherwise. Both always there,
 	// so that a page can tell "no" from a panel that does not say.

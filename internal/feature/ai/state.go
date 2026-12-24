@@ -38,6 +38,8 @@ const (
 	MarkBell = "@sfpanel_bell"
 	// MarkSeen is when a page last had the session in front of somebody (look).
 	MarkSeen = "@sfpanel_seen"
+	// MarkKey is when somebody last typed into the session.
+	MarkKey = "@sfpanel_key"
 )
 
 // Why a session waits, or what a working one works at: GET /ai/sessions
@@ -49,22 +51,25 @@ const (
 	ReasonBackground = "background" // the turn is over, something it started still runs
 	ReasonDone       = "done"       // the turn is over
 	ReasonAttention  = "attention"  // rang the bell, which says no more than that
-	ReasonStalled    = "stalled"    // background, and no new turn for stalledAfter
 	ReasonQuiet      = "quiet"      // silent, and nobody said why
 )
 
-// The two words of MarkState that are no reason.
+// The words of MarkState that are no reason.
 const (
 	SaidReady   = "ready"
 	SaidWorking = "working"
+	// SaidShells is the turn being over with nothing left running but shells: a
+	// build that somebody waits for, or a dev server that runs all day.
+	SaidShells = "shells"
 )
 
 const (
 	// workingDecay: a tool at work animates, so this much silence means that it
-	// is not, and that the word saying so was lost — or never sent, as at an
-	// Esc before Claude Code 2.1.335.
+	// is not, and that the word saying so was lost.
 	workingDecay = 30 * time.Second
-	stalledAfter = 30 * time.Minute
+	// trailingAfter: a shell that has been behind a finished turn for this long
+	// is one that is left running, and the turn counts as over.
+	trailingAfter = 30 * time.Minute
 	// attentionLimit bounds what AttentionSessions waits for tmux, and
 	// secondLook is how long after a server hung up it asks once more.
 	attentionLimit = 3 * time.Second
@@ -78,6 +83,8 @@ type sessionState struct {
 	Reason string
 	Since  time.Time
 	Worked time.Duration
+	// Trailing is a turn that is over with a shell still running behind it.
+	Trailing bool
 }
 
 // seen is whether somebody has looked at the session since it got into its
@@ -127,11 +134,15 @@ func saidState(word string, at, turn, drawn, touched, now time.Time) sessionStat
 			return sessionState{State: StateWaiting, Reason: ReasonQuiet, Since: last}
 		}
 		return sessionState{State: StateWorking, Since: at}
-	case ReasonBackground:
-		if stalled := at.Add(stalledAfter); !now.Before(stalled) {
-			st.Reason, st.Since = ReasonStalled, stalled
+	case SaidShells:
+		if now.Sub(at) >= trailingAfter {
+			// Since the turn ended, not since now: somebody who has looked at the
+			// session in between has seen that.
+			st.Reason, st.Trailing = ReasonDone, true
 			return st
 		}
+		st.State, st.Reason = StateWorking, ReasonBackground
+	case ReasonBackground:
 		st.State = StateWorking
 	case ReasonPermission, ReasonQuestion:
 		// No event says that it was answered. Output alone does not either: a
@@ -162,7 +173,7 @@ func (w liveWindow) said(now time.Time) (word string, at time.Time, ok bool) {
 func readState(mark string, now time.Time) (word string, at time.Time, ok bool) {
 	word, stamp, _ := strings.Cut(mark, " ")
 	switch word {
-	case SaidReady, SaidWorking, ReasonBackground, ReasonPermission, ReasonQuestion, ReasonError, ReasonDone:
+	case SaidReady, SaidWorking, SaidShells, ReasonBackground, ReasonPermission, ReasonQuestion, ReasonError, ReasonDone:
 		at = notAfter(epoch(stamp), now)
 		return word, at, !at.IsZero()
 	}
@@ -220,7 +231,7 @@ func (w liveWindow) reports(tool string, now time.Time) bool {
 // showLive puts what tmux says of a live session on its entry in the list.
 func (h *Handler) showLive(s *Session, w liveWindow, now time.Time) {
 	st := deriveState(w, now)
-	s.State, s.Reason, s.Attached = st.State, st.Reason, w.Attached
+	s.State, s.Reason, s.Trailing, s.Attached = st.State, st.Reason, st.Trailing, w.Attached
 	if !st.Since.IsZero() {
 		s.Since = st.Since.UTC().Format(time.RFC3339)
 	}
@@ -238,14 +249,14 @@ func (h *Handler) showLive(s *Session, w liveWindow, now time.Time) {
 // to answer; an account whose server did not is an error, not an account
 // without sessions, with what the other accounts said still returned beside it;
 // and no row is stamped as ended on the strength of it.
-func (h *Handler) AttentionSessions(ctx context.Context) ([]notify.SessionItem, int, error) {
-	items := []notify.SessionItem{}
+func (h *Handler) AttentionSessions(ctx context.Context) (notify.SessionsSeen, error) {
+	saw := notify.SessionsSeen{Items: []notify.SessionItem{}}
 	if !h.Cmd.Exists("tmux") {
-		return items, 0, nil // no tmux, no sessions: nothing went unread
+		return saw, nil // no tmux, no sessions: nothing went unread
 	}
 	list, err := listSessionRows(h.DB)
 	if err != nil {
-		return items, 0, fmt.Errorf("ai: read the sessions: %w", err)
+		return saw, fmt.Errorf("ai: read the sessions: %w", err)
 	}
 	rows := make(map[string]sessionRow, len(list))
 	for _, r := range list {
@@ -268,7 +279,7 @@ func (h *Handler) AttentionSessions(ctx context.Context) ([]notify.SessionItem, 
 	}
 	wg.Wait()
 
-	now, working := h.now(), 0
+	now := h.now()
 	for i, acct := range accts {
 		for id, w := range live[i] {
 			row, known := rows[id]
@@ -285,7 +296,7 @@ func (h *Handler) AttentionSessions(ctx context.Context) ([]notify.SessionItem, 
 				// Anything that keeps drawing looks like work to the guess: top
 				// in a shell session would be at it for ever.
 				if slices.Contains(cliTools, row.Tool) || w.reports(row.Tool, now) {
-					working++
+					saw.Working++
 				}
 				continue
 			}
@@ -297,19 +308,19 @@ func (h *Handler) AttentionSessions(ctx context.Context) ([]notify.SessionItem, 
 			if st.seen(viewed) && st.Reason != ReasonPermission && st.Reason != ReasonQuestion {
 				continue
 			}
-			item := notify.SessionItem{ID: id, Title: row.Title, Tool: row.Tool, Reason: st.Reason,
+			item := notify.SessionItem{ID: id, Title: row.Title, Tool: row.Tool, Reason: st.Reason, Trailing: st.Trailing,
 				Since: st.Since.UTC(), WorkedS: int(st.Worked / time.Second)}
 			if !viewed.IsZero() {
 				at := viewed.UTC().Truncate(time.Second)
 				item.ViewedAt = &at
 			}
-			items = append(items, item)
+			saw.Items = append(saw.Items, item)
 		}
 	}
-	slices.SortFunc(items, func(a, b notify.SessionItem) int {
+	slices.SortFunc(saw.Items, func(a, b notify.SessionItem) int {
 		return cmp.Or(a.Since.Compare(b.Since), strings.Compare(a.ID, b.ID))
 	})
-	return items, working, errors.Join(errs...)
+	return saw, errors.Join(errs...)
 }
 
 // windowsQuestion is one list-windows on its way to an account's server.

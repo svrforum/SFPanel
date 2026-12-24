@@ -68,13 +68,21 @@ func (p hookPane) run(args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// mark is a pane option, "" when it is not set; seen is on the session.
+// mark is a pane option, "" when it is not set.
 func (p hookPane) mark(option string) string {
 	return p.run("show-options", "-pqv", "-t", p.id, option)
 }
-func (p hookPane) seen() string { return p.run("show-options", "-qv", "-t", p.id, featureAI.MarkSeen) }
 
 func (p hookPane) set(option, value string) { p.run("set-option", "-p", "-t", p.id, option, value) }
+
+// typed is when somebody last typed into the session, "" for never.
+func (p hookPane) typed(at string) {
+	if at == "" {
+		p.run("set-option", "-u", "-t", p.id, featureAI.MarkKey)
+		return
+	}
+	p.run("set-option", "-t", p.id, featureAI.MarkKey, at)
+}
 
 // hookEnv is what tmux gives a program in a pane, and with it the hook. own is
 // where the account's default server has its socket: a directory of the test's,
@@ -128,14 +136,28 @@ func TestSessionEvent(t *testing.T) {
 		{"SessionStart", `{"source":"startup"}`, "ready"},
 		{"UserPromptSubmit", `{"prompt":"hello"}`, "working"},
 		{"Stop", `{"last_assistant_message":"done","background_tasks":[],"session_crons":[]}`, "done"},
-		{"Stop", `{"background_tasks":[{"type":"shell","status":"running"}],"session_crons":[]}`, "background"},
+		// What is left behind: a shell may be a dev server that nobody waits for,
+		// and anything else goes on with the work and says so when it is done.
+		{"Stop", `{"background_tasks":[{"type":"shell","status":"running"}],"session_crons":[]}`, "shells"},
+		{"Stop", `{"background_tasks":[{"type":"monitor"},{"type":"shell"}]}`, "shells"},
+		{"Stop", `{"background_tasks":[{"type":"subagent"}]}`, "background"},
+		{"Stop", `{"background_tasks":[{"type":"shell"},{"type":"workflow"}]}`, "background"},
+		{"Stop", `{"background_tasks":[{"type":"a kind to come"}]}`, "background"},
+		{"Stop", `{"background_tasks":[{"status":"running"}]}`, "background"},
+		{"Stop", `{"background_tasks":["shell"]}`, "background"},
 		{"Stop", `{"background_tasks":[],"session_crons":[{"id":"cron-001","schedule":"0 9 * * 1-5"}]}`, "background"},
+		{"Stop", `{"background_tasks":[{"type":"shell"}],"session_crons":[{"id":"cron-001"}]}`, "background"},
 		// A Stop that says nothing of either is still the end of a turn.
 		{"Stop", `{}`, "done"},
 		{"Stop", `{"background_tasks":null,"session_crons":null}`, "done"},
 		{"StopFailure", `{"error":"rate_limit"}`, "error"},
 		{"Interrupt", `{"source":"user","reason":"stop"}`, "ready"},
 		{"PermissionRequest", `{"tool_name":"Bash","tool_input":{"command":"true"}}`, "permission"},
+		// Asked without a PermissionRequest: a sandboxed command's way to the
+		// network, and what a server of MCP wants filled in or opened.
+		{"Notification", `{"notification_type":"permission_prompt","message":"Claude needs your permission"}`, "permission"},
+		{"Notification", `{"notification_type":"elicitation_dialog"}`, "question"},
+		{"Notification", `{"notification_type":"elicitation_url_dialog"}`, "question"},
 		{"PreToolUse", question, "question"},
 		{"PostToolUse", question, "working"},
 	} {
@@ -150,14 +172,75 @@ func TestSessionEvent(t *testing.T) {
 	}
 }
 
-// Claude Code asks a permission hook about AskUserQuestion as well. The
-// question is already written down (PreToolUse), and it is not an approval.
+// Claude Code asks a permission hook about AskUserQuestion as well, and six
+// seconds later says that a permission is wanted. The question is already
+// written down (PreToolUse), and it is not an approval — not even once somebody
+// has moved about in it.
 func TestSessionEvent_AQuestionIsNotAPermission(t *testing.T) {
 	p := newHookPane(t)
-	p.set(featureAI.MarkState, "question 100")
-	p.event("PermissionRequest", `{"tool_name":"AskUserQuestion","tool_input":{}}`)
-	if got := p.mark(featureAI.MarkState); got != "question 100" {
-		t.Errorf("state is %q, want the question left as it was", got)
+	for _, key := range []string{"", "105"} {
+		p.set(featureAI.MarkState, "question 100")
+		p.typed(key)
+		p.event("PermissionRequest", `{"tool_name":"AskUserQuestion","tool_input":{}}`)
+		p.event("Notification", `{"notification_type":"permission_prompt"}`)
+		if got := p.mark(featureAI.MarkState); got != "question 100" {
+			t.Errorf("state is %q with a key at %q, want the question left as it was", got, key)
+		}
+	}
+}
+
+// What else Claude Code sends a notification about is no state of the session's:
+// a minute without a prompt least of all, which comes after every turn.
+func TestSessionEvent_OtherNotificationsSayNothing(t *testing.T) {
+	p := newHookPane(t)
+	for _, stdin := range []string{`{"notification_type":"idle_prompt"}`, `{"notification_type":"auth_success"}`, `{"notification_type":"agent_completed"}`, `{}`, `{"notification_type":7}`, `not json`} {
+		p.set(featureAI.MarkState, "done 100")
+		p.event("Notification", stdin)
+		if got := p.mark(featureAI.MarkState); got != "done 100" {
+			t.Errorf("%s: state is %q, want it left as it was", stdin, got)
+		}
+	}
+}
+
+// Subagents ask one after the other, and the turn may end while they do. As
+// long as nobody has answered the first, it is one wait: not a new one with
+// each of them, which would be a message each, and not "at work", which would
+// be none. Somebody who has typed since has answered; what comes then is new.
+func TestTheNextRequestOfASubagentIsTheSameWait(t *testing.T) {
+	p := newHookPane(t)
+	const asks = `{"tool_name":"Bash"}`
+	subagent := `{"background_tasks":[{"type":"subagent","status":"running"}]}`
+	for _, state := range []string{"permission 100", "question 100"} {
+		for _, tc := range []struct{ key, event, stdin, want string }{
+			{"", "PermissionRequest", asks, ""}, // "" is the state as it was
+			{"", "Notification", `{"notification_type":"permission_prompt"}`, ""},
+			{"", "Stop", subagent, ""},
+			{"", "Stop", `{"background_tasks":[{"type":"shell"}]}`, ""},
+			{"99", "PermissionRequest", asks, ""},
+			{"100", "PermissionRequest", asks, ""}, // the key that brought it about, as far as anybody can tell
+			{"101", "PermissionRequest", asks, "permission"},
+			{"101", "Stop", subagent, "background"},
+			{"101", "Stop", `{"background_tasks":[{"type":"shell"}]}`, "shells"},
+			// The end of everything is no wait any more, whoever ended it.
+			{"", "Stop", `{"background_tasks":[]}`, "done"},
+			{"", "StopFailure", `{}`, "error"},
+			{"", "Interrupt", `{}`, "ready"},
+			{"", "PreToolUse", `{"tool_name":"AskUserQuestion"}`, "question"},
+			{"", "PostToolUse", `{"tool_name":"AskUserQuestion"}`, "working"},
+			{"", "UserPromptSubmit", `{}`, "working"},
+		} {
+			p.set(featureAI.MarkState, state)
+			p.set(featureAI.MarkPID, "1 1")
+			p.typed(tc.key)
+			p.event(tc.event, tc.stdin)
+			got := p.mark(featureAI.MarkState)
+			if tc.want == "" && got != state {
+				t.Errorf("%s, a key at %q, then %s %s: %q, want it left as it was", state, tc.key, tc.event, tc.stdin, got)
+			}
+			if word, _, _ := strings.Cut(got, " "); tc.want != "" && (word != tc.want || got == state) {
+				t.Errorf("%s, a key at %q, then %s %s: %q, want %s, and since now", state, tc.key, tc.event, tc.stdin, got, tc.want)
+			}
+		}
 	}
 }
 
@@ -207,6 +290,8 @@ func TestSessionEvent_ATurnStartsOnceForOneStretchOfWork(t *testing.T) {
 		{"background 90", typedWithin + time.Second, false},
 		{"background 90", typedWithin, true},
 		{"background 90", 0, true},
+		{"shells 90", typedWithin + time.Second, false},
+		{"shells 90", typedWithin, true},
 	} {
 		p.run("set-option", "-p", "-u", "-t", p.id, featureAI.MarkState)
 		if tc.before != "" {
@@ -299,14 +384,17 @@ func TestSessionEvent_SessionEndTakesTheMarksAway(t *testing.T) {
 		p.set(option, "1")
 	}
 	p.run("set-option", "-t", p.id, featureAI.MarkSeen, "1")
+	p.typed("1")
 	p.event("SessionEnd", `{"reason":"prompt_input_exit"}`)
 	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkPID, featureAI.MarkBell} {
 		if got := p.mark(option); got != "" {
 			t.Errorf("%s is still %q", option, got)
 		}
 	}
-	if got := p.seen(); got != "" {
-		t.Errorf("%s is still %q", featureAI.MarkSeen, got)
+	for _, option := range []string{featureAI.MarkSeen, featureAI.MarkKey} {
+		if got := p.run("show-options", "-qv", "-t", p.id, option); got != "" {
+			t.Errorf("%s is still %q", option, got)
+		}
 	}
 }
 
@@ -382,8 +470,9 @@ func TestSessionEvent_NothingOfTheConversationIsKept(t *testing.T) {
 	p := newHookPane(t)
 	const canary = "canary-7f3a"
 	for _, ev := range featureAI.ClaudeEvents {
-		p.event(ev.Name, fmt.Sprintf(`{"prompt":%q,"last_assistant_message":%q,"error_details":%q,"tool_name":"Bash","tool_input":{"command":%q},
-			"background_tasks":[{"type":"shell","command":%q}],"session_crons":[{"prompt":%q}]}`, canary, canary, canary, canary, canary, canary))
+		p.event(ev.Name, fmt.Sprintf(`{"prompt":%q,"last_assistant_message":%q,"error_details":%q,"message":%q,"title":%q,"notification_type":"permission_prompt",
+			"tool_name":"Bash","tool_input":{"command":%q},"background_tasks":[{"type":"shell","command":%q,"description":%q}],"session_crons":[{"prompt":%q}]}`,
+			canary, canary, canary, canary, canary, canary, canary, canary, canary))
 		for _, scope := range [][]string{{"-s"}, {"-g"}, {"-gw"}, {"-t", p.id}, {"-w", "-t", p.id}, {"-p", "-t", p.id}} {
 			if got := p.run(append([]string{"show-options"}, scope...)...); strings.Contains(got, canary) {
 				t.Errorf("%s left the conversation in tmux's options %v: %s", ev.Name, scope, got)

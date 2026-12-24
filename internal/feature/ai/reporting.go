@@ -25,41 +25,50 @@ type ClaudeEvent struct {
 	Name    string
 	Matcher string // which occurrences of the event; "" is all of them
 	State   string // the word MarkState gets; "" takes the marks away
-	Since   string // the version the event came with, where that is after claudeHooksSince
 }
 
 // AskTool is the tool Claude asks the operator with.
 const AskTool = "AskUserQuestion"
 
+// The types of a Notification that say that the session waits. The first comes
+// some seconds after a PermissionRequest, and without one where a sandboxed
+// command asks for the network. The others are an MCP server's, which wants a
+// form filled in or a page opened.
+const (
+	NoticePermission = "permission_prompt"
+	NoticeForm       = "elicitation_dialog"
+	NoticeURL        = "elicitation_url_dialog"
+)
+
 // ClaudeEvents is every event the panel registers, and the word each one
 // writes. SubagentStop is left out on purpose: one follows a second or two
-// after every Stop. Notification says nothing PermissionRequest has not said
-// six seconds earlier.
+// after every Stop.
 var ClaudeEvents = []ClaudeEvent{
 	// Without "compact": a compaction starts a session in the middle of a turn.
-	{Name: "SessionStart", Matcher: "startup|resume|clear", State: SaidReady},
+	{Name: "SessionStart", Matcher: "startup|resume|clear|fork", State: SaidReady},
 	{Name: "UserPromptSubmit", State: SaidWorking},
-	{Name: "Stop", State: ReasonDone}, // ReasonBackground when something still runs
+	{Name: "Stop", State: ReasonDone}, // SaidShells or ReasonBackground when something still runs
 	{Name: "StopFailure", State: ReasonError},
-	{Name: "Interrupt", State: SaidReady, Since: claudeInterruptSince},
+	{Name: "Interrupt", State: SaidReady},
 	{Name: "PermissionRequest", State: ReasonPermission},
+	{Name: "Notification", Matcher: NoticePermission + "|" + NoticeForm + "|" + NoticeURL, State: ReasonPermission}, // ReasonQuestion for the last two
 	{Name: "PreToolUse", Matcher: AskTool, State: ReasonQuestion},
 	{Name: "PostToolUse", Matcher: AskTool, State: SaidWorking},
 	{Name: "SessionEnd"},
 }
 
-// Claude Code opens a dialog and waits for a key when a settings file names an
-// event it does not know, and before 2.1.101 it ignored the whole file. So the
-// version decides what it is handed: from 2.1.145 every event but Interrupt is
-// there, and Stop says what still runs in the background.
-const (
-	claudeHooksSince     = "2.1.145"
-	claudeInterruptSince = "2.1.335"
-)
+// claudeHooksSince is the first version of Claude Code that has every one of
+// the events. An older one opens a dialog about a name it does not know and
+// waits for a key, so it is handed none of them. The last to come was
+// Interrupt; without it an approval declined with Esc would wait for ever.
+const claudeHooksSince = "2.1.335"
 
 // hookTimeout, in seconds, is above the three that `sfpanel session-event`
 // gives tmux: a session waits for its hook.
 const hookTimeout = 5
+
+// hooksFile holds claudeSettings, beside the accounts' sockets.
+const hooksFile = "claude-hooks.json"
 
 // reportArgv is what a tool is started with so that it reports: --settings and
 // the hook file for Claude Code, or nothing where that cannot be had
@@ -101,28 +110,22 @@ func (h *Handler) claudeHooks(acct Account, launch LaunchOptions) (string, error
 	if compareVersions(version, claudeHooksSince) < 0 {
 		return "", fmt.Errorf("claude %s is older than %s", version, claudeHooksSince)
 	}
-	// One name for each set of events: what is in a file never changes under a
-	// session that was started with it.
-	name := "claude-hooks.json"
-	if compareVersions(version, claudeInterruptSince) >= 0 {
-		name = "claude-hooks-interrupt.json"
-	}
-	path := filepath.Join(h.socketRoot, name)
-	if err := h.writeHooks(path, claudeSettings(h.exe, version)); err != nil {
+	path := filepath.Join(h.socketRoot, hooksFile)
+	if err := h.writeHooks(path, claudeSettings(h.exe)); err != nil {
 		return "", fmt.Errorf("the hook file could not be written: %w", err)
 	}
 	return path, nil
 }
 
-// claudeSettings is the settings file for one version of Claude Code: a hook
-// on each event it knows, and nothing else — no secret, so any account may
-// read it. A file and not JSON on the command line: 다시 실행 types the command
-// into the pane's shell, which would take the quotes off.
+// claudeSettings is the settings file Claude Code is handed: a hook on each of
+// ClaudeEvents, and nothing else — no secret, so any account may read it. A
+// file and not JSON on the command line: 다시 실행 types the command into the
+// pane's shell, which would take the quotes off.
 //
 // The hooks are synchronous. Two asynchronous ones are two processes, and the
 // one that lands last wins: "done" after the "working" of a prompt that was
 // already queued.
-func claudeSettings(exe, version string) []byte {
+func claudeSettings(exe string) []byte {
 	type hook struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
@@ -134,9 +137,6 @@ func claudeSettings(exe, version string) []byte {
 	}
 	events := map[string][]group{}
 	for _, ev := range ClaudeEvents {
-		if ev.Since != "" && compareVersions(version, ev.Since) < 0 {
-			continue
-		}
 		// SFPANEL_PORT=0 is for a binary from before the subcommand, which a
 		// rollback puts under this path while the session lives: up to 0.107.1
 		// it took an unknown word for a config file and started a panel on it,
@@ -206,6 +206,14 @@ func openToEveryone(path string) bool {
 	}
 }
 
+// StateIs is a tmux condition: MarkState holds the word.
+func StateIs(word string) string { return "#{m:" + word + " *,#{" + MarkState + "}}" }
+
+// Unanswered is a tmux condition: the tool has asked for something, and nobody
+// has typed since, as far as MarkKey says. As everywhere, a key in the second
+// it asked in counts as before.
+var Unanswered = "#{&&:#{||:" + StateIs(ReasonPermission) + "," + StateIs(ReasonQuestion) + "},#{e|<=|:#{" + MarkKey + "},#{s/^[a-z]+ //:" + MarkState + "}}}"
+
 // recordBells has tmux write down when a pane rings the bell. window_bell_flag,
 // the only sign there was, is not raised while anybody is attached. The time is
 // the window's activity: the output that carries the bell has just moved it.
@@ -233,7 +241,8 @@ func ClearMarks(target string) []string {
 		"set-option", "-p", "-u", "-t", target, MarkTurn, ";",
 		"set-option", "-p", "-u", "-t", target, MarkPID, ";",
 		"set-option", "-p", "-u", "-t", target, MarkBell, ";",
-		"set-option", "-u", "-t", target, MarkSeen,
+		"set-option", "-u", "-t", target, MarkSeen, ";",
+		"set-option", "-u", "-t", target, MarkKey,
 	}
 }
 
