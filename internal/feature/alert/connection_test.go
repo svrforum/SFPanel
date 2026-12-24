@@ -1009,9 +1009,11 @@ func tablesOf(t *testing.T, db *sql.DB) map[string]string {
 }
 
 // On a manager the connection is the cluster's: in its replicated state, and
-// not in the server's own table. The sender is the leader, by its name.
+// not in the server's own table. The sender is the leader, by its name; with
+// most managers gone there is none, and what the connection is can still be
+// read.
 func TestAClustersConnectionIsInItsReplicatedState(t *testing.T) {
-	newFakeServices(t)
+	svc := newFakeServices(t)
 	db := openMigratedDB(t)
 	var mgr *cluster.Manager
 	running := true
@@ -1057,6 +1059,28 @@ func TestAClustersConnectionIsInItsReplicatedState(t *testing.T) {
 	}
 	if keys := slices.Sorted(maps.Keys(mgr.GetRaft().GetFSM().ConfigWithPrefix("alerts/"))); !slices.Equal(keys, []string{"alerts/connection", "alerts/state"}) {
 		t.Fatalf("replicated: %v", keys)
+	}
+
+	// A second voter that is not there: the leader steps down for good.
+	_ = mgr.GetRaft().PromoteToVoter("ghost", "127.0.0.1:1")
+	for deadline := time.Now().Add(20 * time.Second); mgr.IsLeader() || mgr.GetRaft().LeaderID() != ""; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the leader did not step down")
+		}
+	}
+	sent := len(svc.messages())
+	if code, ans = do(http.MethodPut, putBody("lang", "ko")); code != http.StatusServiceUnavailable || ans.Error.Code != response.ErrInternalError || !strings.Contains(ans.Error.Message, "No cluster leader") {
+		t.Fatalf("PUT without a leader: %d %+v, want 503 saying so", code, ans.Error)
+	}
+	if n := len(svc.messages()); n != sent {
+		t.Fatalf("%d messages went out for a connection nobody could save", n-sent)
+	}
+	code, ans = do(http.MethodGet, "")
+	if code != http.StatusOK {
+		t.Fatalf("GET without a leader: %d %+v", code, ans.Error)
+	}
+	if v := ans.fields(t); v["connected"] != true || v["sender"] != "" || v["lang"] != "en" {
+		t.Fatalf("read without a leader: %v, want the connection, and nobody who sends", v)
 	}
 }
 
