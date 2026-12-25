@@ -2,10 +2,12 @@ package middleware
 
 import (
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/svrforum/SFPanel/internal/common/logging"
 )
 
 // requestLoggerSkip identifies paths whose request log would just be noise
@@ -43,10 +45,16 @@ func RequestLogger() echo.MiddlewareFunc {
 			if skip && err == nil && c.Response().Status < 400 {
 				return err
 			}
-			slog.Info("request",
+			status := answeredStatus(c, err)
+			// The journal gets the requests that failed here, and only those.
+			level := slog.LevelInfo
+			if status >= http.StatusInternalServerError {
+				level = slog.LevelWarn
+			}
+			slog.Log(c.Request().Context(), level, logging.RequestMessage,
 				"method", c.Request().Method,
 				"path", path,
-				"status", answeredStatus(c, err),
+				"status", status,
 				"duration_ms", time.Since(start).Milliseconds(),
 				"ip", c.RealIP(),
 			)

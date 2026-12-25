@@ -1,0 +1,62 @@
+[
+  {
+    "line": "time=... level=ERROR msg=\"boom\"",
+    "error": true
+  },
+  {
+    "line": "Dec 24 03:10:01 host sshd[1]: Failed password for root from 192.0.2.7 port 22",
+    "error": true
+  },
+  {
+    "line": "Dec 24 03:10:01 host systemd[1]: backup.service: Main process exited, status=1/FAILURE",
+    "error": true
+  },
+  {
+    "line": "Dec 24 03:10:01 host kernel: Out of memory: Killed process 4242 (node)",
+    "error": true
+  },
+  {
+    "line": "Dec 24 03:10:01 host kernel: app[77]: segfault at 0 ip 0000",
+    "error": true
+  },
+  {
+    "line": "PANIC runtime failure",
+    "error": true
+  },
+  {
+    "line": "EMERG kernel",
+    "error": true
+  },
+  {
+    "line": "CRITICAL disk full",
+    "error": true
+  },
+  {
+    "line": "{\"level\":\"INFO\",\"msg\":\"request\",\"error\":\"\"}",
+    "error": false
+  },
+  {
+    "line": "{\"level\":\"INFO\",\"msg\":\"request\",\"error\":null}",
+    "error": false
+  },
+  {
+    "line": "{\"level\":\"INFO\",\"msg\":\"update\",\"error\":\"connection reset\"}",
+    "error": true
+  },
+  {
+    "line": "TERRORS everywhere",
+    "error": false
+  },
+  {
+    "line": "level=WARN retrying",
+    "error": false
+  },
+  {
+    "line": "Accepted publickey for admin from 192.0.2.7",
+    "error": false
+  },
+  {
+    "line": "",
+    "error": false
+  }
+]

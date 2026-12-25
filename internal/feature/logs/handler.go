@@ -2,7 +2,6 @@ package logs
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -148,6 +147,13 @@ var pveFirewallSource = logSourceInfo{Name: "Proxmox Firewall", Path: "/var/log/
 // its last n entries, or with follow, the stream from now on. The
 // output format is the one rsyslog writes on Debian, which the page parses.
 func journalArgs(info logSourceInfo, n int, follow bool) []string {
+	return journalQuery(info, n, follow, lineQuery{})
+}
+
+// journalQuery is journalArgs for the entries q asks for. journalctl takes one
+// pattern and one priority, so a search in a source that is a pattern itself
+// matches both, in either order.
+func journalQuery(info logSourceInfo, n int, follow bool, q lineQuery) []string {
 	args := []string{"--no-pager", "-q", "-o", "short-iso-precise"}
 	if follow {
 		args = append(args, "-n", "0", "-f")
@@ -155,8 +161,21 @@ func journalArgs(info logSourceInfo, n int, follow bool) []string {
 		args = append(args, "-n", strconv.Itoa(n))
 	}
 	args = append(args, info.Journal...)
-	if info.Filter != "" {
-		args = append(args, "--grep", info.Filter)
+	pattern := info.Filter
+	if q.Text != "" {
+		text := regexp.QuoteMeta(q.Text)
+		if pattern != "" {
+			pattern = "(?=.*(" + pattern + "))(?=.*" + text + ")"
+		} else {
+			pattern = text
+		}
+		args = append(args, "--case-sensitive=no")
+	}
+	if pattern != "" {
+		args = append(args, "--grep", pattern)
+	}
+	if q.Errors {
+		args = append(args, "-p", "err")
 	}
 	return args
 }
@@ -199,6 +218,8 @@ type LogOutput struct {
 	Source     string   `json:"source"`
 	Lines      []string `json:"lines"`
 	TotalLines int      `json:"total_lines"`
+	// Searched: the lines are the ones that were asked for, out of the whole log.
+	Searched bool `json:"searched,omitempty"`
 }
 
 // Handler exposes REST handlers for viewing system and application logs.
@@ -395,39 +416,61 @@ func filteredTail(ctx context.Context, filter, path string, n int) ([]byte, int)
 // and the total number of lines seen. Memory is bounded by n lines, not by
 // the stream.
 func tailOfStream(r io.Reader, n int) ([]byte, int) {
-	if n <= 0 {
-		n = 1
-	}
-	ring := make([]string, n)
-	total := 0
+	tail := newLineTail(n)
+	tail.read(r, nil)
+	return tail.bytes(), tail.total
+}
+
+// lineTail keeps the last lines of what is read into it, and counts them all.
+type lineTail struct {
+	ring  []string
+	total int
+}
+
+func newLineTail(n int) *lineTail {
+	return &lineTail{ring: make([]string, max(n, 1))}
+}
+
+// read takes the lines of r that keep says yes to; all of them without one.
+func (t *lineTail) read(r io.Reader, keep func(string) bool) {
 	sc := bufio.NewScanner(r)
 	// A kernel log line can run long; the default 64 KB token limit would
 	// stop the scan at the first oversize line and silently truncate the tail.
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for sc.Scan() {
-		ring[total%n] = sc.Text()
-		total++
+		if line := sc.Text(); keep == nil || keep(line) {
+			t.ring[t.total%len(t.ring)] = line
+			t.total++
+		}
 	}
-	if total == 0 {
-		return nil, 0
+}
+
+func (t *lineTail) lines() []string {
+	count := min(t.total, len(t.ring))
+	out := make([]string, 0, count)
+	for i := t.total - count; i < t.total; i++ {
+		out = append(out, t.ring[i%len(t.ring)])
 	}
-	count := total
-	if count > n {
-		count = n
+	return out
+}
+
+func (t *lineTail) bytes() []byte {
+	if t.total == 0 {
+		return nil
 	}
-	var buf bytes.Buffer
-	start := total - count
-	for i := 0; i < count; i++ {
-		buf.WriteString(ring[(start+i)%n])
-		buf.WriteByte('\n')
-	}
-	return buf.Bytes(), total
+	return []byte(strings.Join(t.lines(), "\n") + "\n")
 }
 
 // ReadLog reads the last N lines from the requested log source.
 // Query parameters:
 //   - source (required): one of the keys in logSources or a custom source
 //   - lines  (optional): number of lines to return (default 100, max 5000)
+//   - q      (optional): only the lines that hold this text, case ignored
+//   - errors (optional, 1): only the lines that report an error
+//
+// With q or errors the whole log is read, the file rotated away before it
+// included, and total_lines is how many lines matched. Older servers know
+// neither and answer the last lines: an answer that searched says so.
 func (h *Handler) ReadLog(c echo.Context) error {
 	sourceKey := c.QueryParam("source")
 	if sourceKey == "" {
@@ -453,8 +496,13 @@ func (h *Handler) ReadLog(c echo.Context) error {
 		lines = n
 	}
 
+	query := lineQuery{Text: strings.TrimSpace(c.QueryParam("q")), Errors: c.QueryParam("errors") == "1"}
+	if utf8.RuneCountInString(query.Text) > maxQueryRunes {
+		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest, fmt.Sprintf("Parameter 'q' takes %d characters at most", maxQueryRunes))
+	}
+
 	if h.useJournal(info) {
-		return h.readJournal(c, sourceKey, info, lines)
+		return h.readJournal(c, sourceKey, info, lines, query)
 	}
 
 	// If log file does not exist, return empty result instead of 404
@@ -463,7 +511,16 @@ func (h *Handler) ReadLog(c echo.Context) error {
 			"source":    sourceKey,
 			"lines":     []string{},
 			"available": false,
+			"searched":  query.asked(),
 		})
+	}
+
+	if query.asked() {
+		found, total, err := searchLog(c.Request().Context(), info, lines, query)
+		if err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrReadError, "Failed to read log: "+response.SanitizeOutput(err.Error()))
+		}
+		return response.OK(c, LogOutput{Source: sourceKey, Lines: found, TotalLines: total, Searched: true})
 	}
 
 	// Use tail (optionally piped through grep) to read the last N lines.
@@ -519,12 +576,12 @@ func (h *Handler) ReadLog(c echo.Context) error {
 // readJournal answers ReadLog from the journal. There is no cheap total to
 // report — counting means reading every entry — so the total is what came
 // back.
-func (h *Handler) readJournal(c echo.Context, sourceKey string, info logSourceInfo, lines int) error {
-	out, err := h.Cmd.RunCtx(c.Request().Context(), "journalctl", journalArgs(info, lines, false)...)
+func (h *Handler) readJournal(c echo.Context, sourceKey string, info logSourceInfo, lines int, query lineQuery) error {
+	out, err := h.Cmd.RunCtx(c.Request().Context(), "journalctl", journalQuery(info, lines, false, query)...)
 	out = strings.TrimRight(out, "\n")
 	if err != nil {
 		// --grep exits 1 when nothing matches, saying nothing.
-		if info.Filter != "" && strings.TrimSpace(out) == "" {
+		if (info.Filter != "" || query.Text != "") && strings.TrimSpace(out) == "" {
 			out = ""
 		} else {
 			return response.Fail(c, http.StatusInternalServerError, response.ErrReadError, "Failed to read the journal: "+response.SanitizeOutput(strings.TrimSpace(out)))
@@ -538,6 +595,7 @@ func (h *Handler) readJournal(c echo.Context, sourceKey string, info logSourceIn
 		Source:     sourceKey,
 		Lines:      logLines,
 		TotalLines: len(logLines),
+		Searched:   query.asked(),
 	})
 }
 
