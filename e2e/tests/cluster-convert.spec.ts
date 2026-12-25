@@ -41,7 +41,8 @@ async function mock(page: Page, opts: Opts = {}) {
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname.replace('/api/v1', '')
-    if (req.method() !== 'GET') calls.push({ method: req.method(), path })
+    // The list's own socket asks for a ticket first; that changes nothing.
+    if (req.method() !== 'GET' && path !== '/auth/ws-ticket') calls.push({ method: req.method(), path })
     const list = opts.nodes?.() ?? [leader, nodeB, nodeC, agent]
     if ((path === '/cluster/nodes' || path === '/cluster/overview') && list === 503) {
       await route.fulfill({ status: 503, json: { success: false, error: { code: 'INTERNAL_ERROR', message: 'no leader' } } })

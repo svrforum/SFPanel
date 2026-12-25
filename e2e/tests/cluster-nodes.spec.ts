@@ -408,7 +408,8 @@ test.describe('on a phone', () => {
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
     await menu.click()
     const item = page.getByRole('menuitem', { name: 'Remove node' })
-    expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    // Once it has grown to its size: it opens from a little smaller.
+    await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await page.keyboard.press('Escape')
     await card(page, 'agent-1').getByRole('link').click()
     await expect(page).toHaveURL(/\/dashboard\?node=a-1$/)

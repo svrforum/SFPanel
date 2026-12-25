@@ -172,13 +172,12 @@ test('what scrolls away goes under the line that names the servers', async ({ pa
   const barBox = (await bar.boundingBox())!
   await page.mouse.move(640, 500)
   await page.mouse.wheel(0, (await chip.boundingBox())!.y - barBox.y - barBox.height / 2)
-  await expect.poll(async () => {
+  const middle = async () => {
     const c = (await chip.boundingBox())!
-    return c.y < barBox.y + barBox.height && c.y + c.height > barBox.y
-  }).toBe(true)
-  const c = (await chip.boundingBox())!
-  const covered = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-scope-bar]'), [c.x + c.width / 2, Math.max(c.y + c.height / 2, barBox.y + 2)])
-  expect(covered).toBe(true)
+    return { x: c.x + c.width / 2, y: c.y + c.height / 2 }
+  }
+  await expect.poll(async () => { const { y } = await middle(); return y > barBox.y && y < barBox.y + barBox.height }).toBe(true)
+  expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-scope-bar]'), await middle())).toBe(true)
 })
 
 test('datacenter scope: totals, what needs attention in order, and links that lead somewhere', async ({ page }) => {
