@@ -11,8 +11,7 @@ const ELSEWHERE: { what: string; to: string; where: (t: TFunction) => string }[]
   { what: 'WireGuard', to: '/network/wireguard', where: (t) => `${t('layout.nav.networkVpn')} › ${t('network.sidebar.wireguard')}` },
   { what: 'Tailscale', to: '/network/tailscale', where: (t) => `${t('layout.nav.networkVpn')} › ${t('network.sidebar.tailscale')}` },
   { what: 'Fail2ban', to: '/firewall/fail2ban', where: (t) => `${t('layout.nav.firewall')} › ${t('firewall.tabs.fail2ban')}` },
-  { what: 'smartmontools', to: '/disk/overview', where: (t) => `${t('layout.nav.disk')} › ${t('disk.tabs.overview')}` },
-  { what: 'cifs-utils · nfs-common', to: '/disk/network-shares', where: (t) => `${t('layout.nav.disk')} › ${t('disk.tabs.shares')}` },
+  { what: 'smartmontools · cifs-utils · nfs-common', to: '/disk/overview', where: (t) => `${t('layout.nav.disk')} › ${t('disk.tabs.overview')}` },
   { what: 'nmap', to: '/map', where: (t) => t('layout.nav.map') },
 ]
 

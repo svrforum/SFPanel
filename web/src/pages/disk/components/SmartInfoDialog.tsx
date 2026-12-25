@@ -60,6 +60,8 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
   const [smartData, setSmartData] = useState<SmartInfo | null>(null)
   const [loading, setLoading] = useState(false)
   const [runningTest, setRunningTest] = useState(false)
+  const [toolMissing, setToolMissing] = useState(false)
+  const [installing, setInstalling] = useState(false)
 
   // Reset before paint when a new disk opens (adjust-state-during-render, same
   // pattern as TypeToConfirmDialog) so stale data never flashes.
@@ -68,6 +70,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
     setPrevDisk(diskName)
     if (diskName) {
       setSmartData(null)
+      setToolMissing(false)
       setLoading(true)
     }
   }
@@ -78,6 +81,10 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
       const data = await api.getDiskSmart(name)
       setSmartData(data)
     } catch (err: unknown) {
+      if ((err as { code?: string }).code === 'TOOL_NOT_INSTALLED') {
+        setToolMissing(true)
+        return
+      }
       const message = err instanceof Error ? err.message : t('disk.smart.fetchFailed')
       toast.error(message)
       onOpenChange(false)
@@ -91,6 +98,19 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
     // fetchSmart is not memoized; the load is keyed to the selected disk only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diskName])
+
+  const install = async () => {
+    setInstalling(true)
+    try {
+      await api.installSmartmontools()
+      setToolMissing(false)
+      if (diskName) await fetchSmart(diskName)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('disk.overview.installFailed'))
+    } finally {
+      setInstalling(false)
+    }
+  }
 
   // The drive is running a self-test (it reported one); none can start now.
   const driveBusy = !!smartData?.self_test_running
@@ -132,6 +152,11 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
           <div className="flex items-center justify-center py-8 text-muted-foreground">
             {t('common.loading')}
           </div>
+        ) : toolMissing ? (
+          <div className="space-y-3 py-4">
+            <p className="text-body">{t('disk.smart.toolMissing')}</p>
+            <Button loading={installing} onClick={() => void install()}>{t('disk.overview.installSmartmontools')}</Button>
+          </div>
         ) : smartData ? (
           <div className="space-y-4 max-h-[500px] overflow-y-auto pr-1">
             {/* Health Summary */}
@@ -161,7 +186,8 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                   <span className="text-caption text-muted-foreground">{t('disk.smart.temperature')}</span>
                 </div>
                 <span className={`text-lg font-bold ${smartData.temperature > 50 ? 'text-destructive' : smartData.temperature > 40 ? 'text-warning' : ''}`}>
-                  {smartData.temperature}&deg;C
+                  {/* A drive that reports none answers 0. */}
+                  {smartData.temperature > 0 ? `${smartData.temperature}°C` : '—'}
                 </span>
               </div>
               <div className="bg-secondary/30 rounded-xl py-3 px-4 text-center">
@@ -170,7 +196,7 @@ export function SmartInfoDialog({ diskName, onOpenChange }: {
                   <span className="text-caption text-muted-foreground">{t('disk.smart.powerOnHours')}</span>
                 </div>
                 <span className="text-lg font-bold">
-                  {smartData.power_on_hours.toLocaleString()}h
+                  {smartData.power_on_hours > 0 ? `${smartData.power_on_hours.toLocaleString()}h` : '—'}
                 </span>
               </div>
             </div>

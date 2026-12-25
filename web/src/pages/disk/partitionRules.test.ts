@@ -24,7 +24,8 @@ describe('partition rules', () => {
     expect(logicalPartitions(debian, logical)).toBeNull()
     expect(deleteBlocked(debian, extended)).toBe('extended')
     expect(deleteBlocked(debian, logical)).toBeNull()
-    expect(deleteBlocked(debian, debian.children![0])).toBe('mounted')
+    expect(deleteBlocked(debian, debian.children![0])).toBe('system')
+    expect(deleteBlocked(debian, dev('sda1', { mountpoint: '/srv/boot' }))).toBe('mounted')
   })
 
   it('lets an empty extended partition go', () => {

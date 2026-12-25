@@ -7,7 +7,6 @@ import {
   Cog,
   Container,
   Cpu,
-  Database,
   FileText,
   FolderOpen,
   Gauge,
@@ -154,9 +153,7 @@ export const NAV_ITEMS: NavEntry[] = [
     tabs: [
       { to: '/disk/overview', labelKey: 'disk.tabs.overview', icon: LayoutGrid },
       { to: '/disk/usage', labelKey: 'disk.tabs.usage', icon: PieChart },
-      { to: '/disk/filesystems', labelKey: 'disk.tabs.filesystems', icon: Database },
-      { to: '/disk/swap', labelKey: 'disk.tabs.swap', icon: MemoryStick },
-      { to: '/disk/network-shares', labelKey: 'disk.tabs.shares', icon: Network },
+      { to: '/disk/swap', labelKey: 'disk.tabs.swap', icon: MemoryStick, fold: 'setup' },
       { to: '/disk/partitions', labelKey: 'disk.tabs.partitions', icon: HardDrive, fold: 'setup' },
       { to: '/disk/lvm', labelKey: 'disk.tabs.lvm', icon: Layers, fold: 'setup' },
       { to: '/disk/raid', labelKey: 'disk.tabs.raid', icon: Server, fold: 'setup' },

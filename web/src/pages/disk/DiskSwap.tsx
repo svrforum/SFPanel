@@ -1,24 +1,23 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Plus, PowerOff, MemoryStick, Save, Maximize2, AlertTriangle } from 'lucide-react'
+import { Plus, PowerOff, Maximize2, AlertTriangle, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/utils'
 import { usageFill } from '@/lib/usage'
 import { useApiAction } from '@/hooks/useApiAction'
+import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
+import { EmptyState } from '@/components/EmptyState'
+import { ListLoadState } from '@/components/ListLoadState'
+import { LoadingBlock } from '@/components/LoadingBlock'
+import { PageActions } from '@/components/PageActions'
+import ResourceStatus from '@/components/ResourceStatus'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import {
   Dialog,
   DialogContent,
@@ -30,27 +29,20 @@ import {
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { SwapResizeDialog } from './components/SwapResizeDialog'
 import { DeviceFacts, FreeDeviceSelect } from './components/FreeDeviceSelect'
-import { TabLoading, RefreshButton } from './components/TabToolbar'
 import { useFreeDevices } from './useFreeDevices'
 import { FieldNote } from './components/FieldNote'
 import { focusFirst } from './focusFirst'
 
-import type { SwapEntry, SwapInfo } from '@/types/api'
+import type { SwapEntry } from '@/types/api'
 
-// The kernel takes 0–200 (100 weighs swap and file cache alike), and a server
-// swapping to compressed memory is tuned above 100: a slider that ended there
-// showed 180 at its end and could only ever lower it.
-const SWAPPINESS_MAX = 200
+const loadSwap = () => api.getSwapInfo()
 
+/** Memory's overflow: how much of it is used, and each place it goes to. */
 export default function DiskSwap() {
   const { t } = useTranslation()
   const { href } = useServerScope()
-  const [summary, setSummary] = useState<Omit<SwapInfo, 'entries'>>({ total: 0, used: 0, free: 0, swappiness: 60 })
-  const [entries, setEntries] = useState<SwapEntry[]>([])
-  const [loading, setLoading] = useState(true)
-
-  // Swappiness
-  const [swappiness, setSwappiness] = useState(60)
+  const swap = usePolledResource(loadSwap, 60_000)
+  const { retry: readSwap } = swap
 
   // Create dialog
   const [createOpen, setCreateOpen] = useState(false)
@@ -78,30 +70,6 @@ export default function DiskSwap() {
   // Resize
   const [resizeTarget, setResizeTarget] = useState<SwapEntry | null>(null)
 
-  const fetchSwap = useCallback(async () => {
-    try {
-      setLoading(true)
-      const data = await api.getSwapInfo()
-      setSummary({
-        total: data.total ?? 0,
-        used: data.used ?? 0,
-        free: data.free ?? 0,
-        swappiness: data.swappiness ?? 60,
-      })
-      setSwappiness(data.swappiness ?? 60)
-      setEntries(data.entries || [])
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('disk.swap.fetchFailed')
-      toast.error(message)
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => {
-    fetchSwap()
-  }, [fetchSwap])
-
   const resetCreateForm = () => {
     setCreateMode('file')
     setCreatePath('')
@@ -110,26 +78,21 @@ export default function DiskSwap() {
     setCreateTried(false)
   }
 
-  const { run: runSaveSwappiness, loading: savingSwappiness } = useApiAction(
-    api.setSwappiness.bind(api),
-    {
-      successMsg: t('disk.swap.swappinessSaved'),
-      errorMsg: t('disk.swap.swappinessFailed'),
-      onSuccess: () => {
-        void fetchSwap()
-      },
-    },
-  )
+  // The swap is on; an fstab that could not be written is told apart.
+  const sayCreated = (r: { persisted?: boolean; message?: string }) => {
+    if (r?.persisted === false) toast.warning(t('disk.swap.notKept'), { description: r.message })
+    else toast.success(t('disk.swap.createSuccess'))
+  }
 
   const { run: runCreate, loading: creating } = useApiAction(
     api.createSwap.bind(api),
     {
-      successMsg: t('disk.swap.createSuccess'),
       errorMsg: t('disk.swap.createFailed'),
-      onSuccess: () => {
+      onSuccess: (r) => {
+        sayCreated(r)
         setCreateOpen(false)
         resetCreateForm()
-        void fetchSwap()
+        readSwap()
       },
     },
   )
@@ -164,13 +127,12 @@ export default function DiskSwap() {
     const device = createDevice.trim()
     setCreatingDevice(true)
     try {
-      await api.createSwap({ type: 'partition', device, force })
-      toast.success(t('disk.swap.createSuccess'))
+      sayCreated(await api.createSwap({ type: 'partition', device, force }))
       setDeviceConfirmOpen(false)
       setOverwrite(null)
       setCreateOpen(false)
       resetCreateForm()
-      void fetchSwap()
+      readSwap()
     } catch (err: unknown) {
       const e = err as { code?: string; details?: Record<string, string> }
       if (!force && e.code === 'DISK_NOT_EMPTY') {
@@ -187,11 +149,12 @@ export default function DiskSwap() {
   const { run: runRemove, loading: removing } = useApiAction(
     api.removeSwap.bind(api),
     {
-      successMsg: t('disk.swap.removed'),
       errorMsg: t('disk.swap.removeFailed'),
-      onSuccess: () => {
+      onSuccess: (r) => {
+        if (r?.kept) toast.warning(t('disk.swap.removedKept'))
+        else toast.success(t('disk.swap.removed'))
         setRemoveTarget(null)
-        void fetchSwap()
+        readSwap()
       },
     },
   )
@@ -218,166 +181,51 @@ export default function DiskSwap() {
     return () => { cancelled = true }
   }, [removeTarget])
 
-  const usedPercent = summary.total > 0 ? (summary.used / summary.total) * 100 : 0
+  if (swap.error && !swap.data) return <ListLoadState loading={false} error={swap.message || t('disk.swap.fetchFailed')} errorTitle={t('disk.swap.fetchFailed')} onRetry={readSwap} />
+  if (!swap.data) return <LoadingBlock shape="rows" count={3} />
 
-  if (loading) {
-    return <TabLoading />
-  }
+  const { total = 0, used = 0 } = swap.data
+  const entries = swap.data.entries ?? []
+  const usedPercent = total > 0 ? (used / total) * 100 : 0
+  const kindOf = (e: SwapEntry) => (e.name.startsWith('/dev/zram') ? t('disk.swap.kindMemory') : e.type === 'file' ? t('disk.swap.kindFile') : t('disk.swap.kindPartition'))
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex items-center justify-end gap-2">
-        <RefreshButton onClick={fetchSwap} loading={loading} />
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus />
-          {t('disk.swap.createSwap')}
-        </Button>
-      </div>
+      <PageActions main={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('disk.swap.createSwap')}</Button>} />
+      <h2 className="sr-only">{t('disk.tabs.swap')}</h2>
+      <ResourceStatus resource={swap} />
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-card rounded-2xl p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <MemoryStick className="h-4 w-4 text-primary" />
-            <span className="text-body text-muted-foreground">{t('disk.swap.total')}</span>
-          </div>
-          <div className="text-2xl font-bold">{formatBytes(summary.total)}</div>
-        </div>
-        <div className="bg-card rounded-2xl p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <MemoryStick className="h-4 w-4 text-warning" />
-            <span className="text-body text-muted-foreground">{t('disk.swap.used')}</span>
-          </div>
-          <div className="text-2xl font-bold">{formatBytes(summary.used)}</div>
-          {summary.total > 0 && (
-            <div className="mt-2 h-1.5 bg-secondary rounded-full overflow-hidden">
-              <div
-                className="h-full rounded-full transition-[width] duration-500"
-                style={{
-                  width: `${Math.min(usedPercent, 100)}%`,
-                  backgroundColor: usageFill(usedPercent),
-                }}
-              />
-            </div>
-          )}
-        </div>
-        <div className="bg-card rounded-2xl p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <MemoryStick className="h-4 w-4 text-success" />
-            <span className="text-body text-muted-foreground">{t('disk.swap.free')}</span>
-          </div>
-          <div className="text-2xl font-bold text-success">{formatBytes(summary.free)}</div>
-        </div>
-      </div>
-
-      {/* Swappiness Control */}
-      <div className="bg-card rounded-2xl p-5">
-        <div className="flex items-center justify-between mb-3">
+      {entries.length === 0 ? <EmptyState>{t('disk.swap.empty')}</EmptyState> : (
+        <>
           <div>
-            <h2 id="swappiness-title" className="text-body font-semibold">{t('disk.swap.swappiness')}</h2>
-            <p className="text-caption text-muted-foreground mt-0.5">{t('disk.swap.swappinessDescription')}</p>
-            <p className="text-caption text-muted-foreground mt-0.5">
-              {t('disk.swap.alsoInTuning')}{' '}
-              <Link to={href('/tuning')} className="text-primary underline underline-offset-2">{t('disk.swap.openTuning')}</Link>
-            </p>
+            <p className="text-body">{t('disk.overview.usedOf', { used: formatBytes(used), size: formatBytes(total) })}</p>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${Math.min(usedPercent, 100)}%`, backgroundColor: usageFill(usedPercent) }} />
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-lg font-bold min-w-[40px] text-right">{swappiness}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void runSaveSwappiness(swappiness)}
-              disabled={savingSwappiness || swappiness === summary.swappiness}
-             
-            >
-              <Save className="h-3.5 w-3.5" />
-              {t('common.save')}
-            </Button>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-caption text-muted-foreground w-4">0</span>
-          <input
-            type="range"
-            aria-labelledby="swappiness-title"
-            min={0}
-            max={SWAPPINESS_MAX}
-            value={swappiness}
-            onChange={(e) => setSwappiness(parseInt(e.target.value, 10))}
-            className="flex-1 h-2 bg-secondary rounded-full appearance-none cursor-pointer accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
-          />
-          <span className="text-caption text-muted-foreground w-7">{SWAPPINESS_MAX}</span>
-        </div>
-        <div className="flex items-center justify-between mt-1 text-caption text-muted-foreground">
-          <span>{t('disk.swap.preferRAM')}</span>
-          <span>{t('disk.swap.preferSwap')}</span>
-        </div>
-      </div>
-
-      {/* Swap Entries Table */}
-      <div className="bg-card rounded-2xl overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="border-border/50">
-              <TableHead className="text-caption">{t('common.name')}</TableHead>
-              <TableHead className="text-caption">{t('disk.swap.type')}</TableHead>
-              <TableHead className="text-caption">{t('disk.swap.size')}</TableHead>
-              <TableHead className="text-caption">{t('disk.swap.usedCol')}</TableHead>
-              <TableHead className="text-caption">{t('disk.swap.priority')}</TableHead>
-              <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                  {t('disk.swap.empty')}
-                </TableCell>
-              </TableRow>
-            )}
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-card">
             {entries.map((entry) => (
-              <TableRow key={entry.name}>
-                <TableCell className="font-medium font-mono text-sm max-w-[200px] truncate" title={entry.name}>
-                  {entry.name}
-                </TableCell>
-                <TableCell>
-                  <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border">
-                    {entry.type}
-                  </span>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{formatBytes(entry.size)}</TableCell>
-                <TableCell className="text-muted-foreground">{formatBytes(entry.used)}</TableCell>
-                <TableCell className="text-muted-foreground font-mono text-caption">{entry.priority}</TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    {entry.type === 'file' && (
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        title={t('disk.swap.resize')}
-                        aria-label={t('disk.swap.resize')}
-                        onClick={() => setResizeTarget(entry)}
-                      >
-                        <Maximize2 />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      title={t('disk.swap.remove')}
-                      aria-label={t('disk.swap.remove')}
-                      onClick={() => openRemove(entry)}
-                    >
-                      <PowerOff />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
+              <li key={entry.name} className="flex min-h-14 items-center gap-2 py-2 pl-4 pr-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold wrap-anywhere">{entry.name}</span>
+                  <span className="block text-caption text-muted-foreground">{kindOf(entry)} · {t('disk.overview.usedOf', { used: formatBytes(entry.used), size: formatBytes(entry.size) })}</span>
+                </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('docker.containers.moreFor', { name: entry.name })} title={t('common.moreActions')}><MoreHorizontal /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {entry.type === 'file' && <DropdownMenuItem onSelect={() => setResizeTarget(entry)}><Maximize2 />{t('disk.swap.resize')}</DropdownMenuItem>}
+                    <DropdownMenuItem variant="destructive" onSelect={() => openRemove(entry)}><PowerOff />{t('disk.swap.remove')}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
             ))}
-          </TableBody>
-        </Table>
-      </div>
+          </ul>
+        </>
+      )}
+
+      <Link to={href('/tuning')} className="inline-flex min-h-11 items-center rounded-sm px-1 text-body font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{t('disk.swap.tuning')}</Link>
 
       {/* Create Swap Dialog */}
       <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetCreateForm() }}>
@@ -535,7 +383,7 @@ export default function DiskSwap() {
       <SwapResizeDialog
         target={resizeTarget}
         onOpenChange={(open) => { if (!open) setResizeTarget(null) }}
-        onResized={fetchSwap}
+        onResized={readSwap}
       />
     </div>
   )

@@ -69,7 +69,9 @@ type NetShare struct {
 	// are listed (so the UI shows the whole picture) but refused for edit and
 	// delete — we don't rewrite what an operator authored.
 	Managed bool `json:"managed"`
-	// Mounted reflects live state from findmnt, not fstab.
+	// Unresponsive: mounted, and its server did not answer in time.
+	Unresponsive bool `json:"unresponsive,omitempty"`
+	// Mounted reflects live state, not fstab.
 	Mounted        bool   `json:"mounted"`
 	HasCredentials bool   `json:"has_credentials"`
 	TotalBytes     int64  `json:"total_bytes,omitempty"`

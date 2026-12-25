@@ -2,12 +2,16 @@ package disk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/labstack/echo/v4"
 	"github.com/svrforum/SFPanel/internal/common/exec"
 )
 
@@ -102,4 +106,31 @@ func (q *quietMount) RunCtx(_ context.Context, _ string, args ...string) (string
 		return "", context.DeadlineExceeded
 	}
 	return "Filesystem Type 1B-blocks Used Avail Use% Mounted on\nnas.example.com:/e nfs4 100 10 90 10% /mnt/well\n", nil
+}
+
+// With a NAS switched off the page of the network drives waited as long as the
+// browser did, and then said that there were none.
+func TestListNetSharesSaysWhichDoesNotAnswer(t *testing.T) {
+	oldTab, oldMounts := fstabPath, readMountTable
+	t.Cleanup(func() { fstabPath, readMountTable = oldTab, oldMounts })
+	fstabPath = filepath.Join(t.TempDir(), "fstab")
+	if err := os.WriteFile(fstabPath, []byte("nas.example.com:/d /mnt/quiet nfs4 _netdev 0 0\nnas.example.com:/e /mnt/well nfs4 _netdev 0 0\nnas.example.com:/f /mnt/off nfs4 _netdev 0 0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	readMountTable = func() ([]mountEntry, error) {
+		return []mountEntry{{"nas.example.com:/d", "/mnt/quiet", "nfs4"}, {"nas.example.com:/e", "/mnt/well", "nfs4"}}, nil
+	}
+	h := &Handler{Cmd: &quietMount{MockCommander: exec.NewMockCommander()}}
+	rec := httptest.NewRecorder()
+	if err := h.ListNetShares(echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)); err != nil {
+		t.Fatal(err)
+	}
+	var got struct{ Data struct{ Shares []NetShare } }
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Data.Shares) != 3 {
+		t.Fatalf("%v: %s", err, rec.Body)
+	}
+	quiet, well, off := got.Data.Shares[0], got.Data.Shares[1], got.Data.Shares[2]
+	if !quiet.Mounted || !quiet.Unresponsive || !well.Mounted || well.Unresponsive || well.TotalBytes != 100 || off.Mounted {
+		t.Errorf("quiet %+v\nwell %+v\noff %+v", quiet, well, off)
+	}
 }

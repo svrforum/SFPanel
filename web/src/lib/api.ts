@@ -15,7 +15,6 @@ import type {
   AptTransaction,
   BlockDevice,
   SmartInfo,
-  IOStat,
   DiskUsageEntry,
   Filesystem,
   ExpandCandidate,
@@ -2137,9 +2136,6 @@ class ApiClient {
   })
 
   // Disk Management - Tool Status
-  checkSmartmontools() {
-    return this.request<{ installed: boolean }>('/disks/smartmontools-status')
-  }
 
   installSmartmontools() {
     return this.request<{ message: string; output: string }>('/disks/install-smartmontools', {
@@ -2164,9 +2160,6 @@ class ApiClient {
     )
   }
 
-  getDiskIOStats() {
-    return this.request<IOStat[]>('/disks/iostat')
-  }
 
   // The answer is a list of one: the folder, with what is in it as children.
   // Read as the folder itself, it had no size and no children, and every scan
@@ -2415,7 +2408,7 @@ class ApiClient {
   // force writes swap over a device that holds data; without it the server
   // answers DISK_NOT_EMPTY naming what is there.
   createSwap(data: { type: string; path?: string; size_mb?: number; device?: string; force?: boolean }) {
-    return this.request('/swap', {
+    return this.request<{ message: string; persisted?: boolean }>('/swap', {
       method: 'POST',
       body: JSON.stringify(data),
       timeout: LONG_OP_TIMEOUT,
@@ -2423,19 +2416,13 @@ class ApiClient {
   }
 
   removeSwap(path: string) {
-    return this.request('/swap', {
+    return this.request<{ message: string; kept?: boolean }>('/swap', {
       method: 'DELETE',
       timeout: LONG_OP_TIMEOUT,
       body: JSON.stringify({ path }),
     })
   }
 
-  setSwappiness(value: number) {
-    return this.request('/swap/swappiness', {
-      method: 'PUT',
-      body: JSON.stringify({ value }),
-    })
-  }
 
   checkSwapResize(path: string) {
     return this.request<{

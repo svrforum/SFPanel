@@ -62,7 +62,7 @@ describe('the menu', () => {
   })
 
   it('puts the disk setup work last', () => {
-    expect(navTabs('/disk').map((t) => t.to)).toEqual(['/disk/overview', '/disk/usage', '/disk/filesystems', '/disk/swap', '/disk/network-shares', '/disk/partitions', '/disk/lvm', '/disk/raid'])
+    expect(navTabs('/disk').map((t) => t.to)).toEqual(['/disk/overview', '/disk/usage', '/disk/swap', '/disk/partitions', '/disk/lvm', '/disk/raid'])
   })
 
   it('folds the rare tabs into a menu named for what it holds, and performance tuning into none', () => {
@@ -70,7 +70,7 @@ describe('the menu', () => {
     expect(folds).toEqual({
       '/docker/images': 'resources', '/docker/volumes': 'resources', '/docker/networks': 'resources',
       '/network/wireguard': 'vpn', '/network/tailscale': 'vpn',
-      '/disk/partitions': 'setup', '/disk/lvm': 'setup', '/disk/raid': 'setup',
+      '/disk/swap': 'setup', '/disk/partitions': 'setup', '/disk/lvm': 'setup', '/disk/raid': 'setup',
     })
     // The menu stands where its first tab would, so its tabs stand together.
     for (const { tabs = [] } of NAV_ITEMS) {

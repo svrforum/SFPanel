@@ -37,6 +37,12 @@ func TestMain(m *testing.M) {
 	sysBlockDir = filepath.Join(root, "sys", "block")
 	pveStorageCfg = filepath.Join(root, "etc", "pve", "storage.cfg")
 	proxmoxBootUUIDs = filepath.Join(root, "etc", "kernel", "proxmox-boot-uuids")
+	// Mounts and swap are written to fstab: never to this machine's own.
+	fstabPath = filepath.Join(root, "etc", "fstab")
+	if err := os.MkdirAll(filepath.Dir(fstabPath), 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	volumeLinkDirs = []string{filepath.Join(root, "dev", "zvol")}
 	blockDeviceNumber = func(string) (string, bool) { return "", false }
 

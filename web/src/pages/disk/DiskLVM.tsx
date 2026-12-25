@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HardDrive, Layers, Box, AlertTriangle } from 'lucide-react'
 import { api, type ApiError } from '@/lib/api'
@@ -6,7 +6,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PVSection } from './components/lvm/PVSection'
 import { VGSection } from './components/lvm/VGSection'
 import { LVSection } from './components/lvm/LVSection'
-import { TabLoading, RefreshButton } from './components/TabToolbar'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { TabLoading } from './components/TabToolbar'
 import { LoadFailure } from './components/LoadFailure'
 
 import type { PhysicalVolume, VolumeGroup, LogicalVolume } from '@/types/api'
@@ -26,13 +27,12 @@ export default function DiskLVM() {
 
   const fetchLVM = useCallback(async () => {
     try {
-      setLoading(true)
-      setLoadError(null)
       const [pvData, vgData, lvData] = await Promise.all([
         api.getLVMPVs(),
         api.getLVMVGs(),
         api.getLVMLVs(),
       ])
+      setLoadError(null)
       setPvs(pvData.items)
       setVgs(vgData.items)
       setLvs(lvData.items)
@@ -44,9 +44,7 @@ export default function DiskLVM() {
     }
   }, [t])
 
-  useEffect(() => {
-    fetchLVM()
-  }, [fetchLVM])
+  useVisibleInterval(() => void fetchLVM(), 60_000)
 
   if (loading) {
     return <TabLoading />
@@ -66,11 +64,6 @@ export default function DiskLVM() {
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex items-center justify-end">
-        <RefreshButton onClick={fetchLVM} loading={loading} />
-      </div>
-
       {warnings.length > 0 && (
         <div className="flex gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-5 py-3.5" role="alert">
           <AlertTriangle className="h-5 w-5 text-warning shrink-0" aria-hidden="true" />

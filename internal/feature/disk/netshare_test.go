@@ -314,26 +314,6 @@ Workgroup|WORKGROUP|NAS01
 	}
 }
 
-// findmnt reports SIZE/USED as a JSON number on util-linux >= 2.38 and as a
-// quoted string before that. Getting this wrong silently zeroes the usage
-// column instead of failing.
-func TestFlexibleInt(t *testing.T) {
-	cases := map[string]int64{
-		`123456`:   123456,
-		`"123456"`: 123456,
-		`0`:        0,
-		`""`:       0,
-		`null`:     0,
-		`"abc"`:    0,
-		``:         0,
-	}
-	for raw, want := range cases {
-		if got := flexibleInt([]byte(raw)); got != want {
-			t.Errorf("flexibleInt(%s) = %d, want %d", raw, got, want)
-		}
-	}
-}
-
 // df lists mounts in kernel order, so a freshly attached network drive lands
 // at the bottom of a list dominated by container layers — the one place an
 // operator who just connected it will not look.

@@ -22,7 +22,7 @@ export function ResourceCards({ live, filesystems }: { live: LiveMetrics; filesy
       <MetricsCard title={t('dashboard.memory')} value={metrics ? `${metrics.mem_percent.toFixed(1)}%` : '—'} percent={metrics?.mem_percent} to="/processes" icon={<MemoryStick className="size-4" />}
         description={metrics ? `${formatBytes(metrics.mem_used)} / ${formatBytes(metrics.mem_total)}${metrics.mem_arc ? ` · ${t('dashboard.zfsCache', { size: formatBytes(metrics.mem_arc) })}` : ''}` : undefined}
         subLabel={t('dashboard.swap')} subValue={metrics ? metrics.swap_total > 0 ? `${formatBytes(metrics.swap_used)} / ${formatBytes(metrics.swap_total)}` : t('dashboard.swapDisabled') : undefined} />
-      <MetricsCard title={t('dashboard.disk')} value={diskPercent != null ? `${diskPercent.toFixed(1)}%` : '—'} percent={diskPercent} to="/disk/filesystems" icon={<HardDrive className="size-4" />} description={diskDescription}
+      <MetricsCard title={t('dashboard.disk')} value={diskPercent != null ? `${diskPercent.toFixed(1)}%` : '—'} percent={diskPercent} to="/disk/overview" icon={<HardDrive className="size-4" />} description={diskDescription}
         subLabel={worst?.mount_point !== '/' && root ? '/' : undefined} subValue={root ? `${root.use_percent.toFixed(1)}%` : undefined} />
       <MetricsCard title={t('dashboard.network')} value={rate && fresh ? `↑ ${formatBytes(rate.sent)}/s\n↓ ${formatBytes(rate.recv)}/s` : '—'} to="/network/interfaces" icon={<Network className="size-4" />} description={t(rate && fresh ? 'dashboard.networkRate' : 'dashboard.waitingRate')} />
     </div>

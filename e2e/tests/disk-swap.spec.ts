@@ -66,29 +66,6 @@ test('swap on a device is typed out, and overwriting data is asked for', async (
   ])
 })
 
-// Swappiness is also a value of performance tuning's memory category; the
-// card says so and opens that page.
-test('swappiness says tuning sets it too, and leads there', async ({ page }) => {
-  await page.addInitScript(() => {
-    sessionStorage.setItem('token', 'fixture-token')
-    localStorage.setItem('i18nextLng', 'en')
-    localStorage.setItem('sfpanel_language', 'en')
-  })
-  await page.route('**/api/v1/**', async route => {
-    const p = new URL(route.request().url()).pathname.replace('/api/v1', '')
-    let data: unknown = {}
-    if (p === '/auth/setup-status') data = { setup_required: false }
-    else if (p === '/cluster/status') data = { enabled: false }
-    else if (p === '/swap') data = { total: 0, used: 0, free: 0, swappiness: 60, entries: [] }
-    await route.fulfill({ json: { success: true, data } })
-  })
-  await page.routeWebSocket(/\/ws\//, () => {})
-  await page.goto('/disk/swap')
-
-  await expect(page.getByText("Performance Tuning's memory category sets this value too.")).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open Performance Tuning' })).toHaveAttribute('href', '/tuning')
-})
-
 // "Remove" only ran swapoff: the file and its fstab line stayed, and the swap
 // was back after a reboot. And swapoff pulls what is in the swap into RAM,
 // which the resize dialog warned about and this one did not.
@@ -105,7 +82,7 @@ test('turning swap off says what it does, and warns when RAM cannot take it', as
     let data: unknown = {}
     if (p === '/swap' && req.method() === 'DELETE') {
       deletes.push(req.postDataJSON())
-      data = { message: 'swap disabled on /swapfile' }
+      data = { message: 'swap disabled on /swapfile', kept: true }
     } else if (p === '/auth/setup-status') data = { setup_required: false }
     else if (p === '/cluster/status') data = { enabled: false }
     else if (p === '/swap') data = { total: 4294967296, used: 3221225472, free: 1073741824, swappiness: 60, entries: [{ name: '/swapfile', type: 'file', size: 4294967296, used: 3221225472, priority: -2 }] }
@@ -115,11 +92,16 @@ test('turning swap off says what it does, and warns when RAM cannot take it', as
   await page.routeWebSocket(/\/ws\//, () => {})
   await page.goto('/disk/swap')
 
-  await page.getByRole('row', { name: /\/swapfile/ }).getByRole('button', { name: 'Turn off swap' }).click()
+  // How much, in one line, and each place with what it is.
+  await expect(page.getByRole('listitem').filter({ hasText: '/swapfile' })).toContainText('File · 3.0 GB of 4.0 GB used')
+  // How readily it is used is performance tuning's to set.
+  await expect(page.getByRole('link', { name: /Performance Tuning/ })).toHaveAttribute('href', '/tuning')
+  await page.getByRole('button', { name: 'More actions for /swapfile' }).click()
+  await page.getByRole('menuitem', { name: 'Turn off swap' }).click()
   const dialog = page.getByRole('dialog', { name: 'Turn off swap on /swapfile' })
-  await expect(dialog).toContainText('The file or partition is not deleted, and an /etc/fstab entry for it turns it back on at the next boot.')
+  await expect(dialog).toContainText('The file or partition is not deleted.')
   await expect(dialog.getByRole('alert')).toContainText('Not enough free RAM to safely disable swap.')
   await dialog.getByRole('button', { name: 'Turn off swap' }).click()
-  await expect(page.getByText('Swap turned off')).toBeVisible()
+  await expect(page.getByText('an /etc/fstab entry written by hand turns it back on')).toBeVisible()
   expect(deletes).toEqual([{ path: '/swapfile' }])
 })

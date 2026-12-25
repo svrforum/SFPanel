@@ -364,6 +364,9 @@ export interface Filesystem {
   // A network mount whose server did not answer within the listing's bound.
   // Listed rather than dropped, with no numbers.
   unresponsive?: boolean
+  // The panel will not unmount this one. Absent when it would, and from older
+  // servers, which refuse with a reason.
+  protected?: boolean
 }
 
 export interface ExpandStep {
@@ -2157,6 +2160,8 @@ export interface NetworkShare {
   managed: boolean
   /** Live state from findmnt, not what fstab says should be mounted. */
   mounted: boolean
+  /** Mounted, and its server did not answer in time. */
+  unresponsive?: boolean
   has_credentials: boolean
   total_bytes?: number
   used_bytes?: number

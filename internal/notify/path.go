@@ -38,7 +38,7 @@ func ownPath(kind, subject string, data Data, session *SessionItem) string {
 		}
 		return "/disk/raid"
 	case KindShareDown:
-		return "/disk/network-shares"
+		return "/disk/overview"
 	case KindBackupFailed, KindNoBackup:
 		return "/settings?tab=system"
 	case KindCertExpiring:

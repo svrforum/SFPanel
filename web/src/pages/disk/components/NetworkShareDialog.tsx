@@ -1,22 +1,17 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2, Network, Plug, Unplug, Search, Loader2, Lock, AlertTriangle } from 'lucide-react'
+import { Search, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { formatBytes, cn } from '@/lib/utils'
-import { useConfirm } from '@/components/ConfirmDialog'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
-import { TabLoading, RefreshButton } from './components/TabToolbar'
 
-import type { NetworkShare, NetworkShareInput, NetworkShareTools } from '@/types/api'
+import type { NetworkShareInput, NetworkShareTools } from '@/types/api'
 
 const EMPTY_FORM: NetworkShareInput = {
   type: 'cifs',
@@ -30,20 +25,15 @@ const EMPTY_FORM: NetworkShareInput = {
   read_only: false,
 }
 
-export default function DiskNetworkShares() {
+/** Attaches a share of a NAS or a file server: tried first, and kept in fstab once it mounts. */
+export function NetworkShareDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
   const { t } = useTranslation()
-  const confirm = useConfirm()
-
-  const [shares, setShares] = useState<NetworkShare[]>([])
   const [tools, setTools] = useState<NetworkShareTools | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<NetworkShareInput>(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
   const [discovering, setDiscovering] = useState(false)
   const [discovered, setDiscovered] = useState<string[] | null>(null)
-  const [rowBusy, setRowBusy] = useState<string | null>(null)
 
   const isSMB = form.type === 'cifs'
   // The mount helper for the selected type. Its absence is the difference
@@ -51,29 +41,13 @@ export default function DiskNetworkShares() {
   // "unknown filesystem type 'cifs'".
   const toolReady = tools ? (isSMB ? tools.cifs.installed : tools.nfs.installed) : true
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [list, toolInfo] = await Promise.all([
-        api.getNetworkShares(),
-        api.getNetworkShareTools().catch(() => null),
-      ])
-      setShares(list.shares ?? [])
-      if (toolInfo) setTools(toolInfo)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('disk.shares.loadFailed'))
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => { void load() }, [load])
-
-  const openDialog = () => {
+  useEffect(() => {
+    if (!open) return
     setForm(EMPTY_FORM)
     setDiscovered(null)
-    setDialogOpen(true)
-  }
+    // Without the answer the server is the judge of what is installed.
+    api.getNetworkShareTools().then(setTools, () => {})
+  }, [open])
 
   // Suggest a mount point from the share name so the common case needs no
   // typing, but never overwrite something the operator already edited.
@@ -119,9 +93,8 @@ export default function DiskNetworkShares() {
     try {
       await api.addNetworkShare(form)
       toast.success(t('disk.shares.added'))
-      setDialogOpen(false)
-      setForm(EMPTY_FORM)
-      await load()
+      onClose()
+      onAdded()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('disk.shares.addFailed'))
     } finally {
@@ -142,143 +115,8 @@ export default function DiskNetworkShares() {
     }
   }
 
-  // The server's sentence is English; the toast says it in the panel's words.
-  const rowAction = async (mp: string, fn: () => Promise<unknown>, done: string) => {
-    setRowBusy(mp)
-    try {
-      await fn()
-      toast.success(done)
-      await load()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('common.error'))
-    } finally {
-      setRowBusy(null)
-    }
-  }
-
-  const handleRemove = async (s: NetworkShare) => {
-    const ok = await confirm({
-      title: t('disk.shares.removeTitle'),
-      description: t('disk.shares.removeConfirm', { mount: s.mount_point }),
-      confirmLabel: t('disk.shares.removeTitle'),
-      danger: true,
-    })
-    if (!ok) return
-    await rowAction(s.mount_point, () => api.removeNetworkShare(s.mount_point), t('disk.shares.removed', { mount: s.mount_point }))
-  }
-
-  if (loading) return <TabLoading />
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body text-muted-foreground">{t('disk.shares.description')}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <RefreshButton onClick={() => void load()} loading={loading} />
-          <Button size="sm" onClick={openDialog}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('disk.shares.add')}
-          </Button>
-        </div>
-      </div>
-
-      {shares.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card py-14 text-center">
-          <Network className="h-8 w-8 mx-auto text-muted-foreground/50" />
-          <p className="mt-3 text-body font-medium">{t('disk.shares.emptyTitle')}</p>
-          <p className="mt-1 text-caption text-muted-foreground">{t('disk.shares.emptyHint')}</p>
-        </div>
-      ) : (
-        <div className="rounded-xl border border-border bg-card overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('disk.shares.colSource')}</TableHead>
-                <TableHead>{t('disk.shares.colMountPoint')}</TableHead>
-                <TableHead>{t('disk.shares.colType')}</TableHead>
-                <TableHead>{t('disk.shares.colStatus')}</TableHead>
-                <TableHead>{t('disk.shares.colUsage')}</TableHead>
-                <TableHead className="text-right">{t('common.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shares.map((s) => (
-                <TableRow key={s.mount_point}>
-                  <TableCell className="font-mono text-caption">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate max-w-[240px]">{s.source}</span>
-                      {s.has_credentials && (
-                        <Lock className="h-3 w-3 text-muted-foreground shrink-0" aria-label={t('disk.shares.authenticated')} />
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-mono text-caption">{s.mount_point}</TableCell>
-                  <TableCell className="text-caption uppercase">{s.type}</TableCell>
-                  <TableCell>
-                    <span className={cn(
-                      'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-caption font-medium',
-                      s.mounted ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground',
-                    )}>
-                      <span className={cn('h-1.5 w-1.5 rounded-full', s.mounted ? 'bg-success' : 'bg-muted-foreground/50')} />
-                      {s.mounted ? t('disk.shares.mounted') : t('disk.shares.notMounted')}
-                    </span>
-                    {!s.managed && (
-                      <span className="ml-1.5 inline-flex items-center gap-1 text-caption text-warning" title={t('disk.shares.unmanagedHint')}>
-                        <AlertTriangle className="h-3 w-3" />
-                        {t('disk.shares.unmanaged')}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-caption text-muted-foreground">
-                    {s.mounted && s.total_bytes
-                      ? `${formatBytes(s.used_bytes ?? 0)} / ${formatBytes(s.total_bytes)}`
-                      : '—'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {/* Why Delete is off, in the row: a disabled button's
-                          title reaches no touch, keyboard or screen reader. */}
-                      {!s.managed && (
-                        <span className="mr-1 text-caption text-muted-foreground whitespace-normal text-right">{t('disk.shares.unmanagedShort')}</span>
-                      )}
-                      {s.mounted ? (
-                        <Button
-                          variant="ghost" size="sm"
-                          disabled={rowBusy === s.mount_point}
-                          onClick={() => void rowAction(s.mount_point, () => api.unmountNetworkShare(s.mount_point), t('disk.shares.unmountDone', { mount: s.mount_point }))}
-                          title={t('disk.shares.unmount')}
-                        >
-                          <Unplug className="h-4 w-4" />
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost" size="sm"
-                          disabled={rowBusy === s.mount_point}
-                          onClick={() => void rowAction(s.mount_point, () => api.mountNetworkShare(s.mount_point), t('disk.shares.mountDone', { mount: s.mount_point }))}
-                          title={t('disk.shares.mount')}
-                        >
-                          <Plug className="h-4 w-4" />
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost" size="sm"
-                        disabled={rowBusy === s.mount_point || !s.managed}
-                        onClick={() => void handleRemove(s)}
-                        title={t('common.delete')}
-                        className={s.managed ? 'text-destructive hover:text-destructive' : ''}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t('disk.shares.add')}</DialogTitle>
@@ -440,6 +278,5 @@ export default function DiskNetworkShares() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
   )
 }

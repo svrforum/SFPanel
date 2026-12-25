@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -31,7 +32,7 @@ func TestDeviceSwapOnAnEmptyPartition(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
-	if got, want := callNames(cmd.Calls), []string{"lsblk", "blkid", "mkswap", "udevadm", "swapon"}; !reflect.DeepEqual(got, want) {
+	if got, want := callNames(cmd.Calls), []string{"lsblk", "blkid", "mkswap", "udevadm", "swapon", "blkid"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ran %v, want %v", got, want)
 	}
 	if c := findCall(cmd.Calls, "mkswap"); c == nil || !reflect.DeepEqual(c.Args, []string{"/dev/sdb2"}) {
@@ -81,9 +82,10 @@ func TestDeviceSwapRefusesADeviceThatHoldsData(t *testing.T) {
 		t.Errorf("blkid failed: %s %v", rec.Body.String(), callNames(cmd.Calls))
 	}
 
-	// With force the operator has seen what is there; blkid is not asked.
+	// With force the operator has seen what is there; blkid is not asked for
+	// it again, only for the UUID the fstab line names the new swap by.
 	cmd = swapMock(exec.MockResult{Output: "TYPE=ext4\n"})
-	if rec := call(t, (*Handler).CreateSwap, cmd, http.MethodPost, `{"device":"sdb2","force":true}`); rec.Code != http.StatusOK || !ran(cmd, "mkswap") || ran(cmd, "blkid") {
+	if rec := call(t, (*Handler).CreateSwap, cmd, http.MethodPost, `{"device":"sdb2","force":true}`); rec.Code != http.StatusOK || !ran(cmd, "mkswap") || askedForContent(cmd) {
 		t.Errorf("with force: %d %s %v", rec.Code, rec.Body.String(), callNames(cmd.Calls))
 	}
 }
@@ -218,4 +220,8 @@ func TestSwapFileIsRemovedWhenALaterStepFails(t *testing.T) {
 			}
 		})
 	}
+}
+
+func askedForContent(cmd *exec.MockCommander) bool {
+	return slices.ContainsFunc(cmd.Calls, func(c exec.MockCall) bool { return c.Name == "blkid" && slices.Contains(c.Args, "export") })
 }

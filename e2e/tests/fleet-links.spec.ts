@@ -180,7 +180,7 @@ test("the tools installed elsewhere lead to the same server's screens", async ({
   await expect(card.getByRole('link', { name: 'Network / VPN › WireGuard' })).toBeVisible()
   expect(await card.getByRole('link').evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual([
     '/terminal?node=agent-1', '/network/wireguard?node=agent-1', '/network/tailscale?node=agent-1', '/firewall/fail2ban?node=agent-1',
-    '/disk/overview?node=agent-1', '/disk/network-shares?node=agent-1', '/map',
+    '/disk/overview?node=agent-1', '/map',
   ])
 })
 

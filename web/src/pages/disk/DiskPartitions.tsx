@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, HardDrive } from 'lucide-react'
 import { toast } from 'sonner'
@@ -31,7 +31,10 @@ import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { NativeSelect } from './components/NativeSelect'
 import { FieldNote } from './components/FieldNote'
 import { focusFirst } from './focusFirst'
-import { TabLoading, RefreshButton } from './components/TabToolbar'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { PageActions } from '@/components/PageActions'
+import { ListLoadState } from '@/components/ListLoadState'
+import { TabLoading } from './components/TabToolbar'
 
 import type { BlockDevice } from '@/types/api'
 
@@ -44,6 +47,8 @@ export default function DiskPartitions() {
   const { t } = useTranslation()
   const [disks, setDisks] = useState<PhysicalDisk[]>([])
   const [loading, setLoading] = useState(true)
+  // A failed read is not an empty one: it is said in the list's place.
+  const [failure, setFailure] = useState<string | null>(null)
   const [selectedDisk, setSelectedDisk] = useState<string>('')
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<DiskPartitionChild | null>(null)
@@ -59,8 +64,8 @@ export default function DiskPartitions() {
 
   const fetchDisks = useCallback(async () => {
     try {
-      setLoading(true)
       const data = await api.getDiskOverview()
+      setFailure(null)
       // A guest's volume on Proxmox VE (owner set) is not the host's to
       // partition, and the server refuses it.
       const diskDevices = (data || []).filter((d: PhysicalDisk) => (d.type === 'disk' || !d.type) && !d.owner)
@@ -71,16 +76,13 @@ export default function DiskPartitions() {
         setSelectedDisk((cur) => cur || diskDevices[0].name)
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('disk.partitions.fetchFailed')
-      toast.error(message)
+      setFailure(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setLoading(false)
     }
   }, [t])
 
-  useEffect(() => {
-    fetchDisks()
-  }, [fetchDisks])
+  useVisibleInterval(() => void fetchDisks(), 60_000)
 
   const currentDisk = disks.find((d) => d.name === selectedDisk)
   const partitions = currentDisk?.children || []
@@ -170,10 +172,11 @@ export default function DiskPartitions() {
   if (loading) {
     return <TabLoading />
   }
+  if (failure) return <ListLoadState loading={false} error={failure} errorTitle={t('disk.partitions.fetchFailed')} onRetry={() => void fetchDisks()} />
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
+      <PageActions main={<Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }} disabled={!selectedDisk}><Plus />{t('disk.partitions.createPartition')}</Button>} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="flex items-center gap-2">
@@ -192,13 +195,6 @@ export default function DiskPartitions() {
               </option>
             ))}
           </NativeSelect>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <RefreshButton onClick={fetchDisks} loading={loading} />
-          <Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }} disabled={!selectedDisk}>
-            <Plus />
-            {t('disk.partitions.createPartition')}
-          </Button>
         </div>
       </div>
 
@@ -271,7 +267,7 @@ export default function DiskPartitions() {
                     <div className="flex items-center justify-end gap-2">
                       {blocked && (
                         <span className="text-caption text-muted-foreground whitespace-nowrap text-right">
-                          {blocked === 'mounted' ? t('disk.partitions.blockedMounted') : blocked === 'boot' ? t('disk.partitions.blockedBoot') : t('disk.partitions.extendedNoDelete')}
+                          {blocked === 'system' ? t('disk.partitions.blockedSystem') : blocked === 'mounted' ? t('disk.partitions.blockedMounted') : blocked === 'boot' ? t('disk.partitions.blockedBoot') : t('disk.partitions.extendedNoDelete')}
                         </span>
                       )}
                       <Button

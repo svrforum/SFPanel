@@ -107,6 +107,8 @@ type Filesystem struct {
 	// thing an operator most needs to see — but its numbers are unknown, so
 	// they are zero rather than stale.
 	Unresponsive bool `json:"unresponsive,omitempty"`
+	// Protected marks one the panel will not unmount (isProtectedMountpoint).
+	Protected bool `json:"protected,omitempty"`
 }
 
 // ExpandStep describes one step in the filesystem expansion chain.

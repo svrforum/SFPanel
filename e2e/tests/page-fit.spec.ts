@@ -80,9 +80,9 @@ for (const width of [360, 820]) {
     expect((await box(page.getByRole('row', { name: /sda1/ }))).height).toBeLessThan(80)
   })
 
-  test(`a filesystem's source is not broken into pairs of letters at ${width}px`, async ({ page }) => {
-    await open(page, '/disk/filesystems', width)
-    expect((await box(page.getByRole('row', { name: /\/dev\/sda2/ }))).height).toBeLessThan(80)
+  test(`a file system is two lines at ${width}px`, async ({ page }) => {
+    await open(page, '/disk/overview', width)
+    expect((await box(page.getByRole('link', { name: /sda2/ }))).height).toBeLessThan(110)
   })
 }
 

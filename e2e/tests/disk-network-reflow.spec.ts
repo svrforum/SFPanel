@@ -28,9 +28,8 @@ async function open(page: Page, path: string, extra: Record<string, unknown> = {
     if (p === '/auth/setup-status') data = { setup_required: false }
     else if (p === '/cluster/status') data = { enabled: false }
     else if (p === '/disks/overview') data = disks
-    else if (p.startsWith('/disks/smartmontools')) data = { installed: true }
     else if (p in extra) data = extra[p]
-    else if (p === '/disks/iostat' || p === '/docker/volumes') data = []
+    else if (p === '/filesystems') data = []
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -45,6 +44,8 @@ async function overflow(page: Page) {
     const right = r.right - parseFloat(getComputedStyle(main).paddingRight) + 1
     const out: string[] = []
     for (const el of main.querySelectorAll('button, select, h3, span, p')) {
+      // The page's own dots stand at the edge; the room round them is past it (PageActions).
+      if (el.getAttribute('aria-label') === 'More actions') continue
       const b = el.getBoundingClientRect()
       if (b.width > 0 && b.right > right && !el.closest('[class*="overflow-x-auto"]') && !el.closest('nav')) out.push(`${el.tagName} ${(el.textContent || '').slice(0, 30)} ${Math.round(b.right - right)}`)
     }
@@ -55,8 +56,8 @@ for (const w of [320, 360]) {
   test(`overview ${w}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 800 })
     await open(page, '/disk/overview')
-    await expect(page.getByRole('heading', { name: 'nvme0n1' })).toBeVisible()
-    const box = (await page.getByRole('heading', { name: 'nvme0n1' }).boundingBox())!
+    await expect(page.getByRole('button', { name: /Example NVMe SSD/ })).toBeVisible()
+    const box = (await page.getByRole('button', { name: /Example NVMe SSD/ }).boundingBox())!
     expect(box.width).toBeGreaterThan(40)
     expect(await overflow(page)).toEqual([])
   })
@@ -66,10 +67,12 @@ for (const w of [320, 360]) {
     await expect(page.getByLabel('Select Disk')).toBeVisible()
     expect(await overflow(page)).toEqual([])
   })
-  test(`shares ${w}`, async ({ page }) => {
+  test(`network drives ${w}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 800 })
-    await open(page, '/disk/network-shares', { '/disks/network-shares': { shares: [] }, '/disks/network-shares/tools': { cifs: { installed: true, package: 'cifs-utils' }, nfs: { installed: true, package: 'nfs-common' } } })
-    await expect(page.getByRole('button', { name: 'Connect drive' })).toBeVisible()
+    await open(page, '/disk/overview', { '/filesystems': [], '/disks/network-shares': { shares: [
+      { type: 'cifs', source: '//nas.example.com/a-long-share-name-for-photos', server: 'nas.example.com', share: 'x', mount_point: '/mnt/a-long-name/photos', options: '', managed: true, mounted: false, has_credentials: true },
+    ] } })
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeVisible()
     expect(await overflow(page)).toEqual([])
   })
   test(`raid ${w}`, async ({ page }) => {

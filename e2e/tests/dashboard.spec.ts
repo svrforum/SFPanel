@@ -71,7 +71,7 @@ test('desktop prioritizes problems and shortcuts, with actionable cards and cont
   expect((await issues.boundingBox())!.y).toBeLessThan((await quick.boundingBox())!.y)
   expect((await quick.boundingBox())!.y).toBeLessThan((await resources.boundingBox())!.y)
   await expect(resources.getByRole('link', { name: /CPU Usage/ })).toHaveAttribute('href', '/processes')
-  await expect(resources.getByRole('link', { name: /Disk/ })).toHaveAttribute('href', '/disk/filesystems')
+  await expect(resources.getByRole('link', { name: /Disk/ })).toHaveAttribute('href', '/disk/overview')
   await expect(resources.getByRole('link', { name: /Network/ })).toHaveCount(1)
   await expect(resources.getByRole('link', { name: /Network/ }).getByRole('progressbar')).toHaveCount(0)
   // No firewall entries here, so the card opens on the system log, and its
@@ -124,14 +124,12 @@ test('the disk warning opens what fills that disk', async ({ page }) => {
   await expect.poll(() => [...new Set(usage)]).toEqual(['/data'])
 })
 
-// Only an absolute path is opened. Anything else is the root, which waits for
-// a click like an address without a path does.
-test('a usage address that is not absolute scans nothing', async ({ page }) => {
+// Only an absolute path is opened. Anything else is as good as none: the page
+// begins at the fullest disk.
+test('a usage address that is not absolute is not asked for', async ({ page }) => {
   const usage = await recordUsageScans(page)
   await page.goto('/disk/usage?path=data')
-  // Soft, so a regression also reports the scan it sent.
-  await expect.soft(page.getByRole('button', { name: 'Scan / now' })).toBeVisible()
-  expect(usage).toEqual([])
+  await expect.poll(() => [...new Set(usage)]).toEqual(['/data'])
 })
 
 // Up from the folder the warning opened reaches /, which asks first like any
@@ -142,7 +140,7 @@ test('going up to / from an opened folder asks before scanning it', async ({ pag
   await expect.poll(() => [...new Set(usage)]).toEqual(['/data'])
   await page.getByRole('button', { name: 'Up one level', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Path' })).toHaveValue('/')
-  await expect(page.getByRole('button', { name: 'Scan / now' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find the largest folders' })).toBeVisible()
   expect([...new Set(usage)]).toEqual(['/data'])
 })
 
@@ -171,17 +169,15 @@ test('a late scan does not show its folder under / after the path moved there', 
   await expect(pathBox).toHaveValue('/data')
   await pathBox.fill('/')
   await pathBox.press('Enter')
-  await expect(page.getByRole('button', { name: 'Scan / now' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find the largest folders' })).toBeVisible()
   await expect.poll(() => answered.includes('/data'), { timeout: 5000 }).toBe(true)
   await page.waitForTimeout(300)
   await expect(pathBox).toHaveValue('/')
-  await expect(page.getByRole('button', { name: 'Scan / now' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find the largest folders' })).toBeVisible()
   expect(await page.getByRole('button', { name: /inside-data/ }).count()).toBe(0)
-  // Nothing is loading for /, so Refresh is not left spinning.
-  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled()
 })
 
-test("a late scan does not replace the next folder's listing, nor stop its spinner", async ({ page }) => {
+test("a late scan does not replace the next folder's listing, nor stop its wait", async ({ page }) => {
   const { answered } = await slowUsageScans(page, { '/data': 1500, '/srv': 3000 })
   await page.goto('/disk/usage?path=%2Fdata')
   const pathBox = page.getByRole('textbox', { name: 'Path' })
@@ -194,10 +190,9 @@ test("a late scan does not replace the next folder's listing, nor stop its spinn
   // replace a stale listing and pass for that reason.
   expect(answered).not.toContain('/srv')
   expect(await page.getByRole('button', { name: /inside-data/ }).count()).toBe(0)
-  expect(await page.getByRole('button', { name: 'Refresh', exact: true }).isDisabled()).toBe(true)
+  expect(await page.getByText('No subdirectories').count()).toBe(0)
   await expect(page.getByRole('button', { name: /inside-srv/ })).toBeVisible({ timeout: 5000 })
   await expect(page.getByRole('button', { name: /inside-data/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled()
 })
 
 for (const width of [360, 390, 768]) {

@@ -78,14 +78,14 @@
 | `/network/wireguard` | NetworkWireGuard | O | Section | WireGuard VPN 클라이언트 관리 |
 | `/network/tailscale` | NetworkTailscale | O | Section | Tailscale VPN 클라이언트 관리 |
 | `/disk` | `<Navigate>` (인덱스) | O | Section | `/disk/overview`로 `replace` 이동. 탭 줄은 아래 "Disk" |
-| `/disk/overview` | DiskOverview | O | Section | 디스크 개요 + S.M.A.R.T. + I/O 통계 (기본 서브라우트) |
-| `/disk/usage` | DiskUsage | O | Section | 디스크 사용량 탐색기 (경로/깊이별 분석) |
+| `/disk/overview` | DiskOverview | O | Section | 얼마나 찼나 — 파일시스템을 많이 찬 순서로, 네트워크 드라이브 포함. 아래에 디스크와 S.M.A.R.T. (기본 서브라우트) |
+| `/disk/usage` | DiskUsage | O | Section | 무엇이 차지하나 — 디스크 고르기, 바로 비울 수 있는 것, 큰 폴더 |
 | `/disk/partitions` | DiskPartitions | O | Section | 파티션 관리 |
-| `/disk/filesystems` | DiskFilesystems | O | Section | 파일시스템 관리 |
+| `/disk/filesystems` | (redirect) | O | Section | `/disk/overview`로 리다이렉트 (v0.112.0+) |
 | `/disk/lvm` | DiskLVM | O | Section | LVM PV/VG/LV 관리 |
 | `/disk/raid` | DiskRAID | O | Section | RAID 배열 관리 |
-| `/disk/swap` | DiskSwap | O | Section | 스왑 관리. Swappiness 카드가 성능 튜닝(`/tuning`)으로 링크 |
-| `/disk/network-shares` | DiskNetworkShares | O | Section | 네트워크 드라이브(SMB/CIFS·NFS) 등록·마운트 (v0.63.0+) |
+| `/disk/swap` | DiskSwap | O | Section | 스왑 관리. Swappiness는 성능 튜닝(`/tuning`)에서만 바꾼다 |
+| `/disk/network-shares` | (redirect) | O | Section | `/disk/overview`로 리다이렉트 (v0.112.0+) |
 | `/firewall` | `<Navigate>` (인덱스) | O | Section | `/firewall/rules`로 `replace` 이동 |
 | `/firewall/rules` | FirewallRules | O | Section | UFW 규칙 관리 (기본 서브라우트) |
 | `/firewall/ports` | FirewallPorts | O | Section | 열린 포트 — 포트 맵 표(UFW+Docker+프로세스+주소), 줄마다 규칙 추가 |
@@ -464,22 +464,19 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 
 ### Disk
 - **기능**: 디스크 및 스토리지 관리. 탭마다 화면 하나(`pages/disk/*`)이고 제목과 탭 줄은 `Section`이 그린다
-- **탭 순서**: `개요 · 사용량 · 파일시스템 · 스왑 · 네트워크 드라이브 · 구성 ▾`. 파티션 · LVM · RAID는 레지스트리에서 `fold: 'setup'`인 탭이라 탭 줄에는 `구성` 메뉴 하나로 모인다(주소는 그대로). 그중 하나가 열려 있으면 메뉴 버튼이 `구성: RAID`처럼 그 이름을 달고 켜진다(`aria-current="page"`). 펼친 메뉴 안에서도 열린 페이지의 항목은 굵게, 끝에 체크 표시를 단다(`aria-current`는 NavLink가 붙인다). 안드로이드 브리지는 `fold`를 보지 않고 여덟 탭을 이 순서대로 받는다
+- **탭 순서**: `개요 · 사용량 · 구성 ▾`. 스왑 · 파티션 · LVM · RAID는 레지스트리에서 `fold: 'setup'`인 탭이라 탭 줄에는 `구성` 메뉴 하나로 모인다(주소는 그대로). 그중 하나가 열려 있으면 메뉴 버튼이 `구성: RAID`처럼 그 이름을 달고 켜진다(`aria-current="page"`). 펼친 메뉴 안에서도 열린 페이지의 항목은 굵게, 끝에 체크 표시를 단다(`aria-current`는 NavLink가 붙인다). 안드로이드 브리지는 `fold`를 보지 않고 여섯 탭을 이 순서대로 받는다
 - **서브라우트 구성**:
   - `/disk/overview` (기본값) -> DiskOverview
   - `/disk/usage` -> DiskUsage
-  - `/disk/filesystems` -> DiskFilesystems
-  - `/disk/swap` -> DiskSwap
-  - `/disk/network-shares` -> DiskNetworkShares
+  - `/disk/swap` -> DiskSwap (`구성` 메뉴)
   - `/disk/partitions` -> DiskPartitions (`구성` 메뉴)
   - `/disk/lvm` -> DiskLVM (`구성` 메뉴)
   - `/disk/raid` -> DiskRAID (`구성` 메뉴)
 - **사용 컴포넌트**: NavLink (react-router-dom), Lucide 아이콘
 - **서브 컴포넌트 파일**:
-  - `web/src/pages/disk/DiskOverview.tsx` — 디스크 개요 (블록 디바이스, SMART, I/O 통계, 디스크 사용량). **(v0.27.0)** SMART **셀프 테스트 실행 UI**(short/long, smartctl ETA 토스트) + 드라이브 **셀프 테스트 로그**(유형/상태/통과·실패/실행 시 power-on hours) 표시.
-  - `web/src/pages/disk/DiskUsage.tsx` — 경로/깊이별 디스크 사용량 탐색기 (`/disk/usage`). `?path=<절대 경로>`는 그 폴더를 바로 연다(`usagePathFromQuery`, `lib/filesystems.ts`). 없거나 절대 경로가 아니면 `/`이고, `/`는 전체 스캔이 오래 걸릴 수 있어 누를 때만 스캔한다
+  - `web/src/pages/disk/DiskOverview.tsx` — 개요. 세 목록(파일시스템·네트워크 드라이브·디스크)을 따로 읽어 하나가 실패해도 나머지는 보인다. 연결 안 된 드라이브와 답하지 않는 마운트가 맨 위이고 그 줄에서 연결한다. 마운트·포맷·확장·드라이브 추가는 `components/FilesystemDialogs.tsx`·`NetworkShareDialog.tsx`의 대화상자다. smartmontools가 없으면 S.M.A.R.T. 대화상자가 설치를 제안한다. **(v0.27.0)** SMART **셀프 테스트 실행 UI**(short/long, smartctl ETA 토스트) + 드라이브 **셀프 테스트 로그**(유형/상태/통과·실패/실행 시 power-on hours) 표시.
+  - `web/src/pages/disk/DiskUsage.tsx` — 무엇이 차지하나 (`/disk/usage`). `?path=<절대 경로>`는 그 폴더를 바로 연다. 없거나 절대 경로가 아니면 가장 많이 찬 디스크다. `/`는 누를 때만, 최상위 폴더를 두 개씩 따로 잰다(다른 디스크의 마운트 위치와 `/proc` 등은 빼고). `/var/lib`이 있는 디스크에는 Docker 정리와 휴지통 비우기가 함께 나온다
   - `web/src/pages/disk/DiskPartitions.tsx` — 파티션 관리 (생성/삭제)
-  - `web/src/pages/disk/DiskFilesystems.tsx` — 파일시스템 관리 (포맷/마운트/언마운트/리사이즈)
   - `web/src/pages/disk/DiskLVM.tsx` — LVM 관리 (PV/VG/LV 생성/삭제/리사이즈)
   - `web/src/pages/disk/DiskRAID.tsx` — RAID 관리 (생성/삭제/디스크 추가·제거)
   - `web/src/pages/disk/DiskSwap.tsx` — Swap 관리 (생성/삭제/리사이즈/스왑피니스 설정). Swappiness 카드 설명 아래 한 줄이 성능 튜닝의 메모리 범주도 이 값을 바꾼다고 말하고 `/tuning`으로 링크한다(`disk.swap.alsoInTuning`·`openTuning`)

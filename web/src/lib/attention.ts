@@ -54,7 +54,7 @@ function ownPath({ kind, subject, data }: Linked): string {
     case 'service_failed': return withQuery('/services', { service: subject })
     case 'disk_full': return data.pool ? '/disk/overview' : withQuery('/disk/usage', { path: subject })
     case 'raid_degraded': return data.pool ? '/disk/overview' : '/disk/raid'
-    case 'share_down': return '/disk/network-shares'
+    case 'share_down': return '/disk/overview'
     case 'backup_failed':
     case 'no_backup':
       return '/settings?tab=system'

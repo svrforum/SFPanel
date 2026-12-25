@@ -105,6 +105,6 @@ test('installs that live on other screens say where, with a way there', async ({
   const card = page.getByRole('region', { name: 'Installed from other screens' })
   await expect(card).toBeVisible()
   expect(await card.getByRole('link').evaluateAll((a) => a.map((l) => l.getAttribute('href'))))
-    .toEqual(['/terminal', '/network/wireguard', '/network/tailscale', '/firewall/fail2ban', '/disk/overview', '/disk/network-shares', '/map'])
+    .toEqual(['/terminal', '/network/wireguard', '/network/tailscale', '/firewall/fail2ban', '/disk/overview', '/map'])
   await expect(card.getByRole('link', { name: 'Network / VPN › WireGuard' })).toBeVisible()
 })

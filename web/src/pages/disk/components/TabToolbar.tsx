@@ -1,30 +1,6 @@
-import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import type { ReactNode } from 'react'
 import { LoadingBlock } from '@/components/LoadingBlock'
 
 /** Shared loading early-return block for the disk sub-tab pages. */
 export function TabLoading() {
   return <LoadingBlock shape="rows" />
-}
-
-/** Count pill shown on the left side of a disk tab toolbar. */
-export function CountPill({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-      {children}
-    </span>
-  )
-}
-
-/** Refresh button shared by the disk tab toolbars. */
-export function RefreshButton({ onClick, loading }: { onClick: () => void; loading: boolean }) {
-  const { t } = useTranslation()
-  return (
-    <Button variant="outline" size="sm" onClick={onClick} disabled={loading}>
-      <RefreshCw className={loading ? 'animate-spin' : ''} />
-      {t('common.refresh')}
-    </Button>
-  )
 }

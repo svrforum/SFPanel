@@ -14,7 +14,7 @@ import type { BlockDevice } from '@/types/api'
 // The select's own value for "a device that is not listed".
 const OTHER = '\u0000other'
 
-export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, failed, invalid, describedBy, allowOther }: {
+export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, failed, invalid, describedBy, allowOther, none }: {
   id: string
   value: string
   onChange: (name: string) => void
@@ -28,6 +28,8 @@ export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, fa
    * terminal. Not for the members of a new array.
    */
   allowOther?: boolean
+  /** Said when there is nothing to pick, where that is not "no free device". */
+  none?: string
   disks: BlockDevice[]
   free: BlockDevice[]
   loading: boolean
@@ -44,13 +46,13 @@ export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, fa
     )
   }
   if (failed) return <p role="alert" className="text-body text-destructive">{t('disk.overview.fetchFailed')}</p>
-  if (free.length === 0 && !allowOther) return <p className="text-body text-muted-foreground">{t('disk.noFreeDevices')}</p>
+  if (free.length === 0 && !allowOther) return <p className="text-body text-muted-foreground">{none ?? t('disk.noFreeDevices')}</p>
   // With nothing to list, typing is all there is.
   const typing = other || free.length === 0
   return (
     <div className="space-y-2">
       {free.length === 0 ? (
-        <p className="text-body text-muted-foreground">{t('disk.noFreeDevices')}</p>
+        <p className="text-body text-muted-foreground">{none ?? t('disk.noFreeDevices')}</p>
       ) : (
         <NativeSelect
           id={id}

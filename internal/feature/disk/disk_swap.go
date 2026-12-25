@@ -10,6 +10,7 @@ import (
 	"os"
 	osexec "os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -261,9 +262,7 @@ func (h *Handler) CreateSwap(c echo.Context) error {
 				fmt.Sprintf("swapon failed: %s", response.SanitizeOutput(strings.TrimSpace(swaponOut))))
 		}
 
-		return response.OK(c, map[string]string{
-			"message": fmt.Sprintf("swap file created and enabled at %s (%d MB)", req.Path, req.SizeMB),
-		})
+		return h.swapCreated(c, req.Path, fmt.Sprintf("swap file created and enabled at %s (%d MB)", req.Path, req.SizeMB))
 	}
 
 	return response.Fail(c, http.StatusBadRequest, response.ErrMissingFields,
@@ -350,9 +349,71 @@ func (h *Handler) createDeviceSwap(c echo.Context, req CreateSwapRequest) error 
 			fmt.Sprintf("swapon failed: %s", response.SanitizeOutput(strings.TrimSpace(swaponOut))))
 	}
 
-	return response.OK(c, map[string]string{
-		"message": fmt.Sprintf("swap enabled on %s", name),
+	return h.swapCreated(c, h.fstabSource(ctx, devPath), fmt.Sprintf("swap enabled on %s", name))
+}
+
+// swapCreated answers for a swap area that is on, and writes it to fstab as
+// the Mount dialog does a disk: without that the file still took its room
+// after a reboot and was used for nothing. The swap is on either way, so a
+// line that was refused is said and is no failure.
+func (h *Handler) swapCreated(c echo.Context, spec, message string) error {
+	if err := persistSwap(spec); err != nil {
+		slog.Warn("swap is on, but was not written to fstab", "component", "disk", "spec", spec, "error", err)
+		return response.OK(c, map[string]any{"message": response.SanitizeOutput(err.Error()), "persisted": false})
+	}
+	return response.OK(c, map[string]any{"message": message, "persisted": true})
+}
+
+func swapEntry(lines []fstabLine, specs ...string) int {
+	return slices.IndexFunc(lines, func(l fstabLine) bool {
+		return l.isEntry && l.fstype == "swap" && slices.Contains(specs, fstabUnescape(l.spec))
 	})
+}
+
+func persistSwap(spec string) error {
+	fstabMu.Lock()
+	defer fstabMu.Unlock()
+	content, err := os.ReadFile(fstabPath)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("read fstab: %w", err)
+	}
+	lines := parseFstab(string(content))
+	if swapEntry(lines, spec) >= 0 {
+		return nil
+	}
+	if n := len(lines); n > 0 && strings.TrimSpace(lines[n-1].raw) == "" {
+		lines = lines[:n-1]
+	}
+	// nofail: a swap that is gone must not hold up a boot.
+	entry := fstabLine{raw: buildEntryLine(spec, "none", "swap", "sw,nofail"), isEntry: true, spec: fstabEscape(spec), target: "none", fstype: "swap", options: "sw,nofail", dump: "0", pass: "0", managed: true}
+	return writeFstab(append(lines, fstabLine{raw: netShareMarker}, entry, fstabLine{raw: ""}))
+}
+
+// forgetSwap takes the panel's own fstab line for a swap area out. kept says
+// that a line somebody else wrote stays, and turns the swap on at the next boot.
+func forgetSwap(specs ...string) (kept bool, err error) {
+	fstabMu.Lock()
+	defer fstabMu.Unlock()
+	content, err := os.ReadFile(fstabPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("read fstab: %w", err)
+	}
+	lines := parseFstab(string(content))
+	i := swapEntry(lines, specs...)
+	if i < 0 {
+		return false, nil
+	}
+	if !lines[i].managed {
+		return true, nil
+	}
+	start := i
+	if i > 0 && strings.HasPrefix(strings.TrimSpace(lines[i-1].raw), netShareMarker) {
+		start = i - 1
+	}
+	return false, writeFstab(append(lines[:start], lines[i+1:]...))
 }
 
 // deviceSignature names what blkid finds written on devPath — a file system,
@@ -417,8 +478,19 @@ func (h *Handler) RemoveSwap(c echo.Context) error {
 	// "delete this file" for /etc/passwd as readily as for /swapfile — with
 	// no confirmation and none of the file manager's trash behind it. Deleting
 	// files is that module's job, and it has the undo.
-	return response.OK(c, map[string]string{
+	specs := []string{req.Path}
+	if strings.HasPrefix(req.Path, "/dev/") {
+		specs = append(specs, h.fstabSource(c.Request().Context(), req.Path))
+	}
+	kept, err := forgetSwap(specs...)
+	if err != nil {
+		slog.Warn("swap is off, but its fstab line stays", "component", "disk", "path", req.Path, "error", err)
+		kept = true
+	}
+	return response.OK(c, map[string]any{
 		"message": fmt.Sprintf("swap disabled on %s", req.Path),
+		// It comes back with the next boot: fstab still names it.
+		"kept": kept,
 	})
 }
 

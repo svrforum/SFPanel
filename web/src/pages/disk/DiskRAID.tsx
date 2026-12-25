@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Plus, Trash2, Shield, HardDrive, PlusCircle, MinusCircle, Loader2 } from 'lucide-react'
 import { api, type ApiError } from '@/lib/api'
@@ -21,7 +21,9 @@ import { NativeSelect } from './components/NativeSelect'
 import { FreeDeviceSelect } from './components/FreeDeviceSelect'
 import { FieldNote } from './components/FieldNote'
 import { focusFirst } from './focusFirst'
-import { TabLoading, CountPill, RefreshButton } from './components/TabToolbar'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { PageActions } from '@/components/PageActions'
+import { TabLoading } from './components/TabToolbar'
 import { LoadFailure } from './components/LoadFailure'
 import { useFreeDevices } from './useFreeDevices'
 
@@ -91,9 +93,8 @@ export default function DiskRAID() {
 
   const fetchArrays = useCallback(async () => {
     try {
-      setLoading(true)
-      setLoadError(null)
       const data = await api.getRAIDArrays()
+      setLoadError(null)
       setArrays(data || [])
     } catch (err: unknown) {
       setLoadError(err instanceof Error ? err : new Error(t('disk.raid.fetchFailed')))
@@ -102,9 +103,7 @@ export default function DiskRAID() {
     }
   }, [t])
 
-  useEffect(() => {
-    fetchArrays()
-  }, [fetchArrays])
+  useVisibleInterval(() => void fetchArrays(), 60_000)
 
   // Members are picked from the devices nothing holds (VG-create pattern), not
   // typed, so a typo can't pull an in-use disk into the array. Unmounted
@@ -251,18 +250,7 @@ export default function DiskRAID() {
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CountPill>{t('disk.raid.arrayCount', { count: arrays.length })}</CountPill>
-        <div className="flex flex-wrap items-center gap-2">
-          <RefreshButton onClick={fetchArrays} loading={loading} />
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus />
-            {t('disk.raid.createArray')}
-          </Button>
-        </div>
-      </div>
-
+      <PageActions main={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('disk.raid.createArray')}</Button>} />
       {/* RAID Array Cards */}
       {arrays.length === 0 ? (
         <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">

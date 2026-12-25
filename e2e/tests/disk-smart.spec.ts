@@ -33,9 +33,7 @@ async function mock(page: Page, info: Record<string, unknown>, start: { status: 
     else if (path === '/cluster/status') data = { enabled: false }
     else if (path === '/disks/overview') data = [disk]
     else if (path === '/disks/sda/smart') data = info
-    else if (path.startsWith('/disks/smartmontools')) data = { installed: true }
-    else if (path === '/disks/iostat') data = []
-    else if (path === '/docker/volumes') data = []
+    else if (path === '/filesystems') data = []
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -69,4 +67,34 @@ test('a started test says how long it takes', async ({ page }) => {
   await mock(page, smart(), { status: 200, json: { success: true, data: { message: 'self-test started', type: 'short', minutes: 2, output: 'Testing has begun.' } } })
   await page.getByRole('dialog').getByRole('button', { name: 'Short test' }).click()
   await expect(page.getByText('Self-test started. It takes about 2 min; the result appears in the log below.')).toBeVisible()
+})
+
+// Without smartmontools the page carried a yellow banner for good, on a
+// virtual machine as well, where there is nothing to read. It is said where
+// the health is asked for.
+test('without the tool the dialog offers to install it, and then reads the disk', async ({ page }) => {
+  let installed = false
+  await page.addInitScript(() => {
+    sessionStorage.setItem('token', 'fixture-token')
+    localStorage.setItem('i18nextLng', 'en')
+    localStorage.setItem('sfpanel_language', 'en')
+  })
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '')
+    if (path === '/disks/sda/smart' && !installed) return route.fulfill({ status: 503, json: { success: false, error: { code: 'TOOL_NOT_INSTALLED', message: 'smartctl is not installed' } } })
+    if (path.startsWith('/disks/') && route.request().method() === 'POST') installed = true
+    const data = path === '/auth/setup-status' ? { setup_required: false } : path === '/cluster/status' ? { enabled: false }
+      : path === '/disks/overview' ? [disk] : path === '/filesystems' ? [] : path === '/disks/sda/smart' ? smart({ temperature: 0 }) : {}
+    await route.fulfill({ json: { success: true, data } })
+  })
+  await page.routeWebSocket(/\/ws\//, () => {})
+  await page.goto('/disk/overview')
+  await expect(page.getByText('smartmontools')).toHaveCount(0)
+  await page.getByRole('button', { name: 'S.M.A.R.T.' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Reading the health of a disk needs smartmontools.')
+  await dialog.getByRole('button', { name: 'Install smartmontools' }).click()
+  await expect(dialog.getByText('Healthy')).toBeVisible()
+  // A drive that reports no temperature was shown at 0 °C.
+  await expect(dialog.getByText('0°C')).toHaveCount(0)
 })

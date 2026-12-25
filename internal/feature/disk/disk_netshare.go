@@ -2,7 +2,6 @@ package disk
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -148,7 +146,7 @@ func (h *Handler) ListNetShares(c echo.Context) error {
 			fmt.Sprintf("failed to read %s: %v", fstabPath, err))
 	}
 
-	mounted := h.mountedNetShares(c)
+	mounted := h.mountedNetShares(c.Request().Context())
 	shares := make([]NetShare, 0, 4)
 
 	for _, l := range parseFstab(string(content)) {
@@ -176,8 +174,9 @@ func (h *Handler) ListNetShares(c echo.Context) error {
 		}
 		if live, ok := mounted[filepath.Clean(mp)]; ok {
 			s.Mounted = true
-			s.TotalBytes = live.total
-			s.UsedBytes = live.used
+			s.TotalBytes = live.Size
+			s.UsedBytes = live.Used
+			s.Unresponsive = live.Unresponsive
 		}
 		shares = append(shares, s)
 	}
@@ -185,55 +184,20 @@ func (h *Handler) ListNetShares(c echo.Context) error {
 	return response.OK(c, map[string]interface{}{"shares": shares})
 }
 
-type liveMount struct {
-	total int64
-	used  int64
-}
-
-// mountedNetShares reads live mount state. findmnt is authoritative here
-// (fstab only says what *should* be mounted) and its JSON output avoids
-// parsing the column-aligned text form.
-func (h *Handler) mountedNetShares(c echo.Context) map[string]liveMount {
-	out := map[string]liveMount{}
-	raw, err := h.Cmd.RunCtx(c.Request().Context(),
-		"findmnt", "--json", "--bytes", "--types", "cifs,smbfs,nfs,nfs4",
-		"-o", "TARGET,SIZE,USED")
-	if err != nil || strings.TrimSpace(raw) == "" {
-		// No matching mounts makes findmnt exit non-zero with empty output.
-		// That is the normal "nothing mounted yet" case, not a failure.
-		return out
+// mountedNetShares is what is mounted of them now, by mount point: fstab only
+// says what should be. Each is asked within a time limit of its own. findmnt
+// with sizes asked all of them at once and without one, and the page hung for
+// as long as a NAS was switched off.
+func (h *Handler) mountedNetShares(ctx context.Context) map[string]Filesystem {
+	out := map[string]Filesystem{}
+	remote, err := listRemoteFilesystems(ctx, h.Cmd)
+	if err != nil {
+		slog.Warn("could not read which network drives are mounted", "component", "disk", "error", err)
 	}
-	var parsed struct {
-		Filesystems []struct {
-			Target string          `json:"target"`
-			Size   json.RawMessage `json:"size"`
-			Used   json.RawMessage `json:"used"`
-		} `json:"filesystems"`
-	}
-	if json.Unmarshal([]byte(raw), &parsed) != nil {
-		return out
-	}
-	for _, fs := range parsed.Filesystems {
-		out[filepath.Clean(fs.Target)] = liveMount{
-			total: flexibleInt(fs.Size),
-			used:  flexibleInt(fs.Used),
-		}
+	for _, fs := range remote {
+		out[filepath.Clean(fs.MountPoint)] = fs
 	}
 	return out
-}
-
-// flexibleInt reads a findmnt numeric field, which is a JSON number on newer
-// util-linux and a quoted string on older builds.
-func flexibleInt(raw json.RawMessage) int64 {
-	s := strings.Trim(strings.TrimSpace(string(raw)), `"`)
-	if s == "" || s == "null" {
-		return 0
-	}
-	n, err := strconv.ParseInt(s, 10, 64)
-	if err != nil {
-		return 0
-	}
-	return n
 }
 
 // resolve validates a request and derives everything needed to act on it.

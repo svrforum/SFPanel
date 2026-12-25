@@ -17,8 +17,8 @@
   { "kind": "raid_degraded", "subject": "md0", "data": {}, "session": "", "node": "n-2", "path": "/disk/raid?node=n-2" },
   { "kind": "raid_degraded", "subject": "tank", "data": { "state": "degraded", "pool": true }, "session": "", "node": "n-2", "path": "/disk/overview?node=n-2" },
 
-  { "kind": "share_down", "subject": "/mnt/nas", "data": { "state": "silent" }, "session": "", "node": "", "path": "/disk/network-shares" },
-  { "kind": "share_down", "subject": "/mnt/nas", "data": { "state": "unmounted" }, "session": "", "node": "n-2", "path": "/disk/network-shares?node=n-2" },
+  { "kind": "share_down", "subject": "/mnt/nas", "data": { "state": "silent" }, "session": "", "node": "", "path": "/disk/overview" },
+  { "kind": "share_down", "subject": "/mnt/nas", "data": { "state": "unmounted" }, "session": "", "node": "n-2", "path": "/disk/overview?node=n-2" },
 
   { "kind": "backup_failed", "subject": "", "data": {}, "session": "", "node": "", "path": "/settings?tab=system" },
   { "kind": "backup_failed", "subject": "", "data": {}, "session": "", "node": "n-2", "path": "/settings?tab=system&node=n-2" },

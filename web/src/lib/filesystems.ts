@@ -21,7 +21,26 @@ export function isRealFilesystem(fs: Filesystem): boolean {
   // job to show that it is down, not the dashboard's to call it 0% full.
   if (!fs || fs.size <= 0 || fs.unresponsive) return false
   if (NETWORK_FSTYPES.has(fs.fstype)) return true
-  return fs.source.startsWith('/dev/')
+  // A ZFS pool is named by its name; the server sends one line for each.
+  return fs.source.startsWith('/dev/') || fs.fstype === 'zfs'
+}
+
+/** The real ones, fullest first; one mounted in several places is there once. */
+export function realFilesystems(list: Filesystem[] | null | undefined): Filesystem[] {
+  const once = new Map<string, Filesystem>()
+  for (const fs of list ?? []) {
+    if (!isRealFilesystem(fs)) continue
+    const seen = once.get(fs.source)
+    if (!seen || fs.mount_point.length < seen.mount_point.length) once.set(fs.source, fs)
+  }
+  return [...once.values()].sort((a, b) => b.use_percent - a.use_percent || a.mount_point.localeCompare(b.mount_point))
+}
+
+/** The one that holds a path: the longest mount point the path is under. */
+export function mountOf(list: Filesystem[], path: string): Filesystem | undefined {
+  return list
+    .filter((fs) => fs.mount_point === '/' || path === fs.mount_point || path.startsWith(`${fs.mount_point}/`))
+    .sort((a, b) => b.mount_point.length - a.mount_point.length)[0]
 }
 
 /**
@@ -45,15 +64,4 @@ export function worstFilesystem(list: Filesystem[] | null | undefined): Filesyst
 export function rootFilesystem(list: Filesystem[] | null | undefined): Filesystem | null {
   if (!list) return null
   return list.find((fs) => fs.mount_point === '/' && isRealFilesystem(fs)) ?? null
-}
-
-/**
- * The folder Disk › Usage opens from its address, `/disk/usage?path=<absolute path>`.
- *
- * Only an absolute path is taken, the same rule the path bar applies. Anything
- * else — no path, an empty one, a relative one — is the root, which waits for
- * a click rather than starting the one scan that cannot be assumed cheap.
- */
-export function usagePathFromQuery(param: string | null): string {
-  return param?.startsWith('/') ? param : '/'
 }

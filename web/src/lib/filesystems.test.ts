@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isRealFilesystem, worstFilesystem, rootFilesystem, usagePathFromQuery } from './filesystems'
+import { isRealFilesystem, worstFilesystem, rootFilesystem, realFilesystems, mountOf } from './filesystems'
 import type { Filesystem } from '@/types/api'
 
 const fs = (o: Partial<Filesystem>): Filesystem => ({
@@ -62,9 +62,23 @@ describe('rootFilesystem', () => {
   })
 })
 
-describe('usagePathFromQuery', () => {
-  it('opens an absolute path', () => expect(usagePathFromQuery('/data')).toBe('/data'))
-  it('opens the root for no path, an empty one or a relative one', () => {
-    for (const p of [null, '', 'data', '../etc']) expect(usagePathFromQuery(p)).toBe('/')
+describe('realFilesystems', () => {
+  it('is fullest first, a pool among them, and a disk mounted twice once', () => {
+    const list = [
+      fs({ mount_point: '/', use_percent: 40 }),
+      fs({ mount_point: '/var/lib/docker/bind', use_percent: 40 }),
+      fs({ source: 'rpool', fstype: 'zfs', mount_point: '/rpool', use_percent: 90 }),
+      fs({ source: 'tmpfs', fstype: 'tmpfs', mount_point: '/run', use_percent: 99 }),
+    ]
+    expect(realFilesystems(list).map((f) => f.mount_point)).toEqual(['/rpool', '/'])
+  })
+})
+
+describe('mountOf', () => {
+  const list = [fs({ mount_point: '/' }), fs({ source: '/dev/sdb1', mount_point: '/data' })]
+  it('is the longest mount point above the path, by whole names', () => {
+    expect(mountOf(list, '/data/a')?.mount_point).toBe('/data')
+    expect(mountOf(list, '/data')?.mount_point).toBe('/data')
+    expect(mountOf(list, '/database')?.mount_point).toBe('/')
   })
 })

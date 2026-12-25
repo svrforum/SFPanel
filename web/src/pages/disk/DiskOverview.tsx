@@ -1,356 +1,259 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { HardDrive, Activity, RefreshCw, ChevronRight, ChevronDown, AlertTriangle, Download, Terminal, CheckCircle2, XCircle, Boxes } from 'lucide-react'
+import { ArrowUpFromLine, ChevronDown, ChevronRight, HardDrive, MoreHorizontal, Network, Plug, Plus, Trash2, Unplug } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { realFilesystems } from '@/lib/filesystems'
 import { formatBytes } from '@/lib/utils'
-import { DockerVolumeUsageCard } from '@/components/disk/DockerVolumeUsageCard'
+import { usageFill, usageText } from '@/lib/usage'
+import { usePolledResource } from '@/hooks/usePolledResource'
+import { useServerScope } from '@/hooks/useServerScope'
+import { useConfirm } from '@/components/ConfirmDialog'
+import { EmptyState } from '@/components/EmptyState'
+import { ListLoadState } from '@/components/ListLoadState'
+import { LoadingBlock } from '@/components/LoadingBlock'
+import { PageActions } from '@/components/PageActions'
+import ResourceStatus from '@/components/ResourceStatus'
+import { StatusPill } from '@/components/StatusPill'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { FilesystemDialogs, type FilesystemAction } from './components/FilesystemDialogs'
+import { FilesystemLine } from './components/FilesystemLine'
+import { NetworkShareDialog } from './components/NetworkShareDialog'
 import { SmartInfoDialog } from './components/SmartInfoDialog'
-import { TabLoading, CountPill, RefreshButton } from './components/TabToolbar'
+import type { BlockDevice, Filesystem, NetworkShare } from '@/types/api'
 
-import type { BlockDevice, IOStat } from '@/types/api'
+const EVERY_MS = 60_000
+const loadFilesystems = () => api.getFilesystems()
+const loadShares = () => api.getNetworkShares()
+const loadDisks = () => api.getDiskOverview()
 
-// A partition that holds a boot loader; the server refuses to delete or
-// format it, and Proxmox keeps its ESPs unmounted, so no mount point says so.
-function BootBadge() {
+/** The drive itself: what it is, and behind its line its partitions. */
+function DiskLine({ disk, onSmart }: { disk: BlockDevice; onSmart?: () => void }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const kind = !disk.rotational || disk.type === 'ssd' ? 'SSD' : 'HDD'
   return (
-    <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium bg-warning/10 text-warning shrink-0" title={t('disk.partitions.bootHint')}>
-      {t('disk.bootBadge')}
-    </span>
+    <li className="px-4 py-2">
+      <div className="flex items-center gap-2">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {open ? <ChevronDown className="size-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
+          <span className="min-w-0">
+            <span className="block text-body font-semibold wrap-anywhere">{disk.model || disk.name}</span>
+            <span className="block text-caption text-muted-foreground wrap-anywhere">{[disk.owner, kind, formatBytes(disk.size), disk.name].filter(Boolean).join(' · ')}</span>
+          </span>
+        </button>
+        {onSmart && <Button variant="outline" size="sm" className="shrink-0" onClick={onSmart}>{t('disk.smart.title')}</Button>}
+      </div>
+      {open && (
+        <div className="space-y-2 pb-2 pl-6 text-caption text-muted-foreground">
+          <p className="wrap-anywhere">{[disk.serial && `${t('disk.overview.serial')} ${disk.serial}`, disk.transport && disk.transport.toUpperCase()].filter(Boolean).join(' · ')}</p>
+          {(disk.children ?? []).length > 0 && (
+            <ul className="space-y-1">
+              {(disk.children ?? []).map((c) => (
+                <li key={c.name} className="flex flex-wrap items-center gap-x-2">
+                  <span className="font-mono text-foreground">{c.name}</span>
+                  <span>{[formatBytes(c.size), c.fstype, c.mountpoint].filter(Boolean).join(' · ')}</span>
+                  {/* It holds a boot loader; Proxmox keeps its own unmounted, so no mount point says so. */}
+                  {c.boot && <StatusPill tone="warning">{t('disk.bootBadge')}</StatusPill>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </li>
   )
 }
 
-function diskTypeBadge(type_: string, rotational: boolean) {
-  const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium'
-  if (!rotational || type_ === 'ssd') {
-    return <span className={`${base} bg-primary/10 text-primary`}>SSD</span>
-  }
-  return <span className={`${base} bg-secondary text-muted-foreground`}>HDD</span>
-}
-
+/**
+ * How full every disk is, fullest first, with the network drives among them:
+ * one that is not connected or does not answer stands first and can be
+ * connected there. The drives themselves come after. Each of the three lists
+ * is read on its own, so that one that fails hides none of the others.
+ */
 export default function DiskOverview() {
   const { t } = useTranslation()
-  const [disks, setDisks] = useState<BlockDevice[]>([])
-  const [iostats, setIostats] = useState<IOStat[]>([])
-  const [loading, setLoading] = useState(true)
+  const confirm = useConfirm()
+  const { href } = useServerScope()
+  const filesystems = usePolledResource(loadFilesystems, EVERY_MS)
+  const shares = usePolledResource(loadShares, EVERY_MS)
+  const disks = usePolledResource(loadDisks, EVERY_MS)
+  const [action, setAction] = useState<FilesystemAction | null>(null)
+  const [unmountTarget, setUnmountTarget] = useState<Filesystem | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
   const [smartDisk, setSmartDisk] = useState<string | null>(null)
+  const [systemOpen, setSystemOpen] = useState(false)
   const [guestsOpen, setGuestsOpen] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
 
-  // Smartmontools status
-  const [smartmontoolsInstalled, setSmartmontoolsInstalled] = useState<boolean | null>(null)
-  const [installingSmartmontools, setInstallingSmartmontools] = useState(false)
-  const [installModalOpen, setInstallModalOpen] = useState(false)
-  const [installOutput, setInstallOutput] = useState('')
-  const [installSuccess, setInstallSuccess] = useState<boolean | null>(null)
+  const { retry: readFilesystems } = filesystems
+  const { retry: readShares } = shares
+  const { retry: readDisks } = disks
+  const readAgain = useCallback(() => { readFilesystems(); readShares(); readDisks() }, [readFilesystems, readShares, readDisks])
 
-  // O(1) IOStat lookup map
-  const iostatMap = useMemo(() => {
-    const map = new Map<string, IOStat>()
-    for (const stat of iostats) {
-      map.set(stat.device, stat)
-    }
-    return map
-  }, [iostats])
+  const all = filesystems.data ?? []
+  const drives = shares.data?.shares ?? []
+  const driveAt = new Map(drives.map((d) => [d.mount_point, d]))
+  const real = realFilesystems(all)
+  const silent = all.filter((fs) => fs.unresponsive)
+  const off = drives.filter((d) => !d.mounted)
+  const system = all.filter((fs) => !real.includes(fs) && !fs.unresponsive)
 
-  const getIOStatForDevice = useCallback((deviceName: string): IOStat | undefined => {
-    const name = deviceName.replace('/dev/', '')
-    return iostatMap.get(name) || iostatMap.get(deviceName)
-  }, [iostatMap])
-
-  const fetchData = useCallback(async () => {
+  const onDrive = async (drive: NetworkShare, run: () => Promise<unknown>, done: string) => {
+    setBusy(drive.mount_point)
     try {
-      setLoading(true)
-      const [overviewData, iostatData, smartmontoolsStatus] = await Promise.all([
-        api.getDiskOverview(),
-        api.getDiskIOStats(),
-        api.checkSmartmontools(),
-      ])
-      setDisks(overviewData || [])
-      setIostats(iostatData || [])
-      setSmartmontoolsInstalled(smartmontoolsStatus?.installed ?? false)
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('disk.overview.fetchFailed')
-      toast.error(message)
+      await run()
+      toast.success(done)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.error'))
     } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => {
-    fetchData()
-  }, [fetchData])
-
-  const handleInstallSmartmontools = async () => {
-    setInstallModalOpen(true)
-    setInstallingSmartmontools(true)
-    setInstallOutput('')
-    setInstallSuccess(null)
-    try {
-      const result = await api.installSmartmontools()
-      setInstallOutput(result.output || t('disk.overview.installSuccess'))
-      setInstallSuccess(true)
-      setSmartmontoolsInstalled(true)
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('disk.overview.installFailed')
-      setInstallOutput(message)
-      setInstallSuccess(false)
-    } finally {
-      setInstallingSmartmontools(false)
+      setBusy(null)
+      readAgain()
     }
   }
-
-  if (loading) {
-    return <TabLoading />
+  const connect = (d: NetworkShare) => onDrive(d, () => api.mountNetworkShare(d.mount_point), t('disk.shares.mountDone', { mount: d.mount_point }))
+  const disconnect = (d: NetworkShare) => onDrive(d, () => api.unmountNetworkShare(d.mount_point), t('disk.shares.unmountDone', { mount: d.mount_point }))
+  const remove = async (d: NetworkShare) => {
+    if (!await confirm({
+      title: t('disk.shares.removeTitle'),
+      description: t('disk.shares.removeConfirm', { mount: d.mount_point }),
+      confirmLabel: t('disk.shares.removeTitle'),
+      danger: true,
+    })) return
+    await onDrive(d, () => api.removeNetworkShare(d.mount_point), t('disk.shares.removed', { mount: d.mount_point }))
   }
 
-  // On Proxmox VE lsblk lists every guest's zvol beside the host's disks:
-  // one card per VM disk, each with the guest's own partitions and a SMART
-  // button with nothing behind it. The server names their owner.
-  const hostDisks = disks.filter((d) => !d.owner)
-  const guestVolumes = disks.filter((d) => d.owner)
+  // What can be done with a line: a drive is disconnected or removed, a disk
+  // unmounted where the server would do it. Nothing, and there is no menu.
+  const menu = (mountPoint: string, fs?: Filesystem) => {
+    const drive = driveAt.get(mountPoint)
+    if (!drive && (!fs || fs.protected)) return undefined
+    if (drive && !drive.mounted && !drive.managed) return undefined
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" disabled={busy === mountPoint} aria-label={t('docker.containers.moreFor', { name: mountPoint })} title={t('common.moreActions')}><MoreHorizontal /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {drive?.mounted && <DropdownMenuItem onSelect={() => void disconnect(drive)}><Unplug />{t('disk.shares.disconnect')}</DropdownMenuItem>}
+          {drive?.managed && <DropdownMenuItem variant="destructive" onSelect={() => void remove(drive)}><Trash2 />{t('disk.shares.removeTitle')}</DropdownMenuItem>}
+          {!drive && fs && <DropdownMenuItem onSelect={() => setUnmountTarget(fs)}><Unplug />{t('disk.filesystems.unmount')}</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  }
+  const usageAt = (path: string) => href(`/disk/usage?path=${encodeURIComponent(path)}`)
+  const byHand = (d?: NetworkShare) => (d && !d.managed ? t('disk.shares.byHand') : undefined)
+
+  const list = disks.data ?? []
+  // On Proxmox VE every guest's volume is listed beside the host's disks; the
+  // server names their owner.
+  const hostDisks = list.filter((d) => !d.owner)
+  const guestVolumes = list.filter((d) => d.owner)
 
   return (
     <div className="space-y-4">
-      {/* Smartmontools Install Banner */}
-      {smartmontoolsInstalled === false && (
-        <div className="flex items-center gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-5 py-3.5" role="alert">
-          <AlertTriangle className="h-5 w-5 text-warning shrink-0" aria-hidden="true" />
-          <div className="flex-1">
-            <p className="text-body font-medium">{t('disk.overview.smartmontoolsNotInstalled')}</p>
-            <p className="text-caption text-muted-foreground mt-0.5">{t('disk.overview.smartmontoolsHint')}</p>
-          </div>
-          <Button
-            size="sm"
-            onClick={handleInstallSmartmontools}
-            disabled={installingSmartmontools}
-            className="shrink-0"
-          >
-            <Download className="h-3.5 w-3.5" />
-            {installingSmartmontools ? t('disk.overview.installing') : t('disk.overview.installSmartmontools')}
-          </Button>
-        </div>
-      )}
+      <PageActions
+        main={(
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="sm"><Plus />{t('disk.overview.attach')}</Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setAction('mount')}><HardDrive />{t('disk.overview.attachDisk')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setShareOpen(true)}><Network />{t('disk.tabs.shares')}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        menu={(
+          <>
+            <DropdownMenuItem onSelect={() => setAction('expand')}><ArrowUpFromLine />{t('disk.filesystems.expand')}</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => setAction('format')}><HardDrive />{t('disk.filesystems.format')}</DropdownMenuItem>
+          </>
+        )}
+      />
+      <h2 className="sr-only">{t('disk.tabs.overview')}</h2>
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CountPill>{t('disk.overview.diskCount', { count: hostDisks.length })}</CountPill>
-        <RefreshButton onClick={fetchData} loading={loading} />
-      </div>
-
-      {/* Disk Cards */}
-      {hostDisks.length === 0 && guestVolumes.length === 0 ? (
-        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
-          {t('disk.overview.noDisks')}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {hostDisks.map((disk) => {
-            const iostat = getIOStatForDevice(disk.name)
-            return (
-              <div key={disk.name} className="bg-card rounded-2xl overflow-hidden" role="region" aria-label={`${disk.name} ${formatBytes(disk.size)}`}>
-                {/* Disk Header */}
-                <div className="p-5 border-b border-border/50">
-                  {/* Wraps on a phone: the size and S.M.A.R.T. button took the
-                      whole row and left the disk's name no width at all. */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="p-2 rounded-xl bg-primary/10">
-                        <HardDrive className="h-5 w-5 text-primary" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <h2 className="font-semibold text-heading truncate min-w-0">{disk.name}</h2>
-                          {diskTypeBadge(disk.type, disk.rotational)}
-                        </div>
-                        <div className="text-body text-muted-foreground mt-0.5 truncate" title={disk.model || undefined}>
-                          {disk.model || t('disk.overview.unknownModel')}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4 shrink-0">
-                      <div className="text-right">
-                        <div className="text-lg font-bold">{formatBytes(disk.size)}</div>
-                        {disk.transport && (
-                          <div className="text-caption text-muted-foreground">{disk.transport.toUpperCase()}</div>
-                        )}
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSmartDisk(disk.name)}
-                       
-                      >
-                        <Activity className="h-3.5 w-3.5" />
-                        {t('disk.smart.title')}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Disk Meta */}
-                  {disk.serial && (
-                    <div className="mt-3 flex items-center gap-4 text-caption text-muted-foreground">
-                      <span>{t('disk.overview.serial')}: <span className="font-mono">{disk.serial}</span></span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Partition Tree */}
-                {disk.children && disk.children.length > 0 && (
-                  <div className="px-5 py-3">
-                    <h3 className="text-caption font-medium text-muted-foreground mb-2">
-                      {t('disk.overview.partitions')} ({disk.children.length})
-                    </h3>
-                    <div className="space-y-1">
-                      {disk.children.map((child) => (
-                        <div
-                          key={child.name}
-                          className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/30 rounded-lg px-3 py-2 text-body min-w-0"
-                        >
-                          <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" aria-hidden="true" />
-                          <span className="font-mono font-medium w-28 shrink-0 truncate">{child.name}</span>
-                          <span className="text-muted-foreground w-20 shrink-0">{formatBytes(child.size)}</span>
-                          {child.boot && <BootBadge />}
-                          {child.fstype && (
-                            <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium border border-border shrink-0">
-                              {child.fstype}
-                            </span>
-                          )}
-                          {child.mountpoint && (
-                            <span className="text-muted-foreground font-mono text-caption truncate min-w-0 flex-1 basis-full sm:basis-0" title={child.mountpoint}>
-                              {child.mountpoint}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* I/O Stats */}
-                {iostat && (
-                  <div className="px-5 py-3 border-t border-border/50 bg-muted/20">
-                    <h3 className="text-caption font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
-                      <Activity className="h-3 w-3" aria-hidden="true" />
-                      {t('disk.overview.ioStats')}
-                    </h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-body">
-                      <div>
-                        <div className="text-muted-foreground text-caption">{t('disk.overview.readOps')}</div>
-                        <div className="font-medium">{iostat.read_ops.toLocaleString()}</div>
-                      </div>
-                      <div>
-                        <div className="text-muted-foreground text-caption">{t('disk.overview.writeOps')}</div>
-                        <div className="font-medium">{iostat.write_ops.toLocaleString()}</div>
-                      </div>
-                      <div>
-                        <div className="text-muted-foreground text-caption">{t('disk.overview.readBytes')}</div>
-                        <div className="font-medium">{formatBytes(iostat.read_bytes)}</div>
-                      </div>
-                      <div>
-                        <div className="text-muted-foreground text-caption">{t('disk.overview.writeBytes')}</div>
-                        <div className="font-medium">{formatBytes(iostat.write_bytes)}</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {guestVolumes.length > 0 && (
-        <div className="bg-card rounded-2xl overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setGuestsOpen((v) => !v)}
-            aria-expanded={guestsOpen}
-            className="w-full flex items-center gap-3 px-5 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {guestsOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
-            <Boxes className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <div className="text-body font-semibold">{t('disk.overview.guestVolumes', { count: guestVolumes.length })}</div>
-              <div className="text-caption text-muted-foreground">{t('disk.overview.guestVolumesHint')}</div>
-            </div>
-          </button>
-          {guestsOpen && (
-            <div className="px-5 pb-4 space-y-1">
-              {guestVolumes.map((vol) => (
-                <div key={vol.name} className="flex items-center gap-3 bg-muted/30 rounded-lg px-3 py-2 text-body min-w-0">
-                  <span className="font-mono font-medium w-24 shrink-0 truncate">{vol.name}</span>
-                  <span className="text-muted-foreground w-20 shrink-0">{formatBytes(vol.size)}</span>
-                  <span className="inline-flex items-center px-1.5 py-0 rounded text-caption font-medium bg-primary/10 text-primary truncate min-w-0" title={vol.owner}>
-                    {vol.owner}
-                  </span>
-                  {(vol.mountpoint || vol.fstype) && (
-                    <span className="text-muted-foreground font-mono text-caption truncate min-w-0" title={vol.mountpoint || vol.fstype}>
-                      {vol.mountpoint || vol.fstype}
-                    </span>
-                  )}
-                </div>
+      {filesystems.error && !filesystems.data ? (
+        <ListLoadState loading={false} error={filesystems.message || t('disk.filesystems.fetchFailed')} errorTitle={t('disk.filesystems.fetchFailed')} onRetry={readFilesystems} />
+      ) : !filesystems.data && filesystems.loading ? <LoadingBlock shape="rows" count={4} /> : (
+        <>
+          <ResourceStatus resource={filesystems} />
+          {shares.error && <ListLoadState loading={false} error={shares.message || t('disk.shares.loadFailed')} errorTitle={t('disk.shares.loadFailed')} onRetry={readShares} />}
+          {real.length + silent.length + off.length === 0 ? <EmptyState>{t('disk.filesystems.empty')}</EmptyState> : (
+            <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-card">
+              {off.map((d) => (
+                <FilesystemLine key={`off-${d.mount_point}`} name={d.mount_point} state={t('disk.shares.notConnected')} meta={[d.type === 'nfs' ? 'NFS' : 'SMB', d.source, byHand(d)]}
+                  action={<Button size="sm" variant="outline" loading={busy === d.mount_point} onClick={() => void connect(d)}><Plug />{t('disk.shares.connect')}</Button>}
+                  menu={menu(d.mount_point)} />
               ))}
+              {silent.map((fs) => (
+                <FilesystemLine key={`silent-${fs.mount_point}`} name={fs.mount_point} state={t('disk.filesystems.unresponsive')} meta={[driveAt.has(fs.mount_point) ? driveAt.get(fs.mount_point)!.type === 'nfs' ? 'NFS' : 'SMB' : fs.fstype, fs.source]} menu={menu(fs.mount_point, fs)} />
+              ))}
+              {real.map((fs) => {
+                const drive = driveAt.get(fs.mount_point)
+                return (
+                  <FilesystemLine
+                    key={`${fs.source}-${fs.mount_point}`}
+                    name={fs.mount_point}
+                    to={usageAt(fs.mount_point)}
+                    percent={fs.use_percent}
+                    percentClass={usageText(fs.use_percent)}
+                    fill={usageFill(fs.use_percent)}
+                    meta={[t('disk.overview.usedOf', { used: formatBytes(fs.used), size: formatBytes(fs.size) }), t('disk.overview.left', { free: formatBytes(fs.available) }), drive ? drive.type === 'nfs' ? 'NFS' : 'SMB' : fs.fstype, fs.source.replace(/^\/dev\//, ''), byHand(drive)]}
+                    menu={menu(fs.mount_point, fs)}
+                  />
+                )
+              })}
+            </ul>
+          )}
+          {system.length > 0 && (
+            <div>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" aria-expanded={systemOpen} onClick={() => setSystemOpen(!systemOpen)}>
+                {systemOpen ? <ChevronDown /> : <ChevronRight />}{t('disk.overview.systemMounts', { count: system.length })}
+              </Button>
+              {systemOpen && (
+                <ul className="mt-1 divide-y divide-border overflow-hidden rounded-2xl bg-card">
+                  {system.map((fs, i) => (
+                    <FilesystemLine key={`${fs.source}-${fs.mount_point}-${i}`} name={fs.mount_point} meta={[fs.fstype, fs.size > 0 && t('disk.overview.usedOf', { used: formatBytes(fs.used), size: formatBytes(fs.size) })]} />
+                  ))}
+                </ul>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
 
-      {/* Docker volume usage — supplementary, so it sits below the disks themselves */}
-      <DockerVolumeUsageCard />
-
-      {/* Smartmontools Install Modal */}
-      <Dialog open={installModalOpen} onOpenChange={(open) => { if (!installingSmartmontools) setInstallModalOpen(open) }}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Terminal className="h-4 w-4" />
-              {t('disk.overview.installSmartmontools')}
-            </DialogTitle>
-            <DialogDescription>apt-get install -y smartmontools</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            {installingSmartmontools && (
-              <div className="flex items-center gap-2 text-body text-muted-foreground">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                {t('disk.overview.installing')}
+      <section className="space-y-2">
+        <h2 className="px-1 text-body font-semibold">{t('disk.overview.disks')}</h2>
+        {disks.error && !disks.data ? (
+          <ListLoadState loading={false} error={disks.message || t('disk.overview.fetchFailed')} errorTitle={t('disk.overview.fetchFailed')} onRetry={readDisks} />
+        ) : !disks.data ? <LoadingBlock shape="rows" count={2} /> : (
+          <>
+            {list.length === 0 && <EmptyState>{t('disk.overview.noDisks')}</EmptyState>}
+            {hostDisks.length > 0 && (
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-card">
+                {hostDisks.map((d) => <DiskLine key={d.name} disk={d} onSmart={() => setSmartDisk(d.name)} />)}
+              </ul>
+            )}
+            {guestVolumes.length > 0 && (
+              <div>
+                <Button variant="ghost" size="sm" className="text-muted-foreground" aria-expanded={guestsOpen} onClick={() => setGuestsOpen(!guestsOpen)}>
+                  {guestsOpen ? <ChevronDown /> : <ChevronRight />}{t('disk.overview.guestVolumes', { count: guestVolumes.length })}
+                </Button>
+                {guestsOpen && (
+                  <>
+                    <p className="px-1 py-1 text-caption text-muted-foreground">{t('disk.overview.guestVolumesHint')}</p>
+                    <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-card">{guestVolumes.map((d) => <DiskLine key={d.name} disk={d} />)}</ul>
+                  </>
+                )}
               </div>
             )}
-            {installOutput && (
-              <pre className="bg-zinc-950 text-zinc-200 rounded-xl p-4 text-caption font-mono max-h-[300px] overflow-y-auto whitespace-pre-wrap leading-relaxed">
-                {installOutput}
-              </pre>
-            )}
-            {installSuccess !== null && (
-              <div className={`flex items-center gap-2 text-body font-medium ${
-                installSuccess ? 'text-success' : 'text-destructive'
-              }`}>
-                {installSuccess
-                  ? <><CheckCircle2 className="h-4 w-4" />{t('disk.overview.installSuccess')}</>
-                  : <><XCircle className="h-4 w-4" />{t('disk.overview.installFailed')}</>
-                }
-              </div>
-            )}
-          </div>
-          {!installingSmartmontools && (
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => setInstallModalOpen(false)}>
-                {t('common.close')}
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </section>
 
-      {/* SMART Data Dialog */}
+      <FilesystemDialogs action={action} onClose={() => setAction(null)} unmountTarget={unmountTarget} onUnmountClose={() => setUnmountTarget(null)} onChanged={readAgain} />
+      <NetworkShareDialog open={shareOpen} onClose={() => setShareOpen(false)} onAdded={readAgain} />
       <SmartInfoDialog diskName={smartDisk} onOpenChange={(open) => { if (!open) setSmartDisk(null) }} />
     </div>
   )

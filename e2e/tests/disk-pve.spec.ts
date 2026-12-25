@@ -50,7 +50,7 @@ async function open(page: Page, path: string) {
     else if (p === '/cluster/status') data = { enabled: false }
     else if (p === '/disks/overview') data = disks
     else if (p.startsWith('/disks/smartmontools')) data = { installed: true }
-    else if (p === '/disks/iostat' || p === '/docker/volumes' || p === '/raid' || p === '/filesystems') data = []
+    else if (p === '/raid' || p === '/filesystems') data = []
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -61,9 +61,8 @@ async function open(page: Page, path: string) {
 // with the guest's own partitions and a SMART button with nothing behind it.
 test('guest volumes sit in a collapsed group, without SMART', async ({ page }) => {
   await open(page, '/disk/overview')
-  await expect(page.getByRole('region', { name: /^nvme0n1 / })).toBeVisible()
-  await expect(page.getByRole('region', { name: /^zd16 / })).toHaveCount(0)
-  await expect(page.getByText('2 disks')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Example NVMe 2TB/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /zd16/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'S.M.A.R.T.' })).toHaveCount(2)
 
   const group = page.getByRole('button', { name: /Guest volumes \(2\)/ })
@@ -75,7 +74,8 @@ test('guest volumes sit in a collapsed group, without SMART', async ({ page }) =
   await expect(page.getByRole('button', { name: 'S.M.A.R.T.' })).toHaveCount(2)
 
   // Proxmox keeps its ESPs unmounted; the label says what they are.
-  await expect(page.getByRole('region', { name: /^nvme0n1 / }).getByText('Boot', { exact: true })).toHaveCount(2)
+  await page.getByRole('button', { name: /Example NVMe 2TB/ }).click()
+  await expect(page.getByText('Boot', { exact: true })).toHaveCount(2)
 })
 
 // A boot partition is never mounted on Proxmox VE, so "not mounted" said
@@ -119,12 +119,13 @@ test('RAID offers neither guest volumes nor boot or extended partitions', async 
 // its label too: the label is what tells one unmounted disk from another.
 // What the server still refuses comes back worded in the panel's language.
 test('format offers only free devices, shows what is on one, and a refusal is worded', async ({ page }) => {
-  await open(page, '/disk/filesystems')
+  await open(page, '/disk/overview')
   await page.route('**/api/v1/filesystems/format', route => route.fulfill({
     status: 409,
     json: { success: false, error: { code: 'DEVICE_IN_USE', message: '/dev/nvme0n1p3 is in use (LVM, RAID, ZFS or swap) — release it first' } },
   }))
-  await page.getByRole('button', { name: 'Format', exact: true }).click()
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Format' }).click()
   const form = page.getByRole('dialog')
   // No guest volume, no boot partition, no extended partition.
   await expect(form.getByLabel('Device').getByRole('option')).toHaveText(['Pick a device', /^nvme0n1p3 /, /^sdb1 /, /^sdb5 /, 'A device that is not listed…'])
@@ -147,8 +148,9 @@ test('format offers only free devices, shows what is on one, and a refusal is wo
 // (lsblk says "vg0-data", the device is dm-0), so the list cannot offer it:
 // the name can be typed instead.
 test('format lets a device that is not listed be typed', async ({ page }) => {
-  await open(page, '/disk/filesystems')
-  await page.getByRole('button', { name: 'Format', exact: true }).click()
+  await open(page, '/disk/overview')
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Format' }).click()
   const form = page.getByRole('dialog')
   await form.getByLabel('Device', { exact: true }).selectOption({ label: 'A device that is not listed…' })
   const typed = form.getByRole('textbox', { name: 'Device name' })

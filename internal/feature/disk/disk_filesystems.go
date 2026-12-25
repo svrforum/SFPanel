@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,6 +48,10 @@ func (h *Handler) ListFilesystems(c echo.Context) error {
 			fmt.Sprintf("df failed: %s", response.SanitizeOutput(err.Error())))
 	}
 	sortFilesystems(filesystems)
+	for i := range filesystems {
+		// A pool is let go with zpool export, not by unmounting one dataset.
+		filesystems[i].Protected = isProtectedMountpoint(filesystems[i].MountPoint) || filesystems[i].FsType == "zfs"
+	}
 	return response.OK(c, filesystems)
 }
 
@@ -129,10 +135,10 @@ func isRemoteMount(m mountEntry) bool {
 // under networkMountTimeout; one that does not answer is listed as
 // unresponsive with no numbers rather than dropped, because a share that has
 // gone quiet is exactly what an operator opens this page to find out.
-func listFilesystems(ctx context.Context, cmd exec.Commander) ([]Filesystem, error) {
-	const cols = "--output=source,fstype,size,used,avail,pcent,target"
+const dfColumns = "--output=source,fstype,size,used,avail,pcent,target"
 
-	out, err := cmd.RunCtx(ctx, "df", "-B1", "-l", cols)
+func listFilesystems(ctx context.Context, cmd exec.Commander) ([]Filesystem, error) {
+	out, err := cmd.RunCtx(ctx, "df", "-B1", "-l", dfColumns)
 	if err != nil {
 		return nil, fmt.Errorf("%s", strings.TrimSpace(out))
 	}
@@ -141,11 +147,70 @@ func listFilesystems(ctx context.Context, cmd exec.Commander) ([]Filesystem, err
 		return nil, err
 	}
 
-	mounts, mErr := readMountTable()
-	if mErr != nil {
-		// No mount table means no way to find the remote ones; the local
-		// list is still correct and still worth returning.
-		return local, nil
+	// No mount table means no way to find the remote ones; the local list is
+	// still correct and still worth returning.
+	remote, _ := listRemoteFilesystems(ctx, cmd)
+	return append(foldPools(ctx, cmd, local), remote...), nil
+}
+
+// foldPools puts one line for each ZFS pool in place of its datasets' lines.
+// df counts what a single dataset holds and says 25 % on a pool that is full;
+// the pool's own dataset counts everything in it, guests' volumes too. Without
+// an answer from zfs the lines stay as df wrote them.
+func foldPools(ctx context.Context, cmd exec.Commander, list []Filesystem) []Filesystem {
+	isDataset := func(fs Filesystem) bool { return fs.FsType == "zfs" }
+	if !slices.ContainsFunc(list, isDataset) || !cmd.Exists("zfs") {
+		return list
+	}
+	pctx, cancel := context.WithTimeout(ctx, networkMountTimeout)
+	defer cancel()
+	raw, err := cmd.RunCtx(pctx, "zfs", "list", "-Hp", "-d", "0", "-o", "name,used,available")
+	if err != nil {
+		slog.Warn("could not read the ZFS pools", "component", "disk", "error", err)
+		return list
+	}
+	pools := map[string]Filesystem{}
+	for _, line := range strings.Split(raw, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 3 {
+			continue
+		}
+		used, uerr := strconv.ParseInt(f[1], 10, 64)
+		avail, aerr := strconv.ParseInt(f[2], 10, 64)
+		if uerr != nil || aerr != nil || used+avail <= 0 {
+			continue
+		}
+		pools[f[0]] = Filesystem{Source: f[0], FsType: "zfs", Size: used + avail, Used: used, Available: avail,
+			UsePercent: float64(used) * 100 / float64(used+avail)}
+	}
+	out := make([]Filesystem, 0, len(list))
+	at := map[string]int{}
+	for _, fs := range list {
+		name, _, _ := strings.Cut(fs.Source, "/")
+		pool, ok := pools[name]
+		if !isDataset(fs) || !ok {
+			out = append(out, fs)
+			continue
+		}
+		// The pool stands at the shortest of its mount points: "/" where the
+		// system is on it.
+		if i, seen := at[name]; !seen {
+			pool.MountPoint = fs.MountPoint
+			at[name] = len(out)
+			out = append(out, pool)
+		} else if len(fs.MountPoint) < len(out[i].MountPoint) {
+			out[i].MountPoint = fs.MountPoint
+		}
+	}
+	return out
+}
+
+// listRemoteFilesystems asks every mount of another machine for its numbers,
+// each on its own and within networkMountTimeout.
+func listRemoteFilesystems(ctx context.Context, cmd exec.Commander) ([]Filesystem, error) {
+	mounts, err := readMountTable()
+	if err != nil {
+		return nil, err
 	}
 	var remote []mountEntry
 	seen := map[string]bool{}
@@ -156,21 +221,17 @@ func listFilesystems(ctx context.Context, cmd exec.Commander) ([]Filesystem, err
 		seen[m.mountPoint] = true
 		remote = append(remote, m)
 	}
-	if len(remote) == 0 {
-		return local, nil
-	}
-
 	results := make([]Filesystem, len(remote))
 	var wg sync.WaitGroup
 	for i, m := range remote {
 		wg.Add(1)
 		go func(i int, m mountEntry) {
 			defer wg.Done()
-			results[i] = probeRemoteMount(ctx, cmd, m, cols)
+			results[i] = probeRemoteMount(ctx, cmd, m, dfColumns)
 		}(i, m)
 	}
 	wg.Wait()
-	return append(local, results...), nil
+	return results, nil
 }
 
 // probeRemoteMount asks df about one mount, bounded, and remembers a silence.
@@ -218,7 +279,7 @@ func sortFilesystems(fs []Filesystem) {
 		switch {
 		case isNetworkFstype(f.FsType):
 			return 0
-		case strings.HasPrefix(f.Source, "/dev/"):
+		case strings.HasPrefix(f.Source, "/dev/"), f.FsType == "zfs":
 			return 1
 		default:
 			return 2

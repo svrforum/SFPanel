@@ -34,11 +34,9 @@ const NetworkTailscale = lazy(() => import('@/pages/network/NetworkTailscale'))
 const DiskOverview = lazy(() => import('@/pages/disk/DiskOverview'))
 const DiskUsage = lazy(() => import('@/pages/disk/DiskUsage'))
 const DiskPartitions = lazy(() => import('@/pages/disk/DiskPartitions'))
-const DiskFilesystems = lazy(() => import('@/pages/disk/DiskFilesystems'))
 const DiskLVM = lazy(() => import('@/pages/disk/DiskLVM'))
 const DiskRAID = lazy(() => import('@/pages/disk/DiskRAID'))
 const DiskSwap = lazy(() => import('@/pages/disk/DiskSwap'))
-const DiskNetworkShares = lazy(() => import('@/pages/disk/DiskNetworkShares'))
 const FirewallRules = lazy(() => import('@/pages/firewall/FirewallRules'))
 const FirewallPorts = lazy(() => import('@/pages/firewall/FirewallPorts'))
 const FirewallFail2ban = lazy(() => import('@/pages/firewall/FirewallFail2ban'))
@@ -270,11 +268,11 @@ export default function App() {
                     <Route path="overview" element={<DiskOverview />} />
                     <Route path="usage" element={<DiskUsage />} />
                     <Route path="partitions" element={<DiskPartitions />} />
-                    <Route path="filesystems" element={<DiskFilesystems />} />
+                    <Route path="filesystems" element={<Navigate to="/disk/overview" replace />} />
                     <Route path="lvm" element={<DiskLVM />} />
                     <Route path="raid" element={<DiskRAID />} />
                     <Route path="swap" element={<DiskSwap />} />
-                    <Route path="network-shares" element={<DiskNetworkShares />} />
+                    <Route path="network-shares" element={<Navigate to="/disk/overview" replace />} />
                   </Route>
                   <Route path="firewall">
                     <Route index element={<Navigate to="rules" replace />} />

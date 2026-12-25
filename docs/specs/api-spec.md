@@ -1453,7 +1453,7 @@ SMB/CIFS·NFS 공유를 fstab에 등록해 네트워크 드라이브로 붙입�
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/disks/network-shares` | 등록된 공유 목록(마운트 상태 포함) |
+| GET | `/disks/network-shares` | 등록된 공유 목록(마운트 상태 포함). 마운트마다 3초 안에 답하지 않으면 `unresponsive: true` (v0.112.0+) |
 | POST | `/disks/network-shares` | 공유 등록 + 마운트. Body: `{ type: "smb"\|"nfs", source, mount_point, username?, password?, options? }` |
 | POST | `/disks/network-shares/remove` | fstab 항목까지 제거 |
 | POST | `/disks/network-shares/mount` | 등록된 공유 마운트 |
@@ -8032,7 +8032,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 | 메서드 | 경로 | 인증 | 설명 |
 |--------|------|------|------|
-| GET | `/api/v1/filesystems` | O | 파일시스템 목록 |
+| GET | `/api/v1/filesystems` | O | 파일시스템 목록. 패널이 마운트를 해제하지 않는 것에는 `protected: true`. ZFS는 데이터셋 대신 풀마다 한 줄이고 숫자도 풀의 것이다(`zfs list -d 0`) (v0.112.0+) |
 | POST | `/api/v1/filesystems/format` | O | 파티션 포맷. 마운트·LVM·RAID·ZFS·스왑으로 사용 중이면 409 `DEVICE_IN_USE` (v0.78.10+). 게스트 볼륨이면 409 `DISK_GUEST_VOLUME`, 부팅 파티션(이 든 디스크)이면 409 `DISK_BOOT_PARTITION` (v0.78.14+) |
 | POST | `/api/v1/filesystems/mount` | O | 마운트. 게스트 볼륨이면 409 `DISK_GUEST_VOLUME` (v0.78.14+) |
 | POST | `/api/v1/filesystems/unmount` | O | 언마운트 |
@@ -8071,8 +8071,8 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | 메서드 | 경로 | 인증 | 설명 |
 |--------|------|------|------|
 | GET | `/api/v1/swap` | O | 스왑 정보 조회 |
-| POST | `/api/v1/swap` | O | 스왑 생성. 본문 `{type, path, size_mb}`(파일) 또는 `{type, device, force}`(장치). 장치는 `sdb2`·`/dev/sdb2` 모두 받고 포맷과 같은 가드(사용 중 409 `DEVICE_IN_USE`, 게스트 볼륨 409 `DISK_GUEST_VOLUME`, 부팅 파티션 409 `DISK_BOOT_PARTITION`)를 거친다. 파일시스템·파티션 테이블 같은 서명이 있으면 `force: true` 없이는 409 `DISK_NOT_EMPTY`(details `device`, `signature`). 스왑 파일은 ZFS면 400 `SWAP_UNSUPPORTED_FS`(details `fs`), btrfs면 NOCOW(`chattr +C`)로 만들고, 만든 뒤 어느 단계에서 실패해도 파일을 지운다 (v0.78.14+) |
-| DELETE | `/api/v1/swap` | O | 스왑 제거 |
+| POST | `/api/v1/swap` | O | 스왑 생성. 본문 `{type, path, size_mb}`(파일) 또는 `{type, device, force}`(장치). 장치는 `sdb2`·`/dev/sdb2` 모두 받고 포맷과 같은 가드(사용 중 409 `DEVICE_IN_USE`, 게스트 볼륨 409 `DISK_GUEST_VOLUME`, 부팅 파티션 409 `DISK_BOOT_PARTITION`)를 거친다. 파일시스템·파티션 테이블 같은 서명이 있으면 `force: true` 없이는 409 `DISK_NOT_EMPTY`(details `device`, `signature`). 스왑 파일은 ZFS면 400 `SWAP_UNSUPPORTED_FS`(details `fs`), btrfs면 NOCOW(`chattr +C`)로 만들고, 만든 뒤 어느 단계에서 실패해도 파일을 지운다 (v0.78.14+). 재부팅 뒤에도 켜지도록 `/etc/fstab`에 적고, 적지 못하면 `persisted: false`와 이유를 답한다 (v0.112.0+) |
+| DELETE | `/api/v1/swap` | O | 스왑 끄기. 패널이 적은 `/etc/fstab` 항목도 지운다. 직접 적은 항목은 남기고 `kept: true` (v0.112.0+) |
 | PUT | `/api/v1/swap/swappiness` | O | swappiness 설정 |
 | GET | `/api/v1/swap/resize-check` | O | 스왑 리사이즈 가능 여부 |
 | PUT | `/api/v1/swap/resize` | O | 스왑 리사이즈 |
