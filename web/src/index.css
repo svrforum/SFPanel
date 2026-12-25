@@ -486,8 +486,9 @@ div:has(> [data-corner="foot"]:not(:empty)) > main {
   min-width: revert-layer;
 }
 
-/* And a box to tick became an empty square as large as a button, a switch a block, a slider a grey slab. */
-[data-sfpanel-android][data-sfpanel-android][data-sfpanel-android] :is([data-slot="checkbox"], [role="switch"], input[type="range"]) {
+/* And a box to tick became an empty square as large as a button, a switch a block, a slider a grey slab.
+   A line of words that is a button (data-line) has its finger's room from what it is laid over. */
+[data-sfpanel-android][data-sfpanel-android][data-sfpanel-android] :is([data-slot="checkbox"], [role="switch"], input[type="range"], [data-line]) {
   min-width: revert-layer;
   min-height: revert-layer;
 }

@@ -590,10 +590,10 @@ export default function TerminalPage() {
   // On a desktop the menu beside it names the server, unless it is put away.
   const serverChip = clusterEnabled === true && (compact || focus) ? (
     <ServerSwitcher>
-      <button type="button" aria-label={`${t('layout.server.pick')}: ${currentName}`}
+      <button type="button" data-line={compact ? '' : undefined} aria-label={`${t('layout.server.pick')}: ${currentName}`}
         className={cn('flex max-w-full items-center gap-1 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring',
           // Under the title on a phone, where beside it it took the title's room.
-          compact ? 'h-5 rounded text-console-muted' : 'h-8 max-w-[40%] shrink-0 rounded-lg border border-console-border px-2 text-console-foreground hover:bg-console-foreground/10')}>
+          compact ? 'h-5 rounded text-console-muted after:absolute after:inset-0' : 'h-8 max-w-[40%] shrink-0 rounded-lg border border-console-border px-2 text-console-foreground hover:bg-console-foreground/10')}>
         <span className="truncate">{currentName}</span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 text-console-muted" aria-hidden="true" />
       </button>

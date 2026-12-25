@@ -1078,7 +1078,7 @@
   "compose": {
     "healthcheck": {
       "removeConfirm": "{{service}} 서비스의 healthcheck를 제거할까요?",
-      "title": "Healthcheck",
+      "title": "헬스체크",
       "description": "compose YAML의 services.{{service}}.healthcheck 블록을 추가·수정해 파일에 저장해요. 자동으로 배포되지 않으니, 적용한 뒤 편집기의 「배포」로 컨테이너에 반영하세요.",
       "preset": "프리셋",
       "presetHint": "프리셋 선택 시 명령어가 채워져요. <code>PORT</code> 등 플레이스홀더는 직접 수정하세요.",

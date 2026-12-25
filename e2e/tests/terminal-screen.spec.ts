@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
 
 // How much of the window the terminal gets, on each kind of device. REST and
@@ -295,8 +297,17 @@ test.describe('a desktop', () => {
   })
 })
 
-test.describe('a desktop in a cluster', () => {
-  test.use({ viewport: { width: 1280, height: 800 } })
+test.describe('a cluster', () => {
+  test.use({ viewport: { width: 390, height: 800 } })
+  // The menu beside a desktop's terminal names it already.
+  test('the header of a desktop leaves the server to the menu, until that is put away', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openTerminal(page, '/terminal', undefined, [session], { cluster: true })
+    await expect(page.locator('header[data-terminal-chrome]')).toBeVisible()
+    await expect(serverChip(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Focus on the terminal' }).click()
+    await expect(serverChip(page)).toHaveText('m-1')
+  })
   test('the header names the server and switches it without leaving the terminal', async ({ page }) => {
     const t = await openTerminal(page, '/terminal', undefined, [session], { cluster: true })
     const chip = serverChip(page)
@@ -307,10 +318,23 @@ test.describe('a desktop in a cluster', () => {
     await expect(serverChip(page)).toHaveText('agent-1')
     await expect.poll(() => t.requests.some(r => r.startsWith('/ai/sessions') && r.includes('node=agent-1'))).toBe(true)
   })
+  // The app's floor of 48px for every button pushed the two lines out of the header.
+  test('in the app the folder and the server both stand inside the header', async ({ page }) => {
+    await openTerminal(page, '/terminal', undefined, [session], { cluster: true })
+    await expect(serverChip(page)).toHaveText('m-1')
+    await page.evaluate(readFileSync(resolve(__dirname, '../../android/app/src/main/assets/panel.js'), 'utf8'))
+    const header = (await page.locator('header[data-terminal-chrome]').boundingBox())!
+    const name = page.locator('header[data-terminal-chrome] span.truncate').first()
+    for (const line of [name, serverChip(page)]) {
+      const box = (await line.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(header.y)
+      expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height)
+    }
+  })
   test('the server chip costs the terminal no rows', async ({ browser }) => {
     // The same window, once on a single server and once in a cluster.
     const rows = async (cluster: boolean) => {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+      const context = await browser.newContext({ viewport: { width: 390, height: 800 } })
       const page = await context.newPage()
       const t = await openTerminal(page, '/terminal', undefined, [session], { cluster })
       await expect(serverChip(page)).toHaveCount(cluster ? 1 : 0)

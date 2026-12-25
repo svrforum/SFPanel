@@ -128,12 +128,16 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
           <span className="h-[18px] w-[18px] rounded-md flex items-center justify-center text-[12px] font-bold shrink-0"
             style={{ backgroundColor: `${meta.color}1a`, color: meta.color }} aria-hidden="true">{meta.initial}</span>
         )}
-        <div className="min-w-0 flex-1">
+        {/* Two lines on a phone in a cluster, and one thing to press in them:
+            the server's button lies over both. The name is changed in the menu. */}
+        <div className="relative min-w-0 flex-1">
           {item ? (
             editing ? (
               <input ref={editRef} value={name} onChange={(e) => setName(e.target.value)} onBlur={commit}
                 onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditingKey(null); e.stopPropagation() }}
                 className="w-full max-w-xs bg-transparent border-b border-primary outline-none text-base md:text-[14px] font-semibold text-console-foreground" maxLength={64} autoFocus />
+            ) : compact && serverChip ? (
+              <span className="block truncate text-[14px] font-semibold" title={title}>{shown}</span>
             ) : (
               <button type="button" onClick={startEditing} title={shown === title ? t('ai.tabs.rename') : `${title} — ${t('ai.tabs.rename')}`}
                 className="block max-w-full truncate text-[14px] font-semibold text-left outline-none rounded focus-visible:ring-2 focus-visible:ring-ring">{shown}</button>
