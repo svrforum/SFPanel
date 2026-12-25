@@ -39,6 +39,12 @@ const box = async (page: Page, selector: string) => page.locator(selector).evalu
   return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
 })
 const openEntry = 'nav[aria-label="Main menu"] a[aria-current="page"]'
+// How far the tint is from the open entry, both at one moment: the group the
+// last page was in folds as it is left, and the list moves.
+const apart = (page: Page) => page.evaluate((entry) => {
+  const [tint, open] = ['[data-nav-pill]', entry].map((s) => document.querySelector(s)!.getBoundingClientRect())
+  return [tint.x - open.x, tint.y - open.y, tint.width - open.width, tint.height - open.height].map((d) => Math.abs(Math.round(d)))
+}, openEntry)
 
 test.describe('on a desk', () => {
   test.use({ viewport: { width: 1280, height: 520 }, locale: 'en-US' })
@@ -48,11 +54,11 @@ test.describe('on a desk', () => {
     await page.goto('/cluster')
     const open = page.locator(openEntry)
     await expect(open).toHaveText('Cluster')
-    await expect.poll(() => box(page, '[data-nav-pill]')).toEqual(await box(page, openEntry))
+    await expect.poll(() => apart(page)).toEqual([0, 0, 0, 0])
 
     await menu(page).getByRole('link', { name: 'Settings', exact: true }).click()
     await expect(open).toHaveText('Settings')
-    await expect.poll(async () => box(page, '[data-nav-pill]')).toEqual(await box(page, openEntry))
+    await expect.poll(() => apart(page)).toEqual([0, 0, 0, 0])
     // One tint, and the entry draws none of its own under it.
     await expect(page.locator('[data-nav-pill]')).toHaveCount(1)
     await expect(page.locator('[data-nav-pill]')).toHaveCSS('opacity', '1')
@@ -118,7 +124,7 @@ test.describe('on a desk', () => {
       expect(await asked(page)).toEqual([])
       // The stylesheet leaves a transition a hundredth of a millisecond.
       expect(parseFloat(await page.locator('[data-nav-pill]').evaluate(el => getComputedStyle(el).transitionDuration))).toBeLessThan(0.001)
-      await expect.poll(async () => box(page, '[data-nav-pill]')).toEqual(await box(page, openEntry))
+      await expect.poll(() => apart(page)).toEqual([0, 0, 0, 0])
     })
   })
 })
