@@ -87,7 +87,7 @@ func TestParsedAptOutputIsRequestedInC(t *testing.T) {
 // The parser itself, on the C-locale line.
 func TestParseUpgradableLine(t *testing.T) {
 	got := parseUpgradableLine("nginx/stable-security 1.26.3-3+deb13u1 amd64 [upgradable from: 1.26.3-3]")
-	want := PackageInfo{Name: "nginx", CurrentVersion: "1.26.3-3", NewVersion: "1.26.3-3+deb13u1", Architecture: "amd64"}
+	want := PackageInfo{Name: "nginx", CurrentVersion: "1.26.3-3", NewVersion: "1.26.3-3+deb13u1", Architecture: "amd64", Security: true}
 	if got == nil || *got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

@@ -2,11 +2,13 @@ package packages
 
 import (
 	"context"
+	"net/http"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/labstack/echo/v4"
+	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/common/exec"
 	"github.com/svrforum/SFPanel/internal/common/safe"
 )
@@ -17,26 +19,58 @@ type Pending struct{ Total, Security int }
 // ReadPending counts the packages that can be updated, without fetching new
 // lists: that is the operator's to do, or unattended-upgrades'.
 func ReadPending(ctx context.Context, cmd exec.Commander) (Pending, error) {
-	out, err := cmd.RunWithEnvCtx(ctx, exec.AptParseEnv(), "apt", "list", "--upgradable")
+	list, err := listPending(ctx, cmd)
 	if err != nil {
 		return Pending{}, err
 	}
-	var p Pending
-	for _, line := range strings.Split(out, "\n") {
-		if parseUpgradableLine(strings.TrimSpace(line)) == nil {
-			continue
-		}
-		p.Total++
-		_, rest, _ := strings.Cut(line, "/")
-		if suites, _, _ := strings.Cut(rest, " "); strings.Contains(suites, "-security") {
+	return count(list), nil
+}
+
+func listPending(ctx context.Context, cmd exec.Commander) ([]PackageInfo, error) {
+	out, err := cmd.RunWithEnvCtx(ctx, exec.AptParseEnv(), "apt", "list", "--upgradable")
+	if err != nil {
+		return nil, err
+	}
+	return parseUpgradablePackages(out), nil
+}
+
+func count(list []PackageInfo) Pending {
+	p := Pending{Total: len(list)}
+	for _, pkg := range list {
+		if pkg.Security {
 			p.Security++
 		}
 	}
-	return p, nil
+	return p
+}
+
+const aptLists = "/var/lib/apt/lists"
+
+var rebootRequiredFile = "/var/run/reboot-required"
+
+// PendingUpdates answers what can be updated by the lists the host already
+// has, when those are from, and whether a restart is still owed for updates
+// that were installed. It fetches nothing, so the page can ask on opening.
+// GET /packages/pending
+func (h *Handler) PendingUpdates(c echo.Context) error {
+	list, err := listPending(c.Request().Context(), h.Cmd)
+	if err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrAPTError,
+			"Failed to list updates: "+response.SanitizeOutput(err.Error()))
+	}
+	p := count(list)
+	data := map[string]interface{}{"updates": list, "total": p.Total, "security": p.Security}
+	if fi, err := os.Stat(aptLists); err == nil {
+		data["lists_at"] = fi.ModTime().UTC().Format(time.RFC3339)
+	}
+	if fi, err := os.Stat(rebootRequiredFile); err == nil {
+		data["reboot_required_since"] = fi.ModTime().UTC().Format(time.RFC3339)
+	}
+	return response.OK(c, data)
 }
 
 // What apt answers from. It is asked again when one of them has changed.
-var aptStamps = []string{"/var/lib/apt/lists", "/var/lib/dpkg/status"}
+var aptStamps = []string{aptLists, "/var/lib/dpkg/status"}
 
 // PendingWatch keeps the count: apt takes a second or more to work it out, too
 // long for whoever asks what needs attention.

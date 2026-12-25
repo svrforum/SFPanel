@@ -112,8 +112,8 @@ test('a search row opens a group install of that package, and the form previews 
   await page.goto('/packages?node=agent-1')
   await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  const link = page.getByRole('row', { name: /nginx/ }).getByRole('link', { name: 'nginx: install on several servers…', exact: true })
-  await expect(link).toHaveText('Install on several servers…')
+  const link = page.getByRole('listitem').filter({ hasText: 'scalable web' }).getByRole('link', { name: 'nginx: install on several servers…', exact: true })
+  await expect(link).toHaveAttribute('title', 'Install on several servers…')
   expect(await link.getAttribute('href')).toBe('/cluster/tasks/builtin%2Fpackage-install?nodes=agent-1&input.packages=nginx')
   await link.click()
   const setup = page.getByTestId('task-pane-setup')
@@ -143,7 +143,7 @@ test('a single server offers no group task', async ({ page }) => {
   await page.goto('/packages')
   await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('row', { name: /nginx/ })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'scalable web' })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)
   await page.goto('/services')
   await page.getByRole('button', { name: 'Actions for cron.service' }).click()
@@ -158,11 +158,11 @@ test('a cluster of one server offers no group task', async ({ page }) => {
   await page.goto('/packages')
   // The list names the server: by then a link would be drawn.
   await expect(page.getByRole('button', { name: 'Choose a server: node-a' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Upgrade All' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)
   await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('row', { name: /nginx/ })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'scalable web' })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)
   await page.goto('/services')
   await expect(page.getByRole('button', { name: 'Choose a server: node-a' })).toBeVisible()
@@ -179,7 +179,7 @@ test("the tools installed elsewhere lead to the same server's screens", async ({
   const card = page.getByRole('region', { name: 'Installed from other screens' })
   await expect(card.getByRole('link', { name: 'Network / VPN › WireGuard' })).toBeVisible()
   expect(await card.getByRole('link').evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual([
-    '/terminal?node=agent-1', '/network/wireguard?node=agent-1', '/network/tailscale?node=agent-1', '/firewall/fail2ban?node=agent-1',
+    '/docker?node=agent-1', '/terminal?node=agent-1', '/network/wireguard?node=agent-1', '/network/tailscale?node=agent-1', '/firewall/fail2ban?node=agent-1',
     '/disk/overview?node=agent-1', '/map',
   ])
 })

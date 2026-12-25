@@ -842,6 +842,7 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	packagesHandler := &featurePackages.Handler{Cmd: cmd}
 	packages := authorized.Group("/packages")
 	packages.GET("/updates", packagesHandler.CheckUpdates)
+	packages.GET("/pending", packagesHandler.PendingUpdates)
 	packages.POST("/upgrade", packagesHandler.UpgradePackages)
 	packages.POST("/install", packagesHandler.InstallPackage)
 	packages.POST("/install-stream", packagesHandler.InstallPackageStream)

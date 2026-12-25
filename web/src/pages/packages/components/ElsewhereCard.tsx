@@ -7,6 +7,7 @@ import { useServerScope } from '@/hooks/useServerScope'
 // names, untranslated, and the menu path to that screen. `where` takes t so
 // each key is a literal call the locale check can find.
 const ELSEWHERE: { what: string; to: string; where: (t: TFunction) => string }[] = [
+  { what: 'Docker', to: '/docker', where: (t) => t('layout.nav.docker') },
   { what: 'tmux · Claude Code · Codex · Gemini CLI', to: '/terminal', where: (t) => t('layout.nav.terminal') },
   { what: 'WireGuard', to: '/network/wireguard', where: (t) => `${t('layout.nav.networkVpn')} › ${t('network.sidebar.wireguard')}` },
   { what: 'Tailscale', to: '/network/tailscale', where: (t) => `${t('layout.nav.networkVpn')} › ${t('network.sidebar.tailscale')}` },

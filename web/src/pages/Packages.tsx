@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { OutputDialog, useSSEOutput } from '@/components/OutputDialog'
-import { DockerStatusCard } from '@/pages/packages/components/DockerStatusCard'
 import { DevToolsCard } from '@/pages/packages/components/DevToolsCard'
 import { ElsewhereCard } from '@/pages/packages/components/ElsewhereCard'
 import { SystemUpdatesCard } from '@/pages/packages/components/SystemUpdatesCard'
@@ -12,7 +11,7 @@ import { useAptTransaction } from '@/pages/packages/useAptTransaction'
 // Assembler for the Packages page. Each card owns its own state and API
 // calls; what they share is the two output dialogs. Upgrades and installs
 // from the list are package transactions — apt runs in a unit of its own on
-// the node — and stream into theirs; the Docker and Node.js installers and
+// the node — and stream into theirs; the Node.js installer and
 // removals write into the shared streaming output dialog.
 export default function Packages() {
   const { t } = useTranslation()
@@ -24,10 +23,9 @@ export default function Packages() {
       <h2 className="sr-only">{t('layout.nav.packages')}</h2>
 
       <TransactionBanner tx={tx} />
-      <DockerStatusCard output={output} />
-      <DevToolsCard output={output} />
       <SystemUpdatesCard tx={tx} />
       <PackageSearchCard output={output} tx={tx} />
+      <DevToolsCard output={output} />
       <ElsewhereCard />
 
       <OutputDialog state={output.state} onClose={output.closeOutput} />

@@ -23,6 +23,8 @@ const REFUSED = {
 
 interface Fixture {
   lang?: 'en' | 'ko'
+  /** The Docker card is on Docker's own pages. */
+  at?: string
   docker?: Record<string, unknown>
   running?: boolean
   // Still running after its stream was read.
@@ -54,6 +56,7 @@ async function open(page: Page, fx: Fixture = {}) {
       data = fx.docker ?? { installed: false, version: '', running: false, compose_available: false, compose_v1_only: false, proxmox_host: true }
     else if (path === '/packages/node-status') data = { installed: false, version: '', nvm_installed: false, npm_version: '' }
     else if (path === '/packages/updates') data = fx.updates ?? { updates: [], total: 0, last_checked: '2026-10-12T10:00:00Z' }
+    else if (path.startsWith('/docker/')) data = []
     else if (path === '/packages/transaction') {
       data = !fx.running
         ? { transaction: null }
@@ -64,24 +67,25 @@ async function open(page: Page, fx: Fixture = {}) {
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
-  await page.goto('/packages')
+  await page.goto(fx.at ?? '/packages')
 }
 
 test('a Proxmox host is told where Docker belongs instead of being offered it', async ({ page }) => {
-  await open(page)
+  await open(page, { at: '/docker/stacks' })
   await expect(page.getByText('Run Docker in a VM or an LXC container')).toBeVisible()
   await expect(page.getByText('can cut virtual machines off the network')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Install Docker' })).toHaveCount(0)
 })
 
 test('the guidance is in Korean on a Korean panel', async ({ page }) => {
-  await open(page, { lang: 'ko' })
+  await open(page, { lang: 'ko', at: '/docker/stacks' })
   await expect(page.getByText('Docker는 VM이나 LXC 컨테이너 안에서 실행하세요')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Docker 설치' })).toHaveCount(0)
 })
 
 test('Docker already on a Proxmox host shows the DROP policy it set', async ({ page }) => {
   await open(page, {
+    at: '/docker/stacks',
     docker: {
       installed: true,
       version: 'Docker version 26.1.5+dfsg1',
@@ -121,7 +125,7 @@ test('an upgrade still running is followed from the banner, and ends as apt ende
   ].join('\n')
   await open(page, { running: true, stream })
 
-  const banner = page.getByRole('status').filter({ hasText: 'A system upgrade is running' })
+  const banner = page.getByRole('status').filter({ hasText: 'A system update is running' })
   await expect(banner).toBeVisible()
   await banner.getByRole('button', { name: 'Show progress' }).click()
 
@@ -134,7 +138,7 @@ test('an upgrade still running is followed from the banner, and ends as apt ende
   // The refused repository comes back worded by its code, with the way out.
   await expect(page.getByText(`The repository ${ENTERPRISE} refused access (401).`, { exact: false })).toBeVisible()
   await close.click()
-  await expect(page.getByText('A system upgrade is running')).toHaveCount(0)
+  await expect(page.getByText('A system update is running')).toHaveCount(0)
 })
 
 test('putting the dialog away leaves the upgrade running, and the banner brings it back', async ({ page }) => {
@@ -146,7 +150,7 @@ test('putting the dialog away leaves the upgrade running, and the banner brings 
   await expect(dialog.getByText('Unpacking pve-manager (9.2.4) over (9.2.3) ...').first()).toBeVisible()
   await dialog.getByRole('button', { name: 'Hide (keeps running)' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('status').filter({ hasText: 'A system upgrade is running' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'A system update is running' })).toBeVisible()
 })
 
 test('a repository that refuses apt is a warning beside the update list', async ({ page }) => {
@@ -158,8 +162,8 @@ test('a repository that refuses apt is a warning beside the update list', async 
       warnings: [REFUSED],
     },
   })
-  await page.getByRole('button', { name: 'Check for Updates' }).click()
-  await expect(page.getByRole('table').getByText('pve-manager')).toBeVisible()
+  await page.getByRole('button', { name: 'Check again' }).click()
+  await expect(page.getByRole('region', { name: '1 update' })).toBeVisible()
   await expect(page.getByText('Node → Updates → Repositories', { exact: false })).toBeVisible()
   await expect(page.getByText('Failed to check updates')).toHaveCount(0)
 })

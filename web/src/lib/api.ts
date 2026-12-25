@@ -1925,6 +1925,11 @@ class ApiClient {
   }
 
   // Packages
+  /** What can be updated by the lists the server already has; nothing is fetched. 404 from an older server. */
+  getPendingUpdates() {
+    return this.request<{ updates: PackageUpdate[]; total: number; security: number; lists_at?: string; reboot_required_since?: string }>('/packages/pending')
+  }
+
   checkUpdates() {
     return this.request<{ updates: PackageUpdate[]; total: number; last_checked: string; warnings?: ApiWarning[] }>(
       '/packages/updates', { timeout: LONG_OP_TIMEOUT },
@@ -2002,7 +2007,7 @@ class ApiClient {
   }
 
   searchPackages(query: string) {
-    return this.request<{ packages: PackageSearchResult[]; total: number; query: string }>(
+    return this.request<{ packages: PackageSearchResult[]; total: number; found?: number; query: string }>(
       `/packages/search?q=${encodeURIComponent(query)}`,
     )
   }

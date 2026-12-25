@@ -9,6 +9,7 @@ import (
 	"os"
 	osExec "os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,8 @@ type PackageInfo struct {
 	Architecture   string `json:"arch,omitempty"`
 	Description    string `json:"description,omitempty"`
 	Installed      bool   `json:"installed"`
+	// Security marks an update that comes from a security suite.
+	Security bool `json:"security,omitempty"`
 }
 
 // Handler exposes REST handlers for system package management via apt.
@@ -263,6 +266,7 @@ func parseUpgradableLine(line string) *PackageInfo {
 		CurrentVersion: currentVersion,
 		NewVersion:     newVersion,
 		Architecture:   arch,
+		Security:       strings.Contains(fields[0], "-security"),
 	}
 }
 
@@ -550,7 +554,10 @@ func (h *Handler) SearchPackages(c echo.Context) error {
 			"Failed to search packages: "+response.SanitizeOutput(err.Error()))
 	}
 
-	packages := parseSearchResults(output, 50)
+	const limit = 50
+	packages := rankSearch(parseSearchResults(output), query)
+	found := len(packages)
+	packages = packages[:min(found, limit)]
 
 	// Enrich with installed status via dpkg-query
 	if len(packages) > 0 {
@@ -563,6 +570,7 @@ func (h *Handler) SearchPackages(c echo.Context) error {
 	return response.OK(c, map[string]interface{}{
 		"packages": packages,
 		"total":    len(packages),
+		"found":    found,
 		"query":    query,
 	})
 }
@@ -597,9 +605,31 @@ func (h *Handler) getInstalledPackages(packages []PackageInfo) map[string]bool {
 	return installed
 }
 
-// parseSearchResults parses the output of `apt-cache search` and limits results.
+// rankSearch puts the package that was typed first, then the names that begin
+// with it, the names that hold it, and last those that only mention it. The
+// answer used to be the first 50 lines as apt-cache writes them, and searching
+// for redis or nodejs did not show redis or nodejs.
+func rankSearch(packages []PackageInfo, query string) []PackageInfo {
+	q := strings.ToLower(query)
+	rank := func(p PackageInfo) int {
+		name := strings.ToLower(p.Name)
+		switch {
+		case name == q:
+			return 0
+		case strings.HasPrefix(name, q):
+			return 1
+		case strings.Contains(name, q):
+			return 2
+		}
+		return 3
+	}
+	slices.SortStableFunc(packages, func(a, b PackageInfo) int { return rank(a) - rank(b) })
+	return packages
+}
+
+// parseSearchResults parses the output of `apt-cache search`.
 // Each line has the format: "package-name - Short description"
-func parseSearchResults(output string, limit int) []PackageInfo {
+func parseSearchResults(output string) []PackageInfo {
 	packages := make([]PackageInfo, 0)
 	lines := strings.Split(output, "\n")
 
@@ -619,10 +649,6 @@ func parseSearchResults(output string, limit int) []PackageInfo {
 			Name:        strings.TrimSpace(parts[0]),
 			Description: strings.TrimSpace(parts[1]),
 		})
-
-		if len(packages) >= limit {
-			break
-		}
 	}
 
 	return packages

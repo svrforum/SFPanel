@@ -1,55 +1,79 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Download, ListChecks, Loader2, RefreshCw } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListChecks, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { CODE_MESSAGES } from '@/lib/codeMessages'
+import { formatWhen } from '@/lib/relativeTime'
 import { toastWarnings } from '@/lib/warnings'
-import type { PackageUpdate as PackageInfo } from '@/types/api'
+import type { PackageUpdate } from '@/types/api'
 import { Button } from '@/components/ui/button'
+import { Row, RowList } from '@/components/RowList'
 import { StatusPill } from '@/components/StatusPill'
 import { useConfirm } from '@/components/ConfirmDialog'
+import { useNow } from '@/hooks/useNow'
 import { useFleetRunHref } from '@/hooks/useServerLinks'
+import { useServerScope } from '@/hooks/useServerScope'
 import type { AptTransactions } from '@/pages/packages/useAptTransaction'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { formatDate } from '@/lib/utils'
 
-// apt update check + full/selective upgrade. An upgrade is a package
-// transaction (useAptTransaction): apt runs in a unit of its own on the node
-// and the dialog streams it, keeping the cluster ?node= scope.
+const OLD_LIST_DAYS = 7
+/** Names that stop more than their own service: Docker takes every container with it, a kernel waits for a restart. */
+const DOCKER = /^(docker-ce|docker\.io|containerd(\.io)?)$/
+const KERNEL = /^(linux-(image|generic|headers-generic)|proxmox-kernel|pve-kernel)/
+
+/**
+ * What can be updated on this server, by the lists it already has, and since
+ * when a restart is owed: the first thing on the page, and nothing to press
+ * for it. An upgrade is a package transaction (useAptTransaction): apt runs in
+ * a unit of its own on the server and the dialog streams it.
+ */
 export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const confirm = useConfirm()
   const fleet = useFleetRunHref()
-  const [updates, setUpdates] = useState<PackageInfo[]>([])
-  const [lastChecked, setLastChecked] = useState<string | null>(null)
-  const [selectedPackages, setSelectedPackages] = useState<Set<string>>(new Set())
+  const { href } = useServerScope()
+  const now = useNow(60_000)
+  // Null until known: an older server says nothing before it is asked to check.
+  const [updates, setUpdates] = useState<PackageUpdate[] | null>(null)
+  const [listsAt, setListsAt] = useState<string | null>(null)
+  const [rebootSince, setRebootSince] = useState<string | null>(null)
+  // Repositories the last check could not read: "up to date" is then not known.
+  const [unread, setUnread] = useState(0)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
   const [upgradingHere, setUpgradingHere] = useState(false)
   // Any transaction holds the buttons; the label is an upgrade's own.
   const busy = tx.busy
   const upgrading = upgradingHere || tx.running?.kind === 'upgrade'
 
-  const handleCheckUpdates = useCallback(async () => {
+  // The answer to the first question must not come after a check's and undo it.
+  const asked = useRef(0)
+  const read = useCallback(async () => {
+    const mine = ++asked.current
+    try {
+      const data = await api.getPendingUpdates()
+      if (mine !== asked.current || !Array.isArray(data.updates)) return
+      setUpdates(data.updates)
+      setListsAt(data.lists_at ?? null)
+      setRebootSince(data.reboot_required_since ?? null)
+      setSelected(new Set())
+    } catch {
+      // An older server, or apt busy: the check below is still there to press.
+    }
+  }, [])
+  useEffect(() => { void read() }, [read])
+
+  const check = async () => {
     setChecking(true)
+    asked.current++
     try {
       const data = await api.checkUpdates()
-      setUpdates(data.updates || [])
-      setLastChecked(data.last_checked || new Date().toISOString())
-      setSelectedPackages(new Set())
-      if ((data.updates || []).length === 0) {
-        toast.success(t('packages.noUpdatesAvailable'))
-      } else {
-        toast.info(t('packages.updatesFound', { count: data.updates.length }))
-      }
+      setUpdates(data.updates ?? [])
+      setListsAt(data.last_checked || new Date().toISOString())
+      setUnread((data.warnings ?? []).length)
+      setSelected(new Set())
       // A repository that could not be refreshed, while the others were:
       // Proxmox's enterprise repository without a subscription.
       toastWarnings(data.warnings, t)
@@ -60,254 +84,92 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
         if (code === 'APT_TRANSACTION_RUNNING') tx.refresh()
       } else {
         const message = err instanceof Error ? err.message : ''
-        toast.error(message ? t('packages.checkUpdatesFailed') + ': ' + message : t('packages.checkUpdatesFailed'))
+        toast.error(message ? `${t('packages.checkUpdatesFailed')}: ${message}` : t('packages.checkUpdatesFailed'))
       }
     } finally {
       setChecking(false)
     }
-  }, [t, tx])
+  }
 
-  const handleUpgradePackages = useCallback(
-    async (packages?: string[]) => {
-      const count = packages ? packages.length : updates.length
-      const ok = await confirm({
-        title: packages ? t('packages.upgradeSelectedTitle', { count }) : t('packages.upgradeAllTitle', { count }),
-        description: t('packages.upgradeDesc'),
-        confirmLabel: t('packages.upgradeAction'),
-      })
-      if (!ok) return
-      setUpgradingHere(true)
-      try {
-        const done = await tx.upgrade(packages ?? [])
-        if (done?.result === 'success') {
-          setSelectedPackages(new Set())
-          await handleCheckUpdates()
-        }
-      } finally {
-        setUpgradingHere(false)
-      }
-    },
-    [confirm, t, updates.length, tx, handleCheckUpdates],
-  )
+  const list = [...(updates ?? [])].sort((a, b) => Number(!!b.security) - Number(!!a.security) || a.name.localeCompare(b.name))
+  const security = list.filter((p) => p.security).length
 
-  const togglePackageSelection = useCallback((name: string) => {
-    setSelectedPackages((prev) => {
-      const next = new Set(prev)
-      if (next.has(name)) {
-        next.delete(name)
-      } else {
-        next.add(name)
-      }
-      return next
+  const upgrade = async (names?: string[]) => {
+    const taken = names ? list.filter((p) => names.includes(p.name)) : list
+    const ok = await confirm({
+      title: names ? t('packages.updateSomeTitle', { count: taken.length }) : t('packages.updateAllTitle', { count: taken.length }),
+      description: [
+        t('packages.updateDesc'),
+        taken.some((p) => DOCKER.test(p.name)) && t('packages.updateHasDocker'),
+        taken.some((p) => KERNEL.test(p.name)) && t('packages.updateHasKernel'),
+      ].filter(Boolean).join(' '),
+      confirmLabel: t('packages.updateAction'),
     })
-  }, [])
+    if (!ok) return
+    setUpgradingHere(true)
+    try {
+      const done = await tx.upgrade(names ?? [])
+      if (done?.result === 'success') await read()
+    } finally {
+      setUpgradingHere(false)
+    }
+  }
 
-  const toggleSelectAll = useCallback(() => {
-    setSelectedPackages((prev) => {
-      if (prev.size === updates.length) {
-        return new Set()
-      }
-      return new Set(updates.map((p) => p.name))
-    })
-  }, [updates])
+  const toggle = (name: string) => setSelected((prev) => {
+    const next = new Set(prev)
+    if (!next.delete(name)) next.add(name)
+    return next
+  })
+
+  const age = listsAt ? Math.floor((now - new Date(listsAt).getTime()) / 86_400_000) : 0
+  const from = listsAt && (age >= OLD_LIST_DAYS ? t('packages.listOld', { count: age }) : t('packages.listFrom', { when: formatWhen(listsAt, i18n.language, now) }))
+  const says = updates === null ? t('packages.neverChecked')
+    : list.length > 0 ? t('packages.updatesCount', { count: list.length })
+    : unread > 0 ? t('packages.nothingInWhatWasRead', { count: unread }) : t('packages.allCurrent')
 
   return (
-    <div className="bg-card rounded-2xl">
-      <div className="px-6 pt-5 pb-4">
-        <h3 className="text-heading font-semibold flex items-center gap-2">
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          {t('packages.systemUpdates')}
-        </h3>
-        <p className="text-body text-muted-foreground mt-1">
-          {lastChecked
-            ? t('packages.lastChecked', {
-                time: formatDate(lastChecked),
-              })
-            : t('packages.neverChecked')}
+    <section aria-labelledby="packages-updates-title" className="space-y-3">
+      {rebootSince && (
+        <p className="rounded-2xl bg-warning/10 px-4 py-3 text-body">
+          {t('packages.rebootOwed', { when: formatWhen(rebootSince, i18n.language, now) })}{' '}
+          <Link to={fleet ? fleet('builtin/reboot') : href('/terminal')} className="font-semibold text-primary hover:underline">{fleet ? t('packages.restartServer') : t('packages.openTerminal')}</Link>
         </p>
-      </div>
-      <div className="px-6 pb-5 space-y-4">
-        {/* Action buttons */}
+      )}
+      <div className="space-y-4 rounded-2xl bg-card p-5">
+        <div>
+          <h3 id="packages-updates-title" className="text-heading font-semibold">{says}</h3>
+          {(security > 0 || from) && <p className="mt-0.5 text-body text-muted-foreground">{[security > 0 && t('packages.securityCount', { count: security }), from].filter(Boolean).join(' · ')}</p>}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-           
-            onClick={handleCheckUpdates}
-            disabled={checking || busy}
-          >
-            {checking ? (
-              <>
-                <Loader2 className="animate-spin" aria-hidden="true" />
-                {t('packages.checking')}
-              </>
-            ) : (
-              <>
-                <RefreshCw aria-hidden="true" />
-                {t('packages.checkForUpdates')}
-              </>
-            )}
-          </Button>
-          <Button
-           
-            onClick={() => handleUpgradePackages()}
-            disabled={updates.length === 0 || busy || checking}
-          >
-            {upgrading ? (
-              <>
-                <Loader2 className="animate-spin" aria-hidden="true" />
-                {t('packages.upgrading')}
-              </>
-            ) : (
-              <>
-                <Download aria-hidden="true" />
-                {t('packages.upgradeAll')}
-              </>
-            )}
-          </Button>
-          {selectedPackages.size > 0 && (
-            <Button
-              variant="secondary"
-             
-              onClick={() => handleUpgradePackages(Array.from(selectedPackages))}
-              disabled={busy || checking}
-            >
-              <Download aria-hidden="true" />
-              {t('packages.upgradeSelected', { count: selectedPackages.size })}
-            </Button>
-          )}
-          {fleet && (
-            <Button asChild variant="outline">
-              <Link to={fleet('builtin/package-update')}>
-                <ListChecks aria-hidden="true" />
-                {t('cluster.tasks.fleet.updateOnMany')}
-              </Link>
-            </Button>
-          )}
-          {updates.length > 0 && (
-            <span className="text-body text-muted-foreground ml-auto">
-              {t('packages.updatesAvailable', { count: updates.length })}
-            </span>
-          )}
+          {list.length > 0 && (selected.size > 0
+            ? <Button loading={upgrading} disabled={busy || checking} onClick={() => void upgrade([...selected])}>{t('packages.updateSome', { count: selected.size })}</Button>
+            : <Button loading={upgrading} disabled={busy || checking} onClick={() => void upgrade()}>{t('packages.updateAll')}</Button>)}
+          <Button variant="outline" loading={checking} disabled={checking || busy} onClick={() => void check()}>{!checking && <RefreshCw />}{t('packages.checkAgain')}</Button>
+          {fleet && <Button asChild variant="ghost"><Link to={fleet('builtin/package-update')}><ListChecks />{t('cluster.tasks.fleet.updateOnMany')}</Link></Button>}
         </div>
-
-        {/* Mobile updates card view, with the table header's select-all */}
-        <div className="md:hidden space-y-2">
-          {!checking && updates.length > 0 && (
-            <label className="flex items-center gap-3 px-4 py-1 text-body cursor-pointer">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-gray-300 accent-primary shrink-0"
-                checked={selectedPackages.size === updates.length}
-                onChange={toggleSelectAll}
-              />
-              {t('packages.selectAll')}
-            </label>
-          )}
-          {checking ? (
-            <div className="flex items-center justify-center gap-2 text-muted-foreground py-8">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span className="text-body">{t('packages.checkingForUpdates')}</span>
-            </div>
-          ) : updates.length === 0 ? (
-            <div className="text-center text-body text-muted-foreground py-8">
-              {lastChecked ? t('packages.noUpdatesAvailable') : t('packages.noUpdates')}
-            </div>
-          ) : (
-            updates.map((pkg) => (
-              <div key={pkg.name} className="bg-card rounded-2xl p-4">
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 accent-primary mt-0.5 shrink-0"
-                    checked={selectedPackages.has(pkg.name)}
-                    onChange={() => togglePackageSelection(pkg.name)}
-                    aria-label={pkg.name}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-body font-medium font-mono break-all">{pkg.name}</p>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-caption text-muted-foreground font-mono">{pkg.current_version}</span>
-                      <span className="text-caption text-muted-foreground">→</span>
-                      <StatusPill tone="success">{pkg.new_version}</StatusPill>
-                    </div>
-                  </div>
-                </div>
+        {list.length > 0 && (
+          <div>
+            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? <ChevronDown /> : <ChevronRight />}{t('packages.whatChanges')}
+            </Button>
+            {open && (
+              <div className="-mx-5 -mb-5 mt-1 border-t border-border">
+                <RowList label={t('packages.whatChanges')}>
+                  {list.map((p) => (
+                    <Row
+                      key={p.name}
+                      lead={<input type="checkbox" className="size-4 accent-primary" checked={selected.has(p.name)} onChange={() => toggle(p.name)} aria-label={p.name} />}
+                      title={p.name}
+                      value={p.security ? <StatusPill tone="warning">{t('packages.security')}</StatusPill> : undefined}
+                      meta={p.current_version ? `${p.current_version} → ${p.new_version}` : p.new_version}
+                    />
+                  ))}
+                </RowList>
               </div>
-            ))
-          )}
-        </div>
-
-        {/* Desktop updates table */}
-        <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 accent-primary"
-                    checked={updates.length > 0 && selectedPackages.size === updates.length}
-                    onChange={toggleSelectAll}
-                    disabled={updates.length === 0}
-                    aria-label={t('packages.selectAll')}
-                  />
-                </TableHead>
-                <TableHead>{t('packages.packageName')}</TableHead>
-                <TableHead>{t('packages.currentVersion')}</TableHead>
-                <TableHead>{t('packages.newVersion')}</TableHead>
-                <TableHead>{t('packages.architecture')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {checking ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8">
-                    <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span className="text-body">{t('packages.checkingForUpdates')}</span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : updates.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="text-center text-body text-muted-foreground py-8"
-                  >
-                    {lastChecked ? t('packages.noUpdatesAvailable') : t('packages.noUpdates')}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                updates.map((pkg) => (
-                  <TableRow key={pkg.name}>
-                    <TableCell>
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-gray-300 accent-primary"
-                        checked={selectedPackages.has(pkg.name)}
-                        onChange={() => togglePackageSelection(pkg.name)}
-                        aria-label={pkg.name}
-                      />
-                    </TableCell>
-                    <TableCell className="font-medium font-mono text-body">
-                      {pkg.name}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-body font-mono">
-                      {pkg.current_version}
-                    </TableCell>
-                    <TableCell className="text-body font-mono">
-                      <StatusPill tone="success">{pkg.new_version}</StatusPill>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-body">
-                      {pkg.arch}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   )
 }

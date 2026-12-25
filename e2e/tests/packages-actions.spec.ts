@@ -8,6 +8,7 @@ test.use({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
 
 interface Fixture {
   nodeStatus?: () => { status: number; json: unknown }
+  pending?: unknown
 }
 
 async function open(page: Page, fx: Fixture = {}) {
@@ -35,6 +36,13 @@ async function open(page: Page, fx: Fixture = {}) {
     else if (path === '/cluster/status') data = { enabled: false }
     else if (path === '/packages/docker-status') data = { installed: true, version: '27.0.0', running: true, compose_available: true }
     else if (path === '/packages/node-status') data = { installed: false, version: '', nvm_installed: false, npm_version: '' }
+    else if (path === '/packages/pending') data = fx.pending ?? {
+      updates: [
+        { name: 'curl', current_version: '8.5.0-1', new_version: '8.5.0-2', arch: 'amd64' },
+        { name: 'openssl', current_version: '3.0.13-1', new_version: '3.0.13-2', arch: 'amd64', security: true },
+      ],
+      total: 2, security: 1, lists_at: new Date(Date.now() - 3_600_000).toISOString(),
+    }
     else if (path === '/packages/updates') data = {
       updates: [
         { name: 'curl', current_version: '8.5.0-1', new_version: '8.5.0-2', arch: 'amd64' },
@@ -56,7 +64,7 @@ test('removing a package asks first, names it and what goes with it', async ({ p
   const posts = await open(page)
   await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await page.getByRole('row', { name: /nginx/ }).getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('listitem').filter({ hasText: 'scalable web' }).getByRole('button', { name: 'Remove' }).click()
 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Remove nginx?' })).toBeVisible()
@@ -65,23 +73,40 @@ test('removing a package asks first, names it and what goes with it', async ({ p
   await expect(dialog).toHaveCount(0)
   expect(posts).toEqual([])
 
-  await page.getByRole('row', { name: /nginx/ }).getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('listitem').filter({ hasText: 'scalable web' }).getByRole('button', { name: 'Remove' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove package' }).click()
   await expect.poll(() => posts).toEqual(['/packages/remove'])
 })
 
-test('an upgrade asks first and says how many packages it takes', async ({ page }) => {
+// The page opened on "not checked yet" over a disabled button, while the lists
+// on the server already said what was waiting.
+test('what is pending is there without a press, and updating asks first', async ({ page }) => {
   const posts = await open(page)
-  await page.getByRole('button', { name: 'Check for Updates' }).click()
-  await expect(page.getByRole('table').getByText('openssl')).toBeVisible()
-  await page.getByRole('button', { name: 'Upgrade All' }).click()
-
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'Upgrade all 2 packages?' })).toBeVisible()
-  await expect(dialog).toContainText('Services of the upgraded packages may restart')
+  const card = page.getByRole('region', { name: '2 updates' })
+  await expect(card).toContainText(/1 of them security · list from (today|yesterday)/)
+  await card.getByRole('button', { name: 'What changes' }).click()
+  await expect(card.getByRole('listitem').first()).toContainText('opensslSecurity3.0.13-1 → 3.0.13-2')
+  await card.getByRole('button', { name: 'Update all' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Update all 2 packages?' })
+  await expect(dialog).toContainText('Services that belong to them may restart meanwhile.')
+  await expect(dialog).not.toContainText('Docker')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
   expect(posts).toEqual([])
+  await card.getByRole('checkbox', { name: 'curl' }).check()
+  await expect(card.getByRole('button', { name: 'Update 1 selected' })).toBeVisible()
+})
+
+test('it says what else stops, and that a restart is owed', async ({ page }) => {
+  await open(page, { pending: {
+    updates: [{ name: 'docker-ce', current_version: '1', new_version: '2', arch: 'amd64' }, { name: 'linux-image-generic', current_version: '1', new_version: '2', arch: 'amd64' }],
+    total: 2, security: 0, lists_at: new Date(Date.now() - 9 * 86_400_000 - 1000).toISOString(), reboot_required_since: '2026-11-10T00:00:00Z',
+  } })
+  await expect(page.getByText('Restart the server to finish its updates (since')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the terminal' })).toHaveAttribute('href', '/terminal')
+  await expect(page.getByText('the list is 9 days old. Check again')).toBeVisible()
+  await page.getByRole('button', { name: 'Update all' }).click()
+  await expect(page.getByRole('dialog')).toContainText('every container may stop for a moment')
+  await expect(page.getByRole('dialog')).toContainText('the server needs a restart afterwards')
 })
 
 test('a Node.js status that could not be read is not offered an install', async ({ page }) => {
@@ -105,6 +130,6 @@ test('installs that live on other screens say where, with a way there', async ({
   const card = page.getByRole('region', { name: 'Installed from other screens' })
   await expect(card).toBeVisible()
   expect(await card.getByRole('link').evaluateAll((a) => a.map((l) => l.getAttribute('href'))))
-    .toEqual(['/terminal', '/network/wireguard', '/network/tailscale', '/firewall/fail2ban', '/disk/overview', '/map'])
+    .toEqual(['/docker', '/terminal', '/network/wireguard', '/network/tailscale', '/firewall/fail2ban', '/disk/overview', '/map'])
   await expect(card.getByRole('link', { name: 'Network / VPN › WireGuard' })).toBeVisible()
 })

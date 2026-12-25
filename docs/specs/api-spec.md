@@ -8117,6 +8117,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | 메서드 | 경로 | 인증 | 설명 |
 |--------|------|------|------|
 | GET | `/api/v1/packages/updates` | O | 업데이트 확인 |
+| GET | `/api/v1/packages/pending` | O | 서버가 이미 받아 둔 목록으로 본 업데이트. 아무것도 내려받지 않는다. `updates`(보안 저장소의 것은 `security: true`)·`total`·`security`·`lists_at`(목록을 받은 시각)·`reboot_required_since`(다시 시작이 필요하면 그때부터) (v0.113.0+) |
 | POST | `/api/v1/packages/upgrade` | O | 패키지 업그레이드 (트랜잭션, SSE) |
 | POST | `/api/v1/packages/install` | O | 패키지 설치 |
 | POST | `/api/v1/packages/install-stream` | O | 패키지 설치 (트랜잭션, SSE) |

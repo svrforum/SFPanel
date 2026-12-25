@@ -634,6 +634,8 @@ export interface PackageUpdate {
   new_version: string
   arch: string
   description?: string
+  /** From a security suite. Absent when it is not, and from older servers. */
+  security?: boolean
 }
 
 export interface PackageSearchResult {

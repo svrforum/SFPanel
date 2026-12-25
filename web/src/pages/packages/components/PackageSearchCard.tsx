@@ -1,25 +1,18 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Download, ListChecks, Loader2, Package, Search, Trash2 } from 'lucide-react'
+import { ListChecks, Loader2, Package, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import type { PackageSearchResult } from '@/types/api'
 import { Button } from '@/components/ui/button'
+import { Row, RowList } from '@/components/RowList'
 import { StatusPill } from '@/components/StatusPill'
 import { useConfirm } from '@/components/ConfirmDialog'
 import type { SSEOutput } from '@/components/OutputDialog'
 import { useFleetRunHref } from '@/hooks/useServerLinks'
 import type { AptTransactions } from '@/pages/packages/useAptTransaction'
 import { failure } from '@/pages/packages/failure'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { SearchField } from '@/components/SearchField'
 
 // apt search, install and remove. An install is a package transaction
@@ -33,6 +26,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
   const fleet = useFleetRunHref()
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<PackageSearchResult[]>([])
+  const [more, setMore] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
   const [searching, setSearching] = useState(false)
   const [installName, setInstallName] = useState<string | null>(null)
@@ -45,9 +39,7 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
     try {
       const data = await api.searchPackages(searchQuery.trim())
       setSearchResults(data.packages || [])
-      if ((data.packages || []).length === 0) {
-        toast.info(t('packages.noSearchResults'))
-      }
+      setMore((data.found ?? 0) > (data.packages ?? []).length)
     } catch (err) {
       toast.error(failure(t('packages.searchFailed'), err))
     } finally {
@@ -116,9 +108,6 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
           <Package className="h-4 w-4" aria-hidden="true" />
           {t('packages.searchAndInstall')}
         </h3>
-        <p className="text-body text-muted-foreground mt-1">
-          {t('packages.searchDescription')}
-        </p>
       </div>
       <div className="px-6 pb-5 space-y-4">
         {/* Search bar */}
@@ -148,160 +137,38 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
           </Button>
         </div>
 
-        {/* Search results */}
         {searchResults.length > 0 && (
-          <>
-            {/* Mobile search results */}
-            <div className="md:hidden space-y-2">
+          <div className="-mx-6">
+            <RowList label={t('packages.searchAndInstall')}>
               {searchResults.map((pkg) => (
-                <div key={pkg.name} className="bg-card rounded-2xl p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-body font-medium font-mono">{pkg.name}</p>
-                        {pkg.installed && (
-                          <StatusPill tone="success">{t('packages.installed')}</StatusPill>
-                        )}
-                      </div>
-                      {pkg.description && (
-                        <p className="text-caption text-muted-foreground mt-0.5 break-words">{pkg.description}</p>
-                      )}
-                    </div>
-                    <div className="shrink-0 flex items-center gap-1">
-                      {!pkg.installed ? (
-                        <Button
-                          size="sm"
-                         
-                          onClick={() => handleInstallPackage(pkg.name)}
-                          disabled={installName === pkg.name || tx.busy}
-                          aria-label={t('packages.installName', { name: pkg.name })}
-                        >
-                          {installName === pkg.name ? (
-                            <Loader2 className="animate-spin h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Download className="h-4 w-4" aria-hidden="true" />
-                          )}
+                <Row
+                  key={pkg.name}
+                  title={pkg.name}
+                  meta={pkg.description}
+                  value={pkg.installed ? <StatusPill tone="success">{t('packages.installed')}</StatusPill> : undefined}
+                  actions={
+                    <span className="flex items-center gap-1">
+                      {pkg.installed ? (
+                        <Button size="sm" variant="ghost" className="text-destructive" loading={removeName === pkg.name} disabled={removeName === pkg.name || tx.busy} aria-label={t('packages.removeName', { name: pkg.name })} onClick={() => void handleRemovePackage(pkg.name)}>
+                          {t('packages.remove')}
                         </Button>
                       ) : (
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                         
-                          onClick={() => handleRemovePackage(pkg.name)}
-                          disabled={removeName === pkg.name || tx.busy}
-                          aria-label={t('packages.removeName', { name: pkg.name })}
-                        >
-                          {removeName === pkg.name ? (
-                            <Loader2 className="animate-spin h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          )}
+                        <Button size="sm" variant="outline" loading={installName === pkg.name} disabled={installName === pkg.name || tx.busy} aria-label={t('packages.installName', { name: pkg.name })} onClick={() => void handleInstallPackage(pkg.name)}>
+                          {t('packages.install')}
                         </Button>
                       )}
                       {fleet && (
-                        <Button asChild size="sm" variant="outline">
-                          <Link
-                            to={fleet('builtin/package-install', { packages: pkg.name })}
-                            aria-label={t('cluster.tasks.fleet.installOnManyFor', { name: pkg.name })}
-                            title={t('cluster.tasks.fleet.installOnMany')}
-                          >
-                            <ListChecks className="h-4 w-4" aria-hidden="true" />
-                          </Link>
+                        <Button asChild size="icon-sm" variant="ghost">
+                          <Link to={fleet('builtin/package-install', { packages: pkg.name })} aria-label={t('cluster.tasks.fleet.installOnManyFor', { name: pkg.name })} title={t('cluster.tasks.fleet.installOnMany')}><ListChecks /></Link>
                         </Button>
                       )}
-                    </div>
-                  </div>
-                </div>
+                    </span>
+                  }
+                />
               ))}
-            </div>
-
-            {/* Desktop search results */}
-            <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('packages.packageName')}</TableHead>
-                    <TableHead>{t('packages.description')}</TableHead>
-                    <TableHead className="text-right">{t('packages.actions')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {searchResults.map((pkg) => (
-                    <TableRow key={pkg.name}>
-                      <TableCell className="font-medium font-mono text-body">
-                        <div className="flex items-center gap-2">
-                          {pkg.name}
-                          {pkg.installed && (
-                            <StatusPill tone="success">{t('packages.installed')}</StatusPill>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-body max-w-md truncate" title={pkg.description}>
-                        {pkg.description}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {!pkg.installed ? (
-                            <Button
-                              size="sm"
-                             
-                              onClick={() => handleInstallPackage(pkg.name)}
-                              disabled={installName === pkg.name || tx.busy}
-                              aria-label={t('packages.installName', { name: pkg.name })}
-                            >
-                              {installName === pkg.name ? (
-                                <>
-                                  <Loader2 className="animate-spin" aria-hidden="true" />
-                                  {t('packages.installing')}
-                                </>
-                              ) : (
-                                <>
-                                  <Download aria-hidden="true" />
-                                  {t('packages.install')}
-                                </>
-                              )}
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                             
-                              onClick={() => handleRemovePackage(pkg.name)}
-                              disabled={removeName === pkg.name || tx.busy}
-                              aria-label={t('packages.removeName', { name: pkg.name })}
-                            >
-                              {removeName === pkg.name ? (
-                                <>
-                                  <Loader2 className="animate-spin" aria-hidden="true" />
-                                  {t('packages.removing')}
-                                </>
-                              ) : (
-                                <>
-                                  <Trash2 aria-hidden="true" />
-                                  {t('packages.remove')}
-                                </>
-                              )}
-                            </Button>
-                          )}
-                          {fleet && (
-                            <Button asChild size="sm" variant="outline">
-                              <Link
-                                to={fleet('builtin/package-install', { packages: pkg.name })}
-                                aria-label={t('cluster.tasks.fleet.installOnManyFor', { name: pkg.name })}
-                              >
-                                <ListChecks aria-hidden="true" />
-                                {t('cluster.tasks.fleet.installOnMany')}
-                              </Link>
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </>
+            </RowList>
+            {more && <p className="px-6 pt-2 text-caption text-muted-foreground">{t('packages.searchCut', { count: searchResults.length })}</p>}
+          </div>
         )}
 
         {/* Empty search state */}

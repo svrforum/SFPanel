@@ -93,7 +93,7 @@
 | `/firewall/fail2ban` | FirewallFail2ban | O | Section | Fail2ban jail 관리 |
 | `/firewall/docker` | (redirect) | O | Section | `/firewall/ports`로 리다이렉트 (v0.112.0+) |
 | `/firewall/logs` | (redirect) | O | Section | `/logs?source=firewall`로 리다이렉트 (방화벽 › 로그 탭은 로그 화면으로 흡수, 예전 북마크용) |
-| `/packages` | Packages | O | Section | 시스템 패키지 관리 + Docker 설치. 시스템 메뉴 항목의 탭 |
+| `/packages` | Packages | O | Section | 기다리는 업데이트와 다시 시작 필요 여부, 패키지 검색·설치, Node.js. Docker 설치는 Docker 화면에 있다. 시스템 메뉴 항목의 탭 |
 | `/tuning` | Tuning | O | Section | 성능 튜닝 — 커널 sysctl 최적화(범주별 적용, 롤백). 시스템 메뉴 항목의 다섯째 탭. 아래 "Tuning (`/tuning`, 시스템 탭)" |
 | `/terminal` | Terminal | O | Layout | 터미널 — tmux 세션(셸·Claude·Codex·Gemini) 레일 + 큰 패널, tmux가 없으면 PTY 폴백. `?dir=<절대 경로>`가 있으면 그 폴더로 새 세션 창을 한 번 열고 주소에서 `dir`을 replace로 지운다(파일 관리·Docker 스택의 `여기서 터미널 열기`). 바꾸는 것은 작업 디렉터리뿐이고 기억된 계정·도구(`sfpanel_ai_last:<node>`)는 그대로다. tmux가 없으면(PTY 폴백) 폴더는 버리고 `폴더를 열려면 tmux가 있어야 합니다`를 한 번 알린다. 상대 경로, 4096자를 넘는 값, 제어 문자가 든 값은 쓰지 않지만(`dirParam`) 주소에서는 똑같이 지운다. |
 | `/ai` | (redirect) | O | Layout | `/terminal`로 리다이렉트 (v0.76.0 이전 북마크·Android 앱용) |
@@ -521,7 +521,7 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
   - 패키지 검색/설치: 검색 결과에서 설치/제거 (설치 상태 표시). 서버가 둘 이상인 클러스터에서는 행마다(설치 여부와 상관없이) `여러 서버에 설치…` → `/cluster/tasks/builtin%2Fpackage-install?nodes=<지금 서버>&input.packages=<이름>`. 두 링크 모두 `useFleetRunHref`이고, 단일 서버나 지금 서버의 id·노드 목록을 아직 모를 때는 없다
   - 맨 아래 '다른 화면에서 설치하는 것' 카드가 다른 화면에서 설치하는 도구와 그 화면으로 가는 링크를 보인다. 링크는 메뉴처럼 지금 서버를 달고(`useServerScope().href`), 구성도(`/map`, nmap)만 서버 없는 주소다.
   - 작업 출력 다이얼로그: 설치/업그레이드/제거 진행 상황 실시간 표시
-- **사용 API**: `api.getDockerStatus()`, `api.installDocker()`(SSE), `api.checkUpdates()`, `api.upgradePackages()`(SSE), `api.installPackage()`, `api.removePackage()`, `api.searchPackages()`, `getNodeStatus/getNodeVersions/switchNodeVersion/uninstallNodeVersion`, `install-node`(fetch SSE)
+- **사용 API**: `api.getPendingUpdates()`(열 때), `api.checkUpdates()`(다시 확인), `api.upgradePackages()`(SSE), `api.installPackage()`, `api.removePackage()`, `api.searchPackages()`, `getNodeStatus/getNodeVersions/switchNodeVersion/uninstallNodeVersion`, `install-node`(fetch SSE)
 - **사용 컴포넌트**: Table, Dialog, Button, Input (shadcn/ui)
 
 ### 터미널 (v0.76.0: 터미널 + AI 코딩 통합)

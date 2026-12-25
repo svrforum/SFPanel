@@ -14,7 +14,7 @@ const openTab = () => document.querySelector<HTMLElement>('#main-content header 
  * overview the shell already fetched from the shell's context, so the context
  * is handed on.
  *
- * A server where Docker is not installed gets the Packages page's Docker card
+ * A server where Docker is not installed gets the Docker card
  * above the page, to install it in place. The status is read
  * alongside the page, which does not wait for it; a Docker that is installed
  * but stopped gets no card, only each page's own error. Once the card reports
@@ -34,14 +34,17 @@ export default function Docker() {
     return () => { current = false }
   }, [])
 
+  const missing = docker?.installed === false
   const onStatus = useCallback((status: DockerStatus) => {
     setDocker(status)
-    if (status.installed) setReads((n) => n + 1)
-  }, [])
+    if (status.installed && missing) setReads((n) => n + 1)
+  }, [missing])
+  // Also where Docker is there and its forwarding policy cuts a Proxmox host's guests off.
+  const card = docker && (!docker.installed || (docker.proxmox_host && docker.forward_policy === 'DROP'))
 
   return (
     <div className="space-y-4">
-      {docker?.installed === false && <DockerStatusCard output={output} onStatus={onStatus} />}
+      {card && <DockerStatusCard output={output} onStatus={onStatus} />}
 
       <div key={reads}>
         <Outlet context={useOutletContext()} />
