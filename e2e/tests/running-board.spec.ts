@@ -164,20 +164,22 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 // The ports are links lifted over their tile's own; they were lifted over the
 // line at the top of the page as well, which names the servers.
 test('what scrolls away goes under the line that names the servers', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 }) // low enough for the board to scroll that far
   await mock(page)
   await page.goto('/cluster/running')
   const chip = page.getByRole('link', { name: /8096/ }).first()
   await expect(chip).toBeVisible()
-  const bar = page.locator('[data-scope-bar]')
-  const barBox = (await bar.boundingBox())!
-  await page.mouse.move(640, 500)
-  await page.mouse.wheel(0, (await chip.boundingBox())!.y - barBox.y - barBox.height / 2)
-  const middle = async () => {
-    const c = (await chip.boundingBox())!
-    return { x: c.x + c.width / 2, y: c.y + c.height / 2 }
-  }
-  await expect.poll(async () => { const { y } = await middle(); return y > barBox.y && y < barBox.y + barBox.height }).toBe(true)
-  expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-scope-bar]'), await middle())).toBe(true)
+  await chip.evaluate((el) => { document.querySelector('main')!.scrollTop += el.getBoundingClientRect().top - 12 })
+  // What is seen where the port is.
+  await expect.poll(() => chip.evaluate((el) => {
+    const port = el.getBoundingClientRect()
+    const y = port.y + port.height / 2
+    const line = document.querySelector('[data-scope-bar]')!
+    const { top, bottom } = line.getBoundingClientRect()
+    if (y <= top || y >= bottom) return `not under it: ${y} of ${top} to ${bottom}`
+    const seen = document.elementFromPoint(port.x + port.width / 2, y)
+    return line.contains(seen) ? 'the line' : `over it: ${seen?.outerHTML.slice(0, 160)}`
+  })).toBe('the line')
 })
 
 test('datacenter scope: totals, what needs attention in order, and links that lead somewhere', async ({ page }) => {
