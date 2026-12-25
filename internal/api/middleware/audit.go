@@ -63,6 +63,12 @@ func AuditMiddleware(writer *sfdb.AsyncWriter, localNodeIDFn func() string) echo
 			if path == "/api/v1/alerts/connection/telegram" && err == nil && status < 400 {
 				return err
 			}
+			// Nor is a socket's ticket one: each is asked for before the socket,
+			// which has a row of its own where it opens a shell. They were half
+			// the log, and pushed sign-ins out of its limit.
+			if path == "/api/v1/auth/ws-ticket" && err == nil && status < 400 {
+				return err
+			}
 			username, _ := c.Get("username").(string)
 			ip := c.RealIP()
 			// Stamp the row with the LOCAL node that processed the request.

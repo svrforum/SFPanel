@@ -816,6 +816,9 @@ export interface ServiceDeps {
 }
 
 // Audit Log
+/** Sign-ins and the account; shells that were opened; every other change. */
+export type AuditKind = 'auth' | 'shell' | 'change'
+
 export interface AuditLogEntry {
   id: number
   username: string

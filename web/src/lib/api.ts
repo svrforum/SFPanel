@@ -834,11 +834,8 @@ class ApiClient {
   }
 
   // Audit Logs
-  getAuditLogs(page = 1, limit = 50, filters: { user?: string; method?: string; status?: string } = {}) {
-    const qs = new URLSearchParams({ page: String(page), limit: String(limit) })
-    if (filters.user) qs.set('user', filters.user)
-    if (filters.method) qs.set('method', filters.method)
-    if (filters.status) qs.set('status', filters.status)
+  getAuditLogs(page: number, limit: number, { kind }: { kind: import('@/types/api').AuditKind }) {
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit), kind })
     return this.request<AuditLogsResponse>(`/audit/logs?${qs.toString()}`)
   }
 

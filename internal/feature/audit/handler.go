@@ -136,6 +136,18 @@ func (h *Handler) ListAuditLogs(c echo.Context) error {
 	case "err":
 		where = append(where, "status >= 400")
 	}
+	// What an operator asks of the log: who signed in, who opened a shell, what
+	// was changed. Every socket asks for a ticket first; rows of those from
+	// before they were left out are nobody's question.
+	const isAuth = `path LIKE '/api/v1/auth/%'`
+	switch c.QueryParam("kind") {
+	case "auth":
+		where = append(where, isAuth, `path <> '/api/v1/auth/ws-ticket'`)
+	case "shell":
+		where = append(where, "method = 'WS'")
+	case "change":
+		where = append(where, "method <> 'WS'", "NOT "+isAuth)
+	}
 	whereClause := ""
 	if len(where) > 0 {
 		whereClause = " WHERE " + strings.Join(where, " AND ")

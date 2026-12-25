@@ -326,6 +326,14 @@ func TestListAuditLogs_Filters(t *testing.T) {
 	require.Equal(t, 3, list("").Total)
 	// SQL-injection attempt is bound as a literal LIKE value → matches nothing.
 	require.Equal(t, 0, list("user=alice%27+OR+1%3D1").Total)
+
+	insertLog(t, d, "admin", "POST", "/api/v1/auth/login#success", false, now)
+	insertLog(t, d, "admin", "POST", "/api/v1/auth/ws-ticket", false, now)
+	insertLog(t, d, "admin", "WS", "/ws/terminal", false, now)
+	require.Equal(t, "/api/v1/auth/login#success", list("kind=auth").Logs[0].Path)
+	require.Equal(t, 1, list("kind=auth").Total)
+	require.Equal(t, 1, list("kind=shell").Total)
+	require.Equal(t, 3, list("kind=change").Total)
 }
 
 // TestListAuditLogs_UserFilterEscapesLikeWildcards — `%`, `_` and `\` in the

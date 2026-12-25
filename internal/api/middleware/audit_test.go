@@ -48,6 +48,8 @@ func TestAuditLeavesOutTheSearchForTheAlertsChat(t *testing.T) {
 		{http.MethodPatch, connection, found},
 		{http.MethodPost, connection + "/test", found},
 		{http.MethodDelete, connection, found},
+		{http.MethodPost, "/api/v1/auth/ws-ticket", found},
+		{http.MethodPost, "/api/v1/auth/ws-ticket", refused},
 	} {
 		c := echo.New().NewContext(httptest.NewRequest(r.method, r.path, nil), httptest.NewRecorder())
 		_ = audited(r.answer)(c)
@@ -76,6 +78,7 @@ func TestAuditLeavesOutTheSearchForTheAlertsChat(t *testing.T) {
 		"PATCH " + connection + " 200",
 		"POST " + connection + "/test 200",
 		"DELETE " + connection + " 200",
+		"POST /api/v1/auth/ws-ticket 400",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("the log has %q, want %q", got, want)
