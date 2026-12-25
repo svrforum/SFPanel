@@ -6,6 +6,40 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.112.0] – 2026-12-26
+
+### Changed — disks
+
+- **The overview says how full each disk is, fullest first**, on every width. It showed models, serial numbers and write counts since boot, and the percentages were on the third tab, past a phone's edge.
+- **Network drives are among them.** One that is not connected, or whose server does not answer, stands first with Connect beside it. The tabs for file systems and network drives are gone; their old addresses lead here.
+- **Usage starts at the fullest disk and can free space there**: unused Docker images and stopped containers, and the trash. The folders of / are measured one by one, each with its size as it comes, instead of one scan that no browser waited for.
+- Mounting picks the disk from a list and proposes a place for it. The health dialog offers to install its tool, in place of a banner that never went away.
+- Swap is one line and a row for each place it goes to. How readily it is used is set in Performance Tuning alone.
+
+### Changed — firewall and network
+
+- **Open ports says who can connect to each**: anyone, only some, blocked, or this server only. A closed port was marked in red with a button that opened it.
+- **A container's port is blocked and opened where it is listed.** It was offered a ufw rule, which does nothing to a port Docker publishes. The tab for container rules is gone, and its rules are under the firewall's own.
+- **Turning the firewall on takes one press.** Whatever has to stay open, for SSH, the panel and the cluster, is named at once and can be allowed on the way. While it is off the page says what that means and lists the rules that wait.
+- Interfaces shows the address, the link and the gateway. Configure is offered only where the server can write it, and bonding only where there is something to bond.
+- Tailscale's Disconnect and Logout stand after the devices, which come online first.
+
+### Changed — terminal
+
+- A new session asks for the folder first, with the ones used lately a press away. On a phone the header names the folder and the server once, and the tools are a line each.
+
+### Fixed
+
+- **Swap made in the panel is there after a reboot.** The file kept its room and was not in use.
+- The list of network drives no longer hangs while a NAS is switched off.
+- A server on ZFS shows each pool with the pool's own numbers. The disk card skipped them.
+- A change of the server's address can be kept: the page opened at the new address asks for it. It always went back after a minute. A saved change that was not applied is still offered after a reload.
+- Editing the DNS servers starts from those of the card the default route leaves by, and saves them there. It wrote every server of the host, a VPN's own among them, onto the first card by name.
+- A WireGuard configuration can be edited without typing its private key again.
+- A network card without a cable no longer reads as active.
+- A ufw rule for one interface is no longer shown as open to everyone.
+- A page of disks, ports or networks that cannot be read says so, instead of showing an empty list.
+
 ## [0.111.0] – 2026-12-26
 
 ### Changed — Docker
