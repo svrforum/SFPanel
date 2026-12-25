@@ -41,7 +41,6 @@ export function LaunchOptions({
   onExtraRawChange,
   extraError,
   modelError,
-  defaultOpen,
 }: {
   tool: 'claude' | 'codex'
   runAs: string
@@ -51,16 +50,9 @@ export function LaunchOptions({
   onExtraRawChange: (raw: string) => void
   extraError: LaunchExtraError | null
   modelError: boolean
-  defaultOpen: boolean
 }) {
   const { t } = useTranslation()
-  // Until the operator toggles the section it follows defaultOpen, so options
-  // remembered for a folder open the section on the render that loads them;
-  // after a toggle their choice wins. A prop-syncing effect would be the
-  // other way to do this, and setting state in an effect is what this
-  // codebase lints as an error.
-  const [override, setOverride] = useState<boolean | null>(null)
-  const open = override ?? defaultOpen
+  const [open, setOpen] = useState(false)
 
   const cat = LAUNCH_CATALOGUE[tool]
   const blocked = dangerousBlocked(tool, runAs)
@@ -70,7 +62,7 @@ export function LaunchOptions({
   return (
     <details
       open={open}
-      onToggle={(e) => setOverride(e.currentTarget.open)}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
       className="rounded-xl border bg-secondary/20 px-3 py-2"
     >
       {/* The native <summary> keeps the disclosure keyboard behaviour and its

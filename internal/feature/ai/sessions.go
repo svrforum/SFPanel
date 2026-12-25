@@ -460,6 +460,8 @@ func (h *Handler) CreateSession(c echo.Context) error {
 		_, _ = h.tmux(acct, "kill-session", "-t", id)
 		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError, "could not store the session")
 	}
+	noteDir(h.DB, cwd)
+
 	slog.Info("ai session created", "component", "ai", "id", id, "tool", req.Tool, "account", acct.Name, "cwd", cwd, "profile", req.Profile, "launch", launchJSON)
 	return response.OK(c, Session{ID: id, Tool: req.Tool, Title: title, RunAs: acct.Name, CWD: cwd, Profile: req.Profile, Launch: launchPtr(launch),
 		State: StateWorking, Persistence: h.persistence(), CreatedAt: h.now().UTC().Format(time.RFC3339)})

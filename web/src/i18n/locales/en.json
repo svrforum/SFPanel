@@ -3214,7 +3214,8 @@
       "account": "Run as",
       "name": "Name (optional)",
       "create": "Create session",
-      "creating": "Creating…"
+      "creating": "Creating…",
+      "accountAndName": "Account and name"
     },
     "profiles": {
       "label": "Profile",
@@ -3236,7 +3237,9 @@
         "exists": "A profile of that name already exists",
         "inUse": "A live session is still using this profile. Kill it first",
         "name": "The name must be 1-32 characters starting with a letter or digit, using only letters, digits, dot, dash and underscore"
-      }
+      },
+      "manageCount_one": "Profiles ({{count}})",
+      "manageCount_other": "Profiles ({{count}})"
     },
     "launch": {
       "section": "Launch options",

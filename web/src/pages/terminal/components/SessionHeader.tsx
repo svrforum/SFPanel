@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eraser, Maximize2, Minimize2, Minus, MoreHorizontal, PanelLeft, Paperclip, Plus, Search, ShieldAlert, User as UserIcon, X } from 'lucide-react'
+import { Maximize2, Minimize2, Minus, MoreHorizontal, PanelLeft, Paperclip, Plus, Search, ShieldAlert, X } from 'lucide-react'
 import type { TerminalInfo } from '@/types/api'
-import { TOOL_META, canRerun, dangerousFlagFor, launchSummary, onlyGuesses } from '@/lib/aiSessions'
+import { TOOL_META, canRerun, dangerousFlagFor, folderName, hasDefaultTitle, launchSummary, onlyGuesses } from '@/lib/aiSessions'
 import { activeKey, type RailItem } from '@/lib/sessionRail'
 import { cn } from '@/lib/utils'
 import { IS_MAC } from '@/lib/terminalKeys'
@@ -92,6 +92,9 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
   const s = item?.kind === 'tmux' ? item.session : null
   const meta = s ? (TOOL_META[s.tool] ?? TOOL_META.shell) : TOOL_META.shell
   const title = !item ? '' : item.kind === 'tmux' ? item.session.title : item.tab.title
+  // The letter before it says the tool, so a title nobody gave is the folder's
+  // name alone: on a phone the tool took the room the folder needed.
+  const shown = s && !s.unknown && hasDefaultTitle(s) ? folderName(s.cwd) : title
   const launch = s ? launchSummary(s.tool, s.launch, t) : ''
   const dangerLabel = s ? t('ai.tabs.dangerousLaunch', { flag: dangerousFlagFor(s.tool) }) : ''
   const startEditing = () => { if (item && !s?.unknown) { setName(title); setEditingKey(key) } }
@@ -100,6 +103,7 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
     if (item && name.trim()) onRename(item, name.trim())
   }
   const user = item?.kind === 'pty' ? (hostInfo?.shell_user ?? t('terminal.header.temporaryUser')) : s?.run_as
+  const rootHint = t('terminal.shellBadgeRootHint', { host: hostInfo?.hostname ?? '' })
   const isRoot = item?.kind === 'pty' ? hostInfo?.is_root === true : s?.run_as === 'root'
 
   return (
@@ -111,15 +115,15 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
           // its own, so the number the badge shows is found in the name.
           <button type="button" onClick={drawer.onOpen}
             aria-label={drawer.waiting > 0 ? t('terminal.rail.sessionsWaiting', { n: drawer.waiting }) : t('terminal.rail.sessions')}
-            className="relative flex items-center justify-center h-8 w-8 rounded-lg text-console-muted hover:text-console-foreground hover:bg-console-foreground/10 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="relative -ml-1 flex shrink-0 items-center justify-center h-11 w-11 rounded-lg text-console-muted hover:text-console-foreground hover:bg-console-foreground/10 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <PanelLeft className="h-4 w-4" aria-hidden="true" />
             {drawer.waiting > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-warning text-warning-foreground text-[10px] font-semibold flex items-center justify-center"
+              <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-warning text-warning-foreground text-[10px] font-semibold flex items-center justify-center"
                 aria-hidden="true">{drawer.waiting}</span>
             )}
           </button>
         )}
-        {serverChip}
+        {!compact && serverChip}
         {item && (
           <span className="h-[18px] w-[18px] rounded-md flex items-center justify-center text-[12px] font-bold shrink-0"
             style={{ backgroundColor: `${meta.color}1a`, color: meta.color }} aria-hidden="true">{meta.initial}</span>
@@ -131,17 +135,20 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
                 onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditingKey(null); e.stopPropagation() }}
                 className="w-full max-w-xs bg-transparent border-b border-primary outline-none text-base md:text-[14px] font-semibold text-console-foreground" maxLength={64} autoFocus />
             ) : (
-              <button type="button" onClick={startEditing} title={t('ai.tabs.rename')}
-                className="block max-w-full truncate text-[14px] font-semibold text-left outline-none rounded focus-visible:ring-2 focus-visible:ring-ring">{title}</button>
+              <button type="button" onClick={startEditing} title={shown === title ? t('ai.tabs.rename') : `${title} — ${t('ai.tabs.rename')}`}
+                className="block max-w-full truncate text-[14px] font-semibold text-left outline-none rounded focus-visible:ring-2 focus-visible:ring-ring">{shown}</button>
             )
           ) : (
             <span className="text-[14px] font-semibold text-console-muted">{t('terminal.header.noSession')}</span>
           )}
-          {item && !editing && (
+          {compact && !editing && serverChip}
+          {item && !editing && !compact && (
             <div className="hidden md:flex items-center gap-1.5 text-[12px] text-console-muted min-w-0">
               {s ? (
                 <>
-                  <span className="font-mono">{s.run_as}</span>
+                  <span className={cn('flex shrink-0 items-center gap-1 font-mono', isRoot && 'text-warning')} title={isRoot ? rootHint : undefined}>
+                    {isRoot && <ShieldAlert className="h-3 w-3" aria-hidden="true" />}{s.run_as}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono truncate" title={s.cwd}>{s.cwd}</span>
                   {s.profile && <span className="px-1 rounded bg-console-foreground/10 font-mono" title={`${t('ai.profiles.label')}: ${s.profile}`}>{s.profile}</span>}
@@ -153,19 +160,20 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
                   )}
                 </>
               ) : (
-                <span>{t('terminal.header.temporaryLifetime')}</span>
+                <>
+                  <span className={cn('flex shrink-0 items-center gap-1 font-mono', isRoot && 'text-warning')} title={isRoot ? rootHint : undefined}>
+                    {isRoot && <ShieldAlert className="h-3 w-3" aria-hidden="true" />}{user}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{t('terminal.header.temporaryLifetime')}</span>
+                </>
               )}
             </div>
           )}
         </div>
 
         <div className="hidden md:flex items-center gap-0.5 shrink-0">
-          <Button variant="ghost" size="sm" className={icon} onClick={() => onFontSize(-1)} title={t('terminal.fontSmaller')} aria-label={t('terminal.fontSmaller')}><Minus className="h-3 w-3" /></Button>
-          <span className="text-[12px] text-console-muted min-w-[20px] text-center" title={colsLabel}>{fontSize}</span>
-          <Button variant="ghost" size="sm" className={icon} onClick={() => onFontSize(1)} title={t('terminal.fontLarger')} aria-label={t('terminal.fontLarger')}><Plus className="h-3 w-3" /></Button>
-          <div className="w-px h-4 bg-console-border mx-1" aria-hidden="true" />
           <Button variant="ghost" size="sm" className={cn(icon, searchOpen && 'text-primary')} onClick={onSearchToggle} title={`${t('terminal.search')} (${IS_MAC ? '⌘F' : 'Ctrl+Shift+F'})`} aria-label={t('terminal.search')}><Search className="h-3.5 w-3.5" /></Button>
-          <Button variant="ghost" size="sm" className={icon} onClick={onClear} title={t('terminal.clear')} aria-label={t('terminal.clear')}><Eraser className="h-3.5 w-3.5" /></Button>
           {onAttachFiles && (
             <>
               <Button variant="ghost" size="sm" className={icon} onClick={() => fileRef.current?.click()} title={t('terminal.input.attach')} aria-label={t('terminal.input.attach')}><Paperclip className="h-3.5 w-3.5" /></Button>
@@ -180,31 +188,20 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
           )}
         </div>
 
-        {item && user && (
-          <div className={cn('hidden lg:flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-md border text-[12px] font-mono',
-            isRoot ? 'bg-warning/10 border-warning/30 text-warning' : 'bg-console-foreground/5 border-transparent text-console-muted')}
-            title={isRoot
-              ? t('terminal.shellBadgeRootHint', { host: hostInfo?.hostname ?? '', defaultValue: 'Running as root on {{host}} — commands here are unrestricted' })
-              : t('terminal.shellBadgeHint', { user, host: hostInfo?.hostname ?? '', defaultValue: 'Connected as {{user}} on {{host}}' })}>
-            {isRoot ? <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" /> : <UserIcon className="h-3 w-3 shrink-0" aria-hidden="true" />}
-            <span className="truncate max-w-[22ch]">{user}{hostInfo?.hostname ? `@${hostInfo.hostname}` : ''}</span>
-          </div>
-        )}
-
         {item && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className={ICON} data-session-menu title={t('terminal.header.menu')} aria-label={t('terminal.header.menu')}>
+              <Button variant="ghost" size="sm" className={cn(ICON, compact && 'h-11 w-11')} data-session-menu title={t('terminal.header.menu')} aria-label={t('terminal.header.menu')}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem onSelect={onSelectText}>{t('terminal.selectText.menu')}</DropdownMenuItem>
               <DropdownMenuItem className="md:hidden" onSelect={onSearchToggle}>{t('terminal.search')}</DropdownMenuItem>
-              <DropdownMenuItem className="md:hidden" onSelect={onClear}>{t('terminal.clear')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onClear}>{t('terminal.clear')}</DropdownMenuItem>
               {/* One row that stays open: each step is a tap, where it was the
                   menu opened again. The width says what a size comes to. */}
-              <div role="group" aria-label={t('terminal.fontSize')} className="md:hidden flex items-center gap-1 pl-2 pr-1 py-1">
+              <div role="group" aria-label={t('terminal.fontSize')} className="flex items-center gap-1 pl-2 pr-1 py-1">
                 <span className="flex-1 min-w-0 text-sm">
                   {t('terminal.fontSize')}
                   {colsLabel && <span className="text-muted-foreground"> · {colsLabel}</span>}

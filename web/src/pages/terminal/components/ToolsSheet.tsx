@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowUpCircle, CheckCircle2, Download, KeyRound, Loader2 } from 'lucide-react'
+import { ArrowUpCircle, CheckCircle2, Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AITools } from '@/types/api'
 import { TOOL_META, supportsProfiles } from '@/lib/aiSessions'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { streamErrorMessage, StreamReportedError, type SSEOutput } from '@/components/OutputDialog'
 import { ProfilePanel } from '@/pages/terminal/components/ProfilePanel'
 import { TmuxBanner } from '@/pages/terminal/components/TmuxBanner'
@@ -72,10 +72,9 @@ export function ToolsSheet({ open, onOpenChange, tools, toolsError, account, onA
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto gap-0">
+      <SheetContent side="right" aria-describedby={undefined} className="w-full sm:max-w-md overflow-y-auto gap-0">
         <SheetHeader>
           <SheetTitle className="text-[15px]">{t('terminal.tools.title')}</SheetTitle>
-          <SheetDescription className="text-[12px]">{t('terminal.tools.description')}</SheetDescription>
         </SheetHeader>
         <div className="px-4 pb-6 space-y-5">
           <div className="space-y-1.5">
@@ -88,7 +87,6 @@ export function ToolsSheet({ open, onOpenChange, tools, toolsError, account, onA
                 {accounts.map((a) => <SelectItem key={a} value={a} className="font-mono text-[12px]">{a}</SelectItem>)}
               </SelectContent>
             </Select>
-            <p className="text-[12px] text-muted-foreground">{t('ai.accountHint')}</p>
             {/* By name, as dangerousBlocked decides it: the browser has no uid. */}
             {account === 'root' && <p className="text-[12px] text-warning">{t('ai.rootAccountHint')}</p>}
           </div>
@@ -116,45 +114,31 @@ export function ToolsSheet({ open, onOpenChange, tools, toolsError, account, onA
             const st = tools?.tools[tool]
             const checking = !tools
             return (
-              <div key={tool} className="rounded-2xl border border-border bg-card p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-6 w-6 rounded-md flex items-center justify-center text-[12px] font-bold" style={{ backgroundColor: `${meta.color}1a`, color: meta.color }} aria-hidden="true">{meta.initial}</span>
-                  <span className="text-[13px] font-semibold">{meta.label}</span>
-                  {checking ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-label={t('ai.tools.checking')} />
-                    : st?.installed ? (
-                      <>
-                        <span className="font-mono text-[12px] text-muted-foreground">{st.version.match(/\d+\.\d+\.\d+/)?.[0] ?? st.version}</span>
-                        {st.update_available && <span className="flex items-center gap-0.5 text-[12px] text-warning" title={t('ai.tools.updateAvailable', { version: st.latest })}><ArrowUpCircle className="h-3 w-3" aria-hidden="true" />{st.latest}</span>}
-                        {!st.logged_in && <KeyRound className="h-3 w-3 text-muted-foreground" aria-label={t('ai.tools.loginRequired')} />}
-                      </>
-                    ) : <span className="text-[12px] text-muted-foreground">{t('ai.tools.notInstalled')}</span>}
+              <div key={tool} className="rounded-2xl bg-secondary/40 px-4 py-3 space-y-2">
+                <div className="flex min-h-9 items-center gap-2">
+                  <span className="h-6 w-6 shrink-0 rounded-md flex items-center justify-center text-caption font-bold" style={{ backgroundColor: `${meta.color}1a`, color: meta.color }} aria-hidden="true">{meta.initial}</span>
+                  <span className="text-body font-semibold">{meta.label}</span>
+                  {st?.installed && <span className="min-w-0 truncate font-mono text-caption text-muted-foreground" title={st.path}>{st.version.match(/\d+\.\d+\.\d+/)?.[0] ?? st.version}</span>}
+                  <span className="ml-auto shrink-0">
+                    {checking ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={t('ai.tools.checking')} />
+                      : !st?.installed ? (
+                        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run(tool, 'install')}>
+                          {busy === tool ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}{t('ai.tools.install')}
+                        </Button>
+                      ) : st.update_available ? (
+                        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run(tool, 'update')}>
+                          {busy === tool ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUpCircle aria-hidden="true" />}{t('ai.tools.update')} {st.latest}
+                        </Button>
+                      ) : <span className="text-caption text-muted-foreground">{t('ai.tools.upToDate')}</span>}
+                  </span>
                 </div>
-                {st?.installed ? (
-                  <div className="space-y-1 text-[12px] text-muted-foreground">
-                    <div>{t('ai.tools.path')}: <span className="font-mono break-all">{st.path}</span></div>
-                    <div>{t('ai.tools.latest')}: <span className="font-mono">{st.latest || '—'}</span></div>
-                    <div>{st.logged_in ? t('ai.tools.loggedIn') : t('ai.tools.loginRequired')}</div>
-                  </div>
-                ) : (
-                  <p className="text-[12px] text-muted-foreground">{t('ai.tools.notInstalled')}{st?.latest ? ` · ${t('ai.tools.latest')} ${st.latest}` : ''}</p>
-                )}
-                {st?.installed ? (
-                  st.update_available ? (
-                    <Button size="sm" className="rounded-xl w-full" disabled={busy !== null} onClick={() => run(tool, 'update')}>
-                      {busy === tool ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUpCircle aria-hidden="true" />}{t('ai.tools.update')} {st.latest}
-                    </Button>
-                  ) : <p className="text-[12px] text-muted-foreground">{t('ai.tools.upToDate')}</p>
-                ) : (
-                  <Button size="sm" className="rounded-xl w-full" disabled={busy !== null || checking} onClick={() => run(tool, 'install')}>
-                    {busy === tool ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}{t('ai.tools.install')}
-                  </Button>
-                )}
+                {st?.installed && !st.logged_in && <p className="text-caption text-muted-foreground">{t('ai.tools.loginRequired')}</p>}
                 {/* Profiles need a tool that supports them, a resolved account,
                     and the tool actually installed for that account (see the
                     ProfilePanel comment). The panel mounts with the sheet, so
                     the list is fetched when the operator opens it. */}
                 {supportsProfiles(tool) && account !== '' && st?.installed === true && (
-                  <div className="border-t border-border pt-3">
+                  <div>
                     <ProfilePanel tool={tool} account={account} onSessionsChanged={onSessionsChanged} />
                   </div>
                 )}

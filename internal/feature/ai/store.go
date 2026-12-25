@@ -2,6 +2,9 @@ package ai
 
 import (
 	"database/sql"
+	"encoding/json"
+	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -101,23 +104,63 @@ func deleteSessionRow(db *sql.DB, id string) (bool, error) {
 	return n > 0, nil
 }
 
-// recentSessionDirs feeds the working-directory picker: each directory
-// once, most recently used first.
+// recentDirsKey is the settings row the folders last worked in are kept in.
+// Read from the session rows alone, a folder was forgotten the moment its
+// session was ended.
+const (
+	recentDirsKey = "ai_recent_dirs"
+	recentDirsMax = 8
+)
+
+func keptDirs(db *sql.DB) []string {
+	var raw string
+	var dirs []string
+	if err := db.QueryRow(`SELECT value FROM settings WHERE key = ?`, recentDirsKey).Scan(&raw); err == nil {
+		_ = json.Unmarshal([]byte(raw), &dirs)
+	}
+	return dirs
+}
+
+// noteDir puts a folder first among those last worked in. Best effort: it is a
+// list of suggestions, and no session waits for it.
+func noteDir(db *sql.DB, dir string) {
+	kept := keptDirs(db)
+	if len(kept) > 0 && kept[0] == dir {
+		return // a terminal that reconnects, as it does with every wake of a phone
+	}
+	dirs := append([]string{dir}, slices.DeleteFunc(kept, func(d string) bool { return d == dir })...)
+	raw, err := json.Marshal(dirs[:min(len(dirs), recentDirsMax)])
+	if err != nil {
+		return
+	}
+	if _, err := db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, recentDirsKey, string(raw)); err != nil {
+		slog.Warn("the folder last worked in was not kept", "component", "ai", "error", err)
+	}
+}
+
+// recentSessionDirs feeds the working-directory picker: each directory once,
+// the one last worked in first. Sessions from before the folders were kept
+// follow by when they were made.
 func recentSessionDirs(db *sql.DB, limit int) ([]string, error) {
+	out := keptDirs(db)
+	if out == nil {
+		out = []string{}
+	}
 	rows, err := db.Query(`SELECT cwd FROM ai_sessions GROUP BY cwd ORDER BY MAX(created_at) DESC, cwd LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []string{}
 	for rows.Next() {
 		var d string
 		if err := rows.Scan(&d); err != nil {
 			return nil, err
 		}
-		out = append(out, d)
+		if !slices.Contains(out, d) {
+			out = append(out, d)
+		}
 	}
-	return out, rows.Err()
+	return out[:min(len(out), limit)], rows.Err()
 }
 
 // profileLastUsed is the newest session per profile for one account and tool,

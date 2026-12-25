@@ -113,8 +113,11 @@ export function ProfilePanel({ tool, account, onSessionsChanged }: ProfilePanelP
   }
 
   return (
-    <div className="space-y-1.5">
-      <p className="text-[12px] text-muted-foreground">{t('ai.profiles.manage')}</p>
+    <details>
+      <summary className="cursor-pointer rounded-sm py-1 text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {profiles === null ? t('ai.profiles.manage') : t('ai.profiles.manageCount', { count: profiles.length })}
+      </summary>
+      <div className="mt-1 space-y-1.5">
       {profiles === null ? (
         error === null && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-label={t('ai.tools.checking')} />
       ) : (
@@ -167,6 +170,7 @@ export function ProfilePanel({ tool, account, onSessionsChanged }: ProfilePanelP
         </Button>
       </div>
       {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
-    </div>
+      </div>
+    </details>
   )
 }

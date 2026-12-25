@@ -4,13 +4,13 @@ import { Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { AIDirs, AILaunchOptions, AIProfile, AISession, AITool, AITools } from '@/types/api'
 import type { AILastSession, AITouched, LaunchExtraError } from '@/lib/aiSessions'
-import { TOOL_META, aiErrorMessage, aiPrefill, dangerousBlocked, defaultTitle, launchKey, launchModel, launchSummary, loginCommandFor, parseLaunch, profileErrorMessage, supportsLaunch, supportsProfiles, toolInstalledFor, toolsFor, untouchedPrefill, validateExtra } from '@/lib/aiSessions'
+import { TOOL_META, aiErrorMessage, aiPrefill, dangerousBlocked, defaultTitle, folderName, launchKey, launchModel, launchSummary, loginCommandFor, parseLaunch, profileErrorMessage, supportsLaunch, supportsProfiles, toolInstalledFor, toolsFor, untouchedPrefill, validateExtra } from '@/lib/aiSessions'
 import { relativeSince } from '@/lib/relativeTime'
 import { cn } from '@/lib/utils'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { LaunchOptions } from './LaunchOptions'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DirectoryField } from '@/pages/terminal/components/DirectoryField'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -80,6 +80,8 @@ export function NewSessionDialog({
   const [tool, setTool] = useState<AITool>('shell')
   const [cwd, setCwd] = useState('')
   const [runAs, setRunAs] = useState(account)
+  // Null until the operator opens or closes it.
+  const [accountOpen, setAccountOpen] = useState<boolean | null>(null)
   const [title, setTitle] = useState('')
   const [profile, setProfile] = useState('')
   const [profiles, setProfiles] = useState<AIProfile[] | null>(null)
@@ -316,38 +318,25 @@ export function NewSessionDialog({
   // trigger is disabled rather than opening an empty list (same rule as
   // ToolsSheet).
   const accounts = tools?.accounts ?? (runAs ? [runAs] : [])
+  const recentDirs = (dirs?.recent ?? []).filter((dir) => dir !== cwd.trim()).slice(0, 3)
+  const needsLogin = withProfiles && !!chosen && chosen.path !== '' && !chosen.logged_in
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Escape closes an open suggestion list, not the dialog. Radix listens
           on the document in the capture phase, before the field sees the key,
           so the dialog has to be the one to stand down. */}
-      <DialogContent className="sm:max-w-md" onEscapeKeyDown={(e) => {
+      <DialogContent className="sm:max-w-md" aria-describedby={undefined} onEscapeKeyDown={(e) => {
         if ((e.target as Element | null)?.closest?.('[role="combobox"][aria-expanded="true"]')) e.preventDefault()
       }}>
         <DialogHeader>
           <DialogTitle>{t('ai.dialog.title')}</DialogTitle>
-          <DialogDescription>{t('terminal.launcher.subtitle')}</DialogDescription>
         </DialogHeader>
         {/* A form, so Enter from any field starts the session — the operator
             types a directory and presses Enter rather than reaching for the
             button. Every button inside it therefore carries an explicit
             type: a bare <button> in a form submits. */}
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!submitDisabled) void submit() }}>
-          {/* Account first: it decides which tools are installed and which
-              directories are suggested, so everything below reacts to it. */}
-          <div className="space-y-1.5">
-            <Label htmlFor="launcher-account">{t('ai.dialog.account')}</Label>
-            <Select value={runAs} onValueChange={(a) => { setRunAs(a); setCwd('') }}>
-              <SelectTrigger id="launcher-account" className="font-mono text-[12px]" aria-label={t('ai.dialog.account')} disabled={accounts.length === 0}>
-                <SelectValue placeholder={t('ai.dialog.account')} />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => <SelectItem key={a} value={a} className="font-mono text-[12px]">{a}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <p className="text-[12px] text-muted-foreground">{t('ai.accountHint')}</p>
-          </div>
           <div className="space-y-1.5">
             <Label>{t('ai.dialog.tool')}</Label>
             <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={t('ai.dialog.tool')}>
@@ -374,69 +363,26 @@ export function NewSessionDialog({
               </button>
             )}
           </div>
-          {/* Profile: which of the tool's logins the session runs under. The
-              account decides which profiles exist, so the field sits between
-              the account and the directory; it is absent for a tool with no
-              profile support, whose route would answer INVALID_TOOL. */}
-          {withProfiles && (
-            <div className="space-y-1.5">
-              {/* The create row replaces the picker rather than sitting beside
-                  it, so the one label points at whichever control is
-                  rendered. Without it the name field's only accessible name
-                  was its placeholder. */}
-              <Label htmlFor={newName === null ? 'ai-profile' : 'ai-profile-name'}>{t('ai.profiles.label')}</Label>
-              {newName === null ? (
-                <Select
-                  value={profile || DEFAULT_PROFILE}
-                  onValueChange={(v) => {
-                    if (v === NEW_PROFILE) { setNewName(''); return }
-                    setProfile(v === DEFAULT_PROFILE ? '' : v)
-                  }}
-                >
-                  <SelectTrigger id="ai-profile" className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {shown.map((p) => {
-                      const value = p.default ? DEFAULT_PROFILE : p.name
-                      const used = relativeSince(p.last_used_at || '', i18n.language)
-                      return (
-                        <SelectItem key={value} value={value}>
-                          {p.path !== '' && <>
-                            <span className={cn('h-1.5 w-1.5 rounded-full', p.logged_in ? 'bg-success' : 'bg-muted-foreground/40')} aria-hidden="true" />
-                            <span className="sr-only">{p.logged_in ? t('ai.profiles.loggedIn') : t('ai.profiles.notLoggedIn')}</span>
-                          </>}
-                          <span className={p.default ? undefined : 'font-mono text-[12px]'}>{p.default ? t('ai.profiles.default') : p.name}</span>
-                          {used && <span className="text-[12px] text-muted-foreground">{t('ai.profiles.lastUsed', { when: used })}</span>}
-                        </SelectItem>
-                      )
-                    })}
-                    <SelectItem value={NEW_PROFILE}>{t('ai.profiles.create')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : (
-                /* A Select row cannot hold a button, so the create row replaces
-                   the picker instead of nesting inside it. */
-                <div className="flex gap-2">
-                  <Input id="ai-profile-name" value={newName} onChange={(e) => setNewName(e.target.value)}
-                    // A second Enter while the first is in flight would post
-                    // the same name again and paint that 409 over a create
-                    // that had already succeeded.
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!creating) void createProfile() } }}
-                    placeholder={t('ai.profiles.namePlaceholder')} className="font-mono text-base md:text-[12px]" maxLength={32} spellCheck={false} />
-                  <Button type="button" variant="outline" className="rounded-xl" onClick={createProfile} disabled={creating || !newName.trim()}>
-                    {creating ? <><Loader2 className="animate-spin" aria-hidden="true" />{t('ai.profiles.creating')}</> : t('common.create')}
-                  </Button>
-                  <Button type="button" variant="ghost" className="rounded-xl" onClick={() => setNewName(null)} disabled={creating}>{t('common.cancel')}</Button>
-                </div>
-              )}
-              {chosen && chosen.path !== '' && !chosen.logged_in && (
-                <p className="text-[12px] text-warning">{t('ai.profiles.loginHint', { command: loginCommandFor(tool) })}</p>
-              )}
-            </div>
-          )}
-          {/* How the tool starts. It sits directly above the directory because
-              the directory is half of what the remembered options are keyed
-              on, and the collapsed summary belongs next to the fields that
-              produced it. */}
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-cwd">{t('ai.dialog.dir')}</Label>
+            <DirectoryField id="ai-cwd" value={cwd} dirs={dirs} placeholder={t('ai.dialog.dirPlaceholder')}
+              onChange={(v) => { touched.current.cwd = true; setCwd(v) }} />
+            {/* The folders last worked in, a tap away: the list in the field
+                needs the focus, and the focus brings up the keyboard. */}
+            {recentDirs.length > 0 && (
+              <div className="grid gap-1" role="group" aria-label={t('ai.dialog.dirRecent')}>
+                {recentDirs.map((dir) => (
+                  <button key={dir} type="button" onClick={() => { touched.current.cwd = true; setCwd(dir) }}
+                    className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl bg-secondary/50 px-3 text-left outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="shrink-0 text-body font-medium">{folderName(dir)}</span>
+                    <span className="min-w-0 truncate font-mono text-caption text-muted-foreground">{dir}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {/* How the tool starts, closed at every opening: its line says what
+              is remembered for the folder above it. */}
           {withLaunch && (
             <LaunchOptions
               tool={tool}
@@ -447,18 +393,94 @@ export function NewSessionDialog({
               onExtraRawChange={changeExtra}
               extraError={extraError}
               modelError={modelError}
-              defaultOpen={launchSet}
             />
           )}
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-cwd">{t('ai.dialog.dir')}</Label>
-            <DirectoryField id="ai-cwd" value={cwd} dirs={dirs} placeholder={t('ai.dialog.dirPlaceholder')}
-              onChange={(v) => { touched.current.cwd = true; setCwd(v) }} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-title">{t('ai.dialog.name')}</Label>
-            <Input id="ai-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={defaultTitle(tool, cwd || '/')} maxLength={64} />
-          </div>
+          {/* What almost never changes. Its line says what it is, and it opens
+              by itself when the login chosen in it does not work yet. */}
+          <details open={accountOpen ?? needsLogin} onToggle={(e) => setAccountOpen(e.currentTarget.open)} className="rounded-xl border bg-secondary/20 px-3 py-2">
+            <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 text-body font-medium">
+              {t('ai.dialog.accountAndName')}
+              <span className="font-mono text-caption font-normal text-muted-foreground">{[runAs, withProfiles && (profile || t('ai.profiles.default')), title.trim()].filter(Boolean).join(' · ')}</span>
+            </summary>
+            <div className="mt-3 space-y-4">
+              {/* It decides which tools are installed and which folders are suggested. */}
+              <div className="space-y-1.5">
+                <Label htmlFor="launcher-account">{t('ai.dialog.account')}</Label>
+                <Select value={runAs} onValueChange={(a) => { setRunAs(a); setCwd('') }}>
+                  <SelectTrigger id="launcher-account" className="font-mono text-[12px]" aria-label={t('ai.dialog.account')} disabled={accounts.length === 0}>
+                    <SelectValue placeholder={t('ai.dialog.account')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.map((a) => <SelectItem key={a} value={a} className="font-mono text-[12px]">{a}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p className="text-[12px] text-muted-foreground">{t('ai.accountHint')}</p>
+              </div>
+              {/* Profile: which of the tool's logins the session runs under. The
+                  account decides which profiles exist, so the field sits between
+                  the account and the directory; it is absent for a tool with no
+                  profile support, whose route would answer INVALID_TOOL. */}
+              {withProfiles && (
+                <div className="space-y-1.5">
+                  {/* The create row replaces the picker rather than sitting beside
+                      it, so the one label points at whichever control is
+                      rendered. Without it the name field's only accessible name
+                      was its placeholder. */}
+                  <Label htmlFor={newName === null ? 'ai-profile' : 'ai-profile-name'}>{t('ai.profiles.label')}</Label>
+                  {newName === null ? (
+                    <Select
+                      value={profile || DEFAULT_PROFILE}
+                      onValueChange={(v) => {
+                        if (v === NEW_PROFILE) { setNewName(''); return }
+                        setProfile(v === DEFAULT_PROFILE ? '' : v)
+                      }}
+                    >
+                      <SelectTrigger id="ai-profile" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {shown.map((p) => {
+                          const value = p.default ? DEFAULT_PROFILE : p.name
+                          const used = relativeSince(p.last_used_at || '', i18n.language)
+                          return (
+                            <SelectItem key={value} value={value}>
+                              {p.path !== '' && <>
+                                <span className={cn('h-1.5 w-1.5 rounded-full', p.logged_in ? 'bg-success' : 'bg-muted-foreground/40')} aria-hidden="true" />
+                                <span className="sr-only">{p.logged_in ? t('ai.profiles.loggedIn') : t('ai.profiles.notLoggedIn')}</span>
+                              </>}
+                              <span className={p.default ? undefined : 'font-mono text-[12px]'}>{p.default ? t('ai.profiles.default') : p.name}</span>
+                              {used && <span className="text-[12px] text-muted-foreground">{t('ai.profiles.lastUsed', { when: used })}</span>}
+                            </SelectItem>
+                          )
+                        })}
+                        <SelectItem value={NEW_PROFILE}>{t('ai.profiles.create')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    /* A Select row cannot hold a button, so the create row replaces
+                       the picker instead of nesting inside it. */
+                    <div className="flex gap-2">
+                      <Input id="ai-profile-name" value={newName} onChange={(e) => setNewName(e.target.value)}
+                        // A second Enter while the first is in flight would post
+                        // the same name again and paint that 409 over a create
+                        // that had already succeeded.
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!creating) void createProfile() } }}
+                        placeholder={t('ai.profiles.namePlaceholder')} className="font-mono text-base md:text-[12px]" maxLength={32} spellCheck={false} />
+                      <Button type="button" variant="outline" className="rounded-xl" onClick={createProfile} disabled={creating || !newName.trim()}>
+                        {creating ? <><Loader2 className="animate-spin" aria-hidden="true" />{t('ai.profiles.creating')}</> : t('common.create')}
+                      </Button>
+                      <Button type="button" variant="ghost" className="rounded-xl" onClick={() => setNewName(null)} disabled={creating}>{t('common.cancel')}</Button>
+                    </div>
+                  )}
+                  {chosen && chosen.path !== '' && !chosen.logged_in && (
+                    <p className="text-[12px] text-warning">{t('ai.profiles.loginHint', { command: loginCommandFor(tool) })}</p>
+                  )}
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="ai-title">{t('ai.dialog.name')}</Label>
+                <Input id="ai-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={defaultTitle(tool, cwd || '/')} maxLength={64} />
+              </div>
+            </div>
+          </details>
           {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)} disabled={busy}>{t('common.cancel')}</Button>

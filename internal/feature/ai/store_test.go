@@ -2,7 +2,9 @@ package ai
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -187,5 +189,26 @@ func TestStore_LaunchRoundTrip(t *testing.T) {
 	plain, _, _ := getSessionRow(db, "dddddddddddd")
 	if plain.Launch != "" {
 		t.Errorf("bare launch = %q, want empty", plain.Launch)
+	}
+}
+
+// The folder of a session that was ended was no longer offered for the next.
+func TestStore_AFolderIsOfferedAfterItsSessionIsGone(t *testing.T) {
+	db := openTestDB(t)
+	if err := insertSession(db, sessionRow{ID: "aaaaaaaaaaaa", Tool: ToolShell, Title: "x", RunAs: "root", CWD: "/older"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"/a", "/gone", "/a", "/b", "/gone"} {
+		noteDir(db, dir)
+	}
+	got, err := recentSessionDirs(db, 8)
+	if want := []string{"/gone", "/b", "/a", "/older"}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("recent = %v, %v; want %v", got, err, want)
+	}
+	for i := range 12 {
+		noteDir(db, fmt.Sprintf("/n%d", i))
+	}
+	if kept := keptDirs(db); len(kept) != recentDirsMax || kept[0] != "/n11" {
+		t.Errorf("kept %v", kept)
 	}
 }

@@ -362,9 +362,11 @@ export function launchKey(node: string, tool: AITool, cwd: string): string {
  * goes stale on a rename the pill survives.
  */
 export function defaultTitle(tool: AITool, cwd: string): string {
-  const base = cwd.replace(/\/+$/, '').split('/').pop() || '/'
-  return `${TOOL_META[tool].label} · ${base}`
+  return `${TOOL_META[tool].label} · ${folderName(cwd)}`
 }
+
+/** The last part of a path, which is what a folder is called by. */
+export const folderName = (path: string) => path.replace(/\/+$/, '').split('/').pop() || '/'
 
 /**
  * The bundle that answers for `account`, or null when none of the ones at hand

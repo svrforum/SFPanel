@@ -743,6 +743,9 @@ func (h *Handler) AttachWS(jwtSecret func() string, auditWriter *sfdb.AsyncWrite
 			_ = cmd.Wait()
 		}()
 		_ = touchSessionAttached(h.DB, id)
+		if r, ok, err := getSessionRow(h.DB, id); ok && err == nil {
+			noteDir(h.DB, r.CWD)
+		}
 
 		// PTY → WS. When the client exits (session killed elsewhere) the
 		// read ends and the socket is closed, which unblocks the loop below.
