@@ -6,6 +6,54 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.108.1] – 2026-12-25
+
+### Fixed — terminal
+
+- **One press on the Services page ended every terminal session.** An account's sessions run in one service, `sfpanel-ai-<uid>`, which the page listed like any other. Stopping, restarting or disabling it is refused now, in the group tasks too, and so is a signal to the tmux server that holds the sessions. A program inside a session can still be ended.
+- **A program that ran out of memory took every session with it.** When the kernel kills one process of a service, systemd ends the whole service unless told otherwise. The sessions' service now says so, and sessions that were already running when the panel is updated are told as well.
+
+### Fixed — account and sign-in
+
+- **Changing the password, or turning on two-factor, signed out the browser that did it** in a cluster, without a word and before the recovery codes could be made. That session is kept on every manager; all others end as before.
+- **A recovery code was refused on every manager but the leader.** It works on all of them; the leader crosses it off.
+- A password that is too common or too long is refused in the panel's language.
+
+### Fixed — backup and restore
+
+- **A restore wrote over every stack's compose file and `.env` without saying so and kept no copy.** The present state is backed up first, as an ordinary backup in the same list, and the question names everything that changes. If the copy cannot be made the restore stops and asks.
+- **Another manager's backup was taken, and with it that server's identity.** A manager in a cluster refuses it and names the server it belongs to. A server in no cluster still takes it: that is how a lost manager is brought back.
+- A folder named `docker-compose.yml`, which Docker makes for a missing bind mount, made every backup fail.
+- A restore is recorded in the audit log.
+
+### Fixed — firewall, Docker, disks
+
+- **Turning the firewall on with only SSH allowed cut the panel off without a warning.** SSH and the panel's port are asked about separately, when turning it on and when deleting a rule.
+- **Cleaning up networks deleted the network of a stopped stack**, whose containers could then not be started. Only networks no container is on are removed.
+- **An image that was pulled and not applied hid its own update.** The stack said the registry could not be reached; it now says that the new image is already here. Going back after an update brings back what the containers ran, not what the tag had come to mean.
+- **Disk › Usage showed 0 B and no folders for every scan**, since the tab was added. Sizes are what the files take on the disk, and folders with a space or Korean in their name can be opened.
+- Work that takes minutes (an installation, `mkfs`, deleting images, a scan of a large disk, checking for updates) was cut off after thirty seconds by the page, or by the relay to another server.
+
+### Fixed — files
+
+- **Extracting an archive deleted files of the same name** in the folder it went into, without a question and without a copy in the trash. The panel now says how many there are and names them before it writes anything.
+- **The copy that a save keeps could be read as configuration.** `<name>.sfpanel.bak` stood beside the file, and programs that read every file of a folder (`interfaces.d`, `dnsmasq.d`, nginx's `sites-enabled`) read the old address or server block again. It is a hidden file now, and the next save of the file removes the old one. To find copies left by 0.108.0: `find /etc -name '*.sfpanel.bak' -not -name '.*'`.
+
+### Fixed — cluster
+
+- **Leaving a page could run a task on another server twice.** The requests to one server share a connection. When a page was left while it was loading, that connection was closed and dialled again, and whatever else was running over it, a container being created or a rule being deleted, was cut off from its answer and sent a second time. A connection is now closed only once its requests have their answers, and only a request that reads is ever repeated. When the connection really breaks, the panel says that the work may have been done.
+- Leaving a page while the leader was being asked made the next page say, for five seconds, that the leader could not be reached.
+- A command that left a process behind could hold its caller far beyond the time limit it was given.
+
+### Changed
+
+- A time stands beside a value only when it is more than three minutes old or could not be read again.
+- Servers that do not answer are counted by one rule in the menu and above the page.
+- Korean words are no longer broken in the middle, and the page tells the browser which language it is in.
+- An update of the cluster gives the reason a server failed, or the run stopped, as a code beside the sentence.
+
+---
+
 ## [0.108.0] – 2026-12-24
 
 ### Fixed — data
