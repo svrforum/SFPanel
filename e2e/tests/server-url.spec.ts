@@ -421,9 +421,11 @@ test('the disk Setup menu names the server shown, like the tabs', async ({ page 
 test('the dashboard lines name the server shown', async ({ page }) => {
   await mock(page, { storage: CLUSTER })
   const answer = (path: string, data: unknown) => page.route((url) => url.pathname === `/api/v1${path}`, (route) => route.fulfill({ json: { success: true, data } }))
-  await answer('/raid', [{ name: 'md0', level: 'raid1', state: 'clean, degraded', size: 1e12, devices: [], active: 1, total: 2, failed: 1, spare: 0 }])
-  await answer('/docker/containers', [{ Id: 'unhealthy-id', Names: ['/api-service'], Image: 'api:latest', State: 'running', Status: 'Up 1 hour (unhealthy)', Ports: [], Labels: {}, Created: 1 }])
-  await answer('/filesystems', [{ source: '/dev/sdb1', fstype: 'ext4', size: 100 * 1024 ** 3, used: 92 * 1024 ** 3, available: 8 * 1024 ** 3, use_percent: 92, mount_point: '/data' }])
+  const item = (kind: string, subject: string, data: object = {}) => ({ id: kind, kind, subject, since: new Date().toISOString(), level: 'problem', data })
+  await answer('/system/attention', {
+    now: new Date().toISOString(), suggestions: [], dismissed: [], sessions: [], working: 0, guessing: 0, muted: [], unread: [],
+    problems: [item('raid_degraded', 'md0'), item('container_unhealthy', 'api-service', { container: 'unhealthy-id' }), item('disk_full', '/data', { percent: 92 }), item('backup_failed', '')],
+  })
   await answer('/system/backup/schedule', { schedule: { enabled: true, last_status: 'error', last_run: '2026-09-23T00:00:00Z' }, files: [] })
   await answer('/system/overview', {
     version: '0.94.0', host: { hostname: 'agent-1-host', os: 'linux', platform: 'debian', platform_version: '13', kernel: '6.12', uptime: 3600, num_cpu: 4 },
@@ -431,11 +433,11 @@ test('the dashboard lines name the server shown', async ({ page }) => {
     metrics_history: [], update_info: { update_available: true, latest_version: '99.0' },
   })
   await page.goto('/dashboard?node=agent-1')
-  const issues = page.getByRole('region', { name: 'Needs Attention', exact: true })
-  await expect(issues.getByRole('link', { name: /RAID array needs attention · md0/ })).toHaveAttribute('href', '/disk/raid?node=agent-1')
-  await expect(issues.getByRole('link', { name: '1 container needs attention' })).toHaveAttribute('href', '/docker/containers?node=agent-1')
-  await expect(issues.getByRole('link', { name: /Disk \/data/ })).toHaveAttribute('href', '/disk/usage?path=%2Fdata&node=agent-1')
-  await expect(issues.getByRole('link', { name: 'Last backup failed' })).toHaveAttribute('href', '/settings?tab=system&node=agent-1')
+  const issues = page.getByRole('region', { name: 'Needs attention', exact: true })
+  await expect(issues.getByRole('link', { name: /md0/ })).toHaveAttribute('href', '/disk/raid?node=agent-1')
+  await expect(issues.getByRole('link', { name: /api-service/ })).toHaveAttribute('href', '/docker/containers?container=unhealthy-id&tab=logs&node=agent-1')
+  await expect(issues.getByRole('link', { name: /\/data/ })).toHaveAttribute('href', '/disk/usage?path=%2Fdata&node=agent-1')
+  await expect(issues.getByRole('link', { name: /scheduled backup failed/ })).toHaveAttribute('href', '/settings?tab=system&node=agent-1')
   const backup = page.getByRole('region', { name: 'Backup', exact: true })
   await expect(backup.getByRole('link', { name: /^Backup · failed/ })).toHaveAttribute('href', '/settings?tab=system&node=agent-1')
   await expect(backup.getByRole('link', { name: /v99\.0/ })).toHaveAttribute('href', '/settings?tab=system&node=agent-1')

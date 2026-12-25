@@ -1,5 +1,3 @@
-import type { RAIDArray } from '@/types/api'
-
 /** How an array's state reads: fine, needs watching, broken, or not known. */
 export type RaidTone = 'ok' | 'warn' | 'bad' | 'other'
 
@@ -20,10 +18,4 @@ export function raidTone(state: string): RaidTone {
   if (words.some((w) => WARN.includes(w))) return 'warn'
   if (words.some((w) => OK.includes(w))) return 'ok'
   return 'other'
-}
-
-/** Broken enough for the dashboard: degraded, failed or inactive, or a failed member. */
-export function raidNeedsAttention(a: Pick<RAIDArray, 'state' | 'failed'>): boolean {
-  // A resync alone is the array checking itself, not a fault.
-  return raidTone(a.state) === 'bad' || stateWords(a.state).includes('degraded') || a.failed > 0
 }

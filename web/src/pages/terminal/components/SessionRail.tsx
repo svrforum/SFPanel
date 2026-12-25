@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ChevronsLeft, ChevronsRight, HelpCircle, History, House, Menu, Plus, ShieldAlert, Wrench } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronsLeft, ChevronsRight, HelpCircle, History, House, Menu, Plus, ShieldAlert, Wrench } from 'lucide-react'
 import type { TerminalSession as TerminalSessionInfo } from '@/types/api'
-import { TOOL_META, dangerousFlagFor, stateDotClass } from '@/lib/aiSessions'
+import { TOOL_META, canRerun, dangerousFlagFor, moodOf, stateDotClass, stateText } from '@/lib/aiSessions'
 import { HOME } from '@/lib/landing'
-import { activeKey, railNote, type RailGroup, type RailItem } from '@/lib/sessionRail'
+import { activeKey, railNote, rowTitle, type RailGroup, type RailItem } from '@/lib/sessionRail'
 import { cn } from '@/lib/utils'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 
@@ -30,6 +30,8 @@ export interface SessionRailProps {
   onOpenMenu?: () => void
   onRename: (item: RailItem, title: string) => void
   onAction: (action: RailAction, item: RailItem) => void
+  /** the session an action is on its way for: it takes no second one */
+  busy: string | null
 }
 
 const ROW = 'relative flex items-center gap-2 h-10 w-full text-left select-none outline-none cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
@@ -43,11 +45,13 @@ const ROW = 'relative flex items-center gap-2 h-10 w-full text-left select-none 
  * across the groups, and the Android app finds the active row by
  * [role=tab][aria-selected=true].
  */
-export function SessionRail({ groups, active, collapsed, fallback, reattachable, onSelect, onNew, onReattach, onOpenTools, onToggleCollapsed, homeLink, onOpenMenu, onRename, onAction }: SessionRailProps) {
+export function SessionRail({ groups, active, collapsed, fallback, reattachable, onSelect, onNew, onReattach, onOpenTools, onToggleCollapsed, homeLink, onOpenMenu, onRename, onAction, busy }: SessionRailProps) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
   const editRef = useRef<HTMLInputElement>(null)
+  // Not remembered: what has ended is looked for now and then.
+  const [endedOpen, setEndedOpen] = useState(false)
   useEffect(() => { if (editing) editRef.current?.select() }, [editing])
 
   const startRename = (item: RailItem) => {
@@ -88,10 +92,19 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
       </div>
 
       <div onKeyDown={onListKeyDown} className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-        {groups.map((g) => (
+        {groups.map((g) => {
+          // Never folded over the row on screen, which is the one the keyboard enters the list by.
+          const folded = g.kind === 'ended' && !endedOpen && !g.items.some((i) => activeKey(i) === active)
+          return (
           <div key={g.key}>
             <div className={cn('pt-3 pb-1', collapsed ? 'px-2' : 'px-3')}>
-              {collapsed ? (
+              {g.kind === 'ended' ? (
+                <button type="button" aria-expanded={!folded} onClick={() => setEndedOpen(folded)} title={collapsed ? g.label : undefined} aria-label={g.label}
+                  className="flex min-h-8 w-full items-center gap-1 rounded-md text-caption font-semibold text-console-muted hover:text-console-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {!collapsed && <span className="min-w-0 truncate">{g.label}</span>}
+                  <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none', collapsed ? 'mx-auto' : 'ml-auto', !folded && 'rotate-180')} />
+                </button>
+              ) : collapsed ? (
                 <div className="h-px bg-console-border" aria-hidden="true" />
               ) : (
                 <>
@@ -102,23 +115,21 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
                       {g.path.split('/').map((part, i) => <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>)}
                     </div>
                   )}
-                  {g.temporary && <div className="text-[12px] text-console-muted">{t('terminal.rail.temporaryHint')}</div>}
+                  {g.kind === 'pty' && <div className="text-[12px] text-console-muted">{t('terminal.rail.temporaryHint')}</div>}
                 </>
               )}
             </div>
 
-            {g.items.length > 0 && (
+            {g.items.length > 0 && !folded && (
             <div role="tablist" aria-orientation="vertical" aria-label={g.label}>
             {g.items.map((item) => {
               const key = activeKey(item)
               const isActive = key === active
               const s = item.kind === 'tmux' ? item.session : null
               const meta = s ? (TOOL_META[s.tool] ?? TOOL_META.shell) : TOOL_META.shell
-              // Narrow on item.kind, not on s: TypeScript does not carry the
-              // null check on s back to item.
-              const title = item.kind === 'tmux' ? item.session.title : item.tab.title
-              const note = s ? railNote(s, isActive) : null
-              const noteText = note === 'waiting' ? t('terminal.rail.waiting') : note === 'toolExited' ? t('terminal.rail.toolExited') : note === 'ended' ? t('ai.state.ended') : ''
+              const title = rowTitle(item, collapsed ? 'waiting' : g.kind)
+              const note = s ? railNote(s) : null
+              const noteText = s && note === 'state' ? stateText(s, t) : note === 'toolExited' ? t('terminal.rail.toolExited') : ''
               const dangerLabel = s ? t('ai.tabs.dangerousLaunch', { flag: dangerousFlagFor(s.tool) }) : ''
               return (
                 <ContextMenu key={key}>
@@ -135,8 +146,8 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
                       {/* The dot is a picture of the state, not a live region:
                           role="status" makes every screen reader announce the
                           whole rail again whenever any row's state changes. */}
-                      <span className={cn('h-1.5 w-1.5 rounded-full shrink-0 motion-reduce:animate-none', s ? stateDotClass(s.state, isActive) : 'bg-console-muted')}
-                        role="img" aria-label={s ? t('ai.state.' + s.state) : t('terminal.rail.temporarySession')} />
+                      <span className={cn('h-1.5 w-1.5 rounded-full shrink-0 motion-reduce:animate-none', s ? stateDotClass(moodOf(s), isActive) : 'bg-console-muted')}
+                        role="img" aria-label={s ? stateText(s, t) : t('terminal.rail.temporarySession')} />
                       <span className="h-[18px] w-[18px] rounded-md flex items-center justify-center text-[12px] font-bold shrink-0"
                         style={{ backgroundColor: `${meta.color}1a`, color: meta.color }} aria-hidden="true">{meta.initial}</span>
                       {/* Collapsed, the row shows no title, and its name was the
@@ -171,7 +182,7 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
                               {s?.unknown && <HelpCircle className="h-3 w-3 shrink-0" aria-label={t('ai.tabs.unknown')} />}
                             </div>
                           )}
-                          {noteText && editing !== key && <div className="text-[12px] text-console-muted truncate">{noteText}</div>}
+                          {noteText && editing !== key && <div aria-hidden={note === 'state' || undefined} className="text-[12px] text-console-muted truncate">{noteText}</div>}
                         </div>
                       )}
                     </div>
@@ -182,16 +193,16 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
                         <ContextMenuItem onSelect={() => startRename(item)} disabled={s.unknown}>{t('ai.tabs.rename')}</ContextMenuItem>
                         <ContextMenuItem onSelect={() => onAction('info', item)}>{t('ai.tabs.info')}</ContextMenuItem>
                         <ContextMenuSeparator />
-                        {s.state === 'shell' && s.tool !== 'shell' && !s.unknown && (
-                          <ContextMenuItem onSelect={() => onAction('rerun', item)}>{t('ai.tabs.rerun')}</ContextMenuItem>
+                        {canRerun(s) && (
+                          <ContextMenuItem disabled={busy === s.id} onSelect={() => onAction('rerun', item)}>{t('ai.tabs.rerun')}</ContextMenuItem>
                         )}
                         {s.state === 'ended' ? (
                           <>
-                            <ContextMenuItem onSelect={() => onAction('restart', item)}>{t('ai.tabs.restart')}</ContextMenuItem>
-                            <ContextMenuItem onSelect={() => onAction('removeEnded', item)}>{t('ai.tabs.removeEnded')}</ContextMenuItem>
+                            <ContextMenuItem disabled={busy === s.id} onSelect={() => onAction('restart', item)}>{t('ai.tabs.restart')}</ContextMenuItem>
+                            <ContextMenuItem disabled={busy === s.id} onSelect={() => onAction('removeEnded', item)}>{t('ai.tabs.removeEnded')}</ContextMenuItem>
                           </>
                         ) : (
-                          <ContextMenuItem className="text-destructive" onSelect={() => onAction('kill', item)}>{t('ai.tabs.close')}</ContextMenuItem>
+                          <ContextMenuItem disabled={busy === s.id} className="text-destructive" onSelect={() => onAction('kill', item)}>{t('ai.tabs.close')}</ContextMenuItem>
                         )}
                       </>
                     ) : (
@@ -207,7 +218,7 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
             </div>
             )}
 
-            {g.temporary && reattachable.length > 0 && !collapsed && (
+            {g.kind === 'pty' && reattachable.length > 0 && !collapsed && (
               <>
                 <div className="px-3 pt-2 pb-1 text-[12px] text-console-muted">{t('terminal.rail.reattach')}</div>
                 {reattachable.map((r) => (
@@ -221,7 +232,8 @@ export function SessionRail({ groups, active, collapsed, fallback, reattachable,
               </>
             )}
           </div>
-        ))}
+          )
+        })}
       </div>
 
       <div className={cn('shrink-0 flex items-center gap-1 border-t border-console-border py-2', collapsed ? 'flex-col px-2' : 'px-2')}>

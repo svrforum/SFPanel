@@ -17,6 +17,10 @@ export function SessionPane({
   touchScroll,
   touchHistory,
   attachLatest,
+  attachVisible,
+  gone = false,
+  onOther,
+  busy = false,
   onNew,
   onRestart,
   onRemoveEnded,
@@ -36,6 +40,13 @@ export function SessionPane({
   touchHistory?: boolean
   /** GET /ai/tools attach_latest, for leaving tmux's copy mode */
   attachLatest?: boolean
+  /** GET /ai/tools attach_visible, for saying that somebody is looking */
+  attachVisible?: boolean
+  /** the address named a session that is not there any more */
+  gone?: boolean
+  onOther?: () => void
+  /** an action on this session is on its way */
+  busy?: boolean
   onNew: () => void
   onRestart: (s: AISession) => void
   onRemoveEnded: (s: AISession) => void
@@ -59,6 +70,17 @@ export function SessionPane({
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{t('ai.tabs.loading')}
           </p>
         )}
+      </div>
+    )
+  }
+  if (!session && gone) {
+    return (
+      <div className="flex items-center justify-center h-full text-muted-foreground">
+        <div className="text-center max-w-sm px-4">
+          <p role="status" className="font-medium text-foreground">{t('ai.tabs.gone')}</p>
+          <p className="text-caption mt-1">{t('ai.tabs.goneHint')}</p>
+          <Button variant="outline" size="sm" className="mt-3 rounded-xl" onClick={onOther}>{t('ai.tabs.openOther')}</Button>
+        </div>
       </div>
     )
   }
@@ -86,10 +108,10 @@ export function SessionPane({
           <p className="font-medium text-foreground">{t('ai.tabs.ended')}</p>
           <p className="text-[12px] mt-1">{t('ai.tabs.endedHint')}</p>
           <div className="flex justify-center gap-2 mt-3">
-            <Button size="sm" className="rounded-xl" onClick={() => onRestart(session)}>
+            <Button size="sm" className="rounded-xl" disabled={busy} onClick={() => onRestart(session)}>
               <RotateCcw className="h-4 w-4 mr-1" aria-hidden="true" />{t('ai.tabs.restart')}
             </Button>
-            <Button size="sm" variant="outline" className="rounded-xl" onClick={() => onRemoveEnded(session)}>
+            <Button size="sm" variant="outline" className="rounded-xl" disabled={busy} onClick={() => onRemoveEnded(session)}>
               <X className="h-4 w-4 mr-1" aria-hidden="true" />{t('ai.tabs.removeEnded')}
             </Button>
           </div>
@@ -109,6 +131,7 @@ export function SessionPane({
       touchScroll={touchScroll}
       touchHistory={touchHistory}
       attachLatest={attachLatest}
+      attachVisible={attachVisible}
     />
   )
 }

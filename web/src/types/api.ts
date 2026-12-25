@@ -2207,6 +2207,16 @@ export interface AISession {
   /** the options this session was started with; absent = the tool was started bare */
   launch?: AILaunchOptions
   state: AISessionState
+  /** Why it waits (or `background`, working behind a finished turn). A `waiting` without one is from a server that guesses. */
+  reason?: string
+  /** `done`, with a shell still running behind it. */
+  trailing?: boolean
+  /** Somebody has looked at it since it got there. */
+  seen?: boolean
+  /** The tool tells the panel its state; false = a guess. Absent from an older server. */
+  reports?: boolean
+  /** Started again now, it would. */
+  would_report?: boolean
   /** service = the account's tmux server is a transient systemd unit and survives a panel restart; process = setsid only */
   persistence: 'service' | 'process'
   attached: boolean
@@ -2240,6 +2250,8 @@ export interface AITools {
   touch_history?: boolean
   /** the attach takes the {"type":"latest"} frame and leaves tmux's copy mode; a panel without it writes the frame into the session as text */
   attach_latest?: boolean
+  /** the attach takes {"type":"visible","on":…}, by which the page says that somebody is looking; as attach_latest otherwise */
+  attach_visible?: boolean
   /** POST /ai/sessions/:id/upload exists, for what the composer attaches */
   session_uploads?: boolean
 }

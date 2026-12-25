@@ -87,3 +87,13 @@ test('a list read that fails keeps the list under a note, without a toast', asyn
   await page.clock.runFor(16_000)
   await expect(note).toHaveCount(0)
 })
+
+// Where Home and a message lead for a service that failed.
+test('an address that names a unit opens its log, and closing it leaves the list', async ({ page }) => {
+  await open(page, () => listed)
+  await page.goto('/services?service=zfs-mount.service')
+  await expect(page.getByRole('dialog')).toContainText('zfs-mount.service')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/services$/)
+})

@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
-import { toast } from 'sonner'
 import { ProblemList } from '@/components/attention/ProblemList'
+import { useDismissLines } from '@/components/attention/useDismissLines'
 import { ListLoadState } from '@/components/ListLoadState'
 import { LoadingBlock } from '@/components/LoadingBlock'
 import { PageHeader } from '@/components/PageHeader'
@@ -17,8 +17,8 @@ import { useServerAttention, type AttentionActions } from '@/hooks/useServerAtte
 import { useServerScope } from '@/hooks/useServerScope'
 import { api } from '@/lib/api'
 import {
-  coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, headline, noSessionsText, problemText, serverState, sourcesText, whereText,
-  type AttentionServer, type HeadlineState, type ItemLine,
+  coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, headline, noSessionsText, serverState, sourcesText,
+  type AttentionServer, type HeadlineState,
 } from '@/lib/attention'
 import { DismissedDialog } from './home/DismissedDialog'
 import { ServerRows } from './home/ServerRows'
@@ -66,8 +66,6 @@ function Head({ servers, now, list, why, children }: {
   )
 }
 
-const reason = (err: unknown) => (err instanceof Error ? err.message : String(err))
-
 /** What needs the operator, the sessions that wait, the servers themselves (children) and what there is to set up. */
 function Body({ servers, now, list, showServer, actions, children }: {
   servers: AttentionServer[]
@@ -86,30 +84,7 @@ function Body({ servers, now, list, showServer, actions, children }: {
   const noneText = noSessionsText({ unread: sessions.unread.length, coverage: coverage(servers, now), list }, t)
   const [unfolded, setUnfolded] = useState<boolean | null>(null)
 
-  const undo = async (lines: ItemLine[]) => {
-    try {
-      await Promise.all(lines.map(actions.restore))
-    } catch (err) {
-      toast.error(reason(err))
-    }
-  }
-  const dismiss = async (lines: ItemLine[]) => {
-    const { title } = problemText(lines[0].item, lines[0].now, t)
-    try {
-      await actions.dismiss(lines)
-    } catch (err) {
-      toast.error(reason(err))
-      return
-    }
-    // The thumb may have meant the line beside it, and the way back in the
-    // list of what was put aside is a screen further down.
-    toast(t('home.list.dismissed'), {
-      id: 'home-dismissed',
-      description: lines.length > 1 ? title : [title, ...whereText(lines[0], showServer)].join(' · '),
-      action: { label: t('home.list.undo'), onClick: () => void undo(lines) },
-    })
-  }
-
+  const dismiss = useDismissLines(actions, showServer)
   const first = problems.length === 0 && sessions.waiting.length === 0
   const recommended = (
     <Suggestions

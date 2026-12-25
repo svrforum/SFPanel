@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AISession } from '@/types/api'
-import { PTY_GROUP_KEY, activeKey, buildRail, findItem, parseActiveKey, pickActive, railNote } from './sessionRail'
+import { PTY_GROUP_KEY, activeKey, buildRail, findItem, parseActiveKey, pickActive, railNote, rowTitle } from './sessionRail'
 
 const s = (id: string, cwd: string, created: string, extra: Partial<AISession> = {}): AISession => ({
   id, tool: 'claude', title: id, run_as: 'root', cwd, state: 'working', persistence: 'service', attached: false, created_at: created, ...extra,
 })
-const opts = { fallback: false, temporaryLabel: 'Temporary' }
+const opts = { fallback: false, temporaryLabel: 'Temporary', waitingLabel: (n: number) => `Waiting ${n}`, endedLabel: (n: number) => `Ended ${n}` }
 
 describe('buildRail', () => {
   it('groups by exact cwd and orders groups by their oldest session', () => {
@@ -20,13 +20,31 @@ describe('buildRail', () => {
     expect(groups[1].items.map((i) => i.id)).toEqual(['b1', 'b2'])
   })
 
-  it('keeps server order inside a group, ended sessions last', () => {
+  it('keeps server order inside a group, and gathers what has ended behind the folders', () => {
     const groups = buildRail([
       s('x', '/d', '2026-09-17T09:00:00Z', { state: 'ended' }),
       s('y', '/d', '2026-09-17T09:01:00Z'),
       s('z', '/d', '2026-09-17T09:02:00Z', { state: 'shell' }),
     ], [], opts)
-    expect(groups[0].items.map((i) => i.id)).toEqual(['y', 'z', 'x'])
+    expect(groups.map((g) => [g.kind, g.label, g.items.map((i) => i.id)])).toEqual([['dir', 'd', ['y', 'z']], ['ended', 'Ended 1', ['x']]])
+  })
+
+  it('lifts what needs the operator to the top without moving a folder, and leaves the one on screen in its own', () => {
+    const list = [
+      s('a1', '/a', '2026-09-17T01:00:00Z', { state: 'waiting', reason: 'permission' }),
+      s('b1', '/b', '2026-09-17T02:00:00Z', { state: 'waiting', reason: 'done' }),
+      s('b2', '/b', '2026-09-17T03:00:00Z', { state: 'waiting' }),
+      s('a2', '/a', '2026-09-17T04:00:00Z'),
+      s('c1', '/c', '2026-09-17T05:00:00Z', { state: 'waiting', reason: 'question' }),
+    ]
+    const ids = (onScreen: string | null) => buildRail(list, [], { ...opts, onScreen }).map((g) => [g.label, ...g.items.map((i) => i.id)])
+    expect(ids(null)).toEqual([['Waiting 3', 'a1', 'b1', 'c1'], ['a', 'a2'], ['b', 'b2']])
+    expect(ids('a1')).toEqual([['Waiting 2', 'b1', 'c1'], ['a', 'a1', 'a2'], ['b', 'b2']])
+  })
+
+  it('shortens a title nobody chose to its tool, under its own folder only', () => {
+    const [group] = buildRail([s('x', '/opt/app', '2026-09-17T01:00:00Z', { title: 'Claude · app' })], [], opts)
+    expect([rowTitle(group.items[0], 'dir'), rowTitle(group.items[0], 'waiting'), rowTitle(group.items[0], 'ended')]).toEqual(['Claude', 'Claude · app', 'Claude · app'])
   })
 
   it('appends new directories instead of reshuffling: a newer group never moves above an older one', () => {
@@ -41,7 +59,7 @@ describe('buildRail', () => {
     expect(buildRail([], [], opts)).toEqual([])
     const withTabs = buildRail([s('a', '/a', '2026-09-17T01:00:00Z')], [{ id: 'term-1', title: 'Terminal 1' }], opts)
     expect(withTabs.map((g) => g.key)).toEqual(['/a', PTY_GROUP_KEY])
-    expect(withTabs[1]).toMatchObject({ temporary: true, label: 'Temporary' })
+    expect(withTabs[1]).toMatchObject({ kind: 'pty', label: 'Temporary' })
     expect(withTabs[1].items[0]).toEqual({ kind: 'pty', id: 'term-1', tab: { id: 'term-1', title: 'Terminal 1' } })
     const fallback = buildRail([], [], { ...opts, fallback: true })
     expect(fallback.map((g) => g.key)).toEqual([PTY_GROUP_KEY])
@@ -108,13 +126,13 @@ describe('keys', () => {
 
 describe('railNote', () => {
   it('says nothing for a shell session at its prompt, and names the exit for an AI tool', () => {
-    expect(railNote(s('a', '/', '', { tool: 'shell', state: 'shell' }), false)).toBeNull()
-    expect(railNote(s('a', '/', '', { tool: 'codex', state: 'shell' }), false)).toBe('toolExited')
+    expect(railNote(s('a', '/', '', { tool: 'shell', state: 'shell' }))).toBeNull()
+    expect(railNote(s('a', '/', '', { tool: 'codex', state: 'shell' }))).toBe('toolExited')
   })
-  it('flags waiting only when the operator is not looking at it', () => {
-    expect(railNote(s('a', '/', '', { state: 'waiting' }), false)).toBe('waiting')
-    expect(railNote(s('a', '/', '', { state: 'waiting' }), true)).toBeNull()
-    expect(railNote(s('a', '/', '', { state: 'working' }), false)).toBeNull()
-    expect(railNote(s('a', '/', '', { state: 'ended' }), true)).toBe('ended')
+  it('says what the operator is waited for with, and nothing of a tool that is only quiet', () => {
+    expect(railNote(s('a', '/', '', { state: 'waiting', reason: 'permission' }))).toBe('state')
+    expect(railNote(s('a', '/', '', { state: 'waiting' }))).toBeNull()
+    expect(railNote(s('a', '/', '', { state: 'working' }))).toBeNull()
+    expect(railNote(s('a', '/', '', { state: 'ended' }))).toBe('state')
   })
 })

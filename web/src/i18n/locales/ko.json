@@ -451,12 +451,8 @@
     "metricsLive": "자원 수치 실시간",
     "metricsWaiting": "자원 수치 수신 대기",
     "metricsDisconnected": "자원 실시간 연결 끊김",
-    "attentionTitle": "확인 필요",
-    "attentionContainers": "컨테이너 이상 {{count}}개",
-    "attentionDisk": "디스크 {{mount}} · {{percent}}% 사용",
-    "attentionBackup": "최근 백업 실패",
-    "attentionRaid": "RAID 이상 · {{names}}",
-    "lastKnown": "마지막 확인 기준",
+    "attentionOld": "이 서버를 업데이트하면 확인할 것이 보여요.",
+    "attentionUnread": "확인할 것을 읽지 못했어요: {{error}}",
     "incompleteData": "{{count}}개 항목을 갱신하지 못했어요. 각 영역에서 상태를 확인하고 다시 시도하세요.",
     "resources": "자원 상태",
     "serverOverview": "서버 현황",
@@ -3027,17 +3023,18 @@
       "tools": "도구·계정",
       "collapse": "목록 접기",
       "expand": "목록 펼치기",
-      "waiting": "입력 대기",
       "toolExited": "도구 종료됨",
       "closeTab": "닫기",
-      "waitingCount": "입력을 기다리는 세션 {{n}}개",
-      "sessionsWaiting": "세션, {{n}} 개가 입력을 기다림"
+      "waitingCount": "기다려요 {{n}}",
+      "sessionsWaiting": "세션, {{n}} 개가 입력을 기다림",
+      "endedCount": "종료된 세션 {{n}}"
     },
     "header": {
       "menu": "세션 메뉴",
       "noSession": "열린 세션이 없어요",
       "temporaryUser": "패널 계정",
-      "temporaryLifetime": "이 브라우저에서만 · 새로고침 후 5분"
+      "temporaryLifetime": "이 브라우저에서만 · 새로고침 후 5분",
+      "guesses": "이 세션은 상태를 짐작만 해요. 도구를 끝내고 다시 실행하면 정확히 보여 줘요."
     },
     "launcher": {
       "subtitle": "셸이나 AI 도구를 골라 시작해요. 브라우저를 닫아도 세션은 이어져요.",
@@ -3190,10 +3187,11 @@
       "noService": "세션이 패널 재시작을 넘기지 못해요 (systemd 서비스로 띄울 수 없음)"
     },
     "state": {
-      "working": "작업 중",
-      "waiting": "입력 대기",
+      "working": "일하는 중",
       "shell": "셸",
-      "ended": "종료됨"
+      "ended": "종료됨",
+      "background": "뒤에서 일하는 중",
+      "quiet": "조용해요"
     },
     "tabs": {
       "new": "새 세션",
@@ -3220,7 +3218,10 @@
       "infoDir": "디렉터리",
       "infoProfile": "프로파일",
       "infoLaunch": "실행 옵션",
-      "infoCreated": "생성"
+      "infoCreated": "생성",
+      "gone": "이 세션은 이제 없어요",
+      "goneHint": "링크를 받은 뒤에 종료하거나 지웠어요.",
+      "openOther": "다른 세션 열기"
     },
     "dialog": {
       "title": "새 세션",

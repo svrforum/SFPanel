@@ -458,13 +458,8 @@
     "metricsLive": "Resource metrics live",
     "metricsWaiting": "Waiting for resource metrics",
     "metricsDisconnected": "Resource stream disconnected",
-    "attentionTitle": "Needs Attention",
-    "attentionContainers": "{{count}} containers need attention",
-    "attentionDisk": "Disk {{mount}} · {{percent}}% used",
-    "attentionBackup": "Last backup failed",
-    "attentionRaid_one": "RAID array needs attention · {{names}}",
-    "attentionRaid_other": "{{count}} RAID arrays need attention · {{names}}",
-    "lastKnown": "last known state",
+    "attentionOld": "Update this server to see what needs attention on it.",
+    "attentionUnread": "Could not read what needs attention: {{error}}",
     "incompleteData": "Could not refresh {{count}} sources. Check the status in each section and retry.",
     "resources": "Resources",
     "serverOverview": "Server Overview",
@@ -3048,17 +3043,18 @@
       "tools": "Tools & accounts",
       "collapse": "Collapse list",
       "expand": "Expand list",
-      "waiting": "Waiting for input",
       "toolExited": "Tool exited",
       "closeTab": "Close",
-      "waitingCount": "{{n}} session(s) waiting for input",
-      "sessionsWaiting": "Sessions, {{n}} waiting for input"
+      "waitingCount": "Waiting for you {{n}}",
+      "sessionsWaiting": "Sessions, {{n}} waiting for input",
+      "endedCount": "Ended sessions {{n}}"
     },
     "header": {
       "menu": "Session menu",
       "noSession": "No open sessions",
       "temporaryUser": "panel account",
-      "temporaryLifetime": "This browser only · 5 minutes after a reload"
+      "temporaryLifetime": "This browser only · 5 minutes after a reload",
+      "guesses": "The state of this session is a guess. End its tool and run it again to see it exactly."
     },
     "launcher": {
       "subtitle": "Pick a shell or an AI tool to start. The session keeps running when you close the browser.",
@@ -3212,9 +3208,10 @@
     },
     "state": {
       "working": "Working",
-      "waiting": "Waiting for input",
       "shell": "Shell",
-      "ended": "Ended"
+      "ended": "Ended",
+      "background": "Working in the background",
+      "quiet": "Quiet"
     },
     "tabs": {
       "new": "New session",
@@ -3241,7 +3238,10 @@
       "infoDir": "Directory",
       "infoProfile": "Profile",
       "infoLaunch": "Launch options",
-      "infoCreated": "Created"
+      "infoCreated": "Created",
+      "gone": "This session is gone",
+      "goneHint": "It was ended or removed after the link was sent.",
+      "openOther": "Open another session"
     },
     "dialog": {
       "title": "New session",

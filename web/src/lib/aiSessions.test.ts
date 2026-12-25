@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AISession, AITools } from '@/types/api'
-import { LAUNCH_CATALOGUE, PROFILE_TOOLS, aiErrorMessage, aiPrefill, dangerousBlocked, dangerousFlagFor, defaultTitle, formatTimestamp, keepTitlePrefix, launchKey, launchModel, launchSummary, loginCommandFor, parseLaunch, profileErrorMessage, sessionInfoLine, stateDotClass, stripTitlePrefix, supportsLaunch, supportsProfiles, titlePrefix, toolInstalledFor, toolsFor, untouchedPrefill, validateExtra, validateModel, waitingCount } from './aiSessions'
+import en from '@/i18n/locales/en.json'
+import ko from '@/i18n/locales/ko.json'
+import { canRerun, hasDefaultTitle, onlyGuesses, LAUNCH_CATALOGUE, PROFILE_TOOLS, aiErrorMessage, aiPrefill, dangerousBlocked, dangerousFlagFor, defaultTitle, formatTimestamp, keepTitlePrefix, launchKey, launchModel, launchSummary, loginCommandFor, moodOf, parseLaunch, profileErrorMessage, sessionInfoLine, stateDotClass, stateText, stripTitlePrefix, supportsLaunch, supportsProfiles, titlePrefix, toolInstalledFor, toolsFor, untouchedPrefill, validateExtra, validateModel, waitingCount } from './aiSessions'
 
 const bundle = (account: string, installed: Partial<Record<'claude' | 'codex' | 'gemini', boolean>>): AITools => ({
   tmux: { installed: true, version: '3.6', supported: true, min_version: '3.2' },
@@ -13,14 +15,14 @@ const bundle = (account: string, installed: Partial<Record<'claude' | 'codex' | 
   ])) as AITools['tools'],
 })
 
-const s = (id: string, state: AISession['state']): AISession => ({
-  id, tool: 'claude', title: id, run_as: 'root', cwd: '/', state, persistence: 'service', attached: false, created_at: '',
+const s = (id: string, state: AISession['state'], extra: Partial<AISession> = {}): AISession => ({
+  id, tool: 'claude', title: id, run_as: 'root', cwd: '/', state, persistence: 'service', attached: false, created_at: '', ...extra,
 })
 
 describe('aiSessions helpers', () => {
   it('never pulses the tab the operator is looking at', () => {
-    expect(stateDotClass('waiting', false)).toContain('animate-pulse')
-    expect(stateDotClass('waiting', true)).not.toContain('animate-pulse')
+    expect(stateDotClass('needsYou', false)).toContain('animate-pulse')
+    expect(stateDotClass('needsYou', true)).not.toContain('animate-pulse')
     expect(stateDotClass('working', false)).toBe('bg-success')
   })
 
@@ -30,14 +32,50 @@ describe('aiSessions helpers', () => {
     const shape = (cls: string) => cls.split(' ')
       .filter((c) => !/^(bg|ring)-(success|warning|muted-foreground)/.test(c) && !c.startsWith('animate-'))
       .sort().join(' ')
-    const shapes = [stateDotClass('working', false), stateDotClass('shell', false), stateDotClass('waiting', false), stateDotClass('ended', false)].map(shape)
-    expect(new Set(shapes).size, shapes.join(' | ')).toBe(4)
+    const shapes = [stateDotClass('working', false), stateDotClass('shell', false), stateDotClass('needsYou', false), stateDotClass('quiet', false), stateDotClass('ended', false)].map(shape)
+    expect(new Set(shapes).size, shapes.join(' | ')).toBe(5)
   })
 
   it('counts waiting sessions other than the active one', () => {
-    const list = [s('a', 'waiting'), s('b', 'waiting'), s('c', 'working'), s('d', 'ended')]
+    const list = [s('a', 'waiting', { reason: 'permission' }), s('b', 'waiting', { reason: 'done' }), s('c', 'working'), s('d', 'ended')]
     expect(waitingCount(list, 'a')).toBe(1)
     expect(waitingCount(list, null)).toBe(2)
+  })
+
+  it('needs the operator only when the server says why, and until a look settles it', () => {
+    const mood = (reason?: string, seen?: boolean) => moodOf({ state: 'waiting', reason, seen })
+    expect([mood(), mood('quiet')], 'a guess from five silent seconds').toEqual(['quiet', 'quiet'])
+    for (const reason of ['done', 'attention', 'error']) expect([mood(reason, false), mood(reason, true)], reason).toEqual(['needsYou', 'quiet'])
+    for (const reason of ['permission', 'question']) expect(mood(reason, true), reason).toBe('needsYou')
+    expect(waitingCount([s('a', 'waiting'), s('b', 'waiting', { reason: 'done', seen: true })], null)).toBe(0)
+  })
+
+  it('has a word for every state in both languages', () => {
+    for (const words of [ko, en]) {
+      const t = (key: string) => key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown>)?.[part], words) as string
+      const said = [
+        { state: 'working' }, { state: 'working', reason: 'background' }, { state: 'shell' }, { state: 'ended' }, { state: 'waiting' },
+        ...['permission', 'question', 'error', 'attention', 'done', 'quiet'].map((reason) => ({ state: 'waiting', reason })),
+        { state: 'waiting', reason: 'done', trailing: true },
+      ].map((x) => stateText(x as AISession, t))
+      expect(said.filter((word) => typeof word !== 'string' || word === '')).toEqual([])
+    }
+  })
+
+  it('runs a tool again that left or that died, not one that is there', () => {
+    expect(canRerun(s('a', 'shell'))).toBe(true)
+    expect(canRerun(s('a', 'waiting', { reason: 'error', reports: false }))).toBe(true)
+    expect(canRerun(s('a', 'waiting', { reason: 'error', reports: true })), 'an API error: the tool still runs').toBe(false)
+    expect(canRerun(s('a', 'waiting', { reason: 'permission', reports: false }))).toBe(false)
+    expect(canRerun(s('a', 'shell', { tool: 'shell' }))).toBe(false)
+    expect(onlyGuesses(s('a', 'working', { would_report: true, reports: false }))).toBe(true)
+    expect(onlyGuesses(s('a', 'working', { reports: false })), 'nothing to gain, or an older server').toBe(false)
+  })
+
+  it('knows the title nobody chose', () => {
+    expect(hasDefaultTitle({ tool: 'claude', cwd: '/opt/app/', title: 'Claude · app' })).toBe(true)
+    expect(hasDefaultTitle({ tool: 'claude', cwd: '/opt/app', title: 'Claude' })).toBe(false)
+    expect(hasDefaultTitle({ tool: 'other' as AISession['tool'], cwd: '/opt/app', title: 'x' })).toBe(false)
   })
 
   // Tool and directory only. Mirrors the server's own defaultTitle, which

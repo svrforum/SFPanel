@@ -86,7 +86,7 @@ test('a new section takes focus to its view, but a first load and a tab inside o
 // puts back the title it found when it goes. The shell's title has to land
 // before the first and after the second.
 test('the terminal keeps its waiting count, and the next page does not inherit its name', async ({ page }) => {
-  const waiting = (id: string) => ({ id, title: id, tool: 'claude', run_as: 'tester', cwd: '/srv/app', state: 'waiting', persistence: 'service', attached: false, created_at: '2026-01-01T00:00:00Z' })
+  const waiting = (id: string) => ({ id, title: id, tool: 'claude', run_as: 'tester', cwd: '/srv/app', state: 'waiting', reason: 'permission', persistence: 'service', attached: false, created_at: '2026-01-01T00:00:00Z' })
   await mock(page)
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname

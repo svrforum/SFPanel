@@ -28,6 +28,12 @@ export function dirParam(search: string): string | null {
   return dir
 }
 
+/** The session a terminal address asks for, in the server's own form of an id, else null. */
+export function sessionParam(search: string): string | null {
+  const id = new URLSearchParams(search).get('session') ?? ''
+  return /^[0-9a-f]{12}$/.test(id) ? id : null
+}
+
 /** A group task's run setup, opened with the server on screen picked and the task's inputs filled. */
 export type FleetRunHref = (taskId: string, inputs?: Record<string, string>) => string
 

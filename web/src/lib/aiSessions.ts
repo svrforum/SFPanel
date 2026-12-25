@@ -1,4 +1,5 @@
-import type { AILaunchOptions, AISession, AISessionState, AITool, AITools } from '@/types/api'
+import type { AILaunchOptions, AISession, AITool, AITools } from '@/types/api'
+import { cn } from '@/lib/utils'
 
 /** Brand glyphs, the same colours the packages page used for these CLIs. */
 export const TOOL_META: Record<AITool, { label: string; initial: string; color: string }> = {
@@ -8,22 +9,68 @@ export const TOOL_META: Record<AITool, { label: string; initial: string; color: 
   shell: { label: 'Shell', initial: 'S', color: '#6b7280' },
 }
 
+/** What a session is like, for its dot, its words and its place in the list. */
+export type SessionMood = 'working' | 'needsYou' | 'quiet' | 'shell' | 'ended'
+
+/** Reasons a look settles: there is nothing to answer. */
+const LOOKED_AT = ['done', 'attention', 'error']
+
 /**
- * Status dot per state. The active tab never pulses: the operator is looking
- * at it, so "waiting" there is just "idle at the prompt".
+ * A `waiting` needs the operator when the server says why, and nobody has
+ * looked at what a look is enough for. Without a reason, or with `quiet`, it
+ * is a guess from five silent seconds, which a long build has too.
+ */
+export function moodOf(s: Pick<AISession, 'state' | 'reason' | 'seen'>): SessionMood {
+  if (s.state !== 'waiting') return s.state
+  if (!s.reason || s.reason === 'quiet') return 'quiet'
+  return s.seen && LOOKED_AT.includes(s.reason) ? 'quiet' : 'needsYou'
+}
+
+/** The state in a word or two: what a screen reader says for the dot, and the row's second line. */
+export function stateText(s: Pick<AISession, 'state' | 'reason' | 'trailing'>, t: Translate): string {
+  if (s.state === 'working') return s.reason === 'background' ? t('ai.state.background') : t('ai.state.working')
+  if (s.state !== 'waiting') return s.state === 'shell' ? t('ai.state.shell') : t('ai.state.ended')
+  switch (s.reason) {
+    case 'permission': return t('home.session.permission')
+    case 'question': return t('home.session.question')
+    case 'error': return t('home.session.error')
+    case 'attention': return t('home.session.attention')
+    case 'done': return s.trailing ? t('home.session.doneTrailing') : t('home.session.done')
+    default: return t('ai.state.quiet')
+  }
+}
+
+/** Whether its tool can be started again where it is: it has gone back to the shell, or died without a word. */
+export function canRerun(s: AISession): boolean {
+  return s.tool !== 'shell' && !s.unknown && (s.state === 'shell' || (s.state === 'waiting' && s.reason === 'error' && s.reports === false))
+}
+
+/** Its state is a guess, and starting its tool again would end that. */
+export const onlyGuesses = (s: AISession) => s.would_report === true && !s.reports
+
+/** The title the server gives a session nobody named. */
+export function hasDefaultTitle(s: Pick<AISession, 'tool' | 'title' | 'cwd'>): boolean {
+  return s.tool in TOOL_META && s.title === defaultTitle(s.tool, s.cwd)
+}
+
+/**
+ * Status dot per mood. The active tab never pulses: the operator is looking
+ * at it.
  *
  * Each state has its own shape as well as its colour — a filled dot working, a
- * ring at the shell, a diamond waiting, a dash ended — because the colours
+ * ring at the shell, a diamond needing the operator, a short bar quiet, a dash ended — because the colours
  * alone were too close to tell apart (working and an idle shell 1.10:1 in the
  * light theme, working and waiting 1.07:1), and a collapsed rail has no words
  * beside them. The classes are merged over the rail's round 6px dot.
  */
-export function stateDotClass(state: AISessionState, active: boolean): string {
-  switch (state) {
+export function stateDotClass(mood: SessionMood, active: boolean): string {
+  switch (mood) {
     case 'working':
       return 'bg-success'
-    case 'waiting':
-      return active ? 'bg-success' : 'rounded-none rotate-45 bg-warning animate-pulse'
+    case 'needsYou':
+      return cn('rounded-none rotate-45 bg-warning', !active && 'animate-pulse')
+    case 'quiet':
+      return 'h-2 w-1 bg-muted-foreground/70'
     case 'shell':
       return 'bg-transparent ring-1 ring-muted-foreground/60'
     case 'ended':
@@ -33,7 +80,7 @@ export function stateDotClass(state: AISessionState, active: boolean): string {
 
 /** Sessions that need the operator and are not the one on screen. */
 export function waitingCount(sessions: AISession[], activeId: string | null): number {
-  return sessions.filter((s) => s.state === 'waiting' && s.id !== activeId).length
+  return sessions.filter((s) => moodOf(s) === 'needsYou' && s.id !== activeId).length
 }
 
 /**

@@ -8,7 +8,7 @@ import type { AISession, AITools, TerminalInfo, TerminalSession as TerminalSessi
 import { aiErrorMessage, sessionInfoLine, stripTitlePrefix, titlePrefix, waitingCount } from '@/lib/aiSessions'
 import { activeKey, buildRail, findItem, parseActiveKey, pickActive, type RailItem } from '@/lib/sessionRail'
 import { cn } from '@/lib/utils'
-import { dirParam } from '@/lib/serverLinks'
+import { dirParam, sessionParam } from '@/lib/serverLinks'
 import { OutputDialog, useSSEOutput } from '@/components/OutputDialog'
 import { useConfirm } from '@/components/ConfirmDialog'
 import type { LayoutOutletContext } from '@/components/Layout'
@@ -77,11 +77,19 @@ export default function TerminalPage() {
   const openMore = useOutletContext<LayoutOutletContext | undefined>()?.openMore
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { clusterEnabled, currentName } = useServerScope()
+  const { clusterEnabled, currentName, status: clusterStatus, selected, localId } = useServerScope()
   const [account, setAccount] = useState<string>(() => readLS(accountKey()))
   const [tools, setTools] = useState<AITools | null>(null)
   const [toolsError, setToolsError] = useState(false)
-  const [active, setActive] = useState<string | null>(() => parseActiveKey(readLS(activeStorageKey()) || null))
+  // The session the address names (?session=, from Home and from a message),
+  // as a key. From the first render on: the remembered session would be
+  // attached first, and be taken for looked at. Null once it is found, or once
+  // the operator has asked for another in its place.
+  const [linked, setLinked] = useState<string | null>(() => {
+    const id = sessionParam(location.search)
+    return id && `tmux:${id}`
+  })
+  const [active, setActive] = useState<string | null>(() => linked ?? parseActiveKey(readLS(activeStorageKey()) || null))
   const [collapsed, setCollapsed] = useState(() => readLS(RAIL_KEY) === 'collapsed')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(() => document.documentElement.hasAttribute('data-ai-tools-open'))
@@ -129,7 +137,7 @@ export default function TerminalPage() {
       localStorage.removeItem(`sfpanel_terminal_tabs:${nodeSuffix()}`)
     } catch { /* private mode */ }
   }, [])
-  useEffect(() => { if (active) writeLS(activeStorageKey(), active) }, [active])
+  useEffect(() => { if (active && active !== linked) writeLS(activeStorageKey(), active) }, [active, linked])
 
   // Who the PTY engine runs as, for the badge. One fetch per mount: the page
   // is scoped to a node and remounts on a node switch.
@@ -140,9 +148,18 @@ export default function TerminalPage() {
   }, [])
 
   const fallback = tools !== null && !tools.tmux.supported
+  // Which session was on screen when the list came. Rows are moved by a new
+  // list alone: lifted or put back at a press, one would move from under the
+  // finger, and the count in the title is the number of rows on top.
+  const [listed, setListed] = useState({ sessions, active })
+  if (listed.sessions !== sessions) setListed({ sessions, active })
+  const onScreen = listed.active?.startsWith('tmux:') ? listed.active.slice('tmux:'.length) : null
   const groups = useMemo(
-    () => buildRail(sessions, ptyTabs, { fallback, temporaryLabel: t('terminal.rail.temporary') }),
-    [sessions, ptyTabs, fallback, t],
+    () => buildRail(sessions, ptyTabs, {
+      fallback, onScreen, temporaryLabel: t('terminal.rail.temporary'),
+      waitingLabel: (n) => t('terminal.rail.waitingCount', { n }), endedLabel: (n) => t('terminal.rail.endedCount', { n }),
+    }),
+    [sessions, ptyTabs, fallback, onScreen, t],
   )
   const activeItem = findItem(groups, active)
 
@@ -151,18 +168,23 @@ export default function TerminalPage() {
   // cascading-render risk the rule guards is bounded (same shape as before).
   useEffect(() => {
     if (!loaded) return
+    // The session a link names is not swapped for another when it is gone.
+    if (linked && active === linked) {
+       
+      if (findItem(groups, linked)) setLinked(null)
+      return
+    }
     const next = pickActive(groups, active)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     if (next !== active) setActive(next)
-  }, [groups, active, loaded])
+  }, [groups, active, loaded, linked])
 
   // "(n) SFPanel" while something waits in a session that is not on screen.
   // The cleanup takes the prefix off the title as it is then, rather than
   // putting back the one found here: the shell may have renamed the page
   // since (the server's name comes with the node list), and the old title
   // would take that name away again.
-  const activeSessionId = activeItem?.kind === 'tmux' ? activeItem.id : null
-  const waiting = waitingCount(sessions, activeSessionId)
+  const waiting = waitingCount(sessions, onScreen)
   useEffect(() => {
     document.title = titlePrefix(waiting) + stripTitlePrefix(document.title)
     return () => { document.title = stripTitlePrefix(document.title) }
@@ -247,13 +269,29 @@ export default function TerminalPage() {
   // A ?dir= is taken off the address as soon as it is seen, valid or not, by
   // replace and keeping every other value, so neither a reload nor Back opens
   // the dialog again. Every time it is seen: the shell may write the address
-  // back with ?node= from before this ran.
+  // back with ?node= from before this ran. A ?session= goes with it, in the
+  // same write, once the shell knows which server is shown: on a first visit it
+  // finds that ?node= is the attached one and mounts this page again, which
+  // reads the address anew. One that comes while the page is open is followed.
+  const scopeKnown = clusterEnabled === false || (clusterStatus !== null && selected !== localId)
   useEffect(() => {
-    if (!searchParams.has('dir')) return
+    const hasSession = searchParams.has('session') && loaded && scopeKnown
+    if (!searchParams.has('dir') && !hasSession) return
+    // Just after another server was picked the router may still hold the old address.
+    if (window.location.search !== location.search) return
     const next = new URLSearchParams(searchParams)
     next.delete('dir')
+    if (hasSession) {
+      const id = sessionParam(location.search)
+      next.delete('session')
+      if (id) {
+         
+        setLinked(`tmux:${id}`)
+        setActive(`tmux:${id}`)
+      }
+    }
     setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams])
+  }, [searchParams, setSearchParams, location.search, loaded, scopeKnown])
   // The folder opens the new-session dialog once tmux is known to be there.
   // The temporary shell does not start in a folder, so on the fallback the
   // ask is dropped rather than kept for a later tmux, and said, once (by its
@@ -261,7 +299,7 @@ export default function TerminalPage() {
   useEffect(() => {
     if (pendingDir === null || tools === null) return
     if (fallback) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setPendingDir(null)
       toast.info(t('terminal.dirNeedsTmux'), { id: 'terminal-dir-needs-tmux' })
     } else setLauncherOpen(true)
@@ -276,6 +314,14 @@ export default function TerminalPage() {
     else void act(() => api.renameAISession(item.id, title))
   }, [act, pty])
 
+  // The session something is being done to: until that is answered, a second
+  // pick was refused as "cannot do that in this state".
+  const [busy, setBusy] = useState<string | null>(null)
+  const actOn = useCallback(async (id: string, fn: () => Promise<unknown>) => {
+    setBusy(id)
+    try { await act(fn) } finally { setBusy(null) }
+  }, [act])
+
   const onAction = useCallback(async (action: RailAction, item: RailItem) => {
     if (item.kind === 'pty') {
       if (action === 'closeTab') pty.close(item.id)
@@ -286,22 +332,22 @@ export default function TerminalPage() {
       // Until it is closed: on a phone this is the only place the session's
       // directory and account are shown, and four seconds was not enough to read them.
       case 'info': toast.info(sessionInfoLine(s, t), { duration: Infinity, closeButton: true }); break
-      case 'rerun': await act(() => api.rerunAISession(s.id)); break
-      case 'restart': await act(() => api.restartAISession(s.id)); break
+      case 'rerun': await actOn(s.id, () => api.rerunAISession(s.id)); break
+      case 'restart': await actOn(s.id, () => api.restartAISession(s.id)); break
       // Asked first: with the record goes the restart with the same settings.
       case 'removeEnded':
         if (await confirm({ title: t('ai.tabs.removeEndedConfirmTitle', { title: s.title }), description: t('ai.tabs.removeEndedConfirmDesc'), confirmLabel: t('ai.tabs.removeEnded') })) {
-          await act(() => api.deleteAISession(s.id))
+          await actOn(s.id, () => api.deleteAISession(s.id))
         }
         break
       case 'kill':
         if (await confirm({ title: t('ai.tabs.closeConfirmTitle'), description: t('ai.tabs.closeConfirmDesc', { title: s.title }), danger: true, confirmLabel: t('ai.tabs.close') })) {
-          await act(() => api.deleteAISession(s.id))
+          await actOn(s.id, () => api.deleteAISession(s.id))
         }
         break
       default: break
     }
-  }, [act, confirm, pty, t])
+  }, [actOn, confirm, pty, t])
 
   // Toolbar: font size applies to every mounted session; search and clear
   // reach the active one.
@@ -521,7 +567,7 @@ export default function TerminalPage() {
 
   const railProps = {
     groups, active, fallback, reattachable,
-    onSelect, onNew, onReattach, onRename, onAction,
+    onSelect, onNew, onReattach, onRename, onAction, busy,
     onOpenTools: () => { setDrawerOpen(false); setToolsOpenBoth(true) },
   }
   const searchStatus = !searchQuery || !searchOutcome ? ''
@@ -560,7 +606,7 @@ export default function TerminalPage() {
             column, not beside the rail: the rail stays the first child. */}
         <h1 className="sr-only">{t('layout.nav.terminal')}</h1>
         <SessionHeader item={activeItem} hostInfo={hostInfo} fontSize={fontSize} cols={activeItem ? cols : null} onFontSize={adjustFontSize} search={search}
-          onClear={clearTerminal} onSelectText={openSelectText} onRename={onRename} onAction={onAction}
+          onClear={clearTerminal} onSelectText={openSelectText} onRename={onRename} onAction={onAction} busy={busy}
           compact={compact}
           drawer={compact ? { onOpen: () => setDrawerOpen(true), waiting } : undefined}
           focus={compact ? undefined : { on: focus, onToggle: () => setFocus(!focus) }}
@@ -606,7 +652,9 @@ export default function TerminalPage() {
               loaded={loaded} loadError={sessionsError} onRetry={() => { void refresh() }}
               touchScroll={tools?.touch_scroll === true}
               touchHistory={tools?.touch_history === true}
-              attachLatest={tools?.attach_latest === true} onNew={onNew}
+              attachLatest={tools?.attach_latest === true} attachVisible={tools?.attach_visible === true}
+              gone={linked !== null && active === linked} onOther={() => setLinked(null)}
+              busy={activeItem !== null && busy === activeItem.id} onNew={onNew}
               onRestart={(s) => { void onAction('restart', { kind: 'tmux', id: s.id, session: s }) }}
               onRemoveEnded={(s) => { void onAction('removeEnded', { kind: 'tmux', id: s.id, session: s }) }} />
           )}

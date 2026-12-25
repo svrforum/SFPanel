@@ -1,4 +1,5 @@
 import type { AISession } from '@/types/api'
+import { hasDefaultTitle, moodOf, TOOL_META } from '@/lib/aiSessions'
 
 /**
  * A PTY tab — this browser's own, one per server PTY session id. It is what
@@ -12,12 +13,13 @@ export type RailItem =
   | { kind: 'pty'; id: string; tab: PtyTab }
 
 export interface RailGroup {
-  /** the cwd for a tmux group; PTY_GROUP_KEY for the temporary group */
+  /** sessions that need the operator, of a folder, ended (folded), or temporary */
+  kind: 'waiting' | 'dir' | 'ended' | 'pty'
+  /** the cwd for a folder; a word that is no path for the others */
   key: string
   /** basename of the cwd; the temporary group's label is the caller's word */
   label: string
   path?: string
-  temporary?: boolean
   items: RailItem[]
 }
 
@@ -61,14 +63,27 @@ function createdAt(s: AISession): number {
   return Number.isNaN(n) ? Number.POSITIVE_INFINITY : n
 }
 
+export interface RailOptions {
+  fallback: boolean
+  temporaryLabel: string
+  waitingLabel: (count: number) => string
+  endedLabel: (count: number) => string
+  /** the session on screen: it stays in its folder whatever it waits for */
+  onScreen?: string | null
+}
+
 /**
  * Groups tmux sessions by their exact cwd, orders the groups by the oldest
  * session inside each (so a new directory is appended at the bottom instead
- * of reshuffling the list), keeps the server's order inside a group with
- * ended sessions moved last, and appends the temporary (PTY) group when it
- * has tabs or the page is in fallback mode.
+ * of reshuffling the list) and keeps the server's order inside a group. The
+ * order is worked out before the sessions that need the operator are lifted to
+ * the top and the ended ones gathered behind the folders, so that neither
+ * moves a folder. The temporary (PTY) group is last, when it has tabs or the
+ * page is in fallback mode.
  */
-export function buildRail(sessions: AISession[], ptyTabs: PtyTab[], opts: { fallback: boolean; temporaryLabel: string }): RailGroup[] {
+export function buildRail(sessions: AISession[], ptyTabs: PtyTab[], opts: RailOptions): RailGroup[] {
+  const item = (session: AISession): RailItem => ({ kind: 'tmux', id: session.id, session })
+  const isWaiting = (s: AISession) => moodOf(s) === 'needsYou' && s.id !== opts.onScreen
   const byDir = new Map<string, AISession[]>()
   for (const s of sessions) {
     const list = byDir.get(s.cwd)
@@ -80,22 +95,31 @@ export function buildRail(sessions: AISession[], ptyTabs: PtyTab[], opts: { fall
     // Infinity - Infinity is NaN, which sort would read as "equal" anyway;
     // the explicit branch keeps the intent visible.
     .sort((a, b) => (a.oldest === b.oldest ? 0 : a.oldest - b.oldest))
-    .map(({ cwd, list }) => ({
-      key: cwd,
-      label: baseName(cwd),
-      path: cwd,
-      items: [...list.filter((s) => s.state !== 'ended'), ...list.filter((s) => s.state === 'ended')]
-        .map((s): RailItem => ({ kind: 'tmux', id: s.id, session: s })),
+    .map(({ cwd, list }): RailGroup => ({
+      kind: 'dir', key: cwd, label: baseName(cwd), path: cwd,
+      items: list.filter((s) => s.state !== 'ended' && !isWaiting(s)).map(item),
     }))
+    .filter((g) => g.items.length > 0)
+  const waiting = sessions.filter(isWaiting)
+  const ended = sessions.filter((s) => s.state === 'ended')
+  if (waiting.length > 0) groups.unshift({ kind: 'waiting', key: 'waiting', label: opts.waitingLabel(waiting.length), items: waiting.map(item) })
+  if (ended.length > 0) groups.push({ kind: 'ended', key: 'ended', label: opts.endedLabel(ended.length), items: ended.map(item) })
   if (ptyTabs.length > 0 || opts.fallback) {
     groups.push({
+      kind: 'pty',
       key: PTY_GROUP_KEY,
       label: opts.temporaryLabel,
-      temporary: true,
       items: ptyTabs.map((tab): RailItem => ({ kind: 'pty', id: tab.id, tab })),
     })
   }
   return groups
+}
+
+/** What a row is called: under its own folder's name, a title nobody chose is its tool. */
+export function rowTitle(item: RailItem, kind: RailGroup['kind']): string {
+  if (item.kind === 'pty') return item.tab.title
+  const { session } = item
+  return kind === 'dir' && hasDefaultTitle(session) ? TOOL_META[session.tool].label : session.title
 }
 
 /**
@@ -127,17 +151,13 @@ export function findItem(groups: RailGroup[], key: string | null): RailItem | nu
   return null
 }
 
-export type RailNote = 'waiting' | 'toolExited' | 'ended' | null
-
 /**
- * The row's second line, when it says something. A shell session at its
- * prompt is the normal case and gets no line; an AI tool that has dropped
- * back to the shell is worth a word; a waiting session is flagged only when
- * the operator is not already looking at it.
+ * Whether the row has a second line. A shell session at its prompt is the
+ * normal case and gets none, and neither does a tool at work or one that is
+ * only quiet; an AI tool that has dropped back to the shell is worth a word,
+ * and so is what the operator is waited for with.
  */
-export function railNote(s: AISession, active: boolean): RailNote {
-  if (s.state === 'ended') return 'ended'
+export function railNote(s: AISession): 'state' | 'toolExited' | null {
   if (s.state === 'shell') return s.tool === 'shell' ? null : 'toolExited'
-  if (s.state === 'waiting' && !active) return 'waiting'
-  return null
+  return s.state === 'ended' || moodOf(s) === 'needsYou' || s.reason === 'background' ? 'state' : null
 }

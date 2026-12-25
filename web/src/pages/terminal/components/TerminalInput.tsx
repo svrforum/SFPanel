@@ -52,6 +52,21 @@ const ROW = 'min-h-12 min-w-0 flex-1 rounded-xl border border-border bg-secondar
 const ROW_ACTION = 'flex min-h-12 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-muted-foreground active:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40'
 const ROUND = 'flex h-12 w-12 short:h-9 short:w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground active:bg-accent focus-visible:outline-2 focus-visible:outline-ring'
 
+const draftsKey = () => `sfpanel_terminal_drafts:${api.currentNode || 'local'}`
+function readDrafts(): Record<string, string> {
+  try {
+    const kept: unknown = JSON.parse(sessionStorage.getItem(draftsKey()) ?? '{}')
+    return Object.fromEntries(Object.entries(kept ?? {}).filter(([, text]) => typeof text === 'string'))
+  } catch { return {} }
+}
+function keepDrafts(drafts: Record<string, string>) {
+  const kept = Object.fromEntries(Object.entries(drafts).filter(([key, text]) => text && key.startsWith('tmux:')))
+  try {
+    if (Object.keys(kept).length > 0) sessionStorage.setItem(draftsKey(), JSON.stringify(kept))
+    else sessionStorage.removeItem(draftsKey())
+  } catch { /* private mode, or full */ }
+}
+
 /**
  * The input area of the compact layout (lib/terminalLayout): a composer and
  * one row of keys.
@@ -108,7 +123,10 @@ export function TerminalInput({ kind, sessionKey, onSendKey, onSubmit, onAttach 
   const [composing, setComposing] = useState(false)
 
   // A draft belongs to its session: switching away and back finds it again.
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  // Kept for this browser tab, so a reload — or a phone that let go of the page
+  // — does not lose what was written. A temporary shell's go with its tab.
+  const [drafts, setDrafts] = useState<Record<string, string>>(readDrafts)
+  useEffect(() => { keepDrafts(drafts) }, [drafts])
   const draft = sessionKey ? drafts[sessionKey] ?? '' : ''
   const setDraft = useCallback((text: string) => {
     if (sessionKey) setDrafts((all) => ({ ...all, [sessionKey]: text }))

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { menuHref } from './serverScope'
-import { dirParam, fleetRunHrefFor, terminalDirHref } from './serverLinks'
+import { dirParam, fleetRunHrefFor, terminalDirHref, sessionParam } from './serverLinks'
 
 const at = (href: string) => new URL(href, 'http://x')
 
@@ -54,5 +54,12 @@ describe('group task links', () => {
     const u = at(fleetRunHrefFor(true, 'agent-1', 2)!('builtin/package-update'))
     expect(u.pathname).toBe('/cluster/tasks/builtin%2Fpackage-update')
     expect(Object.fromEntries(u.searchParams)).toEqual({ nodes: 'agent-1' })
+  })
+})
+
+describe('sessionParam', () => {
+  it('takes the server\'s own form of an id and nothing else', () => {
+    expect(sessionParam('?session=0123456789ab&node=m-1')).toBe('0123456789ab')
+    for (const bad of ['', '?session=', '?session=0123456789AB', '?session=0123456789abc', '?session=../../etc/pw', '?dir=/x']) expect(sessionParam(bad), bad).toBeNull()
   })
 })

@@ -1,9 +1,14 @@
 import { useState, useCallback, useMemo, useRef } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Server, AlertTriangle, ArrowUpRight, ChevronDown } from 'lucide-react'
-import { api, type ApiError } from '@/lib/api'
+import { Server, ArrowUpRight, ChevronDown } from 'lucide-react'
+import { api } from '@/lib/api'
+import { ProblemList } from '@/components/attention/ProblemList'
+import { useDismissLines } from '@/components/attention/useDismissLines'
+import { Button } from '@/components/ui/button'
 import { useLiveMetrics } from '@/hooks/useLiveMetrics'
+import { useServerAttention } from '@/hooks/useServerAttention'
+import { fleetProblems, serverState, sourcesText } from '@/lib/attention'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ResourceCards } from '@/components/ResourceCards'
 import MetricsChart from '@/components/MetricsChart'
@@ -11,12 +16,10 @@ import FirewallLogMiniTable from '@/components/FirewallLogMiniTable'
 import type { LayoutOutletContext } from '@/components/Layout'
 import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
 import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
-import { worstFilesystem } from '@/lib/filesystems'
 import { containerHealth, compareForSummary, containerNeedsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
 import { useOverview } from '@/hooks/useOverview'
 import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
-import { raidNeedsAttention } from '@/lib/raid'
 import ResourceStatus from '@/components/ResourceStatus'
 import DashboardSection from './dashboard/DashboardSection'
 import QuickActions from './dashboard/QuickActions'
@@ -45,16 +48,6 @@ const loadBackup = async () => (await api.getBackupSchedule())?.schedule ?? null
 const loadProcesses = async () => (await api.getTopProcesses()) ?? []
 const loadInterfaces = async () => (await api.getNetworkInterfaces()) ?? []
 const loadSystemLogs = async () => (await api.readLog('syslog', 8)).lines ?? []
-// A server without mdadm has no arrays to report, which is not a failed read.
-const loadRaid = async () => {
-  try {
-    const list = await api.getRAIDArrays()
-    return Array.isArray(list) ? list : []
-  } catch (e) {
-    if ((e as ApiError).code === 'TOOL_NOT_INSTALLED') return []
-    throw e
-  }
-}
 const linkClass = 'inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-caption font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring'
 
 function SegmentedControl<T extends string>({ options, value, onChange, label }: {
@@ -81,7 +74,7 @@ export default function Dashboard() {
   const processes = usePolledResource(loadProcesses, 10000)
   const interfaces = usePolledResource(loadInterfaces, 60000)
   const systemLogs = usePolledResource(loadSystemLogs, 30000)
-  const raid = usePolledResource(loadRaid, 60000)
+  const attention = useServerAttention()
   const [logTab, setLogTab] = useState<'firewall' | 'syslog'>('firewall')
   const logTabDecided = useRef(false)
   const loadFirewallLogs = useCallback(async () => {
@@ -120,19 +113,19 @@ export default function Dashboard() {
   const runningCount = containerRows.filter((c) => c.health === 'running').length
   const attentionCount = containerRows.filter((c) => c.attention).length
   const stoppedCount = containerRows.filter((c) => c.health === 'stopped' && !c.attention).length
-  const worstFs = useMemo(() => worstFilesystem(filesystems.data ?? []), [filesystems.data])
   const backupConfig = backup.data
   const backupLabel = !backupConfig ? '—' : !backupConfig.enabled ? t('dashboard.backupDisabled') : backupConfig.last_status === 'error' ? t('dashboard.backupFailed') : backupConfig.last_run ? formatDate(backupConfig.last_run) : t('dashboard.backupNever')
   const backupFailed = backupConfig?.enabled && backupConfig.last_status === 'error'
-  const diskPercent = worstFs?.use_percent ?? metrics?.disk_percent
-  const brokenArrays = (raid.data ?? []).filter(raidNeedsAttention).map((a) => a.name)
-  const issues = [
-    ...(attentionCount ? [{ key: 'containers', to: href('/docker/containers'), text: t('dashboard.attentionContainers', { count: attentionCount }), stale: containers.error }] : []),
-    ...(diskPercent != null && diskPercent >= 80 ? [{ key: 'disk', to: href(`/disk/usage?path=${encodeURIComponent(worstFs?.mount_point ?? '/')}`), text: t('dashboard.attentionDisk', { mount: worstFs?.mount_point ?? '/', percent: diskPercent.toFixed(0) }), stale: worstFs ? filesystems.error : !liveFresh }] : []),
-    ...(backupFailed ? [{ key: 'backup', to: href('/settings?tab=system'), text: t('dashboard.attentionBackup'), stale: backup.error }] : []),
-    ...(brokenArrays.length ? [{ key: 'raid', to: href('/disk/raid'), text: t('dashboard.attentionRaid', { count: brokenArrays.length, names: brokenArrays.join(', ') }), stale: raid.error }] : []),
-  ]
-  const failedSources = [overview, containers, filesystems, backup, processes, interfaces, history, systemLogs, firewallLogs, raid].filter((resource) => resource.error).length
+  // The server's own answer, the one Home and the messages are made of.
+  const { server, now, retry } = attention
+  const problems = useMemo(() => fleetProblems([server]), [server])
+  const dismiss = useDismissLines(attention, false)
+  const answer = serverState(server)
+  const unread = answer.kind === 'answered' ? sourcesText(answer.missing, t) : ''
+  const unknown = answer.kind === 'old' ? t('dashboard.attentionOld')
+    : server.load?.phase === 'error' ? t('dashboard.attentionUnread', { error: server.load.error })
+    : unread && t('home.server.missing', { sources: unread })
+  const failedSources = [overview, containers, filesystems, backup, processes, interfaces, history, systemLogs, firewallLogs].filter((resource) => resource.error).length
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 md:space-y-5">
@@ -155,15 +148,16 @@ export default function Dashboard() {
         {(overview.error || !overview.updatedAt) && <ResourceStatus resource={overview} label={t('dashboard.hostInfo')} />}
       </header>
 
-      {(issues.length > 0 || failedSources > 0) && <section aria-label={t('dashboard.attentionTitle')} className="rounded-2xl border border-warning/30 bg-warning/5 p-3 md:p-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle className="size-4 text-warning" aria-hidden="true" />{t('dashboard.attentionTitle')}</h2>
-        {issues.length > 0 && <ul className="mt-1 flex flex-wrap gap-x-4">
-          {issues.map((issue) => <li key={issue.key} className="min-w-0"><Link to={issue.to} className="flex min-h-11 items-center gap-2 rounded-md py-2 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-            <span className="break-all">{issue.text}{issue.stale && <span className="ml-1 text-caption text-muted-foreground">({t('dashboard.lastKnown')})</span>}</span><ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-          </Link></li>)}
-        </ul>}
-        {failedSources > 0 && <p className="mt-1 text-caption text-muted-foreground">{t('dashboard.incompleteData', { count: failedSources })}</p>}
-      </section>}
+      <ProblemList lines={problems} now={now} showServer={false} onDismiss={(line) => void dismiss([line])} />
+      {(unknown || failedSources > 0) && <div className="space-y-1 text-caption text-muted-foreground">
+        {unknown && <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 break-words">{unknown}</span>
+          {answer.kind === 'old'
+            ? <Link to={href('/settings?tab=system')} className={linkClass}>{t('home.headline.updatePanel')}<ArrowUpRight aria-hidden="true" className="size-3" /></Link>
+            : <Button variant="outline" size="sm" onClick={retry}>{t('common.retry')}</Button>}
+        </p>}
+        {failedSources > 0 && <p>{t('dashboard.incompleteData', { count: failedSources })}</p>}
+      </div>}
 
       <QuickActions />
 

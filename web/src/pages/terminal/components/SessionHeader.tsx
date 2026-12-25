@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useTranslation } from 'react-i18next'
 import { Eraser, Maximize2, Minimize2, Minus, MoreHorizontal, PanelLeft, Paperclip, Plus, Search, ShieldAlert, User as UserIcon, X } from 'lucide-react'
 import type { TerminalInfo } from '@/types/api'
-import { TOOL_META, dangerousFlagFor, launchSummary } from '@/lib/aiSessions'
+import { TOOL_META, canRerun, dangerousFlagFor, launchSummary, onlyGuesses } from '@/lib/aiSessions'
 import { activeKey, type RailItem } from '@/lib/sessionRail'
 import { cn } from '@/lib/utils'
 import { IS_MAC } from '@/lib/terminalKeys'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { RailAction } from '@/pages/terminal/components/SessionRail'
 
 export interface SessionSearch {
@@ -38,6 +38,8 @@ export interface SessionHeaderProps {
   onSelectText: () => void
   onRename: (item: RailItem, title: string) => void
   onAction: (action: RailAction, item: RailItem) => void
+  /** the session an action is on its way for: it takes no second one */
+  busy: string | null
   /** the compact layout (lib/terminalLayout): a finger's targets, not a mouse's */
   compact?: boolean
   /** present in the compact layout: the drawer trigger with the waiting count */
@@ -62,7 +64,7 @@ const ICON = 'h-7 w-7 p-0 text-console-muted hover:text-console-foreground hover
  * so every action exists somewhere visible, and on a phone (where the rail
  * is in a drawer) the Android app can open them through [data-session-menu].
  */
-export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, search, onClear, onSelectText, onRename, onAction, compact, drawer, focus, onAttachFiles, serverChip }: SessionHeaderProps) {
+export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, search, onClear, onSelectText, onRename, onAction, compact, drawer, focus, onAttachFiles, serverChip, busy }: SessionHeaderProps) {
   const { t } = useTranslation()
   const fileRef = useRef<HTMLInputElement>(null)
   // The toolbar shows from the md width up, which a tablet has: 36px there, as
@@ -219,16 +221,17 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
                 <>
                   <DropdownMenuItem onSelect={() => onAction('info', item)}>{t('ai.tabs.info')}</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  {s.state === 'shell' && s.tool !== 'shell' && !s.unknown && (
-                    <DropdownMenuItem onSelect={() => onAction('rerun', item)}>{t('ai.tabs.rerun')}</DropdownMenuItem>
+                  {onlyGuesses(s) && <DropdownMenuLabel className="text-caption font-normal text-muted-foreground">{t('terminal.header.guesses')}</DropdownMenuLabel>}
+                  {canRerun(s) && (
+                    <DropdownMenuItem disabled={busy === s.id} onSelect={() => onAction('rerun', item)}>{t('ai.tabs.rerun')}</DropdownMenuItem>
                   )}
                   {s.state === 'ended' ? (
                     <>
-                      <DropdownMenuItem onSelect={() => onAction('restart', item)}>{t('ai.tabs.restart')}</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onAction('removeEnded', item)}>{t('ai.tabs.removeEnded')}</DropdownMenuItem>
+                      <DropdownMenuItem disabled={busy === s.id} onSelect={() => onAction('restart', item)}>{t('ai.tabs.restart')}</DropdownMenuItem>
+                      <DropdownMenuItem disabled={busy === s.id} onSelect={() => onAction('removeEnded', item)}>{t('ai.tabs.removeEnded')}</DropdownMenuItem>
                     </>
                   ) : (
-                    <DropdownMenuItem className="text-destructive" onSelect={() => onAction('kill', item)}>{t('ai.tabs.close')}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={busy === s.id} className="text-destructive" onSelect={() => onAction('kill', item)}>{t('ai.tabs.close')}</DropdownMenuItem>
                   )}
                 </>
               ) : (

@@ -6,6 +6,51 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.109.0] – 2026-12-25
+
+### Added — Home
+- **The panel opens on Home: what needs you, on every server, on one screen.** A container that stopped with an error or keeps restarting, a service that failed, a disk over 85 %, an array or a ZFS pool that lost a disk, a network drive that is gone, a failed backup, a certificate about to expire, a server that does not respond. Each is said once, in one line, and leads to the page where it is dealt with. What you know about can be put aside, for now or for good. "Nothing needs your attention" is said only when every server has answered.
+- **Terminal sessions that wait for you are listed first**, with what they wait for, whatever server they are on.
+- The dashboard, the container list and the running board count problems by the same rule.
+
+### Added — alerts without rules
+- **Connect Telegram once and every server's problems reach you**, and every terminal session that waits for an approval or an answer, or has finished long work. Settings › Alerts: paste the bot's token, write to the bot, get the test message. Discord and any webhook work too. No rules to write; each kind can be switched off.
+- Only names and states are sent: nothing a terminal shows, no command, no answer. The bot's token never comes back out of the panel.
+- Trouble that comes and goes does not flood the chat, a new leader does not repeat what was told, and while the managers have lost their majority the ones that are left say so themselves.
+- The rules you write yourself are below it, as before: "Your own rules", for the server shown.
+
+### Added — what a session is doing
+- **A session says what it waits for** — approval, an answer, an error, done — because Claude Code and Codex tell the panel, not because the screen has been quiet for five seconds. Sessions started before the update tell it once their tool is ended and run again; until then their menu says that the state is a guess.
+- In the terminal's list the sessions that wait for you are on top, and the ones that have ended are folded at the end. A session that is done stops counting once somebody has looked at it, on any device.
+- A link opens the very session it names (`/terminal?session=…`), and says so when that one is gone instead of opening another.
+- The terminal connects again by itself when the network is back or the phone wakes up, also after the retries have run out. What you were writing in the composer is still there after a reload.
+
+### Added — elsewhere
+- **Settings › HTTPS Certificate begins with getting the certificate onto the device in your hand**, with the steps for Android, iPhone, Windows and Mac. It shows the fingerprint of the certificate the server sends beside that of the one you install: the first is the one the Android app asks you to compare, and it was nowhere to be seen. The page was empty on a panel over plain HTTP; it now says how to turn HTTPS on.
+- A server that is off on purpose can be put aside in the server list, and is counted again once it has been back.
+- An update of the cluster shows in every browser which server is being updated and why one failed.
+
+### Added — servers
+
+- **The cluster page is one list of servers**, each with how it is and what can be done with it, and one update for all of them that says which server it is at and why one failed. A cluster without a leader says so and what to do. Recent events are told in words, with the servers' names.
+- The dashboard shows what the server itself says needs attention, the same answer Home and the messages are made of, and a line can be put aside there too.
+- `GET /api/v1/system/attention` answers that for one server, agents included.
+- A service's log opens from its address (`/services?service=<unit>`).
+
+### Fixed — containers
+- A container that could not be started, for example because its port was already taken, was listed as "Created", like one nobody has started yet. It counts as a failure and says "Could not start".
+- A container whose restart failed was shown with the time its previous run ended, which can be weeks earlier.
+- While a network share was off, each container waiting on it held up the list for a second, and once three seconds were used up every container you had stopped yourself was shown as failed.
+- What counts as a restart loop is decided by how often a container ends over a day, not by the state it is in at one moment. A few crashes while a database comes up after a reboot are not a loop; running out of memory every few hours is.
+
+### Fixed — elsewhere
+
+- A request that was refused is recorded in the audit log and the access log with the status it was answered with, not as one that went through.
+
+### Changed
+
+- CI runs every browser spec. A list written by hand had left 42 of 93 out.
+
 ## [0.108.1] – 2026-12-25
 
 ### Fixed — terminal

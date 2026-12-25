@@ -20,7 +20,7 @@ const metrics = {
   swap_total: 0, swap_used: 0, swap_percent: 0, disk_total: 100 * 1024 ** 3,
   disk_used: 30 * 1024 ** 3, disk_percent: 30, net_bytes_sent: 0, net_bytes_recv: 0, timestamp: Date.now(),
 }
-const waiting = (id: string) => ({ id, title: id, tool: 'claude', run_as: 'tester', cwd: '/srv/app', state: 'waiting', persistence: 'service', attached: false, created_at: '2026-01-01T00:00:00Z' })
+const waiting = (id: string) => ({ id, title: id, tool: 'claude', run_as: 'tester', cwd: '/srv/app', state: 'waiting', reason: 'permission', persistence: 'service', attached: false, created_at: '2026-01-01T00:00:00Z' })
 
 async function mock(page: Page, opts: { current?: string; nodesFail?: boolean } = {}) {
   const state = { sessions: [waiting('aaaaaa111111'), waiting('bbbbbb222222')] }

@@ -13,6 +13,10 @@ const containers = [
 ]
 const filesystem = (mount: string, percent: number) => ({ source: '/dev/sda1', fstype: 'ext4', size: 100 * 1024 ** 3, used: percent * 1024 ** 3, available: (100 - percent) * 1024 ** 3, use_percent: percent, mount_point: mount })
 
+const item = (kind: string, subject: string, data: object = {}, level = 'problem') => ({ id: `${kind}:${subject}`, kind, subject, since: new Date(Date.now() - 3_600_000).toISOString(), level, data })
+const attention = (problems: object[] = [], more: object = {}) => ({ now: new Date().toISOString(), problems, suggestions: [], dismissed: [], sessions: [], working: 0, guessing: 0, muted: [], unread: [], ...more })
+const issuesOf = (page: Page) => page.getByRole('region', { name: 'Needs attention', exact: true })
+
 async function fixture(page: Page, override?: (route: Route, url: URL) => Promise<boolean>) {
   await page.addInitScript(() => {
     sessionStorage.setItem('token', 'fixture-token')
@@ -38,6 +42,9 @@ async function fixture(page: Page, override?: (route: Route, url: URL) => Promis
     else if (path === '/filesystems') data = [filesystem('/', 40), filesystem('/data', 92)]
     else if (path === '/network/interfaces') data = [{ is_default: true, state: 'up', addresses: [{ family: 'ipv4', address: '192.0.2.10' }] }]
     else if (path === '/docker/containers') data = containers
+    else if (path === '/system/attention') data = attention([
+      item('container_unhealthy', 'api-service', { container: 'unhealthy-id' }), item('disk_full', '/data', { percent: 92 }), item('backup_failed', ''),
+    ])
     else if (/\/docker\/containers\/[^/]+\/metrics$/.test(path)) data = [{ ts: metrics.timestamp - 60000, cpu_percent: 240, mem_percent: 25 }, { ts: metrics.timestamp, cpu_percent: 150, mem_percent: 30 }]
     else if (path.endsWith('/inspect')) data = { state: 'exited', hostname: 'api-container', image: 'api:latest', ports: [], mounts: [], networks: [], env: [] }
     else if (path === '/logs/read') data = { lines: url.searchParams.get('source') === 'syslog' ? ['Sep 23 09:00:00 demo-server service started'] : [] }
@@ -54,10 +61,10 @@ test('desktop prioritizes problems and shortcuts, with actionable cards and cont
   const { sockets } = await fixture(page)
   await page.goto('/dashboard')
   await expect(page.getByRole('heading', { name: 'demo-server' })).toBeVisible()
-  const issues = page.getByRole('region', { name: 'Needs Attention', exact: true })
-  await expect(issues).toContainText('Last backup failed')
-  await expect(issues).toContainText('92%')
-  await expect(issues).toContainText('1 container needs attention')
+  const issues = issuesOf(page)
+  await expect(issues).toContainText('The scheduled backup failed')
+  await expect(issues).toContainText('The disk is 92% full')
+  await expect(issues.getByRole('link', { name: /failing its health check/ })).toHaveAttribute('href', '/docker/containers?container=unhealthy-id&tab=logs')
   const quick = page.getByRole('navigation', { name: 'Quick Actions' })
   const resources = page.getByRole('region', { name: 'Resources', exact: true })
   expect((await issues.boundingBox())!.y).toBeLessThan((await quick.boundingBox())!.y)
@@ -107,7 +114,7 @@ async function recordUsageScans(page: Page) {
 test('the disk warning opens what fills that disk', async ({ page }) => {
   const usage = await recordUsageScans(page)
   await page.goto('/dashboard')
-  const warning = page.getByRole('region', { name: 'Needs Attention', exact: true }).getByRole('link', { name: /92%/ })
+  const warning = issuesOf(page).getByRole('link', { name: /92%/ })
   await expect(warning).toHaveAttribute('href', '/disk/usage?path=%2Fdata')
   await warning.click()
   // StrictMode runs the page's effect twice in development, so the same scan
@@ -346,8 +353,7 @@ test('Korean mobile separates live metrics from failed sources and retries each 
   await page.screenshot({ path: '/tmp/sfpanel-dashboard-mobile-ko-recovered.png' })
 })
 
-// Answers the three sources the default fixture raises an alarm from as
-// healthy: containers stopped on purpose, one of which had to be killed, a
+// A server that says it is well: containers stopped on purpose, one of which had to be killed, a
 // roomy disk, backups off.
 async function healthy(route: Route, url: URL) {
   const path = url.pathname.replace('/api/v1', '')
@@ -356,6 +362,7 @@ async function healthy(route: Route, url: URL) {
     { ...containers[0], State: 'exited', Status: 'Exited (0) 2 hours ago' },
     { ...containers[1], State: 'exited', Status: 'Exited (137) 2 hours ago', stop_requested: true },
   ]
+  else if (path === '/system/attention') data = attention()
   else if (path === '/filesystems') data = [filesystem('/', 40)]
   else if (path === '/system/backup/schedule') data = { schedule: { enabled: false, last_status: 'error' } }
   else return false
@@ -370,7 +377,7 @@ test('healthy resources and intentionally stopped containers do not raise an ala
   await expect(panel(page)).toContainText('0Needs attention')
   await expect(panel(page)).toContainText('2Stopped')
   await expect(page.getByRole('region', { name: 'Backup', exact: true })).toContainText('off')
-  await expect(page.getByRole('region', { name: 'Needs Attention', exact: true })).toHaveCount(0)
+  await expect(issuesOf(page)).toHaveCount(0)
 })
 
 // Docker lists it as created, which is how one looks that waits to be started.
@@ -387,44 +394,69 @@ test('a container that could not be started is counted as one that failed', asyn
   await expect(panel(page)).not.toContainText('crashed')
 })
 
-// mdadm --detail joins its state words with commas, so the dashboard and the
-// RAID tab read the state word by word.
-const md0 = { name: 'md0', level: 'raid1', state: 'clean, degraded', size: 1e12, devices: [{ device: 'sda1', state: 'active' }, { device: 'sdb1', state: 'faulty' }], active: 1, total: 2, failed: 1, spare: 0 }
+// What the server says needs the operator is one answer, the one Home and the
+// messages are made of. Answers it with one of several.
+async function says(page: Page, answers: (() => { status?: number; json: object })[]) {
+  let asked = 0
+  await fixture(page, async (route, url) => {
+    if (!url.pathname.endsWith('/system/attention')) return healthy(route, url)
+    await route.fulfill(answers[Math.min(asked++, answers.length - 1)]())
+    return true
+  })
+}
+const ok = (data: object) => () => ({ json: { success: true, data } })
 
 test('a degraded RAID array is one line that opens the RAID tab', async ({ page }) => {
-  await fixture(page, async (route, url) => url.pathname.endsWith('/raid') ? (await route.fulfill({ json: { success: true, data: [md0] } }), true) : false)
+  await says(page, [ok(attention([item('raid_degraded', 'md0')]))])
   await page.goto('/dashboard')
-  const line = page.getByRole('region', { name: 'Needs Attention', exact: true }).getByRole('link', { name: /RAID array needs attention · md0/ })
-  await line.click()
+  await issuesOf(page).getByRole('link', { name: /missing from the RAID array.*md0/ }).click()
   await expect(page).toHaveURL(/\/disk\/raid/)
-  // The tab colours the state by the same reading.
-  await expect(page.getByText('clean, degraded', { exact: true })).toHaveClass(/text-warning/)
 })
 
-// A server without mdadm has no arrays: nothing broken, nothing unread.
-test('a host without mdadm raises nothing', async ({ page }) => {
-  await fixture(page, async (route, url) => url.pathname.endsWith('/raid')
-    ? (await route.fulfill({ status: 503, json: { success: false, error: { code: 'TOOL_NOT_INSTALLED', message: 'mdadm is not installed' } } }), true)
-    : healthy(route, url))
-  const refused = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/raid')
+test('a source the server could not read is named, and asked again when told to', async ({ page }) => {
+  let mended = false
+  await says(page, [() => ok(attention([], { unread: mended ? [] : ['raid'] }))()])
   await page.goto('/dashboard')
-  await refused
-  await expect(panel(page).getByText('worker')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Backup', exact: true })).toContainText('off')
-  // Read once, after the refusal has had time to land: a retrying count of
-  // zero would pass before the dashboard knew anything.
-  await page.waitForTimeout(300)
-  expect(await page.getByRole('region', { name: 'Needs Attention', exact: true }).count()).toBe(0)
+  const note = page.getByText(/Not checked: RAID/)
+  await expect(note).toBeVisible()
+  await expect(issuesOf(page)).toHaveCount(0)
+  mended = true
+  await note.locator('..').getByRole('button', { name: 'Retry' }).click()
+  await expect(note).toHaveCount(0)
 })
 
-test('a RAID read that fails is a source not refreshed, not a broken array', async ({ page }) => {
-  await fixture(page, async (route, url) => url.pathname.endsWith('/raid')
-    ? (await route.fulfill({ status: 500, json: { success: false, error: { code: 'RAID_ERROR', message: 'failed to list RAID arrays' } } }), true)
+test('a server from before the question says to update it, not that all is well', async ({ page }) => {
+  await says(page, [() => ({ status: 404, json: { success: false, error: { code: 'NOT_FOUND', message: 'not found' } } })])
+  await page.goto('/dashboard')
+  await expect(page.getByText('Update this server to see what needs attention on it.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Update the panel' })).toHaveAttribute('href', '/settings?tab=system')
+})
+
+test('a line is put aside on the dashboard, and taken back from the message', async ({ page }) => {
+  const one = item('container_failed', 'worker', { container: 'healthy-id', code: 1 })
+  const told: string[] = []
+  await fixture(page, async (route, url) => {
+    if (!url.pathname.includes('/system/attention')) return healthy(route, url)
+    if (route.request().method() === 'POST') told.push(`${url.pathname.split('/').pop()} ${route.request().postDataJSON().id}`)
+    const aside = told.at(-1)?.startsWith('dismiss')
+    await route.fulfill({ json: { success: true, data: aside ? attention([], { dismissed: [one] }) : attention([one]) } })
+    return true
+  })
+  await page.goto('/dashboard')
+  await issuesOf(page).getByRole('button', { name: /^Dismiss: .*worker/ }).click()
+  await expect(issuesOf(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(issuesOf(page).getByRole('link', { name: /worker/ })).toBeVisible()
+  expect(told).toEqual([`dismiss ${one.id}`, `restore ${one.id}`])
+})
+
+// Put aside, it is red nowhere: not in the tile's count either.
+test('a container that was put aside is not counted', async ({ page }) => {
+  await fixture(page, async (route, url) => url.pathname.endsWith('/docker/containers')
+    ? (await route.fulfill({ json: { success: true, data: [{ ...containers[0], State: 'exited', Status: 'Exited (1) 2 hours ago', dismissed: true }] } }), true)
     : healthy(route, url))
   await page.goto('/dashboard')
-  const region = page.getByRole('region', { name: 'Needs Attention', exact: true })
-  await expect(region.getByText(/Could not refresh 1 sources/)).toBeVisible()
-  await expect(region.getByRole('link', { name: /RAID/ })).toHaveCount(0)
+  await expect(panel(page)).toContainText('0Needs attention')
 })
 
 test('charts support exact keyboard readouts, series selection, data tables, resizing and themes', async ({ page }) => {

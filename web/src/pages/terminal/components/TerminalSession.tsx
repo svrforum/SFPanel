@@ -155,6 +155,13 @@ const typesInput = (e: KeyboardEvent) => !READING_KEYS.has(e.key) && !e.metaKey 
 // dragging extends from it — and the line it is on.
 interface Selection { a: CellPos; b: CellPos; word: { start: CellPos; end: CellPos }; line: TextSpan | null }
 
+/** How often a page that is looked at says so; the server takes a minute without it for the end. */
+const LOOK_EVERY_MS = 20_000
+/** How long after the last key or movement at a desk somebody still counts as looking. */
+const LOOK_IDLE_MS = 120_000
+/** A page that did not run for so long has lost its connection: the server drops one after 70 s of silence. */
+const FROZEN_MS = 75_000
+
 export function TerminalSession({
   sessionId,
   active,
@@ -165,6 +172,7 @@ export function TerminalSession({
   touchScroll = false,
   touchHistory = false,
   attachLatest = false,
+  attachVisible = false,
 }: {
   sessionId: string
   active: boolean
@@ -183,6 +191,9 @@ export function TerminalSession({
   /** The attach takes the latest frame (GET /ai/tools attach_latest): out of
    *  tmux's copy mode. A panel without it would type the frame into the session. */
   attachLatest?: boolean
+  /** The attach takes the visible frame (GET /ai/tools attach_visible), by
+   *  which a finished session counts as looked at. As attachLatest otherwise. */
+  attachVisible?: boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<XTerm | null>(null)
@@ -195,6 +206,13 @@ export function TerminalSession({
   useEffect(() => { touchHistoryRef.current = touchHistory }, [touchHistory])
   const attachLatestRef = useRef(attachLatest)
   useEffect(() => { attachLatestRef.current = attachLatest }, [attachLatest])
+  const attachVisibleRef = useRef(attachVisible)
+  const lookRef = useRef<() => void>(() => {})
+  // The tools bundle can arrive after the session has connected.
+  useEffect(() => {
+    attachVisibleRef.current = attachVisible
+    if (attachVisible) lookRef.current()
+  }, [attachVisible])
   // Only the session on screen says what its grid is (GRID_EVENT).
   const activeRef = useRef(active)
   useEffect(() => { activeRef.current = active }, [active])
@@ -594,8 +612,58 @@ export function TerminalSession({
       }
     })
 
+    // Whether somebody is looking: the page is in sight, and it is a phone's,
+    // which goes dark when it is put down, or something was pressed or moved a
+    // short while ago — a desk is walked away from with the page open. Said
+    // again and again while it is so, and once when it ends.
+    let lastInput = Date.now()
+    let looking = false
+    const look = (always: boolean) => {
+      const sock = wsRef.current
+      if (!tmux || !attachVisibleRef.current || !sock || sock.readyState !== WebSocket.OPEN) return
+      const on = document.visibilityState === 'visible'
+        && (window.matchMedia('(pointer: coarse)').matches || Date.now() - lastInput < LOOK_IDLE_MS)
+      if (!on && !looking && !always) return
+      looking = on
+      send(sock, JSON.stringify({ type: 'visible', on }))
+    }
+    lookRef.current = () => look(true)
+    const lookTimer = window.setInterval(() => look(false), LOOK_EVERY_MS)
+    const onInput = () => {
+      lastInput = Date.now()
+      if (!looking) look(false)
+    }
+    // Where they are caught first: xterm and the app's script stop some of them below.
+    const INPUT = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const
+    INPUT.forEach((type) => window.addEventListener(type, onInput, { capture: true, passive: true }))
+
+    // A phone that slept, or a network that came back: the retries may have run
+    // out, and a socket can stand open that nothing is behind any more. A page
+    // that could not run for so long has lost its socket whatever it says.
+    let alive = Date.now()
+    const aliveTimer = window.setInterval(() => { alive = Date.now() }, 15_000)
+    const revive = () => {
+      const frozen = Date.now() - alive > FROZEN_MS
+      alive = Date.now()
+      const sock = wsRef.current
+      if (connecting || (sock && !frozen && sock.readyState <= WebSocket.OPEN)) return
+      if (sock) {
+        sock.onclose = null
+        sock.close()
+      }
+      reconnectRef.current()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') revive()
+      look(true)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('online', revive)
+
+    let connecting = false
     const connect = async () => {
-      const wsUrl = await api.buildWsUrl(wsPath, wsParams ?? { session_id: sessionId })
+      connecting = true
+      const wsUrl = await api.buildWsUrl(wsPath, wsParams ?? { session_id: sessionId }).finally(() => { connecting = false })
       if (disposed) return
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
@@ -622,6 +690,7 @@ export function TerminalSession({
         if (focusesUnasked()) term.focus()
         const { cols, rows } = term
         send(ws, JSON.stringify({ type: 'resize', cols, rows }))
+        look(true)
         // Only clear the backoff once the socket has proven stable, so a server
         // that accepts then instantly drops can't spin in a tight reconnect loop.
         stableTimer = window.setTimeout(() => { attempts = 0 }, 3000)
@@ -666,6 +735,12 @@ export function TerminalSession({
     }
 
     wsCleanup = () => {
+      clearInterval(lookTimer)
+      clearInterval(aliveTimer)
+      lookRef.current = () => {}
+      INPUT.forEach((type) => window.removeEventListener(type, onInput, { capture: true }))
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('online', revive)
       clearTimeout(reconnectTimer)
       clearTimeout(stableTimer)
       onDataDisposable.dispose()
