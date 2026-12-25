@@ -83,6 +83,14 @@ func TestMetricsBroadcaster_FanOutAndStop(t *testing.T) {
 	if !drainUntilClosed(ch1) {
 		t.Error("ch1 was not closed after unsubscribe")
 	}
+
+	// A dashboard opened hours later began with the numbers of the last one.
+	broadcaster.mu.Lock()
+	kept := broadcaster.latest
+	broadcaster.mu.Unlock()
+	if kept != nil {
+		t.Errorf("with nobody watching, the last sample is kept for the next to come: %+v", *kept)
+	}
 }
 
 // TestMetricsBroadcaster_DoubleUnsubscribe verifies the unsubscribe func is

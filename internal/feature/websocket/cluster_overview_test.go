@@ -200,6 +200,15 @@ func TestOverviewBroadcaster_FanOutAndStop(t *testing.T) {
 		t.Error("ch1 was not closed after unsubscribe")
 	}
 
+	// Whoever comes next, hours later, is not handed the last thing this one
+	// saw: servers that are back as offline, an update that ended as under way.
+	clusterOverviewBroadcaster.mu.Lock()
+	kept := clusterOverviewBroadcaster.latest
+	clusterOverviewBroadcaster.mu.Unlock()
+	if kept != nil {
+		t.Errorf("with nobody watching, the last snapshot is kept for the next to come: %v", kept)
+	}
+
 	// Idempotent unsubscribe must not panic.
 	unsub1()
 }

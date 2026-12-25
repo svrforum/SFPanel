@@ -77,6 +77,7 @@ func (b *metricsBroadcasterT) run() {
 		b.mu.Lock()
 		if len(b.subs) == 0 {
 			b.running = false
+			b.latest = nil // it is nobody's to keep up to date any more
 			b.mu.Unlock()
 			return
 		}
