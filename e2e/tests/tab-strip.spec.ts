@@ -128,4 +128,37 @@ test.describe('at 360px, in Korean', () => {
       })).toEqual([])
     })
   }
+  // The typeface lands late and changes the tabs' widths, which nothing on the
+  // strip says: that it did is told here, for widths a style changes.
+  const widen = (page: Page, px: number) => page.evaluate((spacing) => {
+    document.documentElement.style.setProperty('--fixture-spacing', `${spacing}px`)
+    document.fonts.dispatchEvent(new Event('loadingdone'))
+  }, px)
+  const strip = async (page: Page, path: string) => {
+    await mock(page, 'ko')
+    await page.goto(path)
+    const el = page.getByRole('main').locator('[data-tab-thumb]').locator('..')
+    await expect(el.locator('[aria-current="page"]')).toBeVisible()
+    await page.addStyleTag({ content: '[data-tab-thumb] ~ * { letter-spacing: var(--fixture-spacing, 0) }' })
+    return el
+  }
+
+  // It was scrolled once, by the widths of the fallback typeface.
+  test('the open tab is brought back in sight when the tabs grow', async ({ page }) => {
+    const row = await strip(page, '/packages')
+    await widen(page, 6)
+    await expect.poll(() => row.evaluate((el) => el.getBoundingClientRect().right - el.querySelector('[aria-current="page"]')!.getBoundingClientRect().right)).toBeGreaterThanOrEqual(32)
+  })
+
+  // It was measured with the thumb still on its way from where the tab was:
+  // the edge stayed faded, over the open tab, with nothing past it.
+  test('the edge is not faded once the tabs shrink to fit', async ({ page }) => {
+    const row = await strip(page, '/network/tailscale')
+    await widen(page, 12)
+    await expect(row).toHaveAttribute('data-more')
+    await row.evaluate((el) => { el.scrollLeft = 0 })
+    await page.waitForTimeout(300)
+    await widen(page, 0)
+    await expect(row).not.toHaveAttribute('data-more')
+  })
 })

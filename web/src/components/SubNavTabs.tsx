@@ -48,8 +48,20 @@ export function SubNavTabs({ items, label, children }: { items: SubNavItem[]; la
 
   // The strip hides its scrollbar, so a tab opened from a link or a bookmark
   // could sit cut off past the edge on a phone. Same as the cluster tabs.
+  // Again when a slice of the typeface lands and widens the tabs before it,
+  // until a finger is put on the strip: from then on it stays where it was left.
   useEffect(() => {
-    row.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const strip = row.current
+    if (!strip) return
+    const show = () => strip.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    show()
+    const letGo = () => document.fonts?.removeEventListener('loadingdone', show)
+    document.fonts?.addEventListener('loadingdone', show)
+    strip.addEventListener('pointerdown', letGo, { once: true })
+    return () => {
+      letGo()
+      strip.removeEventListener('pointerdown', letGo)
+    }
   }, [pathname, row])
 
   const end = (to: string) => items.some((other) => other.to.startsWith(to + '/'))

@@ -39,6 +39,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 - A network card without a cable no longer reads as active.
 - A ufw rule for one interface is no longer shown as open to everyone.
 - A page of disks, ports or networks that cannot be read says so, instead of showing an empty list.
+- On a phone, a row of tabs could stay faded at its edge with nothing past it, or open with the chosen tab half out of sight, when the typeface arrived after the page.
 
 ## [0.111.0] – 2026-12-26
 

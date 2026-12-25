@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"fmt"
 	"math/big"
+	mrand "math/rand/v2"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -29,15 +30,17 @@ type stubPanel struct{}
 func (stubPanel) URL(p string) string                            { return "http://127.0.0.1:1" + p }
 func (stubPanel) HTTPClient(time.Duration) (*http.Client, error) { return &http.Client{}, nil }
 
-// freePortPair finds a port whose successor is free too (gRPC and Raft).
+// freePortPair finds a port whose successor is free too (gRPC and Raft). Not
+// one the kernel hands out: between here and the listener that takes it, a
+// connection another test dials could be given it as its own end.
 func freePortPair(t *testing.T) int {
 	t.Helper()
 	for i := 0; i < 50; i++ {
-		l1, err := net.Listen("tcp", "127.0.0.1:0")
+		p := 10000 + mrand.IntN(20000)
+		l1, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
 		if err != nil {
 			continue
 		}
-		p := l1.Addr().(*net.TCPAddr).Port
 		l2, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p+1))
 		l1.Close()
 		if err != nil {

@@ -24,8 +24,12 @@ export function useScrollHint(row: RefObject<HTMLElement | null>) {
     const changed = new MutationObserver(mark)
     changed.observe(el, { subtree: true, childList: true, characterData: true })
     document.fonts?.addEventListener('loadingdone', mark)
+    // What slides inside the row (the thumb of a strip) counts for its length
+    // until it has arrived.
+    el.addEventListener('transitionend', mark)
     return () => {
       el.removeEventListener('scroll', mark)
+      el.removeEventListener('transitionend', mark)
       resized?.disconnect()
       changed.disconnect()
       document.fonts?.removeEventListener('loadingdone', mark)
