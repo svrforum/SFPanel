@@ -69,10 +69,12 @@ export function ScopeBar() {
   // Edge to edge across the view's padding (Layout's <main>: px-5 py-4, md:p-8).
   // A sticky box sticks inside its scroller's padding, so top is that padding
   // taken back: top-0 would hold it 2rem down, over the page's first line.
+  // Above whatever a page lifts over its own neighbours (z-10, z-20), below
+  // dialogs, menus and what floats in the corner (z-40 and up).
   return (
     <div
       data-scope-bar
-      className="z-10 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8"
+      className="z-30 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8"
     >
       {scope}
       {/* Always in place, empty until needed: a screen reader hears a notice

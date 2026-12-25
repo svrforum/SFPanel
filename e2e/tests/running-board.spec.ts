@@ -161,6 +161,26 @@ async function mock(page: Page, opts: Opts = {}) {
 
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
+// The ports are links lifted over their tile's own; they were lifted over the
+// line at the top of the page as well, which names the servers.
+test('what scrolls away goes under the line that names the servers', async ({ page }) => {
+  await mock(page)
+  await page.goto('/cluster/running')
+  const chip = page.getByRole('link', { name: /8096/ }).first()
+  await expect(chip).toBeVisible()
+  const bar = page.locator('[data-scope-bar]')
+  const barBox = (await bar.boundingBox())!
+  await page.mouse.move(640, 500)
+  await page.mouse.wheel(0, (await chip.boundingBox())!.y - barBox.y - barBox.height / 2)
+  await expect.poll(async () => {
+    const c = (await chip.boundingBox())!
+    return c.y < barBox.y + barBox.height && c.y + c.height > barBox.y
+  }).toBe(true)
+  const c = (await chip.boundingBox())!
+  const covered = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-scope-bar]'), [c.x + c.width / 2, Math.max(c.y + c.height / 2, barBox.y + 2)])
+  expect(covered).toBe(true)
+})
+
 test('datacenter scope: totals, what needs attention in order, and links that lead somewhere', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/running')
