@@ -48,13 +48,15 @@ export function formatDay(value: string | number): string {
   return isNaN(date.getTime()) ? '-' : date.toLocaleDateString(i18next.language)
 }
 
-export function formatUptime(seconds: number): string {
+/** "17일 10시간", "3시간 5분", "5분" / "17d 10h", "3h 5m", "5m": the minutes stop mattering once there are days. */
+export function formatUptime(seconds: number, lang = i18next.language): string {
   const d = Math.floor(seconds / 86400)
   const h = Math.floor((seconds % 86400) / 3600)
   const m = Math.floor((seconds % 3600) / 60)
-  if (d > 0) return `${d}d ${h}h ${m}m`
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
+  const [dd, hh, mm] = (lang ?? '').startsWith('ko') ? ['일', '시간', '분'] : ['d', 'h', 'm']
+  if (d > 0) return `${d}${dd} ${h}${hh}`
+  if (h > 0) return `${h}${hh} ${m}${mm}`
+  return `${m}${mm}`
 }
 
 // copyText copies text to the clipboard and returns whether it succeeded.

@@ -12,7 +12,7 @@ export const CLUSTER_MODE_KEY = 'sfpanel-cluster-mode'
 export const LOCAL_ID_KEY = 'sfpanel-cluster-local-id'
 
 /** The old cluster tree's saved selection and folds; cleared at boot. */
-export const RETIRED_KEYS = ['sfpanel-cluster-selection', 'sfpanel-cluster-tree-collapsed', 'sfpanel-cluster-menu-collapsed', 'sfpanel-tree-collapsed']
+export const RETIRED_KEYS = ['sfpanel-cluster-selection', 'sfpanel-cluster-tree-collapsed', 'sfpanel-cluster-menu-collapsed', 'sfpanel-tree-collapsed', 'sfpanel-dashboard-shortcuts']
 
 /**
  * What a screen acts on: one server, all of them, or saved settings — the

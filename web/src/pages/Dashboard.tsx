@@ -1,7 +1,7 @@
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Server, ArrowUpRight, ChevronDown } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ProblemList } from '@/components/attention/ProblemList'
 import { useDismissLines } from '@/components/attention/useDismissLines'
@@ -12,16 +12,15 @@ import { fleetProblems, serverState, sourcesText } from '@/lib/attention'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ResourceCards } from '@/components/ResourceCards'
 import MetricsChart from '@/components/MetricsChart'
-import FirewallLogMiniTable from '@/components/FirewallLogMiniTable'
-import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
-import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
+import { usageText } from '@/lib/usage'
+import { relativeSince } from '@/lib/relativeTime'
+import { cn, formatDate, formatUptime } from '@/lib/utils'
 import { containerHealth, compareForSummary, containerNeedsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
 import { useOverview } from '@/hooks/useOverview'
 import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
 import ResourceStatus from '@/components/ResourceStatus'
 import DashboardSection from './dashboard/DashboardSection'
-import QuickActions from './dashboard/QuickActions'
 
 const CONTAINER_PILL: Record<ContainerHealth, string> = {
   running: 'bg-success/10 text-success', unhealthy: 'bg-warning/15 text-warning',
@@ -46,7 +45,6 @@ const loadFilesystems = async () => (await api.getFilesystems()) ?? []
 const loadBackup = async () => (await api.getBackupSchedule())?.schedule ?? null
 const loadProcesses = async () => (await api.getTopProcesses()) ?? []
 const loadInterfaces = async () => (await api.getNetworkInterfaces()) ?? []
-const loadSystemLogs = async () => (await api.readLog('syslog', 8)).lines ?? []
 const linkClass = 'inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-caption font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring'
 
 function SegmentedControl<T extends string>({ options, value, onChange, label }: {
@@ -69,29 +67,16 @@ export default function Dashboard() {
   const backup = usePolledResource(loadBackup, 60000)
   const processes = usePolledResource(loadProcesses, 10000)
   const interfaces = usePolledResource(loadInterfaces, 60000)
-  const systemLogs = usePolledResource(loadSystemLogs, 30000)
   const attention = useServerAttention()
-  const [logTab, setLogTab] = useState<'firewall' | 'syslog'>('firewall')
-  const logTabDecided = useRef(false)
-  const loadFirewallLogs = useCallback(async () => {
-    const data = await api.readLog('firewall', 50)
-    const parsed = (data.lines ?? []).map(parseFirewallLine).filter((e): e is FirewallLogEntry => e.parsed).slice(-15)
-    if (!logTabDecided.current) {
-      logTabDecided.current = true
-      if (parsed.length === 0) setLogTab('syslog')
-    }
-    return parsed
-  }, [])
-  const firewallLogs = usePolledResource(loadFirewallLogs, 30000)
-  const activeLogs = logTab === 'firewall' ? firewallLogs : systemLogs
   const [chartRange, setChartRange] = useState<ChartRange>('1h')
   const loadHistory = useCallback(async () => (await api.getMetricsHistory(chartRange)) ?? [], [chartRange])
   const history = usePolledResource(loadHistory, 30000)
 
   const live = useLiveMetrics(overview)
-  const { metrics, at: metricsAt, connected, fresh: liveFresh, clock } = live
+  const { metrics, at: metricsAt, fresh: liveFresh, clock } = live
   const hostInfo = overview.data?.host
-  const metricsStatus = liveFresh ? 'dashboard.metricsLive' : connected ? 'dashboard.metricsWaiting' : 'dashboard.metricsDisconnected'
+  // The numbers come every two seconds; the first ones are the overview's own.
+  const cutOff = !liveFresh && metricsAt != null && clock - metricsAt > 15_000
   const defaultIf = interfaces.data?.find((item) => item.is_default && item.state === 'up')
   const primaryIP = defaultIf?.addresses.find((item) => item.family === 'ipv4')?.address
   const liveUptime = hostInfo ? hostInfo.uptime + Math.max(0, Math.floor(((metrics?.timestamp ?? 0) - (overview.data?.metrics?.timestamp ?? 0)) / 1000)) : 0
@@ -121,18 +106,14 @@ export default function Dashboard() {
   const unknown = answer.kind === 'old' ? t('dashboard.attentionOld')
     : server.load?.phase === 'error' ? t('dashboard.attentionUnread', { error: server.load.error })
     : unread && t('home.server.missing', { sources: unread })
-  const failedSources = [overview, containers, filesystems, backup, processes, interfaces, history, systemLogs, firewallLogs].filter((resource) => resource.error).length
+  const failedSources = [overview, containers, filesystems, backup, processes, interfaces, history].filter((resource) => resource.error).length
 
   return (
     <div className="max-w-[1400px] space-y-4 md:space-y-5">
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', liveFresh ? 'bg-success' : 'bg-warning')} />{t(metricsStatus)}
-          </span>
           <span>{t('dashboard.ipAddress')} · {primaryIP || '—'}</span>
-          <span>{t('dashboard.uptime')} · {hostInfo ? formatUptime(liveUptime) : '—'}</span>
-          {metricsAt != null && <span>{t('dashboard.updatedAt', { time: new Date(metricsAt).toLocaleTimeString(i18n.language) })}</span>}
+          <span>{t('dashboard.uptime')} · {hostInfo ? formatUptime(liveUptime, i18n.language) : '—'}</span>
         </div>
         {(overview.error || !overview.updatedAt) && <ResourceStatus resource={overview} label={t('dashboard.hostInfo')} />}
       </div>
@@ -148,18 +129,11 @@ export default function Dashboard() {
         {failedSources > 0 && <p>{t('dashboard.incompleteData', { count: failedSources })}</p>}
       </div>}
 
-      <QuickActions />
-
       <section id="resources" aria-label={t('dashboard.resources')}>
         <h2 className="sr-only">{t('dashboard.resources')}</h2>
+        {cutOff && <p role="status" className="mb-2 text-body text-warning">{t('dashboard.liveLost', { ago: relativeSince(new Date(metricsAt).toISOString(), i18n.language, clock) })}</p>}
         <ResourceCards live={live} filesystems={filesystems.data} />
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <ResourceStatus resource={filesystems} label={t('dashboard.disk')} />
-          <details className="group text-caption text-muted-foreground">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring">{t('dashboard.networkTotals')}<ChevronDown className="size-3 group-open:rotate-180" aria-hidden="true" /></summary>
-            <p className="pb-2">{t('dashboard.totalSent')} {metrics ? formatBytes(metrics.net_bytes_sent) : '—'} · {t('dashboard.totalReceived')} {metrics ? formatBytes(metrics.net_bytes_recv) : '—'}</p>
-          </details>
-        </div>
+        {(filesystems.error || !filesystems.updatedAt) && <div className="mt-2"><ResourceStatus resource={filesystems} label={t('dashboard.disk')} /></div>}
       </section>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
@@ -171,8 +145,7 @@ export default function Dashboard() {
               memory: Math.max(...filteredChartData.map((point) => point.memory)).toFixed(1),
             })}</p>}
           </>}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-caption text-muted-foreground">{t('dashboard.historyHint')}</p>
+          <div className="mb-3 flex justify-end" title={t('dashboard.historyHint')}>
             <SegmentedControl label={t('dashboard.chartRange')} options={(['1h', '4h', '12h', '24h'] as ChartRange[]).map((range) => ({ value: range, label: t(`dashboard.chartRange${range.toUpperCase()}`) }))} value={chartRange} onChange={setChartRange} />
           </div>
           {history.updatedAt != null && (filteredChartData.length > 0 ? <MetricsChart data={filteredChartData} title={t('dashboard.chartTitle')} xDomain={chartXDomain} /> : <p className="py-4 text-sm text-muted-foreground">{t('dashboard.noHistory')}</p>)}
@@ -206,49 +179,27 @@ export default function Dashboard() {
         <section id="processes" aria-label={t('dashboard.topProcesses')} className="min-w-0 rounded-2xl bg-card p-4 md:p-5">
           <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t('dashboard.topProcesses')}</h2><Link to="/processes" className={linkClass}>{t('dashboard.viewAll')}</Link></div>
           <ResourceStatus resource={processes} />
-          <p className="my-2 text-caption text-muted-foreground">{t('dashboard.topProcessesDesc')}</p>
           {processes.updatedAt != null && ((processes.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t('dashboard.noProcesses')}</p> : <Table>
             <TableHeader><TableRow><TableHead className="hidden sm:table-cell">{t('dashboard.pid')}</TableHead><TableHead>{t('dashboard.processName')}</TableHead><TableHead className="text-right">{t('dashboard.processCpu')}</TableHead><TableHead className="text-right">{t('dashboard.processMemory')}</TableHead></TableRow></TableHeader>
             <TableBody>{processes.data?.slice(0, 5).map((p) => <TableRow key={p.pid}>
               <TableCell className="hidden font-mono text-caption sm:table-cell">{p.pid}</TableCell><TableCell className="max-w-[120px] truncate text-sm" title={p.name}>{p.name}</TableCell>
-              <TableCell className={cn("text-right font-mono text-caption", p.cpu > 50 ? "text-destructive" : p.cpu > 20 ? "text-warning" : "")}>{p.cpu.toFixed(1)}%</TableCell><TableCell className="text-right font-mono text-caption">{p.memory.toFixed(1)}%</TableCell>
+              <TableCell className={cn("text-right font-mono text-caption", usageText(p.cpu))}>{p.cpu.toFixed(1)}%</TableCell><TableCell className="text-right font-mono text-caption">{p.memory.toFixed(1)}%</TableCell>
             </TableRow>)}</TableBody>
           </Table>)}
         </section>
 
-        <DashboardSection id="recent-logs" title={t('dashboard.recentLogs')}
-          action={<Link to={`/logs?source=${logTab}`} className={linkClass}>{t('dashboard.viewAll')}</Link>}
-          summary={<>
-            <ResourceStatus resource={activeLogs} label={t(logTab === 'firewall' ? 'dashboard.logTabFirewall' : 'dashboard.logTabSystem')} />
-            {(logTab === 'firewall' ? systemLogs.error : firewallLogs.error) && <ResourceStatus resource={logTab === 'firewall' ? systemLogs : firewallLogs} label={t(logTab === 'firewall' ? 'dashboard.logTabSystem' : 'dashboard.logTabFirewall')} />}
-            {activeLogs.updatedAt != null && <p className="mt-1">{t('dashboard.logCount', { count: activeLogs.data?.length ?? 0 })}</p>}
-          </>}>
-          <SegmentedControl label={t('dashboard.recentLogsDesc')} options={[{ value: 'firewall' as const, label: t('dashboard.logTabFirewall') }, { value: 'syslog' as const, label: t('dashboard.logTabSystem') }]} value={logTab} onChange={(tab) => { logTabDecided.current = true; setLogTab(tab) }} />
-          <div className="mt-3">
-            {activeLogs.updatedAt != null && (logTab === 'firewall' ? (firewallLogs.data?.length ? <FirewallLogMiniTable entries={firewallLogs.data} /> : <p className="text-sm text-muted-foreground">{t('dashboard.noFirewallLogs')}</p>) : (systemLogs.data?.length ? <div tabIndex={0} role="region" aria-label={t('dashboard.logTabSystem')} className="dark max-h-64 overflow-auto rounded-xl bg-terminal p-3 font-mono text-caption text-terminal-foreground focus-visible:outline-2 focus-visible:outline-ring">
-              {/* Wrapped: unwrapped, a line showed its time and host and left
-                  the message itself past the card's right edge. The box still
-                  scrolls down, so it takes focus for a keyboard. */}
-              {systemLogs.data.map((line, index) => <div key={`${index}-${line.slice(0, 40)}`} className="whitespace-pre-wrap break-all leading-6">{line}</div>)}
-            </div> : <p className="text-sm text-muted-foreground">{t('dashboard.noLogs')}</p>))}
-          </div>
-        </DashboardSection>
-      </div>
-
-      <details id="server-details" className="group rounded-2xl bg-card p-4 md:p-5">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"><Server className="size-4" aria-hidden="true" />{t('dashboard.hostInfo')}<ChevronDown className="ml-auto size-4 group-open:rotate-180" aria-hidden="true" /></summary>
-        <div className="mt-3 space-y-4">
+        <DashboardSection id="server-details" title={t('dashboard.hostInfo')}>
           <ResourceStatus resource={overview} />
-          {hostInfo && <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {hostInfo && <dl className="grid grid-cols-2 gap-4">
             {[
               [t('dashboard.hostname'), hostInfo.hostname], [t('dashboard.os'), hostInfo.os],
               [t('dashboard.platform'), hostInfo.platform_name || `${hostInfo.platform} ${hostInfo.platform_version || ''}`], [t('dashboard.kernel'), hostInfo.kernel],
-              [t('dashboard.uptime'), formatUptime(liveUptime)], [t('dashboard.cpuCores'), hostInfo.num_cpu],
+              [t('dashboard.cpuCores'), hostInfo.num_cpu],
             ].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-caption text-muted-foreground">{label}</dt><dd className="mt-1 break-all text-sm font-medium">{value}</dd></div>)}
           </dl>}
-          <div><p className="text-sm">{t('dashboard.ipAddress')} · {primaryIP || '—'}</p><ResourceStatus resource={interfaces} /></div>
-        </div>
-      </details>
+          {interfaces.error && <div className="mt-3"><ResourceStatus resource={interfaces} label={t('dashboard.ipAddress')} /></div>}
+        </DashboardSection>
+      </div>
 
       <section aria-label={t('dashboard.backupLabel')} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
         <div><Link to={href('/settings?tab=system')} className={linkClass}>{t('dashboard.backupLabel')} · <span className={backupFailed ? 'text-destructive' : ''}>{backupLabel}</span><ArrowUpRight className="size-3" aria-hidden="true" /></Link><ResourceStatus resource={backup} /></div>

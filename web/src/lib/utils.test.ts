@@ -67,12 +67,17 @@ describe('formatUptime', () => {
     ['whole minutes', 300, '5m'],
     ['drops the day part below 24h', 3600, '1h 0m'],
     ['hours and minutes', 3600 + 120, '1h 2m'],
-    ['days, hours and minutes', 90061, '1d 1h 1m'],
-    ['exactly one day', 86400, '1d 0h 0m'],
+    ['days and hours, without the minutes', 90061, '1d 1h'],
+    ['exactly one day', 86400, '1d 0h'],
   ]
 
   it.each(cases)('%s', (_name, input, want) => {
-    expect(formatUptime(input)).toBe(want)
+    expect(formatUptime(input, 'en')).toBe(want)
+  })
+
+  it('is in the language it is read in', () => {
+    expect(formatUptime(90061, 'ko')).toBe('1일 1시간')
+    expect(formatUptime(3720, 'ko')).toBe('1시간 2분')
   })
 })
 

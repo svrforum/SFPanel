@@ -57,7 +57,7 @@ async function fixture(page: Page, override?: (route: Route, url: URL) => Promis
 }
 const panel = (page: Page) => page.getByRole('region', { name: 'Docker Containers', exact: true })
 
-test('desktop prioritizes problems and shortcuts, with actionable cards and container details', async ({ page }) => {
+test('desktop prioritizes problems, with actionable cards and container details', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   const { sockets } = await fixture(page)
   await page.goto('/dashboard')
@@ -66,25 +66,18 @@ test('desktop prioritizes problems and shortcuts, with actionable cards and cont
   await expect(issues).toContainText('The scheduled backup failed')
   await expect(issues).toContainText('The disk is 92% full')
   await expect(issues.getByRole('link', { name: /failing its health check/ })).toHaveAttribute('href', '/docker/containers?container=unhealthy-id&tab=logs')
-  const quick = page.getByRole('navigation', { name: 'Quick Actions' })
   const resources = page.getByRole('region', { name: 'Resources', exact: true })
-  expect((await issues.boundingBox())!.y).toBeLessThan((await quick.boundingBox())!.y)
-  expect((await quick.boundingBox())!.y).toBeLessThan((await resources.boundingBox())!.y)
+  expect((await issues.boundingBox())!.y).toBeLessThan((await resources.boundingBox())!.y)
   await expect(resources.getByRole('link', { name: /CPU Usage/ })).toHaveAttribute('href', '/processes')
   await expect(resources.getByRole('link', { name: /Disk/ })).toHaveAttribute('href', '/disk/overview')
   await expect(resources.getByRole('link', { name: /Network/ })).toHaveCount(1)
   await expect(resources.getByRole('link', { name: /Network/ }).getByRole('progressbar')).toHaveCount(0)
-  // No firewall entries here, so the card opens on the system log, and its
-  // link opens the Logs screen on the same source.
-  await expect(page.locator('#recent-logs').getByRole('link', { name: 'View All' })).toHaveAttribute('href', '/logs?source=syslog')
-  await expect(page.locator('#server-details')).not.toHaveAttribute('open')
+  await expect(page.locator('#server-details')).toContainText('6.8.0')
   await expect(page.locator('#resource-history').getByRole('img')).toBeVisible()
   await expect(panel(page).getByRole('link').nth(1)).toContainText('api-service')
   await expect.poll(() => sockets.length).toBeGreaterThan(0)
-  await expect(page.getByText('Waiting for resource metrics', { exact: true })).toBeVisible()
   sockets.at(-1)!.send(JSON.stringify(metrics))
   sockets.at(-1)!.send(JSON.stringify({ ...metrics, timestamp: metrics.timestamp + 2000, net_bytes_sent: metrics.net_bytes_sent + 2048 }))
-  await expect(page.getByText('Resource metrics live', { exact: true })).toBeVisible()
   await expect(resources.getByRole('link', { name: /Network/ })).toContainText('1.0 KB/s')
   await page.screenshot({ path: '/tmp/sfpanel-dashboard-desktop.png', fullPage: true })
   await panel(page).getByRole('link', { name: /api-service/ }).focus()
@@ -198,12 +191,13 @@ test("a late scan does not replace the next folder's listing, nor stop its wait"
 })
 
 for (const width of [360, 390, 768]) {
-  test(`mobile ${width}px: no page overflow, accessible shortcuts and expandable details`, async ({ page }) => {
+  test(`mobile ${width}px: no page overflow, the cards in the first screen and expandable details`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await fixture(page)
     await page.goto('/dashboard')
     await expect(panel(page).getByText('api-service')).toBeVisible()
-    expect((await page.getByRole('navigation', { name: 'Quick Actions' }).boundingBox())!.y).toBeLessThan(470)
+    const cards = (await page.getByRole('region', { name: 'Resources', exact: true }).boundingBox())!
+    if (width < 768) expect(cards.y + cards.height).toBeLessThan(760)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth)).toBeTruthy()
     if (width === 390) await page.screenshot({ path: '/tmp/sfpanel-dashboard-mobile-top.png' })
     const history = page.locator('#resource-history')
@@ -216,12 +210,10 @@ for (const width of [360, 390, 768]) {
       await expect(history.getByRole('img')).toBeVisible()
       // Drawn first, then given the width of the fold as it opens.
       await expect.poll(async () => (await history.locator('.uplot').boundingBox())!.width).toBeGreaterThan(100)
-      await page.locator('#recent-logs').getByRole('button', { name: 'Recent Logs', exact: true }).click()
     }
-    await expect(page.locator('#recent-logs').getByText(/service started/)).toBeVisible()
     await history.getByRole('button', { name: '4h', exact: true }).click()
     await expect(history.getByRole('button', { name: '4h', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await page.locator('#server-details summary').click()
+    if (width < 768) await page.locator('#server-details').getByRole('button').click()
     await expect(page.locator('#server-details').getByText('6.8.0')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth)).toBeTruthy()
     if (width === 390) await page.screenshot({ path: '/tmp/sfpanel-dashboard-mobile.png', fullPage: true })
@@ -270,22 +262,6 @@ test('loading, failure, empty and recovery differ; a later error retains last su
   await expect(panel(page).getByText(/ago/)).toHaveCount(0)
 })
 
-test('customized shortcuts persist across reloads', async ({ page }) => {
-  await fixture(page)
-  await page.goto('/dashboard')
-  await page.getByRole('button', { name: 'Edit shortcuts' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('checkbox', { name: 'Logs', exact: true }).uncheck()
-  await dialog.getByRole('checkbox', { name: 'Services', exact: true }).check()
-  await dialog.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.reload()
-  const shortcuts = page.getByRole('navigation', { name: 'Quick Actions' })
-  await expect(shortcuts.getByRole('link', { name: 'Services', exact: true })).toBeVisible()
-  await expect(shortcuts.getByRole('link', { name: 'Logs', exact: true })).toHaveCount(0)
-  await shortcuts.getByRole('link', { name: 'Services', exact: true }).focus()
-  await expect(shortcuts.getByRole('link', { name: 'Services', exact: true })).toBeFocused()
-})
-
 test('changing chart range retires older in-flight responses', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   let release: (() => void) | undefined
@@ -324,7 +300,7 @@ test('a missing container link explains the problem without opening another cont
 test('Korean mobile separates live metrics from failed sources and retries each source', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   let unavailable = true
-  const failed = new Set(['/filesystems', '/system/backup/schedule', '/logs/read'])
+  const failed = new Set(['/filesystems', '/system/backup/schedule'])
   const { sockets } = await fixture(page, async (route, url) => {
     if (unavailable && failed.has(url.pathname.replace('/api/v1', ''))) {
       await route.fulfill({ status: 503, json: { success: false, error: 'Fixture unavailable' } })
@@ -334,19 +310,15 @@ test('Korean mobile separates live metrics from failed sources and retries each 
   })
   await page.addInitScript(() => localStorage.setItem('sfpanel_language', 'ko'))
   await page.goto('/dashboard')
-  await expect(page.getByText('4개 항목을 갱신하지 못했어요.', { exact: false })).toBeVisible()
+  await expect(page.getByText('2개 항목을 갱신하지 못했어요.', { exact: false })).toBeVisible()
   await expect.poll(() => sockets.length).toBeGreaterThan(0)
   sockets.at(-1)!.send(JSON.stringify(metrics))
-  await expect(page.getByText('자원 수치 실시간', { exact: true })).toBeVisible()
   await page.screenshot({ path: '/tmp/sfpanel-dashboard-mobile-ko.png' })
   unavailable = false
   for (const region of [page.locator('#resources'), page.getByRole('region', { name: '백업', exact: true })]) {
     await region.getByRole('button', { name: '다시 시도' }).click()
     await expect(region.getByText('정보를 불러오지 못했어요')).toHaveCount(0)
   }
-  const logs = page.locator('#recent-logs')
-  await logs.getByRole('button', { name: '다시 시도' }).first().click()
-  await logs.getByRole('button', { name: '다시 시도' }).click()
   await expect(page.getByText(/개 항목을 갱신하지 못했어요/)).toHaveCount(0)
   expect(await page.evaluate(() => document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth)).toBeTruthy()
   await page.locator('main').evaluate((element) => element.scrollTo(0, 0))
@@ -556,24 +528,15 @@ test('the memory card names the ZFS cache it does not count as used', async ({ p
   await expect(resources.getByText('8.0 GB / 16.0 GB', { exact: true })).toBeVisible()
 })
 
-// A syslog line ran out past the card in one unwrapped row: the time and the
-// host showed and the message did not, in a box a keyboard could not scroll.
-test('a long system log line wraps inside the card, and the box takes focus', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  const line = 'Sep 23 09:00:00 demo-server kernel: ' + 'a-very-long-message-without-spaces-'.repeat(12) + 'end-of-message'
-  await fixture(page, async (route, url) => {
-    if (url.pathname.endsWith('/logs/read') && url.searchParams.get('source') === 'syslog') {
-      await route.fulfill({ json: { success: true, data: { lines: [line] } } })
-      return true
-    }
-    return false
-  })
+// Numbers that had stopped coming stood there as if they were the present ones,
+// beside a pill that said "waiting".
+test('numbers that stopped coming say so', async ({ page }) => {
+  await page.clock.install()
+  const { sockets } = await fixture(page)
   await page.goto('/dashboard')
-  const box = page.getByRole('region', { name: 'System', exact: true })
-  await expect(box).toBeVisible()
-  await expect(box).toContainText('end-of-message')
-  // Nothing past the right edge: the whole message is inside the card.
-  expect(await box.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-  await box.focus()
-  await expect(box).toBeFocused()
+  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  sockets.at(-1)!.send(JSON.stringify(metrics))
+  await expect(page.getByText(/Live connection lost/)).toHaveCount(0)
+  await page.clock.runFor(25_000)
+  await expect(page.getByText(/Live connection lost · from \d+ seconds ago/)).toBeVisible()
 })

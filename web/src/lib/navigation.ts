@@ -294,28 +294,6 @@ export const BOTTOM_NAV_ITEMS = BOTTOM_NAV_ORDER.map(
   (to) => NAV_ITEMS.find((i) => i.to === to)!
 )
 
-export interface NavShortcut {
-  to: string
-  labelKey: string
-  icon: LucideIcon
-}
-
-/**
- * The pages a dashboard shortcut can open, in menu order: every entry, and
- * every tab that is a screen of its own — services, processes, scheduled tasks
- * and packages were menu entries before they were tabs, and a shortcut saved
- * to one of them must still open it. An entry whose address is its own tab's
- * is listed once; the dashboard does not link to itself, nor to the first
- * screen, which is always one press away.
- */
-export function shortcutCandidates(cluster: boolean): NavShortcut[] {
-  return navFor(cluster).flatMap((entry) => {
-    const own = (entry.tabs ?? []).filter((tab) => tab.ownTitle)
-    const self = !['/dashboard', '/home'].includes(entry.to) && !own.some((tab) => tab.to === entry.to) ? [entry] : []
-    return [...self, ...own].map(({ to, labelKey, icon }) => ({ to, labelKey, icon }))
-  })
-}
-
 /**
  * The More drawer: everything the bottom bar does not carry. The drawer is the
  * fold, so in it both groups are open: the chosen server's pages, then those

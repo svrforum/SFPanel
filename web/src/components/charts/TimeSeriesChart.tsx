@@ -173,7 +173,7 @@ export default function TimeSeriesChart({ points, series, title, domain, gapMs }
       </div>
       <div role="img" aria-label={`${title} · 0–${ceiling}%`} aria-describedby={hintId} tabIndex={0} onKeyDown={moveSelection}
         className="relative h-[220px] w-full rounded-lg focus-visible:outline-2 focus-visible:outline-ring md:h-[260px]" ref={plotElement} />
-      <p id={hintId} className="text-xs text-muted-foreground">{t('charts.interactionHint')}</p>
+      <p id={hintId} className="sr-only">{t('charts.interactionHint')}</p>
       <details className="text-xs text-muted-foreground">
         <summary className="min-h-11 cursor-pointer content-center rounded-md focus-visible:outline-2 focus-visible:outline-ring">{t('charts.dataTable')}</summary>
         <div className="max-h-56 overflow-auto">
