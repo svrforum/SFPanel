@@ -1,28 +1,20 @@
 import { test, expect, type Page } from '@playwright/test'
 
-// Firewall › Open Ports is the port map: one table of every port, with its
-// addresses, a search and a protocol filter, and a rule to add on each row
-// something listens on. The old Port Map address opens it. REST is a fixture.
+// Firewall › Open Ports: every port with one answer, who can connect, and what
+// opens or closes it. A port of a program is ufw's; one a container publishes
+// passes ufw by and has a rule of its own. The old Port Map and container rule
+// addresses open it. REST is a fixture.
 test.use({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
 
-const row = (o: Record<string, unknown> & { port: number }) => ({ proto: 'tcp', state: 'listening', firewall: null, containers: [], process: null, ...o })
+const row = (o: Record<string, unknown> & { port: number }) => ({ proto: 'tcp', state: 'listening', firewall: null, containers: [], process: null, addresses: ['0.0.0.0', '::'], reach: 'anyone', ...o })
+const box = (name: string, stack = '') => [{ id: `id-${name}`, name, stack }]
 const ROWS = [
-  row({ port: 22, process: { pid: 812, name: 'sshd' }, addresses: ['0.0.0.0', '::'] }),
-  // An older node sends no addresses.
-  row({ port: 53, proto: 'udp', process: { pid: 640, name: 'resolver' }, firewall: { action: 'ALLOW', scope: 'Anywhere', rule_id: 1, source: 'ufw' } }),
-  // Published by Docker with no listener on the host: the container port rules tab's.
-  row({ port: 8080, state: 'bound', containers: [{ id: 'c1', name: 'web', stack: 'site' }], addresses: ['0.0.0.0'] }),
-]
-
-// A host as it looks in use: both address families, a resolver on loopback,
-// a container open to anywhere, rules with a source.
-const HOST = [
-  row({ port: 22, process: { pid: 812, name: 'sshd' }, addresses: ['0.0.0.0', '::'], firewall: { action: 'ALLOW', scope: 'Anywhere', rule_id: 1, source: 'ufw' } }),
-  row({ port: 53, proto: 'udp', process: { pid: 640, name: 'systemd-resolve' }, addresses: ['127.0.0.53', '127.0.0.54'] }),
-  row({ port: 3628, process: { pid: 1203, name: 'sfpanel' }, addresses: ['::'], firewall: { action: 'ALLOW', scope: '192.0.2.0/24', rule_id: 2, source: 'ufw' } }),
-  row({ port: 8443, process: { pid: 2345, name: 'docker-proxy' }, addresses: ['0.0.0.0', '::'], containers: [{ id: 'c2', name: 'nextcloud-app', stack: 'nextcloud' }], firewall: { action: 'ALLOW', scope: 'Anywhere', rule_id: 3, source: 'ufw' } }),
-  row({ port: 8000, process: { pid: 31337, name: 'docker-proxy' }, addresses: ['0.0.0.0', '::'], containers: [{ id: 'c3', name: 'paperless-ngx-webserver-1', stack: 'paperless-ngx' }], firewall: { action: 'ALLOW', scope: 'Anywhere (v6)', rule_id: 4, source: 'ufw' } }),
-  row({ port: 41641, proto: 'udp', process: { pid: 980, name: 'tailscaled' }, addresses: ['0.0.0.0', '::'] }),
+  row({ port: 22, process: { pid: 812, name: 'sshd' } }),
+  row({ port: 53, proto: 'udp', process: { pid: 640, name: 'resolver' }, addresses: ['127.0.0.53'], reach: 'local' }),
+  row({ port: 81, state: 'bound', containers: box('admin'), reach: 'blocked' }),
+  row({ port: 3628, process: { pid: 1203, name: 'sfpanel' }, reach: 'only', reach_from: ['192.0.2.0/24', 'tailscale0'] }),
+  row({ port: 8080, process: { pid: 9, name: 'docker-proxy' }, containers: [...box('web', 'site'), ...box('web', 'site')] }),
+  row({ port: 9000, process: { pid: 77, name: 'metrics' }, reach: 'blocked' }),
 ]
 
 const UFW = { active: true, default_incoming: 'deny', default_outgoing: 'allow', installed: true, manager: 'ufw' }
@@ -50,8 +42,8 @@ async function open(
   await page.route('**/api/v1/**', async route => {
     const req = route.request()
     const path = new URL(req.url()).pathname.replace('/api/v1', '')
-    if (req.method() === 'POST' && path === '/firewall/rules') {
-      posts.push(req.postDataJSON())
+    if (req.method() !== 'GET' && path.startsWith('/firewall/')) {
+      posts.push(path === '/firewall/rules' ? req.postDataJSON() : `${req.method()} ${path} ${req.postData() ?? ''}`.trim())
       await route.fulfill({ json: { success: true, data: { message: 'ok', output: '' } } })
       return
     }
@@ -69,6 +61,7 @@ async function open(
       return
     }
     else if (path === '/docker/containers') data = []
+    else if (path === '/firewall/docker') data = { ports: [], rules: [{ number: 4, port: 81, protocol: 'tcp', source: '', action: 'drop' }] }
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -77,18 +70,42 @@ async function open(
 }
 
 const ruleButtons = (page: Page) => page.getByRole('button', { name: /^Add rule for/ })
+const line = (page: Page, port: number) => page.getByRole('main').getByRole('listitem').filter({ has: page.getByText(new RegExp(`^${port} (tcp|udp)$`)) })
 
-test('a Proxmox host offers no rule for a port', async ({ page }) => {
-  await open(page, PVE)
-  await expect(page.getByRole('row', { name: /sshd/ })).toBeVisible()
-  await expect(ruleButtons(page)).toHaveCount(0)
+test('a port says who can connect, and the closed and the local ones wait behind a line', async ({ page }) => {
+  await open(page, UFW)
+  await expect(page.getByText('The firewall is on. Ports you have not allowed are blocked.')).toBeVisible()
+  const list = page.getByRole('list', { name: 'Open Ports' }).getByRole('listitem')
+  await expect(list).toHaveCount(3)
+  await expect(list.nth(0)).toContainText('22 tcpAnyonesshd')
+  await expect(list.nth(1)).toContainText('Only 192.0.2.0/24, tailscale0')
+  // Published on both address families, the container is there once.
+  await expect(list.nth(2).getByRole('link')).toHaveText(['web'])
+  await expect(line(page, 9000)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Blocked ports: 2' }).click()
+  await expect(line(page, 9000)).toContainText('Blocked')
+  await page.getByRole('button', { name: 'Ports used on this server only: 1' }).click()
+  await expect(line(page, 53)).toContainText('This server only')
+  // Nothing off the server reaches it, so there is nothing to allow or block.
+  await expect(line(page, 53).getByRole('button')).toHaveCount(0)
 })
 
-// Until the status says ufw, no rule is offered: a Proxmox host answering
-// late flashed a button that its firewall would refuse.
-test('a Proxmox host that answers late offers no rule meanwhile', async ({ page }) => {
+// A ufw rule on a container's port did nothing: Docker forwards it first.
+test('a container is blocked and opened with its own rule, a program with one of ufw', async ({ page }) => {
+  const { posts } = await open(page, UFW)
+  await expect(line(page, 8080).getByRole('button')).toHaveText(['Block'])
+  await expect(line(page, 22).getByRole('button')).toHaveText(['Add Rule'])
+  await page.getByRole('button', { name: 'Block 8080/TCP' }).click()
+  await page.getByRole('dialog', { name: 'Block 8080/TCP' }).getByRole('button', { name: 'Block' }).click()
+  await expect.poll(() => posts).toEqual(['POST /firewall/docker/rules {"port":8080,"protocol":"tcp","source":"","action":"drop"}'])
+  await page.getByRole('button', { name: /^Blocked ports/ }).click()
+  await page.getByRole('button', { name: 'Unblock 81/TCP' }).click()
+  await expect.poll(() => posts[1]).toBe('DELETE /firewall/docker/rules/4')
+})
+
+test('a Proxmox host offers no rule for a port, also while it has not answered', async ({ page }) => {
   const { statusAnswered } = await open(page, PVE, { statusDelay: 1500 })
-  await expect(page.getByRole('row', { name: /sshd/ })).toBeVisible()
+  await expect(line(page, 22)).toBeVisible()
   let polls = 0
   while (!statusAnswered()) {
     expect(await ruleButtons(page).count()).toBe(0)
@@ -96,106 +113,48 @@ test('a Proxmox host that answers late offers no rule meanwhile', async ({ page 
     await page.waitForTimeout(50)
   }
   expect(polls).toBeGreaterThan(5)
-  await page.waitForTimeout(300)
+  await expect(page.getByText(/managed by Proxmox/)).toBeVisible()
   await expect(ruleButtons(page)).toHaveCount(0)
 })
 
-test('a ufw host offers a rule where something listens', async ({ page }) => {
-  await open(page, UFW)
-  await expect(page.getByRole('row', { name: /sshd/ })).toBeVisible()
-  await expect(ruleButtons(page)).toHaveCount(2)
-  await expect(page.getByRole('row', { name: /8080/ }).getByRole('button')).toHaveCount(0)
-})
-
-test("a rule from a row posts that row's port and protocol", async ({ page }) => {
-  const { posts } = await open(page, UFW)
-  await page.getByRole('button', { name: 'Add rule for 53/UDP' }).click()
-  await page.getByRole('dialog', { name: 'Add rule for 53/UDP' }).getByRole('button', { name: 'Add Rule' }).click()
-  await expect.poll(() => posts).toEqual([expect.objectContaining({ port: '53', protocol: 'udp', action: 'allow' })])
-})
-
-// The firewall column showed the old rule until Refresh was pressed.
-test('an added rule shows in its row at once', async ({ page }) => {
-  const added = { action: 'ALLOW', scope: '198.51.100.0/24', rule_id: 2, source: 'ufw' }
-  const { posts, reads } = await open(page, UFW, { afterRule: ROWS.map((r) => (r.port === 53 ? { ...r, firewall: added } : r)) })
-  const row = page.getByRole('row', { name: /\b53\b/ })
-  await expect(row.getByText('Anywhere')).toBeVisible()
-  await page.getByRole('button', { name: 'Add rule for 53/UDP' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add rule for 53/UDP' })
+test("a rule from a row posts that row's port and protocol, and the list is read again", async ({ page }) => {
+  const { posts, reads } = await open(page, UFW, { afterRule: ROWS.map((r) => (r.port === 22 ? { ...r, reach: 'only', reach_from: ['198.51.100.0/24'] } : r)) })
+  await page.getByRole('button', { name: 'Add rule for 22/TCP' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add rule for 22/TCP' })
   await dialog.getByLabel('Source IP').fill('198.51.100.0/24')
   await dialog.getByRole('button', { name: 'Add Rule' }).click()
-  await expect.poll(() => posts).toEqual([expect.objectContaining({ port: '53', protocol: 'udp', from: '198.51.100.0/24' })])
+  await expect.poll(() => posts).toEqual([expect.objectContaining({ port: '22', protocol: 'tcp', from: '198.51.100.0/24', action: 'allow' })])
   await expect.poll(() => reads.filter((afterPost) => afterPost).length).toBe(1)
-  await expect(row.getByText('198.51.100.0/24')).toBeVisible()
-  await expect(row.getByText('Anywhere')).toHaveCount(0)
+  await expect(line(page, 22)).toContainText('Only 198.51.100.0/24')
 })
 
-test("an older node's row has no address", async ({ page }) => {
+test('a search looks through all of them, and says when nothing listens on a port', async ({ page }) => {
   await open(page, UFW)
-  await expect(page.getByRole('row', { name: /sshd/ })).toBeVisible()
-  const headers = await page.getByRole('columnheader').allTextContents()
-  const address = headers.indexOf('Address')
-  expect(address).toBeGreaterThanOrEqual(0)
-  await expect(page.getByRole('row', { name: /\b53\b/ }).getByRole('cell').nth(address)).toHaveText('—')
-  await expect(page.getByRole('row', { name: /sshd/ }).getByRole('cell').nth(address)).toHaveText('0.0.0.0, ::')
+  const search = page.getByPlaceholder('Search ports, processes, addresses, containers…')
+  await search.fill('site')
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: /tcp|udp/ })).toHaveCount(1)
+  await search.fill('9000')
+  await expect(line(page, 9000)).toContainText('Blocked')
+  await search.fill('8443')
+  await expect(page.getByText('Nothing listens on port 8443.')).toBeVisible()
 })
 
-test("a search finds a container's stack", async ({ page }) => {
-  await open(page, UFW)
-  await expect(page.getByRole('row', { name: /sshd/ })).toBeVisible()
-  await page.getByPlaceholder('Search ports, processes, addresses, containers…').fill('site')
-  await expect(page.getByRole('row', { name: /8080/ })).toBeVisible()
-  await expect(page.getByRole('row', { name: /\b22\b/ })).toHaveCount(0)
-  await expect(page.getByRole('row', { name: /\b53\b/ })).toHaveCount(0)
+test('a server that does not judge its ports is not guessed for', async ({ page }) => {
+  await open(page, UFW, { rows: ROWS.map((r) => ({ ...r, reach: undefined, reach_from: undefined })) })
+  await expect(line(page, 9000)).toContainText('Unknown')
+  await expect(page.getByRole('button', { name: 'Ports used on this server only: 1' })).toBeVisible()
 })
 
-test('the port map address opens the one table', async ({ page }) => {
-  await open(page, UFW, { at: '/firewall/portmap' })
-  await expect(page).toHaveURL(/\/firewall\/ports$/)
-  const main = page.getByRole('main')
-  for (const tab of ['Firewall Rules', 'Open Ports', 'Access Blocking', 'Container Port Rules']) {
-    await expect(main.getByRole('link', { name: tab, exact: true })).toHaveCount(1)
+test('the old addresses open the one list', async ({ page }) => {
+  for (const at of ['/firewall/portmap', '/firewall/docker', '/firewall']) {
+    await open(page, UFW, { at })
+    await expect(page).toHaveURL(/\/firewall\/ports$/)
   }
-  await expect(main.getByRole('link', { name: 'Port Map' })).toHaveCount(0)
-  await expect(main.getByRole('link', { name: 'Logs' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Firewall' }).getByRole('link')).toHaveText(['Open Ports', 'Firewall Rules', 'Access Blocking'])
 })
 
 test('a container in a row opens that container', async ({ page }) => {
   await open(page, UFW)
-  await page.getByRole('row', { name: /8080/ }).getByRole('link', { name: /web/ }).click()
-  await expect(page).toHaveURL(/\/docker\/containers\?container=c1$/)
-})
-
-// A 1024 px screen with the sidebar open has no room for every column: the
-// address gives way, and the rule button stays on screen rather than past the
-// table's right edge. The address is still searched, and a phone card shows it.
-test.describe('at 1024 px', () => {
-  test.use({ viewport: { width: 1024, height: 768 } })
-
-  test('the rule button fits and the address column gives way', async ({ page }) => {
-    await open(page, UFW, { rows: HOST })
-    await expect(page.getByRole('row', { name: /nextcloud-app/ })).toBeVisible()
-    // The standalone sidebar, open at its full 240 px.
-    await expect.poll(async () => (await page.locator('aside').first().boundingBox())?.width).toBe(240)
-    const button = ruleButtons(page).first()
-    await expect(button).toBeAttached()
-    const box = await button.boundingBox()
-    expect(box).not.toBeNull()
-    expect(box!.x).toBeGreaterThanOrEqual(0)
-    expect(box!.x + box!.width).toBeLessThanOrEqual(1024)
-    // Nor clipped by the table's own sideways scroll.
-    const table = await page.locator('[data-slot="table-container"]').first().boundingBox()
-    expect(box!.x + box!.width).toBeLessThanOrEqual(table!.x + table!.width)
-    await expect(page.getByRole('columnheader', { name: 'Process' })).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: 'Address' })).toBeHidden()
-  })
-})
-
-test('at 1280 px the address column is shown, and the rule button still fits', async ({ page }) => {
-  await open(page, UFW, { rows: HOST })
-  await expect(page.getByRole('row', { name: /nextcloud-app/ })).toBeVisible()
-  await expect(page.getByRole('columnheader', { name: 'Address' })).toBeVisible()
-  const box = await ruleButtons(page).first().boundingBox()
-  expect(box).not.toBeNull()
-  expect(box!.x + box!.width).toBeLessThanOrEqual(1280)
+  await line(page, 8080).getByRole('link', { name: 'web' }).click()
+  await expect(page).toHaveURL(/\/docker\/containers\?container=id-web$/)
 })

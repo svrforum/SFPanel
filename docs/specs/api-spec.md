@@ -75,6 +75,7 @@
 | `SWAP_UNSUPPORTED_FS` | 400 | `fs` | 스왑 파일을 둘 수 없는 파일 시스템(ZFS 등) |
 | `FIREWALL_MANAGED_BY_PVE` | 409 | — | Proxmox VE 호스트에서 ufw 변경 거부 (방화벽은 pve-firewall 소관) |
 | `DOCKER_ON_PVE` | 409 | — | Proxmox VE 호스트에 Docker 설치 거부 |
+| `INTERFACE_NOT_MANAGED` | 409 | - | netplan이 다루지 않는 인터페이스(도커 브리지, VPN 등)의 설정 변경 거부 (v0.112.0+) |
 | `NETWORK_READ_ONLY` | 409 | `stack` | 패널이 쓰지 않는 네트워크 스택(netplan이 아님, Proxmox VE가 관리)에서 네트워크 변경 거부 |
 | `WG_RESOLVCONF_MISSING` | 409 | `iface` | WireGuard 설정에 `DNS =`이 있는데 resolvconf 제공자가 없음 |
 | `TAILSCALE_ROUTE_OVERLAP` | 409 | `prefix`, `peer` | 경로를 받아들이면 직접 연결된 LAN이 터널로 빨려 들어감 |
@@ -748,6 +749,10 @@ AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/
 | `containers` | array | `{id, name, stack}` (해당 포트를 발행한 컨테이너) |
 | `process` | object\|null | `{pid, name}` (리스닝 호스트 프로세스) |
 | `addresses` | string[] | 이 포트·프로토콜이 열린 지역 주소: `ss`가 본 듣는 주소(포트·대괄호·`%영역`을 뗀 것)와 Docker 바인딩의 호스트 IP를 합쳐 중복 없이 문자열 순으로 정렬. `0.0.0.0`·`::`·`*`는 모든 주소, `127.0.0.1`·`::1`은 이 호스트만. null이 아님 — 어느 쪽도 주소를 말하지 않으면 `[]`. 이 필드가 없는 이전 노드도 있다 |
+| `reach` | string | 이 서버의 규칙으로 본 접속 범위 (v0.112.0+): `anyone` \| `only`(`reach_from`에서만) \| `blocked` \| `local`(루프백만) \| `unknown`(읽지 못했거나 Proxmox VE 방화벽). 프로그램의 포트는 ufw 규칙을 순서대로, 컨테이너가 연 포트는 DOCKER-USER 규칙을 본다. 앞단의 공유기나 iptables에 직접 쓴 규칙은 보지 않는다 |
+| `reach_from` | string[]? | `only`일 때 출발지 주소와 인터페이스 이름 |
+
+`ss`가 실패하면 500 `SS_ERROR` (컨테이너 포트만 담긴 목록을 주지 않는다, v0.112.0+).
 
 ---
 
@@ -2759,7 +2764,7 @@ UFW 방화벽 현재 상태 조회 (활성 여부, 기본 정책), 이 호스트
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | `active` | boolean | UFW 활성화 상태 |
-| `default_incoming` | string | 기본 인바운드 정책 (예: "deny") |
+| `default_incoming` | string | 기본 인바운드 정책 (예: "deny"). 꺼져 있으면 빈 문자열 (v0.112.0+) |
 | `default_outgoing` | string | 기본 아웃바운드 정책 (예: "allow") |
 | `installed` | boolean | ufw가 PATH에 있는지. Debian·Proxmox VE는 기본으로 설치하지 않으며, 이는 "비활성"과 다르다 |
 | `manager` | string | `ufw` \| `pve-firewall` (ufw가 이미 켜져 있지 않은 Proxmox VE 호스트 — ufw 변경은 거부된다) \| `none` (ufw 미설치) |
@@ -2797,7 +2802,7 @@ UFW 방화벽 활성화 (`ufw --force enable`).
 | 코드 | HTTP 상태 | 조건 |
 |------|-----------|------|
 | `FIREWALL_MANAGED_BY_PVE` | 409 | Proxmox VE 호스트에서 ufw가 이미 켜져 있지 않음 (`force`로도 넘을 수 없음) |
-| `UFW_LOCKOUT` | 409 | SSH(22)나 패널 포트를 허용하는 규칙이 없음 — 하나가 다른 하나를 대신하지 않는다. `details.access_ports`는 막힐 포트(`"3628"`, `"22, 3628"`), `details.panel_port`는 패널 포트. Proxmox VE 호스트에서는 8006(웹 UI) 허용 규칙이 없을 때도 — 이때 `details.port`는 `"8006"`. 클러스터 노드에서는 클러스터 포트(매니저: gRPC·Raft, 에이전트: gRPC·패널) 허용 규칙이 없을 때도 — `details.cluster_ports`가 빠진 포트 목록(`"3629, 3630"`) |
+| `UFW_LOCKOUT` | 409 | SSH(22)나 패널 포트를 허용하는 규칙이 없음 — 하나가 다른 하나를 대신하지 않는다. `details.access_ports`는 막힐 포트(`"3628"`, `"22, 3628"`), `details.panel_port`는 패널 포트. Proxmox VE 호스트에서는 8006(웹 UI) 허용 규칙이 없을 때도 — 이때 `details.port`는 `"8006"`. 클러스터 노드에서는 클러스터 포트(매니저: gRPC·Raft, 에이전트: gRPC·패널) 허용 규칙이 없을 때도 — `details.cluster_ports`가 빠진 포트 목록(`"3629, 3630"`). `details.ports`는 이유와 관계없이 허용해야 할 포트 전부 (v0.112.0+) |
 | `UFW_ENABLE_ERROR` | 500 | UFW 활성화 실패 |
 
 ---
@@ -8007,7 +8012,6 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | POST | `/api/v1/network/tailscale/down` | O | Tailscale 연결 해제 |
 | POST | `/api/v1/network/tailscale/logout` | O | Tailscale 로그아웃 |
 | GET | `/api/v1/network/tailscale/peers` | O | Tailscale 피어 목록 |
-| GET | `/api/v1/network/tailscale/update-check` | O | Tailscale 업데이트 확인 |
 | PUT | `/api/v1/network/tailscale/preferences` | O | Tailscale 설정 변경. 출구 노드는 `--exit-node-allow-lan-access=true`와 함께. `accept_routes: true`는 피어의 경로가 이 호스트가 직접 붙은 네트워크와 겹치면 `TAILSCALE_ROUTE_OVERLAP`(409, `details.prefix`·`details.peer`) — `?force=true`로 확인 |
 
 ### 디스크 (11개)
@@ -8084,7 +8088,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | GET | `/api/v1/firewall/status` | O | UFW 상태 조회 |
 | POST | `/api/v1/firewall/enable` | O | UFW 활성화 |
 | POST | `/api/v1/firewall/disable` | O | UFW 비활성화 |
-| GET | `/api/v1/firewall/rules` | O | UFW 규칙 목록 |
+| GET | `/api/v1/firewall/rules` | O | UFW 규칙 목록. 꺼져 있으면 `pending`에 켤 때 적용될 규칙(`ufw show added`의 줄, 앞의 `ufw ` 제외) (v0.112.0+) |
 | POST | `/api/v1/firewall/rules` | O | UFW 규칙 추가 |
 | DELETE | `/api/v1/firewall/rules/:number` | O | UFW 규칙 삭제 |
 | GET | `/api/v1/firewall/ports` | O | 리스닝 포트 목록 |

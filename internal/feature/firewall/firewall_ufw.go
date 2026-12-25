@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -29,6 +30,10 @@ func (h *Handler) GetUFWStatus(c echo.Context) error {
 		}
 		status = parseUFWStatus(output)
 		status.Installed = true
+		if !status.Active {
+			// ufw prints no policy while it is off, and none is applied.
+			status.DefaultIncoming, status.DefaultOutgoing = "", ""
+		}
 	}
 
 	pve := platform.Get().PVE
@@ -104,24 +109,31 @@ func (h *Handler) ufwActive() bool {
 // pveUILockout is the lockout refusal for the Proxmox UI's port. Its details
 // name the port, so the page can say that this, not SSH or the panel, is what
 // the change would cut.
-func pveUILockout(c echo.Context, message string) error {
-	return response.FailWith(c, http.StatusConflict, response.ErrUFWLockout, message,
-		map[string]string{"port": strconv.Itoa(PVEUIPort)})
+func pveUILockout(c echo.Context, message string, needed ...int) error {
+	return lockout(c, message, map[string]string{"port": strconv.Itoa(PVEUIPort)}, needed)
+}
+
+// lockout answers a refusal. needed is every port that has to be allowed before
+// the firewall can go on, over all the reasons at once: allowing the one named
+// only led to the next refusal.
+func lockout(c echo.Context, message string, details map[string]string, needed []int) error {
+	if len(needed) > 0 {
+		details["ports"] = portList(needed)
+	}
+	return response.FailWith(c, http.StatusConflict, response.ErrUFWLockout, message, details)
 }
 
 // clusterPortLockout is the lockout refusal for ports the rest of the cluster
 // reaches this node on. Its details name them, so a client can tell it from
 // the SSH and panel refusal, which has the same code.
-func clusterPortLockout(c echo.Context, message string, ports []int) error {
-	return response.FailWith(c, http.StatusConflict, response.ErrUFWLockout, message,
-		map[string]string{"cluster_ports": portList(ports)})
+func clusterPortLockout(c echo.Context, message string, ports []int, needed ...int) error {
+	return lockout(c, message, map[string]string{"cluster_ports": portList(ports)}, needed)
 }
 
 // accessLockout is the lockout refusal for the ways in to this node. Its
 // details name the ports that would close and the panel's among them.
-func (h *Handler) accessLockout(c echo.Context, message string, ports []int) error {
-	return response.FailWith(c, http.StatusConflict, response.ErrUFWLockout, message,
-		map[string]string{"access_ports": portList(ports), "panel_port": strconv.Itoa(h.PanelPort)})
+func (h *Handler) accessLockout(c echo.Context, message string, ports []int, needed ...int) error {
+	return lockout(c, message, map[string]string{"access_ports": portList(ports), "panel_port": strconv.Itoa(h.PanelPort)}, needed)
 }
 
 // portList writes ports as the refusals name them: "3629, 3630".
@@ -194,17 +206,22 @@ func (h *Handler) EnableUFW(c echo.Context) error {
 		// `ufw allow 22` before flipping enable" workflow) satisfy the
 		// guard instead of triggering a false-positive 409.
 		if rules, err := h.loadUFWRulesForLockoutCheck(); err == nil {
+			needed := h.waysIn()
+			if platform.Get().PVE {
+				needed = append(needed, PVEUIPort)
+			}
+			needed = portsMissing(rules, append(needed, h.clusterPorts()...))
 			if missing := portsMissing(rules, h.waysIn()); len(missing) > 0 {
 				return h.accessLockout(c, "Enabling UFW with no ALLOW rule for port "+portList(missing)+" would close it: SSH is port 22, this panel is port "+strconv.Itoa(h.PanelPort)+". "+
-					"Add an allow rule first, or pass ?force=true to confirm.", missing)
+					"Add an allow rule first, or pass ?force=true to confirm.", missing, needed...)
 			}
 			if platform.Get().PVE && !anyRuleAllowsPort(rules, PVEUIPort) {
 				return pveUILockout(c, "Enabling UFW with no ALLOW rule for the Proxmox web UI (port 8006) would cut this node's management. "+
-					"Add an allow rule first, or pass ?force=true to confirm.")
+					"Add an allow rule first, or pass ?force=true to confirm.", needed...)
 			}
 			if missing := portsMissing(rules, h.clusterPorts()); len(missing) > 0 {
 				return clusterPortLockout(c, "Enabling UFW with no ALLOW rule for cluster port(s) "+portList(missing)+
-					" would cut this node off from the rest of its cluster. Add an allow rule first, or pass ?force=true to confirm.", missing)
+					" would cut this node off from the rest of its cluster. Add an allow rule first, or pass ?force=true to confirm.", missing, needed...)
 			}
 		}
 	}
@@ -254,11 +271,33 @@ func (h *Handler) ListRules(c echo.Context) error {
 	}
 
 	rules := parseUFWRules(output)
-
-	return response.OK(c, map[string]interface{}{
+	answer := map[string]interface{}{
 		"rules": rules,
 		"total": len(rules),
-	})
+	}
+	if strings.Contains(strings.ToLower(output), "status: inactive") {
+		// ufw lists no rules while it is off, and one added then seemed to
+		// have gone nowhere. These are what turning it on applies.
+		answer["pending"] = h.stagedRules()
+	}
+	return response.OK(c, answer)
+}
+
+// stagedRules is `ufw show added` a line to a rule, without the "ufw " each
+// begins with: "allow 22/tcp comment 'SSH'".
+func (h *Handler) stagedRules() []string {
+	staged := []string{}
+	out, err := h.Cmd.RunWithEnv([]string{"LANG=C"}, "ufw", "show", "added")
+	if err != nil {
+		slog.Warn("could not read the rules ufw holds while it is off", "component", "firewall", "error", err)
+		return staged
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if rule, ok := strings.CutPrefix(strings.TrimSpace(line), "ufw "); ok {
+			staged = append(staged, rule)
+		}
+	}
+	return staged
 }
 
 // parseUFWRules parses the output of `ufw status numbered`.

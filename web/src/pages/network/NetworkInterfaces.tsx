@@ -1,17 +1,17 @@
-import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import { useState, useCallback, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Network as NetworkIcon,
-  RefreshCw,
   Settings2,
   Cable,
   Link2,
-  Unlink,
   Shield,
   Globe,
   Router,
   Plus,
   Trash2,
+  ChevronDown,
+  ChevronRight,
   AlertTriangle,
   Container,
   Waypoints,
@@ -26,18 +26,13 @@ import { ApplyConfirmBar } from './ApplyConfirmBar'
  import { gatewayField } from './gatewayField'
 import { initialConfig } from './staticConfig'
 import { useConfirm } from '@/components/ConfirmDialog'
+import { EmptyState } from '@/components/EmptyState'
 import { ListLoadState } from '@/components/ListLoadState'
+import { Row, RowList } from '@/components/RowList'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import {
   Dialog,
   DialogContent,
@@ -46,7 +41,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { InterfaceCard, getStateStyle } from './components/InterfaceCard'
+import { InterfaceCard } from './components/InterfaceCard'
 import { BondCreateDialog } from './components/BondCreateDialog'
 import { classifyInterfaces } from './classifyInterfaces'
 
@@ -88,10 +83,8 @@ export default function NetworkInterfaces() {
   const [loading, setLoading] = useState(true)
   // A failed read is said where the list would be, not as "no interfaces".
   const [loadError, setLoadError] = useState<string | null>(null)
-  // Session-local only: there is no backend endpoint reporting whether the
-  // netplan config on disk differs from the running state, so a page reload
-  // loses the "apply needed" flag (and the floating Apply button) even though
-  // saved-but-unapplied changes may still exist.
+  // Saved and not applied. The server knows too: without asking it, a reload
+  // lost the Apply button while /etc/netplan held the change for the next boot.
   const [hasChanges, setHasChanges] = useState(false)
 
   // Interface config dialog
@@ -123,6 +116,7 @@ export default function NetworkInterfaces() {
   // "Keep it" of the bar that replaces the Apply button once applied.
   const keepRef = useRef<HTMLButtonElement>(null)
 
+  const [routesOpen, setRoutesOpen] = useState(false)
   // Docker section collapsed
   const [dockerCollapsed, setDockerCollapsed] = useState(true)
   // VM & CT section collapsed: a Proxmox node has three or four links per guest NIC.
@@ -136,11 +130,17 @@ export default function NetworkInterfaces() {
   // Fetch all data
   const fetchData = useCallback(async () => {
     try {
-      setLoading(true)
-      const [status, capabilities] = await Promise.all([
+      const [status, capabilities, applied] = await Promise.all([
         api.getNetworkStatus(),
         api.getNetworkCapabilities().catch(() => null),
+        api.getNetworkApplyStatus().catch(() => null),
       ])
+      // An apply that waits to be kept is picked up again: after a change of
+      // the server's address its answer never arrives, and the page opened at
+      // the new one is where it can be kept.
+      if (applied?.rollback_pending && applied.deadline) setConfirmDeadline(applied.deadline)
+      else if (applied?.rollback_pending === false) setConfirmDeadline(null)
+      if (applied?.unapplied !== undefined) setHasChanges(applied.unapplied)
       setCaps(capabilities)
       setInterfaces(status.interfaces || [])
       setRoutes(status.routes || [])
@@ -153,9 +153,7 @@ export default function NetworkInterfaces() {
     }
   }, [t])
 
-  useEffect(() => {
-    fetchData()
-  }, [fetchData])
+  useVisibleInterval(() => void fetchData(), 60_000)
 
   // Open config dialog for an interface
   const openConfigDialog = (iface: NetworkInterfaceInfo) => {
@@ -224,6 +222,16 @@ export default function NetworkInterfaces() {
     } finally {
       setConfigSaving(false)
     }
+  }
+
+  // The servers saved for the card the default route leaves by, where they are
+  // written. The list on the page is the host's, a VPN's own among them, and
+  // saving it put all of them on that card.
+  const defaultIface = interfaces.find((i) => i.is_default)
+  const editDns = () => {
+    setDnsInput('')
+    setDnsEditing(true)
+    if (defaultIface) api.getInterfaceDetail(defaultIface.name).then((d) => setDnsInput((d?.config?.dns ?? []).join(', ')), () => {})
   }
 
   // Save DNS config
@@ -313,9 +321,11 @@ export default function NetworkInterfaces() {
   // Classify interfaces
   const classified = classifyInterfaces(interfaces)
   const bondInterfaces = interfaces.filter((i) => i.bond_info)
-  const availableSlaves = interfaces.filter(
-    (i) => i.type !== 'loopback' && !i.bond_info && i.type !== 'bond'
-  )
+  // A cable, and nothing on it: what a bond can be made of.
+  const availableSlaves = classified.physical.filter((i) => !i.master && !i.is_default && i.type !== 'wireless' && !i.name.startsWith('wl'))
+  const inner = new Set([...classified.docker, ...classified.guests].map((i) => i.name))
+  const ownRoutes = routes.filter((r) => !inner.has(r.interface))
+  const gateway = routes.find((r) => r.destination === 'default' && r.gateway)?.gateway
 
   // Protocol label
   const protocolLabel = (proto: string) => {
@@ -329,10 +339,12 @@ export default function NetworkInterfaces() {
     }
   }
 
-  // A port is configured through its bridge or bond, never by itself.
+  // Cards and bonds are what the server writes; a port is configured through
+  // its bridge or bond, never by itself.
+  const configurable = new Set([...classified.physical, ...classified.bonds].filter((i) => !i.master).map((i) => i.name))
   const renderCards = (list: NetworkInterfaceInfo[]) =>
     list.map((iface) => (
-      <InterfaceCard key={iface.name} iface={iface} onConfigure={writable && !iface.master ? openConfigDialog : undefined} />
+      <InterfaceCard key={iface.name} iface={iface} gateway={iface.is_default ? gateway : undefined} onConfigure={writable && configurable.has(iface.name) ? openConfigDialog : undefined} />
     ))
 
   const renderGroup = (title: string, icon: ReactNode, list: NetworkInterfaceInfo[]) =>
@@ -341,9 +353,6 @@ export default function NetworkInterfaces() {
         <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
           {icon}
           {title}
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-            {list.length}
-          </span>
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {renderCards(list)}
@@ -362,19 +371,14 @@ export default function NetworkInterfaces() {
     list.length > 0 && (
       <div>
         <button
-          className="flex items-center gap-2 mb-3 group outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+          className="flex min-h-11 items-center gap-2 mb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
           onClick={toggle}
           aria-expanded={!collapsed}
           aria-controls={id}
         >
           {icon}
-          <h2 className="text-heading font-semibold">{title}</h2>
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-            {list.length}
-          </span>
-          <span className="text-caption text-muted-foreground ml-1">
-            {collapsed ? '▸' : '▾'}
-          </span>
+          <h2 className="text-heading font-semibold">{title} {list.length}</h2>
+          {collapsed ? <ChevronRight className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
         </button>
         {!collapsed && (
           <div id={id} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -417,14 +421,6 @@ export default function NetworkInterfaces() {
         </div>
       )}
 
-      {/* Top actions */}
-      <div className="flex items-center justify-end">
-        <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
-          <RefreshCw className={loading ? 'animate-spin' : ''} />
-          {t('common.refresh')}
-        </Button>
-      </div>
-
       {/* A refresh that failed over a list already shown. */}
       {loadError && (
         <ListLoadState loading={false} error={loadError} errorTitle={t('network.fetchFailed')} onRetry={fetchData} />
@@ -437,10 +433,7 @@ export default function NetworkInterfaces() {
 
       {/* Empty state */}
       {!loading && !loadError && interfaces.length === 0 && (
-        <div className="bg-card rounded-2xl p-8 text-center">
-          <NetworkIcon className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <p className="text-body text-muted-foreground">{t('network.noInterfaces')}</p>
-        </div>
+        <EmptyState>{t('network.noInterfaces')}</EmptyState>
       )}
 
       {interfaces.length > 0 && (
@@ -450,19 +443,6 @@ export default function NetworkInterfaces() {
           {renderGroup(t('network.groups.bridges'), <Waypoints className="h-4 w-4" />, classified.bridges)}
           {renderGroup(t('network.groups.bonds'), <Link2 className="h-4 w-4" />, classified.bonds)}
           {renderGroup(t('network.groups.vlans'), <Layers className="h-4 w-4" />, classified.vlans)}
-
-          {/* Loopback */}
-          {classified.loopback.length > 0 && (
-            <div>
-              <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
-                <Router className="h-4 w-4" />
-                {t('network.loopback')}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {renderCards(classified.loopback)}
-              </div>
-            </div>
-          )}
 
           {/* Virtual (non-Docker) */}
           {renderGroup(t('network.virtual'), <NetworkIcon className="h-4 w-4" />, classified.virtual)}
@@ -507,10 +487,7 @@ export default function NetworkInterfaces() {
                   variant="outline"
                   size="sm"
                  
-                  onClick={() => {
-                    setDnsInput(dnsConfig.servers.join(', '))
-                    setDnsEditing(true)
-                  }}
+                  onClick={editDns}
                 >
                   <Settings2 className="h-3.5 w-3.5" />
                   {t('common.edit')}
@@ -528,7 +505,7 @@ export default function NetworkInterfaces() {
                   placeholder="8.8.8.8, 8.8.4.4, 1.1.1.1"
                   className="font-mono"
                 />
-                <p className="text-caption text-muted-foreground">{t('network.dnsHint')}</p>
+                <p className="text-caption text-muted-foreground">{defaultIface ? t('network.dnsHintFor', { name: defaultIface.name }) : t('network.dnsHint')}</p>
               </div>
               <div className="flex items-center gap-2 justify-end">
                 <Button variant="outline" size="sm" onClick={() => setDnsEditing(false)}>
@@ -543,139 +520,42 @@ export default function NetworkInterfaces() {
         </div>
       </div>
 
-      {/* Routing Table Section */}
-      <div>
-        <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
-          <Router className="h-4 w-4" />
-          {t('network.routes')}
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-            {routes.length}
-          </span>
-        </h2>
-        <div className="bg-card rounded-2xl overflow-hidden overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('network.destination')}</TableHead>
-                <TableHead>{t('network.gatewayCol')}</TableHead>
-                <TableHead>{t('network.interface')}</TableHead>
-                <TableHead className="text-right">{t('network.metric')}</TableHead>
-                <TableHead>{t('network.protocol')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {routes.length === 0 && !loading && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                    {t('network.noRoutes')}
-                  </TableCell>
-                </TableRow>
-              )}
-              {routes.map((route, idx) => (
-                <TableRow key={idx}>
-                  <TableCell className="font-mono text-body">
-                    {route.destination === 'default' ? (
-                      <span className="flex items-center gap-1.5">
-                        <Shield className="h-3.5 w-3.5 text-primary" />
-                        <span className="text-primary font-medium">default</span>
-                      </span>
-                    ) : (
-                      route.destination
-                    )}
-                  </TableCell>
-                  <TableCell className="font-mono text-body text-muted-foreground">
-                    {route.gateway || '-'}
-                  </TableCell>
-                  <TableCell className="text-body">{route.interface}</TableCell>
-                  <TableCell className="text-right text-body text-muted-foreground">
-                    {route.metric > 0 ? route.metric : '-'}
-                  </TableCell>
-                  <TableCell>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-                      {protocolLabel(route.protocol)}
-                    </span>
-                  </TableCell>
-                </TableRow>
+      {ownRoutes.length > 0 && (
+        <div>
+          <button type="button" aria-expanded={routesOpen} onClick={() => setRoutesOpen(!routesOpen)} className="mb-1 flex min-h-11 items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Router className="h-4 w-4" aria-hidden="true" />
+            <h2 className="text-heading font-semibold">{t('network.routesCount', { count: ownRoutes.length })}</h2>
+            {routesOpen ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
+          </button>
+          {routesOpen && (
+            <RowList label={t('network.routes')}>
+              {ownRoutes.map((route, idx) => (
+                <Row key={idx} title={<span className="font-mono">{route.destination}</span>} value={route.interface}
+                  meta={[route.gateway && t('network.viaGateway', { gateway: route.gateway }), protocolLabel(route.protocol), route.metric > 0 && `${t('network.metric')} ${route.metric}`].filter(Boolean).join(' · ')} />
               ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      {/* Bonding Section */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-heading font-semibold flex items-center gap-2">
-            <Link2 className="h-4 w-4" />
-            {t('network.bonding')}
-            {bondInterfaces.length > 0 && (
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-                {bondInterfaces.length}
-              </span>
-            )}
-          </h2>
-          {writable && (
-            <Button size="sm" onClick={() => setBondCreateOpen(true)}>
-              <Plus className="h-3.5 w-3.5" />
-              {t('network.createBond')}
-            </Button>
+            </RowList>
           )}
         </div>
+      )}
 
-        {bondInterfaces.length === 0 ? (
-          <div className="bg-card rounded-2xl p-8 text-center">
-            <Unlink className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-body text-muted-foreground">{t('network.noBonds')}</p>
+      {/* Bonding, where there is one or two cards are free to make one of. */}
+      {(bondInterfaces.length > 0 || (writable && availableSlaves.length >= 2)) && (
+        <div>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-heading font-semibold"><Link2 className="h-4 w-4" aria-hidden="true" />{t('network.bonding')}</h2>
+            {writable && availableSlaves.length >= 2 && <Button size="sm" variant="outline" onClick={() => setBondCreateOpen(true)}><Plus />{t('network.createBond')}</Button>}
           </div>
-        ) : (
-          <div className="bg-card rounded-2xl overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('common.name')}</TableHead>
-                  <TableHead>{t('network.bondMode')}</TableHead>
-                  <TableHead>{t('network.bondSlaves')}</TableHead>
-                  <TableHead>{t('common.status')}</TableHead>
-                  <TableHead className="text-right">{t('common.actions')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {bondInterfaces.map((bond) => (
-                  <TableRow key={bond.name}>
-                    <TableCell className="font-medium">{bond.name}</TableCell>
-                    <TableCell className="text-body">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-                        {bond.bond_info?.mode || '-'}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-body text-muted-foreground">
-                      {bond.bond_info?.slaves.join(', ') || '-'}
-                    </TableCell>
-                    <TableCell>
-                      <span className={getStateStyle(bond.state)}>
-                        {bond.state === 'up' ? t('network.up') : t('network.down')}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {writable && (
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => handleDeleteBond(bond)}
-                          aria-label={t('common.delete')}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </div>
+          {bondInterfaces.length > 0 && (
+            <RowList label={t('network.bonding')}>
+              {bondInterfaces.map((bond) => (
+                <Row key={bond.name} title={bond.name} value={bond.state === 'up' ? t('network.up') : t('network.down')}
+                  meta={[bond.bond_info?.mode, bond.bond_info?.slaves.join(', ')].filter(Boolean).join(' · ')}
+                  actions={writable && <Button variant="ghost" size="icon-sm" className="text-destructive" onClick={() => void handleDeleteBond(bond)} aria-label={t('common.delete')} title={t('common.delete')}><Trash2 /></Button>} />
+              ))}
+            </RowList>
+          )}
+        </div>
+      )}
 
       {/* Floating Apply button, and after an apply the bar that keeps it, in
           the same place: where the operator just was, not at the top of a
@@ -858,7 +738,7 @@ export default function NetworkInterfaces() {
               {t('network.applyWarning')}
             </DialogTitle>
             <DialogDescription>
-              {t('network.applyWarningDesc')}
+              {t('network.applyWarningDesc')} {t('network.applyNewAddress')}
             </DialogDescription>
           </DialogHeader>
           <div className="bg-warning/10 rounded-xl p-3">

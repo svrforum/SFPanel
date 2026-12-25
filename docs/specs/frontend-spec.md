@@ -86,12 +86,12 @@
 | `/disk/raid` | DiskRAID | O | Section | RAID 배열 관리 |
 | `/disk/swap` | DiskSwap | O | Section | 스왑 관리. Swappiness는 성능 튜닝(`/tuning`)에서만 바꾼다 |
 | `/disk/network-shares` | (redirect) | O | Section | `/disk/overview`로 리다이렉트 (v0.112.0+) |
-| `/firewall` | `<Navigate>` (인덱스) | O | Section | `/firewall/rules`로 `replace` 이동 |
-| `/firewall/rules` | FirewallRules | O | Section | UFW 규칙 관리 (기본 서브라우트) |
-| `/firewall/ports` | FirewallPorts | O | Section | 열린 포트 — 포트 맵 표(UFW+Docker+프로세스+주소), 줄마다 규칙 추가 |
+| `/firewall` | `<Navigate>` (인덱스) | O | Section | `/firewall/ports`로 `replace` 이동 |
+| `/firewall/ports` | FirewallPorts | O | Section | 열린 포트 — 포트마다 누가 접속할 수 있는지, 열고 막기 (기본 서브라우트) |
+| `/firewall/rules` | FirewallRules | O | Section | UFW 규칙과 컨테이너 포트 규칙 |
 | `/firewall/portmap` | (redirect) | O | Section | `/firewall/ports`로 리다이렉트 (열린 포트와 포트 맵이 표 하나로 합쳐짐, 예전 북마크용) |
 | `/firewall/fail2ban` | FirewallFail2ban | O | Section | Fail2ban jail 관리 |
-| `/firewall/docker` | FirewallDocker | O | Section | Docker 방화벽 (DOCKER-USER 체인) |
+| `/firewall/docker` | (redirect) | O | Section | `/firewall/ports`로 리다이렉트 (v0.112.0+) |
 | `/firewall/logs` | (redirect) | O | Section | `/logs?source=firewall`로 리다이렉트 (방화벽 › 로그 탭은 로그 화면으로 흡수, 예전 북마크용) |
 | `/packages` | Packages | O | Section | 시스템 패키지 관리 + Docker 설치. 시스템 메뉴 항목의 탭 |
 | `/tuning` | Tuning | O | Section | 성능 튜닝 — 커널 sysctl 최적화(범주별 적용, 롤백). 시스템 메뉴 항목의 다섯째 탭. 아래 "Tuning (`/tuning`, 시스템 탭)" |
@@ -448,18 +448,18 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 - **탭 구조** (머리는 `Section`): `/network/interfaces`(기본) → NetworkInterfaces, `VPN` 메뉴 안에 `/network/wireguard` → NetworkWireGuard, `/network/tailscale` → NetworkTailscale
 
 #### Network > NetworkInterfaces (`web/src/pages/network/NetworkInterfaces.tsx`)
-- 인터페이스 카드: 물리/가상/루프백/Docker(접이식) 분류, 상태, IPv4/IPv6, MAC, 속도, 트래픽, 기본 게이트웨이 강조
-- 설정 다이얼로그(DHCP/Static, IP, gateway4/6, DNS, MTU), DNS 인라인 편집, 라우팅 테이블, 본딩(생성 7모드/삭제), 플로팅 "적용"(netplan apply) + 경고
+- 인터페이스 카드: 물리/브리지/본드/VLAN/가상, Docker와 게스트는 접이식, 루프백은 그리지 않는다. 연결 여부(케이블까지), IPv4/IPv6, MAC, 속도, 기본 경로와 게이트웨이. `설정`은 서버가 쓸 수 있는 카드와 본드에만
+- 설정 다이얼로그(DHCP/Static, IP, gateway4/6, DNS, MTU), DNS 인라인 편집(기본 경로가 나가는 카드에 저장된 서버에서 시작), 접힌 라우팅 목록(Docker 제외), 본딩(본드가 있거나 묶을 카드가 둘 이상일 때만), 플로팅 "적용"(netplan apply) + 경고. 확정을 기다리는 적용과 적용하지 않은 저장은 열 때 서버에 묻는다(`GET /network/apply/status`의 `unapplied`)
 - **사용 API**: `api.getNetworkStatus()`(interfaces+routes+dns 집계), `api.configureInterface()`, `api.configureDNS()`, `api.applyNetworkConfig()`, `api.createBond()`, `api.deleteBond()`
 
 #### Network > NetworkWireGuard (`web/src/pages/network/NetworkWireGuard.tsx`)
-- 미설치 시 원클릭 설치 게이트; 인터페이스 카드(주소/DNS/공개키 복사/listen_port/피어), up/down 토글, 설정 CRUD + `.conf` 업로드, 키 마스킹(`********`) 저장 가드
+- 미설치 시 원클릭 설치 게이트; 인터페이스 카드(주소/DNS/공개키 복사/listen_port/피어), up/down 토글, 설정 CRUD + `.conf` 업로드, 개인 키는 `********`로 보이고 그대로 저장하면 서버가 저장된 키를 되돌려 넣는다(`keeps_key`, 없는 옛 서버에는 저장을 막는다)
 - **(v0.28.0) 피어 관리**: 키페어 생성, **피어 추가**(주소/엔드포인트/DNS/keepalive 입력 → 클라이언트 키페어 생성, 클라이언트 config를 브라우저에서 조립 — 서버는 클라이언트 개인키 미저장), 피어 제거, 부팅 자동시작 토글. 추가 플로우는 클라이언트 config를 복사 가능한 텍스트 + **QR 코드**(`QRCodeSVG` from `qrcode.react`)로 렌더링하여 모바일 가져오기 지원.
 - **사용 API**: `getWireGuardStatus/Interfaces`, `wireGuardInterfaceUp/Down`, `create/get/update/deleteWireGuardConfig`, `generateWireGuardKeypair()`, `addWireGuardPeer(name, peer)`, `removeWireGuardPeer(name, publicKey)`, `setWireGuardAutostart`
 
 #### Network > NetworkTailscale (`web/src/pages/network/NetworkTailscale.tsx`)
-- SSE 스트리밍 설치(게이트), 상태(NotInstalled/NeedsLogin/Running), Auth Key 또는 브라우저 인증 URL 자동 오픈, 자기 정보, Accept Routes/Advertise Exit Node 토글, Exit Node 선택, 버전+업데이트 체크, 피어 표, 연결/해제/로그아웃
-- **사용 API**: `getTailscaleStatus`, `tailscaleUp/Down/Logout`, `getTailscalePeers`, `setTailscalePreferences`, `checkTailscaleUpdate`
+- SSE 스트리밍 설치(게이트), 상태(NotInstalled/NeedsLogin/Running), Auth Key 또는 브라우저 인증 URL 자동 오픈, 자기 정보, Accept Routes/Advertise Exit Node 토글, Exit Node 선택, 기기 목록(온라인 먼저), 맨 아래 연결 해제/로그아웃
+- **사용 API**: `getTailscaleStatus`, `tailscaleUp/Down/Logout`, `getTailscalePeers`, `setTailscalePreferences`
 - **사용 유틸리티**: `formatBytes()`
 
 ### Disk
@@ -479,37 +479,38 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
   - `web/src/pages/disk/DiskPartitions.tsx` — 파티션 관리 (생성/삭제)
   - `web/src/pages/disk/DiskLVM.tsx` — LVM 관리 (PV/VG/LV 생성/삭제/리사이즈)
   - `web/src/pages/disk/DiskRAID.tsx` — RAID 관리 (생성/삭제/디스크 추가·제거)
-  - `web/src/pages/disk/DiskSwap.tsx` — Swap 관리 (생성/삭제/리사이즈/스왑피니스 설정). Swappiness 카드 설명 아래 한 줄이 성능 튜닝의 메모리 범주도 이 값을 바꾼다고 말하고 `/tuning`으로 링크한다(`disk.swap.alsoInTuning`·`openTuning`)
+  - `web/src/pages/disk/DiskSwap.tsx` — 스왑 한 줄 요약과 자리마다 한 줄(파일·파티션·압축 메모리), 생성/끄기/크기 조정. Swappiness는 성능 튜닝(`/tuning`) 링크만
 - **사용 API**:
-  - Overview: `api.getDiskOverview()`, `api.getDiskSmart()`, `api.getDiskIOStats()`, `api.getDiskUsage()`, `api.checkSmartmontools()`, `api.installSmartmontools()`
+  - Overview: `api.getDiskOverview()`, `api.getDiskSmart()`, `api.getDiskUsage()`, `api.installSmartmontools()`
   - Partitions: `api.getPartitions()`, `api.createPartition()`, `api.deletePartition()`
   - Filesystems: `api.getFilesystems()`, `api.formatPartition()`, `api.mountFilesystem()`, `api.unmountFilesystem()`, `api.resizeFilesystem()`
   - LVM: `api.getLVMPVs()`, `api.getLVMVGs()`, `api.getLVMLVs()`, `api.createPV()`, `api.createVG()`, `api.createLV()`, `api.removePV()`, `api.removeVG()`, `api.removeLV()`, `api.resizeLV()`
   - RAID: `api.getRAIDArrays()`, `api.getRAIDDetail()`, `api.createRAID()`, `api.deleteRAID()`, `api.addRAIDDisk()`, `api.removeRAIDDisk()`
-  - Swap: `api.getSwapInfo()`, `api.createSwap()`, `api.removeSwap()`, `api.setSwappiness()`, `api.checkSwapResize()`, `api.resizeSwap()`
+  - Swap: `api.getSwapInfo()`, `api.createSwap()`, `api.removeSwap()`, `api.checkSwapResize()`, `api.resizeSwap()`
 
 ### Firewall
 - **기능**: 방화벽(UFW) 및 Fail2ban 침입 방지 시스템 관리. 탭마다 화면 하나(`pages/firewall/*`)이고 제목과 탭 줄은 `Section`이 그린다
-  - 탭 구조: 방화벽 규칙, 열린 포트, 접속 차단, 컨테이너 포트 규칙 (포트 맵은 열린 포트 탭 — `/firewall/portmap`은 `/firewall/ports`로 리다이렉트; 방화벽 로그는 로그 화면의 `firewall` 소스 — `/firewall/logs`는 `/logs?source=firewall`로 리다이렉트)
-  - **방화벽 규칙 탭** (`FirewallRules`): UFW 활성화/비활성화 토글, 규칙 목록 테이블 (번호/대상/동작/소스/코멘트/IPv6), 규칙 추가 다이얼로그 (action/port/protocol/from/to/comment), 규칙 삭제 확인 다이얼로그. 활성화·추가·삭제·편집이 잠금 방지 가드에 거부되면 `useLockoutGuard` 확인 창(클러스터 포트면 제목도 클러스터에서 끊길 수 있다는 문구이고 SSH 접근 기준 경고 문단은 빠진다); 편집의 "그래도 진행"은 새 규칙 추가와 이전 규칙 삭제 둘 다 `?force=true`
-  - **열린 포트 탭** (`FirewallPorts`): `PortMapTable` 하나 — 포트/프로토콜/상태/주소/방화벽/컨테이너/프로세스(PID), 검색(포트·프로토콜·프로세스·PID·주소·컨테이너·스택, `filterPortRows`)과 프로토콜 필터, 컨테이너 링크는 `/docker/containers?container=<id>`. 주소를 말하지 않는 옛 노드의 줄은 주소 칸이 `—`. ufw가 관리하는 호스트(`manager`가 `ufw`이거나 없음)에서만 듣는 줄(`state === 'listening'`, `canAddRule`)마다 `규칙 추가` → `AddPortRuleDialog`(동작·출발지·메모; Docker가 리스너 없이 게시한 `bound` 줄은 컨테이너 포트 규칙 탭 몫이라 없음). 열 정렬은 없다 (잠금 방지 거부는 규칙 탭과 같은 `useLockoutGuard` 확인 창 — `details.cluster_ports`면 클러스터 포트 문구와 제목, 8006이면 Proxmox 문구, "그래도 진행"은 `?force=true`)
+  - 탭 구조: 열린 포트, 방화벽 규칙, 접속 차단 (포트 맵은 열린 포트 탭 — `/firewall/portmap`은 `/firewall/ports`로 리다이렉트; 방화벽 로그는 로그 화면의 `firewall` 소스 — `/firewall/logs`는 `/logs?source=firewall`로 리다이렉트)
+  - **첫 줄** (`useFirewallSwitch`): 방화벽이 켜졌는지와 그래서 포트가 어떤지 한 문장, 꺼져 있으면 `켜기`. 끄기는 ⋮. 켜기가 거부되면 필요한 포트(`details.ports`)를 허용하고 켜는 버튼이 함께 나온다. 열린 포트와 방화벽 규칙 탭이 같이 쓴다
+  - **방화벽 규칙 탭** (`FirewallRules`): 규칙 목록·추가·편집·삭제. 꺼져 있을 때는 켜면 적용될 규칙(`pending`)을 읽기 전용으로 보여 준다. 규칙이 있을 때만 아래에 컨테이너 포트 규칙(`components/ContainerRules`, DOCKER-USER 체인). 활성화·추가·삭제·편집이 잠금 방지 가드에 거부되면 `useLockoutGuard` 확인 창(클러스터 포트면 제목도 클러스터에서 끊길 수 있다는 문구이고 SSH 접근 기준 경고 문단은 빠진다); 편집의 "그래도 진행"은 새 규칙 추가와 이전 규칙 삭제 둘 다 `?force=true`
+  - **열린 포트 탭** (`FirewallPorts`): 포트마다 한 줄 — 누가 접속할 수 있는지(`reach`: 누구나 / 〈출발지〉만 / 막힘 / 이 서버에서만 / 확인 못 함)와 쓰는 프로그램 또는 컨테이너. 접속할 수 있는 포트가 먼저이고, 막힌 포트와 이 서버에서만 쓰는 포트는 접힌다(`portGroups`). 프로그램의 포트에는 ufw `규칙 추가`, 컨테이너가 연 포트에는 `막기`/`다시 열기`(`ContainerRuleDialog`, ufw 규칙은 컨테이너 포트에 듣지 않는다). `reach`를 보내지 않는 옛 서버는 루프백만 구분하고 나머지는 확인 못 함
   - **접속 차단 탭** (`FirewallFail2ban`): Fail2ban 설치 상태 확인 및 원클릭 설치, jail 템플릿에서 생성, jail 목록 테이블 (이름/활성/차단수/총차단수), jail 상세 (설정값, 차단 IP 목록), jail 활성화/비활성화, jail 설정 편집, jail 삭제, IP 차단 해제
 - **탭 구성**:
-  - rules (기본값) -> FirewallRules
-  - ports -> FirewallPorts
+  - ports (기본값) -> FirewallPorts
+  - rules -> FirewallRules
   - portmap -> `/firewall/ports`로 리다이렉트
   - fail2ban -> FirewallFail2ban
-  - docker -> FirewallDocker
+  - docker -> `/firewall/ports`로 리다이렉트
   - logs -> `/logs?source=firewall`로 리다이렉트
 - **사용 API**: `api.getFirewallStatus()`, `api.enableFirewall()`, `api.disableFirewall()`, `api.getFirewallRules()`, `api.addFirewallRule()`, `api.deleteFirewallRule()`, `api.getPortMap()`, `api.getFail2banStatus()`, `api.installFail2ban()`, `api.getFail2banTemplates()`, `api.createFail2banJail()`, `api.deleteFail2banJail()`, `api.getFail2banJails()`, `api.getFail2banJailDetail()`, `api.updateFail2banJailConfig()`, `api.enableFail2banJail()`, `api.disableFail2banJail()`, `api.unbanFail2banIP()`
 - **폰**: 규칙·게시된 포트·DOCKER-USER 규칙은 표 대신 `RowList`(두 줄: 무엇과 동작, 어디서와 메모; 단추는 옆에)
 - **사용 컴포넌트**: Table, Dialog, Button, Input, Select (shadcn/ui)
 - **서브 컴포넌트 파일**:
   - `web/src/pages/firewall/FirewallRules.tsx` — UFW 규칙 관리
-  - `web/src/pages/firewall/FirewallPorts.tsx` — 열린 포트 (`PortMapTable` + 줄마다 규칙 추가)
+  - `web/src/pages/firewall/FirewallPorts.tsx` — 열린 포트
   - `web/src/pages/firewall/AddPortRuleDialog.tsx` — 한 포트의 UFW 규칙 추가 대화상자 (`useLockoutGuard`)
   - `web/src/pages/firewall/FirewallFail2ban.tsx` — Fail2ban 관리
-  - `web/src/pages/firewall/FirewallDocker.tsx` — 컨테이너 포트 규칙 (DOCKER-USER 체인) 관리
+  - `web/src/pages/firewall/components/ContainerRules.tsx`, `ContainerRuleDialog.tsx` — 컨테이너 포트 규칙 (DOCKER-USER 체인)
 
 ### Packages
 - **파일**: `web/src/pages/Packages.tsx`
@@ -941,7 +942,6 @@ interface UseWebSocketOptions {
 | `getSwapInfo()` | GET | `/swap` | `SwapInfo` | 스왑 정보 |
 | `createSwap(data)` | POST | `/swap` | - | 스왑 생성 |
 | `removeSwap(path)` | DELETE | `/swap` | - | 스왑 삭제 |
-| `setSwappiness(value)` | PUT | `/swap/swappiness` | - | 스왑피니스 설정 |
 | `checkSwapResize(path)` | GET | `/swap/resize-check` | `SwapResizeInfo` | 스왑 리사이즈 가능 여부 |
 | `resizeSwap(data)` | PUT | `/swap/resize` | `{ steps[], message? }` | 스왑 리사이즈 |
 

@@ -1,24 +1,19 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Globe,
   Download,
   Loader2,
-  RefreshCw,
   Power,
   PowerOff,
   LogOut,
   ExternalLink,
-  Monitor,
-  ArrowUpDown,
-  ArrowUpCircle,
   Shield,
   Route,
 } from 'lucide-react'
 import { type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { formatBytes } from '@/lib/utils'
 import { useCopyFeedback } from '@/hooks/useCopyFeedback'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { OutputDialog, streamErrorMessage, StreamReportedError, useSSEOutput } from '@/components/OutputDialog'
@@ -28,14 +23,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -44,58 +31,11 @@ import {
 } from '@/components/ui/select'
 import { LoadingBlock } from '@/components/LoadingBlock'
 import { CopyIcon } from '@/components/CopyIcon'
+import { EmptyState } from '@/components/EmptyState'
+import { ListLoadState } from '@/components/ListLoadState'
+import { Row, RowList } from '@/components/RowList'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { cn } from '@/lib/utils'
-
-interface UpdateInfo {
-  available: boolean
-  version: string
-}
-
-/** Version badge + update-check button + result label (shared by the
- * not-connected and connected headers, which used to carry two copies). */
-function VersionHeader({
-  version,
-  checkingUpdate,
-  updateInfo,
-  onCheckUpdate,
-}: {
-  version?: string
-  checkingUpdate: boolean
-  updateInfo: UpdateInfo | null
-  onCheckUpdate: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {version && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-          {t('network.tailscale.version')}: {version}
-        </span>
-      )}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 text-caption px-2"
-        onClick={onCheckUpdate}
-        disabled={checkingUpdate}
-      >
-        {checkingUpdate ? (
-          <Loader2 className="h-3 w-3 animate-spin" />
-        ) : (
-          <ArrowUpCircle className="h-3 w-3" />
-        )}
-        {t('network.tailscale.checkUpdate')}
-      </Button>
-      {updateInfo && (
-        <span className={`text-caption ${updateInfo.available ? 'text-warning font-medium' : 'text-success'}`}>
-          {updateInfo.available
-            ? t('network.tailscale.updateAvailable', { version: updateInfo.version })
-            : t('network.tailscale.upToDate')}
-        </span>
-      )}
-    </div>
-  )
-}
 
 // Literal class variants so Tailwind's scanner sees them.
 const TOGGLE_ACCENTS = {
@@ -178,6 +118,7 @@ export default function NetworkTailscale() {
   const [status, setStatus] = useState<TailscaleStatus | null>(null)
   const [peers, setPeers] = useState<TailscalePeer[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [installing, setInstalling] = useState(false)
 
   // Install output dialog (shared streaming-output machinery, same as Packages)
@@ -197,16 +138,11 @@ export default function NetworkTailscale() {
   const [togglingAcceptRoutes, setTogglingAcceptRoutes] = useState(false)
   const [togglingAdvertise, setTogglingAdvertise] = useState(false)
 
-  // Update check
-  const [checkingUpdate, setCheckingUpdate] = useState(false)
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null)
-
   // Copy flash
   const { copy, copiedKey: copiedField } = useCopyFeedback()
 
   const fetchData = useCallback(async () => {
     try {
-      setLoading(true)
       const statusData = await api.getTailscaleStatus()
       setStatus(statusData)
 
@@ -218,16 +154,15 @@ export default function NetworkTailscale() {
         const peerData = await api.getTailscalePeers()
         setPeers(peerData || [])
       }
-    } catch {
-      toast.error(t('network.tailscale.fetchFailed'))
+      setLoadError(null)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setLoading(false)
     }
   }, [t])
 
-  useEffect(() => {
-    fetchData()
-  }, [fetchData])
+  useVisibleInterval(() => void fetchData(), 60_000)
 
   const handleInstall = async () => {
     setInstalling(true)
@@ -410,27 +345,6 @@ export default function NetworkTailscale() {
     }
   }
 
-  const handleCheckUpdate = async () => {
-    setCheckingUpdate(true)
-    setUpdateInfo(null)
-    try {
-      const result = await api.checkTailscaleUpdate()
-      setUpdateInfo({
-        available: result.update_available,
-        version: result.new_version,
-      })
-      if (result.update_available) {
-        toast.info(t('network.tailscale.updateAvailable', { version: result.new_version }))
-      } else {
-        toast.success(t('network.tailscale.upToDate'))
-      }
-    } catch {
-      toast.error(t('network.tailscale.updateCheckFailed'))
-    } finally {
-      setCheckingUpdate(false)
-    }
-  }
-
   const copyToClipboard = async (text: string, field: string) => {
     if (!(await copy(text, field))) {
       toast.error(t('network.copyFailed'))
@@ -443,6 +357,8 @@ export default function NetworkTailscale() {
       <LoadingBlock shape="form" />
     )
   }
+
+  if (loadError) return <ListLoadState loading={false} error={loadError} errorTitle={t('network.tailscale.fetchFailed')} onRetry={() => void fetchData()} />
 
   // Not installed
   if (status && !status.installed) {
@@ -481,21 +397,6 @@ export default function NetworkTailscale() {
   if (!isConnected) {
     return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {status?.version && (
-            <VersionHeader
-              version={status.version}
-              checkingUpdate={checkingUpdate}
-              updateInfo={updateInfo}
-              onCheckUpdate={handleCheckUpdate}
-            />
-          )}
-          <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
-        </div>
-
         <div className="bg-card rounded-2xl p-6 max-w-lg mx-auto">
           <div className="text-center mb-6">
             <Globe className="h-10 w-10 text-primary mx-auto mb-3" />
@@ -549,41 +450,6 @@ export default function NetworkTailscale() {
   // Connected — full UI
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <VersionHeader
-          version={status?.version}
-          checkingUpdate={checkingUpdate}
-          updateInfo={updateInfo}
-          onCheckUpdate={handleCheckUpdate}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDisconnect}
-            disabled={disconnecting}
-          >
-            {disconnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PowerOff className="h-3.5 w-3.5" />}
-            {t('network.tailscale.disconnect')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-destructive hover:text-destructive"
-            onClick={handleLogout}
-            disabled={loggingOut}
-          >
-            {loggingOut ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-            {t('network.tailscale.logout')}
-          </Button>
-        </div>
-      </div>
-
       {/* Self Info + Network Settings */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Self Info Card */}
@@ -733,89 +599,31 @@ export default function NetworkTailscale() {
 
       {/* Peers Table */}
       <div>
-        <h2 className="text-heading font-semibold mb-3 flex items-center gap-2">
-          <Monitor className="h-4 w-4" />
-          {t('network.tailscale.peers')}
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-            {peers.length}
-          </span>
-        </h2>
-
-        {peers.length === 0 ? (
-          <div className="bg-card rounded-2xl p-8 text-center">
-            <Monitor className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-body text-muted-foreground">{t('network.tailscale.noPeers')}</p>
-          </div>
-        ) : (
-          <div className="bg-card rounded-2xl overflow-hidden overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('network.tailscale.hostname')}</TableHead>
-                  <TableHead>{t('network.tailscale.tailscaleIP')}</TableHead>
-                  <TableHead>OS</TableHead>
-                  <TableHead>{t('common.status')}</TableHead>
-                  <TableHead className="text-right">
-                    <ArrowUpDown className="h-3 w-3 inline" aria-hidden="true" /> {t('network.tailscale.traffic')}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {peers.map((peer) => (
-                  <TableRow key={peer.tailscale_ip}>
-                    <TableCell className="font-medium text-body">
-                      <div className="flex items-center gap-1.5">
-                        {peer.hostname}
-                        {peer.exit_node && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary">
-                            Exit
-                          </span>
-                        )}
-                        {peer.exit_node_option && !peer.exit_node && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-                            {t('network.tailscale.exitNodeAvailable')}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-body">
-                      <button
-                        className="group hover:text-primary flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={() => copyToClipboard(peer.tailscale_ip, peer.tailscale_ip)}
-                        title={t('common.copy')}
-                      >
-                        {peer.tailscale_ip}
-                        <span className="sr-only">{t('common.copy')}</span>
-                        <CopyIcon copied={copiedField === peer.tailscale_ip} className={cn('h-3 w-3 transition-opacity', copiedField !== peer.tailscale_ip && 'opacity-60 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100')} />
-                      </button>
-                    </TableCell>
-                    <TableCell className="text-body text-muted-foreground">{peer.os}</TableCell>
-                    <TableCell>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
-                        peer.online
-                          ? 'bg-success/10 text-success'
-                          : 'bg-secondary text-muted-foreground'
-                      }`}>
-                        {peer.online ? t('network.tailscale.online') : t('network.tailscale.offline')}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right text-caption">
-                      {(peer.tx_bytes > 0 || peer.rx_bytes > 0) ? (
-                        <span className="text-muted-foreground whitespace-nowrap">
-                          {t('network.tx')} <span className="text-foreground">{formatBytes(peer.tx_bytes)}</span>
-                          {' · '}
-                          {t('network.rx')} <span className="text-foreground">{formatBytes(peer.rx_bytes)}</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+        <h2 className="text-heading font-semibold mb-3">{t('network.tailscale.peers')}</h2>
+        {peers.length === 0 ? <EmptyState>{t('network.tailscale.noPeers')}</EmptyState> : (
+          <RowList label={t('network.tailscale.peers')}>
+            {peers.map((peer) => (
+              <Row
+                key={peer.tailscale_ip || peer.hostname}
+                lead={<span className={cn('block size-2 rounded-full', peer.online ? 'bg-success' : 'bg-muted-foreground/40')} aria-hidden="true" />}
+                title={peer.hostname}
+                value={<span className="text-caption text-muted-foreground">{peer.online ? t('network.tailscale.online') : t('network.tailscale.offline')}</span>}
+                meta={[peer.tailscale_ip, peer.os, peer.exit_node ? 'Exit' : peer.exit_node_option && t('network.tailscale.exitNodeAvailable')].filter(Boolean).join(' · ')}
+                actions={
+                  <Button variant="ghost" size="icon-sm" aria-label={t('network.tailscale.copyAddress', { name: peer.hostname })} title={t('common.copy')} onClick={() => void copyToClipboard(peer.tailscale_ip, peer.tailscale_ip)}>
+                    <CopyIcon copied={copiedField === peer.tailscale_ip} className="size-4" />
+                  </Button>
+                }
+              />
+            ))}
+          </RowList>
         )}
+      </div>
+
+      {/* Last: the page may have been opened over this very network. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" loading={disconnecting} onClick={handleDisconnect}><PowerOff />{t('network.tailscale.disconnect')}</Button>
+        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" loading={loggingOut} onClick={handleLogout}><LogOut />{t('network.tailscale.logout')}</Button>
       </div>
     </div>
   )

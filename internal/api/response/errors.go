@@ -344,6 +344,9 @@ const (
 	// host whose network the panel does not write: anything but netplan,
 	// and on Proxmox VE the bridges every guest hangs off. Details: stack.
 	ErrNetworkReadOnly = "NETWORK_READ_ONLY"
+	// ErrInterfaceNotManaged is one link that is not the panel's to write, on a
+	// host whose network otherwise is.
+	ErrInterfaceNotManaged = "INTERFACE_NOT_MANAGED"
 
 	// ErrLanScanInProgress is returned (HTTP 409) for POST /network/scan
 	// while this node is running a scan: a node runs one at a time.

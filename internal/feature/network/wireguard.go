@@ -201,6 +201,33 @@ func listWGConfigNames() ([]string, error) {
 	return names, nil
 }
 
+const maskedKey = "********"
+
+// withStoredKey puts the private key of the saved configuration back where the
+// edited one still has the mask it was shown with. ok is false when the mask
+// stands anywhere else, or there is no key to put back.
+func withStoredKey(edited, stored string) (string, bool) {
+	key := ""
+	for _, line := range strings.Split(stored, "\n") {
+		if name, value, ok := strings.Cut(line, "="); ok && strings.EqualFold(strings.TrimSpace(name), "PrivateKey") {
+			key = strings.TrimSpace(value)
+			break
+		}
+	}
+	lines := strings.Split(edited, "\n")
+	for i, line := range lines {
+		if !strings.Contains(line, maskedKey) {
+			continue
+		}
+		name, value, _ := strings.Cut(line, "=")
+		if key == "" || !strings.EqualFold(strings.TrimSpace(name), "PrivateKey") || strings.TrimSpace(value) != maskedKey {
+			return "", false
+		}
+		lines[i] = name + "= " + key
+	}
+	return strings.Join(lines, "\n"), true
+}
+
 // maskPrivateKey replaces PrivateKey value in a WireGuard config with asterisks.
 func maskPrivateKey(content string) string {
 	lines := strings.Split(content, "\n")
@@ -210,7 +237,7 @@ func maskPrivateKey(content string) string {
 		if strings.HasPrefix(lower, "privatekey") {
 			parts := strings.SplitN(trimmed, "=", 2)
 			if len(parts) == 2 {
-				lines[i] = parts[0] + "= ********"
+				lines[i] = parts[0] + "= " + maskedKey
 			}
 		}
 	}
@@ -530,9 +557,12 @@ func (h *WireGuardHandler) GetConfig(c echo.Context) error {
 			"Failed to read config: "+response.SanitizeOutput(err.Error()))
 	}
 
-	return response.OK(c, map[string]string{
+	return response.OK(c, map[string]any{
 		"name":    name,
 		"content": maskPrivateKey(string(data)),
+		// UpdateConfig puts the stored key back where the mask still stands. A
+		// server older than this writes the asterisks into the file.
+		"keeps_key": true,
 	})
 }
 
@@ -563,6 +593,20 @@ func (h *WireGuardHandler) UpdateConfig(c echo.Context) error {
 	confPath := filepath.Join(wgConfigDir, name+".conf")
 	if _, err := os.Stat(confPath); os.IsNotExist(err) {
 		return response.Fail(c, http.StatusNotFound, response.ErrNotFound, "Config not found")
+	}
+
+	if strings.Contains(req.Content, maskedKey) {
+		stored, err := os.ReadFile(confPath)
+		if err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrReadError,
+				"Failed to read config: "+response.SanitizeOutput(err.Error()))
+		}
+		content, ok := withStoredKey(req.Content, string(stored))
+		if !ok {
+			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidRequest,
+				"The masked private key could not be filled in from the saved configuration")
+		}
+		req.Content = content
 	}
 
 	if err := atomicWriteFile(confPath, []byte(req.Content), 0600); err != nil {

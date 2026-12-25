@@ -1,6 +1,7 @@
 package network
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,7 +35,9 @@ func withNetplanDir(t *testing.T) string {
 	// passes on a host was refused there. No test reads the real /sys.
 	prevSys := sysClassNet
 	sysClassNet = t.TempDir()
-	t.Cleanup(func() { netplanDir, netplanBaselinePath, bootIDPath, sysClassNet = prev, prevBaseline, prevBootID, prevSys })
+	t.Cleanup(func() {
+		netplanDir, netplanBaselinePath, bootIDPath, sysClassNet = prev, prevBaseline, prevBootID, prevSys
+	})
 	platform.SetForTest(t, netplanHost)
 	return dir
 }
@@ -788,15 +791,11 @@ func TestDeleteNetplanBond(t *testing.T) {
 }
 
 func TestUpdateNetplanDNS(t *testing.T) {
-	// QUIRK (frozen current behavior, reported separately): updateNetplanDNS
-	// ranges over the ethernets map and writes to the "first" entry — Go map
-	// iteration is randomized, so with 2+ ethernets in one file the target
-	// interface is nondeterministic. Fixtures here MUST stay single-ethernet.
 	t.Run("replaces addresses and keeps existing search", func(t *testing.T) {
 		dir := withNetplanDir(t)
 		path := writeNetplan(t, dir, "01-static.yaml", fixtureStaticWithRoutes)
 
-		if err := updateNetplanDNS([]string{"1.1.1.1", "9.9.9.9"}); err != nil {
+		if err := updateNetplanDNS([]string{"1.1.1.1", "9.9.9.9"}, "eth0"); err != nil {
 			t.Fatalf("updateNetplanDNS: %v", err)
 		}
 		np, err := loadNetplanFile(path)
@@ -817,7 +816,7 @@ func TestUpdateNetplanDNS(t *testing.T) {
 		dir := withNetplanDir(t)
 		path := writeNetplan(t, dir, "01-dhcp.yaml", fixtureDHCPEthernet)
 
-		if err := updateNetplanDNS([]string{"1.1.1.1"}); err != nil {
+		if err := updateNetplanDNS([]string{"1.1.1.1"}, "ens3"); err != nil {
 			t.Fatalf("updateNetplanDNS: %v", err)
 		}
 		np, err := loadNetplanFile(path)
@@ -833,11 +832,39 @@ func TestUpdateNetplanDNS(t *testing.T) {
 		}
 	})
 
-	t.Run("no ethernets anywhere errors", func(t *testing.T) {
+	// It wrote the first card by name, whichever the default route left by.
+	t.Run("the card the default route leaves by", func(t *testing.T) {
+		dir := withNetplanDir(t)
+		path := writeNetplan(t, dir, "01-two.yaml", "network:\n  version: 2\n  ethernets:\n    eth0: {dhcp4: true}\n    eth1: {dhcp4: true}\n  bridges:\n    br0:\n      interfaces: [eth0]\n      nameservers: {addresses: [192.0.2.1], search: [lan]}\n")
+		for _, iface := range []string{"eth1", "br0"} {
+			if err := updateNetplanDNS([]string{"1.1.1.1"}, iface); err != nil {
+				t.Fatalf("%s: %v", iface, err)
+			}
+		}
+		if err := updateNetplanDNS([]string{"1.1.1.1"}, "wlan0"); !errors.Is(err, errNotConfigurable) {
+			t.Errorf("a link netplan does not define: %v", err)
+		}
+		np, err := loadNetplanFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ns := np.Network.Ethernets["eth0"].Nameservers; ns != nil {
+			t.Errorf("eth0 got %+v", ns)
+		}
+		if ns := np.Network.Ethernets["eth1"].Nameservers; ns == nil || !reflect.DeepEqual(ns.Addresses, []string{"1.1.1.1"}) {
+			t.Errorf("eth1 got %+v", ns)
+		}
+		raw, _ := os.ReadFile(path)
+		if got := string(raw); strings.Contains(got, "192.0.2.1") || !strings.Contains(got, "lan") {
+			t.Errorf("the bridge's name servers:\n%s", got)
+		}
+	})
+
+	t.Run("nothing defines the default route's link", func(t *testing.T) {
 		dir := withNetplanDir(t)
 		writeNetplan(t, dir, "01-bond.yaml", fixtureBond)
-		if err := updateNetplanDNS([]string{"1.1.1.1"}); err == nil {
-			t.Fatal("expected error when no file has an ethernets section")
+		if err := updateNetplanDNS([]string{"1.1.1.1"}, "eth9"); !errors.Is(err, errNotConfigurable) {
+			t.Fatalf("got %v", err)
 		}
 	})
 }

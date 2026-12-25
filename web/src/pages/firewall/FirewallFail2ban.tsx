@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ShieldAlert, Download, Power, Unlock, Loader2, RefreshCw, ChevronDown, ChevronUp, Info, Settings, Plus, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useServerScope } from '@/hooks/useServerScope'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { ShieldAlert, Download, Power, Unlock, Loader2, ChevronDown, ChevronUp, Info, Settings, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { toastWarnings } from '@/lib/warnings'
@@ -50,6 +53,7 @@ interface Fail2banJail {
 
 export default function FirewallFail2ban() {
   const { t } = useTranslation()
+  const { href } = useServerScope()
   const confirm = useConfirm()
 
   // Status
@@ -88,9 +92,8 @@ export default function FirewallFail2ban() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      setStatusLoading(true)
-      setStatusError(null)
       const data = await api.getFail2banStatus()
+      setStatusError(null)
       setStatus(data as Fail2banStatus)
     } catch (err: unknown) {
       setStatusError(err instanceof Error ? err.message : String(err))
@@ -101,17 +104,15 @@ export default function FirewallFail2ban() {
 
   const fetchJails = useCallback(async () => {
     try {
-      setJailsLoading(true)
-      setJailsError(null)
       const data = await api.getFail2banJails() as { jails: Fail2banJail[]; total: number }
+      setJailsError(null)
       setJails(data.jails || [])
     } catch (err: unknown) {
       setJailsError(err instanceof Error ? err.message : String(err))
-      toast.error(t('firewall.fail2ban.jailsLoadError'))
     } finally {
       setJailsLoading(false)
     }
-  }, [t])
+  }, [])
 
   const fetchJailDetail = useCallback(async (name: string) => {
     try {
@@ -206,16 +207,6 @@ export default function FirewallFail2ban() {
     }
   }, [confirm, t, selectedJail, fetchJailDetail, fetchJails])
 
-  const handleRefresh = useCallback(async () => {
-    await fetchStatus()
-    if (status?.installed && status?.running) {
-      await fetchJails()
-      if (selectedJail) {
-        await fetchJailDetail(selectedJail)
-      }
-    }
-  }, [fetchStatus, fetchJails, fetchJailDetail, status, selectedJail])
-
   const formatBanTime = (val: string): string => {
     const num = parseInt(val, 10)
     if (isNaN(num)) return val
@@ -259,9 +250,8 @@ export default function FirewallFail2ban() {
   // Effects
   // ---------------------------------------------------------------------------
 
-  useEffect(() => {
-    fetchStatus()
-  }, [fetchStatus])
+  // Each answer reads the jails again too (below).
+  useVisibleInterval(() => void fetchStatus(), 60_000)
 
   useEffect(() => {
     if (status?.installed && status?.running) {
@@ -553,28 +543,22 @@ export default function FirewallFail2ban() {
             >
               <Info className="h-4 w-4" />
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={statusLoading || jailsLoading}
-             
-            >
-              <RefreshCw className={(statusLoading || jailsLoading) ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
-              {t('common.refresh')}
-            </Button>
           </div>
         </div>
       </div>
+
+      {!status.running && (
+        <p className="px-1 text-body">
+          <Link to={href('/services')} className="font-semibold text-primary hover:underline">{t('firewall.fail2ban.startInServices')}</Link>
+        </p>
+      )}
 
       {/* Jail List (only when running) */}
       {status.running && (
         <>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-              {t('firewall.fail2ban.jailCount', { count: jails.length })}
-            </span>
+            <h2 className="px-1 text-body font-semibold">{t('firewall.fail2ban.jails')}</h2>
             <Button size="sm" onClick={() => setAddJailOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               {t('firewall.fail2ban.addJail')}
@@ -587,7 +571,7 @@ export default function FirewallFail2ban() {
               <Loader2 className="h-4 w-4 animate-spin mr-2" />
               {t('common.loading')}
             </div>
-          ) : jailsError && jails.length === 0 ? (
+          ) : jailsError ? (
             <ListLoadState
               loading={false}
               error={jailsError}

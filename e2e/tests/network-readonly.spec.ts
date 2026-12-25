@@ -59,12 +59,24 @@ test('a Proxmox host shows its network read-only, with the guests out of the way
   await expect(page.getByText('tap100i0')).toBeVisible()
 })
 
-// Where the panel does write the network, a port is still configured through
-// its bridge, never by itself.
-test('a port of a bridge offers no Configure', async ({ page }) => {
-  await open(page, pveLinks.slice(0, 3), { stack: 'netplan', platform: 'ubuntu', writable: true })
+// Where the panel does write the network it writes cards and bonds: a bridge
+// offered Configure as well and was always refused, and an empty bonding
+// section stood on a host with one card. A port goes through its bridge.
+test('only what the server can write offers to be changed', async ({ page }) => {
+  const free = (name: string) => link(name, 'ethernet', '', '02:42:ac:10:00:0' + name.slice(-1), { state: 'down' })
+  await open(page, [...pveLinks.slice(0, 3), free('enp7s0'), free('enp8s0')], { stack: 'netplan', platform: 'ubuntu', writable: true })
   await expect(page.getByRole('note')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Configure' })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Configure' })).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'New Bond' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'New Bond' }).click()
+  // The bridge's port and the bridge are in use; loopback is not a card.
+  await expect(page.getByRole('dialog').getByText(/enp7s0|enp8s0/)).toHaveCount(2)
+  await expect(page.getByRole('dialog').getByText(/enp1s0|vmbr0/)).toHaveCount(0)
+  await expect(page.getByText('lo', { exact: true })).toHaveCount(0)
+})
+
+test('with one card there is nothing to bond', async ({ page }) => {
+  await open(page, pveLinks.slice(0, 3), { stack: 'netplan', platform: 'ubuntu', writable: true })
+  await expect(page.getByText('Default route', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New Bond' })).toHaveCount(0)
 })

@@ -103,8 +103,8 @@ func TestBenchNetplanStillGeneratesAfterEachSave(t *testing.T) {
 	// file is as it was.
 	for _, name := range []string{"br0", "vlan10"} {
 		rec := benchCall(t, h.ConfigureInterface, http.MethodPut, `{"addresses":["192.0.2.20/24"]}`, "name", name)
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "NETWORK_READ_ONLY") {
-			t.Errorf("configure %s: %d %s, want 409 NETWORK_READ_ONLY", name, rec.Code, rec.Body.String())
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "INTERFACE_NOT_MANAGED") {
+			t.Errorf("configure %s: %d %s, want 409 INTERFACE_NOT_MANAGED", name, rec.Code, rec.Body.String())
 		}
 	}
 	generates("the refused saves")

@@ -110,8 +110,8 @@ test('every page begins at the same place under its head on a phone', async ({ p
 })
 
 test('the tabs past the edge of a phone are hinted at, and the hint goes at the end', async ({ page }) => {
-  await open(page, '/firewall/rules', 360, 740)
-  const strip = page.getByRole('link', { name: '열린 포트' }).locator('xpath=..')
+  await open(page, '/services', 320, 740)
+  const strip = page.getByRole('main').locator('header nav, header nav > *').filter({ has: page.getByRole('link') }).last()
   await expect(strip).toHaveAttribute('data-more', 'end')
   await strip.evaluate((el) => { el.scrollLeft = el.scrollWidth })
   await expect(strip).toHaveAttribute('data-more', 'start')

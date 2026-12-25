@@ -23,6 +23,9 @@ function accessText(ports: string, panelPort: string | undefined) {
  * ufw rules: the rules page and the listening-ports page send the same request
  * and get the same 409 UFW_LOCKOUT, and both offer to go ahead with ?force=true.
  *
+ * With `allow`, a refusal that names the ports it wants open offers to allow
+ * them and go on, which is what the operator meant.
+ *
  * handleLockoutError returns true if it consumed a lockout refusal by opening
  * the prompt; callers toast only when it is false. Only the lockout guard can
  * be overridden: a Proxmox host's refusal is also a 409, and forcing it would
@@ -34,10 +37,10 @@ export function useLockoutGuard() {
   const { t } = useTranslation()
   // The refusal outlives `open`, so the closing animation shows it rather
   // than the standalone title over an empty body.
-  const [lockout, setLockout] = useState<{ message: string; cluster: boolean; busy: boolean; retry: () => Promise<void> } | null>(null)
+  const [lockout, setLockout] = useState<{ message: string; cluster: boolean; busy: boolean; retry: () => Promise<void>; allow?: () => Promise<void> } | null>(null)
   const [open, setOpen] = useState(false)
 
-  const handleLockoutError = useCallback((err: unknown, retry: () => Promise<void>): boolean => {
+  const handleLockoutError = useCallback((err: unknown, retry: () => Promise<void>, allow?: (ports: string[]) => Promise<void>): boolean => {
     const e = err as ApiError
     if (e?.status === 409 && (!e.code || e.code === 'UFW_LOCKOUT')) {
       const message = e.details?.cluster_ports
@@ -45,7 +48,10 @@ export function useLockoutGuard() {
         ? t('firewall.rules.lockoutBodyCluster', { cluster_ports: e.details.cluster_ports, count: e.details.cluster_ports.split(',').length })
         : e.details?.port === '8006' ? t('firewall.rules.lockoutBodyPve')
           : e.details?.access_ports ? t(accessText(e.details.access_ports, e.details.panel_port), { port: e.details.panel_port }) : e.message
-      setLockout({ message, cluster: !!e.details?.cluster_ports, busy: false, retry })
+      // Every port that is needed, not only those this refusal is about: an
+      // older server does not name them, and then there is nothing to offer.
+      const needed = e.details?.ports?.split(', ')
+      setLockout({ message, cluster: !!e.details?.cluster_ports, busy: false, retry, allow: allow && needed ? () => allow(needed) : undefined })
       setOpen(true)
       return true
     }
@@ -53,6 +59,16 @@ export function useLockoutGuard() {
   }, [t])
 
   const clearLockout = useCallback(() => setOpen(false), [])
+
+  const run = async (go?: () => Promise<void>) => {
+    if (!open || !go) return
+    setLockout((l) => (l ? { ...l, busy: true } : l))
+    try {
+      await go()
+    } finally {
+      setLockout((l) => (l ? { ...l, busy: false } : l))
+    }
+  }
 
   const lockoutDialog = (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -74,22 +90,12 @@ export function useLockoutGuard() {
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t('common.cancel')}
           </Button>
-          <Button loading={lockout?.busy}
-            variant="destructive"
-            disabled={lockout?.busy}
-            onClick={async () => {
-              if (!open || !lockout) return
-              setLockout((l) => (l ? { ...l, busy: true } : l))
-              try {
-                await lockout.retry()
-              } finally {
-                setLockout((l) => (l ? { ...l, busy: false } : l))
-              }
-            }}
-           
-          >
+          <Button loading={lockout?.busy} variant={lockout?.allow ? 'outline' : 'destructive'} disabled={lockout?.busy} onClick={() => void run(lockout?.retry)}>
             {t('firewall.lockout.proceed')}
           </Button>
+          {lockout?.allow && (
+            <Button loading={lockout.busy} disabled={lockout.busy} onClick={() => void run(lockout.allow)}>{t('firewall.lockout.allow')}</Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

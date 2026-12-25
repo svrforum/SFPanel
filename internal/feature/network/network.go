@@ -418,7 +418,7 @@ func (h *Handler) ConfigureInterface(c echo.Context) error {
 
 	if err := updateNetplanInterface(name, &req); err != nil {
 		if errors.Is(err, errNotConfigurable) {
-			return response.Fail(c, http.StatusConflict, response.ErrNetworkReadOnly, response.SanitizeOutput(err.Error()))
+			return response.Fail(c, http.StatusConflict, response.ErrInterfaceNotManaged, response.SanitizeOutput(err.Error()))
 		}
 		return response.Fail(c, http.StatusInternalServerError, response.ErrNetplanError, "failed to update netplan config: "+response.SanitizeOutput(err.Error()))
 	}
@@ -511,7 +511,13 @@ func (h *Handler) ConfirmNetplan(c echo.Context) error {
 func (h *Handler) GetNetplanApplyStatus(c echo.Context) error {
 	deadline, pending := pendingNetplanRollback()
 	if !pending {
-		return response.OK(c, map[string]any{"rollback_pending": false})
+		// A save records the way back; until an apply is confirmed the files on
+		// disk are not what is running, and the next boot applies them.
+		_, unapplied, err := loadNetplanBaseline()
+		if err != nil {
+			slog.Warn("could not read whether the network has unapplied changes", "component", "network", "error", err)
+		}
+		return response.OK(c, map[string]any{"rollback_pending": false, "unapplied": unapplied})
 	}
 	return response.OK(c, map[string]any{
 		"rollback_pending": true,
@@ -548,7 +554,10 @@ func (h *Handler) ConfigureDNS(c echo.Context) error {
 		}
 	}
 
-	if err := updateNetplanDNS(req.Servers); err != nil {
+	if err := updateNetplanDNS(req.Servers, h.detectDefaultInterface()); err != nil {
+		if errors.Is(err, errNotConfigurable) {
+			return response.Fail(c, http.StatusConflict, response.ErrInterfaceNotManaged, response.SanitizeOutput(err.Error()))
+		}
 		return response.Fail(c, http.StatusInternalServerError, response.ErrNetplanError, "failed to update DNS: "+response.SanitizeOutput(err.Error()))
 	}
 
@@ -672,7 +681,9 @@ func (h *Handler) gatherInterfaces() ([]NetworkInterface, error) {
 		}
 
 		// State
-		if iface.Flags&net.FlagUp != 0 {
+		// Up, and with a link: FlagUp alone is the administrator's wish, and an
+		// unplugged cable read as active.
+		if iface.Flags&net.FlagUp != 0 && iface.Flags&net.FlagRunning != 0 {
 			ni.State = "up"
 		} else {
 			ni.State = "down"
@@ -1806,9 +1817,11 @@ func deleteNetplanBond(name string) error {
 	return fmt.Errorf("bond %s not found in any netplan configuration file", name)
 }
 
-// updateNetplanDNS updates the DNS nameservers in the primary netplan file.
-// It sets nameservers on the default/first ethernet interface found.
-func updateNetplanDNS(servers []string) error {
+// updateNetplanDNS sets the name servers of the link the default route leaves
+// by, wherever netplan defines it. It wrote the first ethernet by name, which
+// on a host with two cards could be the one that leads nowhere. Where netplan
+// knows that link by another name (match:), the file's only ethernet is it.
+func updateNetplanDNS(servers []string, defaultIface string) error {
 	files, err := findNetplanFiles()
 	if err != nil {
 		return fmt.Errorf("find netplan files: %w", err)
@@ -1817,39 +1830,62 @@ func updateNetplanDNS(servers []string) error {
 		return fmt.Errorf("no netplan configuration files found in /etc/netplan/")
 	}
 
-	// Find the file with the default/primary interface to set DNS on
+	set := func(current *netplanNameservers) *netplanNameservers {
+		if current == nil {
+			current = &netplanNameservers{}
+		}
+		current.Addresses = servers
+		return current
+	}
+	// Bridges and VLANs are kept as they are written, not modelled.
+	setExtra := func(extra map[string]interface{}) map[string]interface{} {
+		if extra == nil {
+			extra = map[string]interface{}{}
+		}
+		ns, ok := extra["nameservers"].(map[string]interface{})
+		if !ok {
+			ns = map[string]interface{}{}
+		}
+		ns["addresses"] = servers
+		extra["nameservers"] = ns
+		return extra
+	}
+
+	var only *netplanEthernet
+	var onlyFile string
+	var onlyData *netplanData
+	ethernets := 0
 	for _, f := range files {
 		np, loadErr := loadNetplanFile(f)
 		if loadErr != nil || np.Network == nil {
 			continue
 		}
-		if len(np.Network.Ethernets) == 0 {
-			continue
+		if eth := np.Network.Ethernets[defaultIface]; eth != nil {
+			eth.Nameservers = set(eth.Nameservers)
+			return saveNetplanFile(f, np)
 		}
-
-		// Set DNS on one ethernet, chosen deterministically.
-		//
-		// This used to range over the map and write to whichever entry came
-		// out first. Go randomises map iteration, so on a file with two or
-		// more ethernets the DNS servers landed on a different interface
-		// each time — and the operator had no way to tell which. Sorting by
-		// name at least makes the same file always produce the same result;
-		// the interface that gets it is now a stated rule rather than a coin
-		// toss.
-		names := make([]string, 0, len(np.Network.Ethernets))
-		for name := range np.Network.Ethernets {
-			names = append(names, name)
+		if bond := np.Network.Bonds[defaultIface]; bond != nil {
+			bond.Nameservers = set(bond.Nameservers)
+			return saveNetplanFile(f, np)
 		}
-		sort.Strings(names)
-		eth := np.Network.Ethernets[names[0]]
-		if eth.Nameservers == nil {
-			eth.Nameservers = &netplanNameservers{}
+		if bridge := np.Network.Bridges[defaultIface]; bridge != nil {
+			bridge.Extra = setExtra(bridge.Extra)
+			return saveNetplanFile(f, np)
 		}
-		eth.Nameservers.Addresses = servers
-		return saveNetplanFile(f, np)
+		if vlan := np.Network.Vlans[defaultIface]; vlan != nil {
+			vlan.Extra = setExtra(vlan.Extra)
+			return saveNetplanFile(f, np)
+		}
+		for _, eth := range np.Network.Ethernets {
+			ethernets++
+			only, onlyFile, onlyData = eth, f, np
+		}
 	}
-
-	return fmt.Errorf("no ethernet interface found in netplan configuration to set DNS")
+	if ethernets == 1 && only != nil {
+		only.Nameservers = set(only.Nameservers)
+		return saveNetplanFile(onlyFile, onlyData)
+	}
+	return fmt.Errorf("%w: netplan does not define %q, which the default route leaves by", errNotConfigurable, defaultIface)
 }
 
 // ---------- Utility functions ----------

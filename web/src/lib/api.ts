@@ -1893,6 +1893,11 @@ class ApiClient {
   // Reaching this proves the network still works, which is the one thing a
   // bad apply takes away. Without it the previous configuration comes back
   // after a minute.
+  /** Whether an apply waits to be kept, or a save to be applied. `unapplied` is absent from an older server. */
+  getNetworkApplyStatus() {
+    return this.request<{ rollback_pending: boolean; deadline?: number; unapplied?: boolean }>('/network/apply/status')
+  }
+
   confirmNetworkConfig() {
     return this.request<{ message: string; rollback_pending: boolean }>('/network/apply/confirm', {
       method: 'POST',
@@ -2476,7 +2481,7 @@ class ApiClient {
   }
 
   getWireGuardConfig(name: string) {
-    return this.request<{ name: string; content: string }>(`/network/wireguard/configs/${encodeURIComponent(name)}`)
+    return this.request<{ name: string; content: string ; keeps_key?: boolean }>(`/network/wireguard/configs/${encodeURIComponent(name)}`)
   }
 
   updateWireGuardConfig(name: string, content: string) {
@@ -2528,9 +2533,6 @@ class ApiClient {
 
   // installTailscale uses SSE streaming — call via fetch directly in component
 
-  checkTailscaleUpdate() {
-    return this.request<{ current_version: string; update_available: boolean; new_version: string; apt_output: string }>('/network/tailscale/update-check')
-  }
 
   tailscaleUp(authKey?: string, exitNode?: string) {
     return this.request<{ message: string } | { needs_auth: boolean; auth_url: string }>('/network/tailscale/up', {
@@ -2582,7 +2584,7 @@ class ApiClient {
   }
 
   getFirewallRules() {
-    return this.request<{ rules: Array<{ number: number; to: string; action: string; from: string; comment: string; v6: boolean }>; total: number }>('/firewall/rules')
+    return this.request<{ rules: Array<{ number: number; to: string; action: string; from: string; comment: string; v6: boolean }>; total: number; pending?: string[] }>('/firewall/rules')
   }
 
   addFirewallRule(data: { action: string; port: string; protocol: string; from: string; to: string; comment: string }, force = false) {
@@ -2667,6 +2669,8 @@ class ApiClient {
         protocol: string
         source: string
         action: string
+        /** Tied to a container's old address: it blocks nothing. */
+        stale?: boolean
       }>
       // false when Docker is not installed and neither chain exists.
       docker_installed?: boolean

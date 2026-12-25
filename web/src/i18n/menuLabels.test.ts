@@ -10,7 +10,7 @@ const at = (tree: unknown, key: string): unknown =>
 const KO: Record<string, string> = {
   'layout.nav.cron': '예약 작업', 'cluster.nav.security': '키 교체',
   'firewall.tabs.rules': '방화벽 규칙', 'firewall.tabs.ports': '열린 포트', 'firewall.tabs.fail2ban': '접속 차단',
-  'firewall.tabs.docker': '컨테이너 포트 규칙', 'packages.systemUpdates': '패키지 업데이트',
+  'packages.systemUpdates': '패키지 업데이트',
   'appStore.updateAvailable': '새 버전 있음', 'docker.images.checkUpdates': '새 이미지 확인',
   'settings.update': '패널 업데이트', 'running.empty.appStore': '앱스토어',
   'layout.nav.system': '시스템', 'layout.nav.tasks': '그룹 작업', 

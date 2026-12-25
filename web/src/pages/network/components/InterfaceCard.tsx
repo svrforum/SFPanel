@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Wifi, Cable, Link2, Router, ArrowUpDown, Settings2, Container } from 'lucide-react'
-import { formatBytes } from '@/lib/utils'
+import { Wifi, Cable, Link2, Router, Settings2, Container } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { NetworkInterfaceInfo } from '@/types/api'
 
@@ -34,9 +33,12 @@ function getInterfaceIcon(iface: NetworkInterfaceInfo) {
  * panel does not write. */
 export function InterfaceCard({
   iface,
+  gateway,
   onConfigure,
 }: {
   iface: NetworkInterfaceInfo
+  /** Where the default route goes, on the card it leaves by. */
+  gateway?: string
   onConfigure?: (iface: NetworkInterfaceInfo) => void
 }) {
   const { t } = useTranslation()
@@ -57,7 +59,7 @@ export function InterfaceCard({
           <span className="text-heading font-semibold break-all">{iface.name}</span>
           {iface.is_default && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0">
-              {t('network.defaultGateway')}
+              {t('network.defaultRoute')}
             </span>
           )}
           {iface.bond_info && (
@@ -95,6 +97,7 @@ export function InterfaceCard({
 
       {/* Details */}
       <div className="space-y-1 text-caption text-muted-foreground">
+        {gateway && <p>{t('network.viaGateway', { gateway })}</p>}
         {iface.mac_address && iface.mac_address !== '00:00:00:00:00:00' && (
           <p>MAC: {iface.mac_address}</p>
         )}
@@ -109,24 +112,8 @@ export function InterfaceCard({
         )}
       </div>
 
-      {/* Traffic */}
-      {!isLoopback && (
-        <div className="flex items-center gap-4 mt-3 pt-3 border-t border-border">
-          {/* Sent and received were told apart by colour alone. */}
-          <div className="flex items-center gap-1">
-            <ArrowUpDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-            <span className="text-caption text-muted-foreground">
-              {t('network.tx')} <span className="text-foreground">{formatBytes(iface.tx_bytes)}</span>
-              {' · '}
-              {t('network.rx')} <span className="text-foreground">{formatBytes(iface.rx_bytes)}</span>
-            </span>
-          </div>
-          {(iface.tx_errors > 0 || iface.rx_errors > 0) && (
-            <span className="text-caption text-destructive">
-              {t('network.errors')}: {iface.tx_errors + iface.rx_errors}
-            </span>
-          )}
-        </div>
+      {(iface.tx_errors > 0 || iface.rx_errors > 0) && (
+        <p className="mt-2 text-caption text-destructive">{t('network.errors')}: {iface.tx_errors + iface.rx_errors}</p>
       )}
 
       {/* Config button */}

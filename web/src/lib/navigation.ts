@@ -142,10 +142,9 @@ export const NAV_ITEMS: NavEntry[] = [
   {
     to: '/firewall', labelKey: 'layout.nav.firewall', icon: Shield, group: 'manage', scope: 'server',
     tabs: [
-      { to: '/firewall/rules', labelKey: 'firewall.tabs.rules', icon: ShieldCheck },
       { to: '/firewall/ports', labelKey: 'firewall.tabs.ports', icon: Network },
+      { to: '/firewall/rules', labelKey: 'firewall.tabs.rules', icon: ShieldCheck },
       { to: '/firewall/fail2ban', labelKey: 'firewall.tabs.fail2ban', icon: ShieldAlert },
-      { to: '/firewall/docker', labelKey: 'firewall.tabs.docker', icon: Container },
     ],
   },
   {

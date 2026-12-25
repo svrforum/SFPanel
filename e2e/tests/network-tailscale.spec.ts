@@ -38,7 +38,7 @@ async function open(page: Page) {
     if (path === '/auth/setup-status') data = { setup_required: false }
     else if (path === '/cluster/status') data = { enabled: false }
     else if (path === '/network/tailscale/status') data = status
-    else if (path === '/network/tailscale/peers') data = []
+    else if (path === '/network/tailscale/peers') data = [{ hostname: 'phone', tailscale_ip: '100.64.0.2', os: 'android', online: true, exit_node: false, exit_node_option: false, rx_bytes: 0, tx_bytes: 0 }]
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -81,4 +81,14 @@ test('Disconnect asks first, and says it can cut this panel off', async ({ page 
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await page.getByRole('dialog', { name: 'Disconnect Tailscale' }).getByRole('button', { name: 'Disconnect' }).click()
   await expect.poll(() => downs).toEqual(['POST'])
+})
+
+// They were the first things on a phone, over the network it may have come in by.
+test('Disconnect and Logout stand after the devices', async ({ page }) => {
+  await open(page)
+  const device = page.getByRole('list').filter({ hasText: 'phone' }).getByRole('listitem')
+  await expect(device).toContainText('100.64.0.2 · android')
+  const y = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!.y
+  expect(await y(page.getByRole('main').getByRole('button', { name: 'Logout' }))).toBeGreaterThan(await y(device))
+  await expect(page.getByRole('button', { name: /update/i })).toHaveCount(0)
 })

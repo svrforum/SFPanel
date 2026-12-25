@@ -109,7 +109,7 @@
 - **주요 기능**:
   - **컨테이너**: 목록 조회 (전체/실행 중/중지)와 목록 내 **CPU/메모리 스파크라인**(ContainerSparkline), 상세 검사 (포트/환경변수/마운트/네트워크), 시작/중지/재시작/삭제, 실시간 CPU/메모리 통계, **컨테이너 관측성 탭**(ContainerHistoryTab) — CPU/메모리 **히스토리 차트**(1h/6h/24h, `GET /containers/:id/metrics`)와 **수명주기 이벤트 타임라인**(die/oom/restart/health 등, `GET /containers/:id/events`), 실시간 로그 스트리밍 (WebSocket), 컨테이너 내부 셸 접속 (WebSocket + exec, TTY 리사이즈), **컨테이너 생성** (이미지/이름/포트/볼륨/환경변수/네트워크/명령어/재시작 정책), **헬스체크 컴포저**(HealthcheckComposerDialog로 healthcheck 설정을 생성·삽입)
   - **이미지**: 로컬 이미지 목록, 이미지 풀(SSE 진행률 스트리밍), 삭제(강제), **Docker Hub 검색**(설명/스타/공식 여부), **이미지 업데이트 확인**(`checkImageUpdates` — 실행 중 컨테이너가 쓰는 이미지의 레지스트리 최신 여부를 병렬 조회, 이미지별 타임아웃)
-  - **볼륨**: 목록, 생성, 삭제(강제), **볼륨 사용량 카드**(DockerVolumeUsageCard — 볼륨별 디스크 점유; 디스크 페이지에서도 노출)
+  - **볼륨**: 목록, 생성, 삭제(강제), 볼륨별 디스크 점유
   - **네트워크**: 목록, 생성(드라이버 선택: bridge 기본), 삭제, 상세 검사
   - **Docker Compose (Stacks)**: 설정 가능한 스택 루트(`server.stacks_path`, 기본 `/opt/stacks`) 디스크 스캔 기반 프로젝트 관리, Monaco 에디터 YAML 편집, `.env` 편집, `up -d`/`down`(이미지·볼륨 동시 삭제 옵션), 프로젝트 상태, **서비스별 제어**(시작/중지/재시작)와 로그, **스택 업데이트 확인·적용**(`POST /compose/:project/check-updates` → `…/update`/`…/update-stream` SSE)
     - **노드 간 스택 마이그레이션**(클러스터 전용): 대상 노드(`targetNodeId`)로의 콜드 마이그레이션 + 원본 처분(`disposition`: retain/delete/clone). 정의·`.env`·볼륨·바인드 데이터·이미지(save/load)를 콜드 패키징해 이전. **사전 점검**(arch/디스크/포트/덮어쓰기)과 **헬스 게이트**를 통과해야 적용하며, 덮어쓰기 시 정의/볼륨을 백업하고 실패 시 원복. 전송 진행률은 SSE로 스트리밍, **전송 속도 제한**(v0.51.0) 지원

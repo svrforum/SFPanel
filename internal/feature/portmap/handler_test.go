@@ -37,3 +37,16 @@ func TestGetPortMap_GracefulDegradation(t *testing.T) {
 	require.True(t, resp.Success)
 	require.Empty(t, resp.Data) // all sources failed → empty rows
 }
+
+// With ss failing the answer held the containers' ports alone, as if nothing
+// else were open.
+func TestGetPortMap_SaysWhenItCouldNotList(t *testing.T) {
+	mock := exec.NewMockCommander()
+	mock.SetOutput("exists:ss", "", nil)
+	mock.SetOutput("ss", "", errors.New("netlink: operation not permitted"))
+	h := &Handler{Cmd: mock}
+	rec := httptest.NewRecorder()
+	require.NoError(t, h.GetPortMap(echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)))
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.Contains(t, rec.Body.String(), "SS_ERROR")
+}

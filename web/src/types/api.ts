@@ -1949,6 +1949,12 @@ export interface PortMapRow {
    * Absent from a node older than the field.
    */
   addresses?: string[]
+  /**
+   * Who can connect, by the server's own rules; `only` with whom. Absent from
+   * a server older than 0.112.
+   */
+  reach?: 'anyone' | 'only' | 'blocked' | 'local' | 'unknown'
+  reach_from?: string[]
 }
 
 /** A network a node is on and may scan (GET /network/scan). */

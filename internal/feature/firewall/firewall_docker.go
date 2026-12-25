@@ -285,6 +285,15 @@ func (h *Handler) getDockerUserRules() ([]DockerUserRule, error) {
 // getDockerUserRulesWith parses the DOCKER-USER chain using a caller-supplied
 // reverse DNAT map, so GetDockerFirewall can reuse the map it already built from
 // a single NAT DOCKER fetch instead of triggering another iptables call.
+// ContainerRules are the rules over containers' published ports, for the list
+// of ports (internal/feature/portmap); none without iptables or without Docker.
+func (h *Handler) ContainerRules() ([]DockerUserRule, error) {
+	if !h.Cmd.Exists("iptables") || !h.Cmd.Exists("docker") {
+		return nil, nil
+	}
+	return h.getDockerUserRules()
+}
+
 func (h *Handler) getDockerUserRulesWith(reverseMap map[string]int) ([]DockerUserRule, error) {
 	output, err := h.Cmd.Run("iptables", "-L", "DOCKER-USER", "-n", "--line-numbers")
 	if err != nil {

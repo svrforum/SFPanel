@@ -4,8 +4,10 @@ import (
 	"context"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,7 +17,9 @@ import (
 
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/common/exec"
+	"github.com/svrforum/SFPanel/internal/common/platform"
 	"github.com/svrforum/SFPanel/internal/docker"
+	"github.com/svrforum/SFPanel/internal/feature/firewall"
 )
 
 // Handler exposes the unified port map endpoint.
@@ -25,6 +29,9 @@ type Handler struct {
 	// (docker.Lazy.Client); a nil func or a nil client leave the Docker
 	// source empty.
 	Docker func() *docker.Client
+	// ContainerRules are the rules over published ports: Docker forwards those
+	// before ufw sees them. Nil is none.
+	ContainerRules func() ([]firewall.DockerUserRule, error)
 }
 
 const portmapCmdTimeout = 5 * time.Second
@@ -42,9 +49,11 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 		ufwRules  []UFWPortRule
 		dnat      []PortBinding
 		listeners []SsEntry
+		ssErr     error
+		fw        firewallState
 	)
 
-	wg.Add(3)
+	wg.Add(4)
 
 	// ss (tcp + udp).
 	go func() {
@@ -64,20 +73,34 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 		}
 		mu.Lock()
 		listeners = entries
+		if err != nil {
+			ssErr = err
+		}
 		mu.Unlock()
 	}()
 
 	// UFW.
 	go func() {
 		defer wg.Done()
-		out, err := h.Cmd.RunWithTimeout(portmapCmdTimeout, "ufw", "status", "numbered")
-		if err != nil {
-			slog.Warn("portmap: ufw status failed", "error", err)
+		rules, state := h.readUFW()
+		mu.Lock()
+		ufwRules = rules
+		fw.host, fw.allowByDefault = state.host, state.allowByDefault
+		mu.Unlock()
+	}()
+
+	// The rules over containers' ports.
+	go func() {
+		defer wg.Done()
+		if h.ContainerRules == nil {
 			return
 		}
-		parsed := parseUFWForPortMap(out, readUFWProfiles(ufwProfilesDir))
+		rules, err := h.ContainerRules()
+		if err != nil {
+			slog.Warn("portmap: container rules failed", "error", err)
+		}
 		mu.Lock()
-		ufwRules = parsed
+		fw.container, fw.containerUnread = rules, err != nil
 		mu.Unlock()
 	}()
 
@@ -94,6 +117,9 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 		bindings, err := collectDockerBindings(ctx, dc)
 		if err != nil {
 			slog.Warn("portmap: docker bindings failed", "error", err)
+			mu.Lock()
+			fw.dockerUnread = true
+			mu.Unlock()
 			return
 		}
 		mu.Lock()
@@ -103,8 +129,46 @@ func (h *Handler) GetPortMap(c echo.Context) error {
 
 	wg.Wait()
 
+	if ssErr != nil && h.Cmd.Exists("ss") {
+		// Without ss only the containers' ports are known, and a list of those
+		// alone read as if nothing else were open.
+		return response.Fail(c, http.StatusInternalServerError, response.ErrSSError,
+			"Failed to list the open ports: "+response.SanitizeOutput(ssErr.Error()))
+	}
 	rows := Aggregate(ufwRules, dnat, listeners)
+	for i := range rows {
+		rows[i].Reach, rows[i].ReachFrom = judge(rows[i], ufwRules, fw)
+	}
 	return response.OK(c, rows)
+}
+
+// readUFW reads ufw's rules and whether they are what stands between the
+// network and this host.
+func (h *Handler) readUFW() ([]UFWPortRule, firewallState) {
+	pve := platform.Get().PVE
+	none := firewallState{host: hostOpen}
+	if pve {
+		// pve-firewall's to say, and it is not read here.
+		none.host = hostUnknown
+	}
+	if !h.Cmd.Exists("ufw") {
+		return nil, none
+	}
+	out, err := h.Cmd.RunWithEnvCtx(context.Background(), []string{"LANG=C"}, "ufw", "status", "verbose")
+	if err != nil {
+		slog.Warn("portmap: ufw status failed", "error", err)
+		return nil, firewallState{host: hostUnknown}
+	}
+	if !strings.Contains(out, "Status: active") {
+		return nil, none
+	}
+	numbered, err := h.Cmd.RunWithEnvCtx(context.Background(), []string{"LANG=C"}, "ufw", "status", "numbered")
+	if err != nil {
+		slog.Warn("portmap: ufw rules failed", "error", err)
+		return nil, firewallState{host: hostUnknown}
+	}
+	return parseUFWForPortMap(numbered, readUFWProfiles(ufwProfilesDir)),
+		firewallState{host: hostFiltered, allowByDefault: strings.Contains(out, "allow (incoming)")}
 }
 
 // UFWPortRule is one inbound ufw rule over a span of ports. Proto is "" for a
@@ -113,7 +177,9 @@ type UFWPortRule struct {
 	Lo, Hi int
 	Proto  string
 	V6     bool
-	Info   FirewallInfo
+	// Iface is the one interface the rule is for; "" for all.
+	Iface string
+	Info  FirewallInfo
 }
 
 // covers reports whether the rule is over this port and protocol.
@@ -189,6 +255,12 @@ func parseUFWForPortMap(output string, profiles map[string][]string) []UFWPortRu
 			scope = strings.Join(fields[scopeStart:], " ")
 		}
 		v6 := strings.Contains(body, "(v6)")
+		iface := ""
+		if i := slices.Index(fields[:actionIdx], "on"); i > 0 && i+1 < actionIdx {
+			iface = fields[i+1]
+			// A rule for one interface read as letting everybody in.
+			scope += " on " + iface
+		}
 		info := FirewallInfo{Action: action, Scope: scope, RuleID: ruleID, Source: "ufw"}
 		for _, spec := range targetPorts(fields[:actionIdx], profiles) {
 			for _, r := range parsePortSpec(spec) {
@@ -197,7 +269,7 @@ func parseUFWForPortMap(output string, profiles map[string][]string) []UFWPortRu
 				if spec == anyPort && (action == "DENY" || action == "REJECT") && !strings.HasPrefix(scope, "Anywhere") {
 					continue
 				}
-				r.V6, r.Info = v6, info
+				r.V6, r.Iface, r.Info = v6, iface, info
 				out = append(out, r)
 			}
 		}

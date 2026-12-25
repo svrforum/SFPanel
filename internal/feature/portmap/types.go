@@ -18,6 +18,10 @@ type PortMapRow struct {
 	// every address; 127.0.0.1 and ::1 are this host only. Never null: []
 	// when neither source named one.
 	Addresses []string `json:"addresses"`
+	// Reach is who can connect, by this server's own rules: "anyone", "only"
+	// (ReachFrom), "blocked", "local" or "unknown". See judge.
+	Reach     string   `json:"reach"`
+	ReachFrom []string `json:"reach_from,omitempty"`
 }
 
 // FirewallInfo captures the UFW rule that affects this port.

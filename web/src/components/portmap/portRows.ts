@@ -1,6 +1,5 @@
+import { exposure } from '@/lib/netmap'
 import type { PortMapRow } from '@/types/api'
-
-export type ProtoFilter = 'all' | 'tcp' | 'udp'
 
 // What a search matches on one row: the port, the protocol, the listening
 // process and its PID, every address, and each container with its stack.
@@ -15,37 +14,27 @@ function searchable(r: PortMapRow): string[] {
   ]
 }
 
-/** The rows of the protocol that contain the query (trimmed, any case) in one
- * of their fields. An older node sends no addresses, so its rows are found by
- * everything else. */
-export function filterPortRows(rows: PortMapRow[], query: string, proto: ProtoFilter): PortMapRow[] {
+/** The rows that contain the query (trimmed, any case) in one of their fields. */
+export function filterPortRows(rows: PortMapRow[], query: string): PortMapRow[] {
   const q = query.trim().toLowerCase()
-  return rows.filter((r) =>
-    (proto === 'all' || r.proto === proto) &&
-    (!q || searchable(r).some((field) => field.toLowerCase().includes(q))),
-  )
+  return q ? rows.filter((r) => searchable(r).some((field) => field.toLowerCase().includes(q))) : rows
 }
 
-/** A rule is offered where something listens — what the old open-ports table
- * listed. A port Docker publishes with no listener ("bound") is the container
- * port rules tab's to govern. */
-export function canAddRule(row: PortMapRow): boolean {
-  return row.state === 'listening'
+export type Reach = NonNullable<PortMapRow['reach']>
+
+/** Who can connect, as the server judged it. One older than that is known only to keep a loopback port to itself. */
+export function reachOf(r: PortMapRow): Reach {
+  return r.reach ?? (exposure(r.addresses).kind === 'local' ? 'local' : 'unknown')
 }
 
-export type PortRisk = 'anywhere' | 'noRule' | null
+export const isContainerPort = (r: PortMapRow) => (r.containers ?? []).length > 0
 
-const isLoopback = (address: string) => address === '::1' || address === 'localhost' || address.startsWith('127.')
-
-/** What a row warns of. A container the firewall lets anyone reach, or a host
- * process listening with no rule over it — unless it listens on loopback
- * alone, which no rule is needed for: nothing off the host can reach it, and
- * it was marked in red with a rule offered. An older node sends no addresses,
- * and its rows are judged as before. */
-export function portRisk(r: PortMapRow): PortRisk {
-  const hasContainer = !!(r.containers && r.containers.length > 0)
-  if (r.firewall && r.firewall.scope === 'Anywhere' && hasContainer) return 'anywhere'
-  const localOnly = !!r.addresses && r.addresses.length > 0 && r.addresses.every(isLoopback)
-  if (!r.firewall && !hasContainer && r.process && !localOnly) return 'noRule'
-  return null
+/** The ports something else can reach, those that are closed, and the server's own. */
+export function portGroups(rows: PortMapRow[]): { open: PortMapRow[]; blocked: PortMapRow[]; local: PortMapRow[] } {
+  const sorted = [...rows].sort((a, b) => a.port - b.port || a.proto.localeCompare(b.proto))
+  return {
+    open: sorted.filter((r) => !['blocked', 'local'].includes(reachOf(r))),
+    blocked: sorted.filter((r) => reachOf(r) === 'blocked'),
+    local: sorted.filter((r) => reachOf(r) === 'local'),
+  }
 }

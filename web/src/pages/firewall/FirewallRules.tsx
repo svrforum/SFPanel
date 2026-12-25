@@ -1,11 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Shield, Plus, Trash2, Loader2, Power, Pencil, RefreshCw, AlertCircle, ExternalLink } from 'lucide-react'
+import { Shield, Plus, Trash2, Pencil, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -32,18 +31,14 @@ import {
 import { useConfirm } from '@/components/ConfirmDialog'
 import { normalizePort, ruleFormErrors, ruleToDeleteAfterEdit } from './ruleValidation'
 import { useLockoutGuard } from './useLockoutGuard'
+import { useFirewallSwitch } from './useFirewallSwitch'
+import { ContainerRules } from './components/ContainerRules'
+import { EmptyState } from '@/components/EmptyState'
+import { ListLoadState } from '@/components/ListLoadState'
 import { LoadingBlock } from '@/components/LoadingBlock'
+import { PageActions } from '@/components/PageActions'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { Row, RowList } from '@/components/RowList'
-
-interface FirewallStatus {
-  active: boolean
-  default_incoming: string
-  default_outgoing: string
-  // Absent from older nodes, which always managed ufw.
-  installed?: boolean
-  manager?: 'ufw' | 'pve-firewall' | 'none'
-  pve?: { enabled: boolean; running: boolean; raw: string }
-}
 
 // The Proxmox web UI of the host this page shows. A remote cluster node's
 // address is not known here, so it is only offered for the node the browser
@@ -200,17 +195,14 @@ export default function FirewallRules() {
   const { t } = useTranslation()
   const confirm = useConfirm()
 
-  // Status state
-  const [status, setStatus] = useState<FirewallStatus | null>(null)
-  const [statusLoading, setStatusLoading] = useState(true)
-  const [toggling, setToggling] = useState(false)
   // Lockout-guard override: opened when the backend refuses an enable/add/delete
   // with 409 because it would block SSH/panel or cluster access. retry() re-runs with force.
   const { handleLockoutError, clearLockout, lockoutDialog } = useLockoutGuard()
 
   // Rules state
   const [rules, setRules] = useState<FirewallRule[]>([])
-  const [rulesTotal, setRulesTotal] = useState(0)
+  // What turning the firewall on applies; null while it is on.
+  const [pending, setPending] = useState<string[] | null>(null)
   const [rulesLoading, setRulesLoading] = useState(true)
   const [rulesError, setRulesError] = useState<string | null>(null)
 
@@ -229,73 +221,23 @@ export default function FirewallRules() {
   const [editing, setEditing] = useState(false)
   const [editTried, setEditTried] = useState(false)
 
-  const fetchStatus = useCallback(async () => {
-    try {
-      setStatusLoading(true)
-      const data = await api.getFirewallStatus()
-      setStatus(data)
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('common.error')
-      toast.error(message)
-    } finally {
-      setStatusLoading(false)
-    }
-  }, [t])
-
   const fetchRules = useCallback(async () => {
     try {
-      setRulesLoading(true)
-      setRulesError(null)
       const data = await api.getFirewallRules()
+      setRulesError(null)
       setRules(data.rules || [])
-      setRulesTotal(data.total)
+      setPending(data.pending ?? null)
     } catch (err: unknown) {
       setRulesError(err instanceof Error ? err.message : String(err))
-      const message = err instanceof Error ? err.message : t('common.error')
-      toast.error(message)
     } finally {
       setRulesLoading(false)
     }
-  }, [t])
+  }, [])
 
-  useEffect(() => {
-    fetchStatus()
-    fetchRules()
-  }, [fetchStatus, fetchRules])
-
-  const runToggleFirewall = async (force: boolean) => {
-    if (!status) return
-    setToggling(true)
-    try {
-      if (status.active) {
-        await api.disableFirewall()
-      } else {
-        await api.enableFirewall(force)
-      }
-      await fetchStatus()
-      await fetchRules()
-      clearLockout()
-    } catch (err: unknown) {
-      if (!handleLockoutError(err, () => runToggleFirewall(true))) {
-        toast.error(err instanceof Error ? err.message : t('common.error'))
-      }
-    } finally {
-      setToggling(false)
-    }
-  }
-  const handleToggleFirewall = async () => {
-    if (!status) return
-    const action = status.active ? t('firewall.status.disableTitle') : t('firewall.status.enableTitle')
-    if (!(await confirm({
-      title: action,
-      description: status.active
-        ? t('firewall.status.disableConfirm')
-        : t('firewall.status.enableConfirm'),
-      confirmLabel: action,
-      danger: status.active,
-    }))) return
-    await runToggleFirewall(false)
-  }
+  useVisibleInterval(() => void fetchRules(), 60_000)
+  const readRules = useCallback(() => void fetchRules(), [fetchRules])
+  const firewall = useFirewallSwitch(readRules)
+  const { status, active } = firewall
 
   const isFormValid = (form: RuleForm): boolean => firstRuleErrorField(form) === null
 
@@ -313,6 +255,7 @@ export default function FirewallRules() {
       }, force)
       setAddOpen(false)
       setAddForm(initialRuleForm)
+      toast.success(t('firewall.rules.added'))
       await fetchRules()
       clearLockout()
     } catch (err: unknown) {
@@ -498,14 +441,13 @@ export default function FirewallRules() {
     </span>
   )
 
-  if (statusLoading && rulesLoading) {
+  if (!status && rulesLoading) {
     return (
       <LoadingBlock shape="rows" />
     )
   }
 
   const manager = status?.manager ?? 'ufw'
-  const installed = status?.installed !== false
 
   // On a Proxmox host the firewall is pve-firewall's, and the server refuses
   // ufw changes: this page only says how it stands and where to change it.
@@ -559,116 +501,29 @@ export default function FirewallRules() {
     )
   }
 
-  // No ufw on this host (Debian installs none): saying "Inactive" and offering
-  // Enable, which could only fail, read as a firewall turned off.
-  if (status && !installed) {
-    return (
-      <div className="space-y-4">
-        <div className="bg-card rounded-2xl p-5">
-          <div className="flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 shrink-0">
-              <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-heading font-semibold">{t('firewall.status.title')}</h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-                  {t('firewall.status.notInstalled')}
-                </span>
-              </div>
-              <p className="text-caption text-muted-foreground mt-1">{t('firewall.status.notInstalledHint')}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-4">
-      {/* Status Card */}
-      <div className="bg-card rounded-2xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10">
-              <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-heading font-semibold">{t('firewall.status.title')}</h2>
-                {status && (
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${
-                    status.active
-                      ? 'bg-success/10 text-success'
-                      : 'bg-destructive/10 text-destructive'
-                  }`}>
-                    {status.active ? t('firewall.status.active') : t('firewall.status.inactive')}
-                  </span>
-                )}
-              </div>
-              {status && (
-                <div className="flex items-center gap-4 mt-1">
-                  <span className="text-caption text-muted-foreground">
-                    {t('firewall.status.defaultIncoming')}: <span className="font-medium text-foreground">{status.default_incoming}</span>
-                  </span>
-                  <span className="text-caption text-muted-foreground">
-                    {t('firewall.status.defaultOutgoing')}: <span className="font-medium text-foreground">{status.default_outgoing}</span>
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-          <Button
-            variant={status?.active ? 'destructive' : 'default'}
-            size="sm"
-           
-            onClick={handleToggleFirewall}
-            disabled={toggling || !status}
-          >
-            {toggling ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Power className="h-3.5 w-3.5" />
-            )}
-            {status?.active ? t('firewall.status.disable') : t('firewall.status.enable')}
-          </Button>
-        </div>
-      </div>
-
-      {/* Rules Section */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('firewall.rules.count', { count: rulesTotal })}
-        </span>
-        <Button size="sm" onClick={() => { setAddTried(false); setAddOpen(true) }}>
-          <Plus className="h-3.5 w-3.5" />
-          {t('firewall.rules.addRule')}
-        </Button>
-      </div>
+      <PageActions
+        main={firewall.managed ? <Button size="sm" variant={active ? 'default' : 'outline'} onClick={() => { setAddTried(false); setAddOpen(true) }}><Plus />{t('firewall.rules.addRule')}</Button> : undefined}
+        menu={firewall.turnOff}
+      />
+      <h2 className="sr-only">{t('firewall.tabs.rules')}</h2>
+      {firewall.line}
 
       {/* Rules Table */}
       {rulesError && rules.length === 0 ? (
-        <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
-          <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-body font-medium">{t('firewall.rules.loadError')}</p>
-            <p className="text-caption opacity-80 mt-0.5 break-words">{rulesError}</p>
-          </div>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchRules}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            {t('common.retry')}
-          </Button>
-        </div>
-      ) : rulesLoading && rules.length === 0 ? (
-        <div className="bg-card rounded-2xl p-3 space-y-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-10 w-full rounded-xl" />
-          ))}
-        </div>
+        <ListLoadState loading={false} error={rulesError} errorTitle={t('firewall.rules.loadError')} onRetry={() => void fetchRules()} />
+      ) : status && !firewall.managed ? null : pending && !active ? (
+        pending.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="px-1 text-body font-semibold">{t('firewall.rules.pending', { count: pending.length })}</h2>
+            <RowList label={t('firewall.rules.pending', { count: pending.length })}>
+              {pending.map((rule, i) => <Row key={`${rule}-${i}`} title={<span className="font-mono font-normal">{rule}</span>} />)}
+            </RowList>
+          </section>
+        )
       ) : rules.length === 0 ? (
-        <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
-          {t('firewall.rules.noRules')}
-        </div>
+        <EmptyState>{t('firewall.rules.noRules')}</EmptyState>
       ) : (
         <div className="bg-card rounded-2xl overflow-hidden">
           {/* A table from md, rows below it: six columns put the action and
@@ -727,8 +582,11 @@ export default function FirewallRules() {
         </div>
       )}
 
+      <ContainerRules />
+
       {/* Lockout-guard force-override Dialog */}
       {lockoutDialog}
+      {firewall.dialog}
 
       {/* Edit Rule Dialog */}
       <Dialog open={!!editTarget} onOpenChange={(open) => {

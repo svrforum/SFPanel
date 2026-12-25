@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PortMapRow } from '@/types/api'
-import { canAddRule, filterPortRows, portRisk } from './portRows'
+import { filterPortRows, portGroups, reachOf } from './portRows'
 
 const row = (o: Partial<PortMapRow> & { port: number }): PortMapRow => ({ proto: 'tcp', state: 'listening', firewall: null, containers: [], process: null, ...o })
 const ROWS = [
@@ -10,34 +10,31 @@ const ROWS = [
 ]
 
 describe('filterPortRows', () => {
-  it('finds a row by port, process, pid, address, container and stack', () => {
-    expect(filterPortRows(ROWS, ' SSHD ', 'all').map(r => r.port)).toEqual([22])
-    expect(filterPortRows(ROWS, '640', 'all').map(r => r.port)).toEqual([53])
-    expect(filterPortRows(ROWS, '::', 'all').map(r => r.port)).toEqual([22])
-    expect(filterPortRows(ROWS, 'site', 'all').map(r => r.port)).toEqual([8080])
-  })
-  it('filters by protocol', () => expect(filterPortRows(ROWS, '', 'udp').map(r => r.port)).toEqual([53]))
-  it('finds a row without addresses by its port and not by an address', () => {
-    expect(filterPortRows(ROWS, '53', 'all').map(r => r.port)).toEqual([53])
-    expect(filterPortRows(ROWS, '0.0.0.0', 'all').map(r => r.port)).toEqual([22, 8080])
-  })
-})
-
-describe('canAddRule', () => {
-  it('offers a rule only where something listens', () => {
-    expect(ROWS.map(canAddRule)).toEqual([true, true, false])
+  it('finds a row by port, protocol, process, pid, address, container and stack', () => {
+    const found = (q: string) => filterPortRows(ROWS, q).map((r) => r.port)
+    expect(found(' SSHD ')).toEqual([22])
+    expect(found('640')).toEqual([53])
+    expect(found('udp')).toEqual([53])
+    expect(found('::')).toEqual([22])
+    expect(found('site')).toEqual([8080])
+    // One without addresses, from an older server, is found by its port and not by an address.
+    expect(found('53')).toEqual([53])
+    expect(found('0.0.0.0')).toEqual([22, 8080])
+    expect(found('')).toHaveLength(3)
   })
 })
 
-describe('portRisk', () => {
-  const proc = { pid: 9, name: 'cupsd' }
-  it('warns of a host process with no rule over it', () => {
-    expect(portRisk(row({ port: 22, process: proc, addresses: ['0.0.0.0', '::'] }))).toBe('noRule')
-    expect(portRisk(row({ port: 53, process: proc }))).toBe('noRule') // an older node: no addresses
-    expect(portRisk(row({ port: 80, process: proc, addresses: ['127.0.0.1', '192.0.2.7'] }))).toBe('noRule')
+describe('who can connect', () => {
+  it('is what the server says, and of an older one only that loopback is its own', () => {
+    expect(reachOf(row({ port: 1, reach: 'blocked', addresses: ['127.0.0.1'] }))).toBe('blocked')
+    expect(reachOf(row({ port: 1, addresses: ['127.0.0.53', '::1'] }))).toBe('local')
+    expect(reachOf(row({ port: 1, addresses: ['0.0.0.0'] }))).toBe('unknown')
   })
-  it('does not warn of one that listens on loopback alone', () => {
-    expect(portRisk(row({ port: 631, process: proc, addresses: ['127.0.0.1', '::1'] }))).toBeNull()
-    expect(portRisk(row({ port: 53, process: proc, addresses: ['127.0.0.53'] }))).toBeNull()
+
+  it('puts the ports that can be reached first, by number', () => {
+    const g = portGroups([
+      row({ port: 90, reach: 'anyone' }), row({ port: 80, reach: 'only' }), row({ port: 70, reach: 'blocked' }), row({ port: 60, reach: 'local' }), row({ port: 85, reach: 'unknown' }),
+    ])
+    expect([g.open, g.blocked, g.local].map((l) => l.map((r) => r.port))).toEqual([[80, 85, 90], [70], [60]])
   })
 })

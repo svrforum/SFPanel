@@ -1,10 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Shield,
   Download,
   Loader2,
-  RefreshCw,
   Power,
   PowerOff,
   Plus,
@@ -38,6 +37,9 @@ import {
 } from '@/components/ui/dialog'
 import { LoadingBlock } from '@/components/LoadingBlock'
 import { CopyIcon } from '@/components/CopyIcon'
+import { ListLoadState } from '@/components/ListLoadState'
+import { PageActions } from '@/components/PageActions'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 
 export default function NetworkWireGuard() {
   const { t } = useTranslation()
@@ -46,6 +48,7 @@ export default function NetworkWireGuard() {
   const [status, setStatus] = useState<WireGuardStatus | null>(null)
   const [interfaces, setInterfaces] = useState<WireGuardInterface[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [installing, setInstalling] = useState(false)
 
   // Create config dialog
@@ -59,6 +62,9 @@ export default function NetworkWireGuard() {
   // Edit config dialog
   const [editTarget, setEditTarget] = useState<string | null>(null)
   const [editContent, setEditContent] = useState('')
+  // The server puts the stored key back under its mask; an older one would
+  // write the asterisks into the file.
+  const [keepsKey, setKeepsKey] = useState(false)
   const [editSaving, setEditSaving] = useState(false)
 
   // Toggle (up/down) loading
@@ -78,7 +84,6 @@ export default function NetworkWireGuard() {
 
   const fetchData = useCallback(async () => {
     try {
-      setLoading(true)
       const statusData = await api.getWireGuardStatus()
       setStatus(statusData)
 
@@ -87,16 +92,15 @@ export default function NetworkWireGuard() {
         // An older node answers "peers": null for an interface without peers.
         setInterfaces((ifaceData || []).map((i) => ({ ...i, peers: i.peers ?? [] })))
       }
-    } catch {
-      toast.error(t('network.wireguard.fetchFailed'))
+      setLoadError(null)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setLoading(false)
     }
   }, [t])
 
-  useEffect(() => {
-    fetchData()
-  }, [fetchData])
+  useVisibleInterval(() => void fetchData(), 60_000)
 
   const handleInstall = async () => {
     setInstalling(true)
@@ -174,6 +178,7 @@ export default function NetworkWireGuard() {
     try {
       const data = await api.getWireGuardConfig(name)
       setEditContent(data.content)
+      setKeepsKey(!!data.keeps_key)
       setEditTarget(name)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('network.wireguard.fetchFailed')
@@ -184,7 +189,7 @@ export default function NetworkWireGuard() {
   const handleEditSave = async () => {
     if (!editTarget || !editContent.trim()) return
     // Validate that masked keys are not being saved back
-    if (editContent.includes('********')) {
+    if (!keepsKey && editContent.includes('********')) {
       toast.error(t('network.wireguard.maskedKeyError'))
       return
     }
@@ -293,6 +298,8 @@ export default function NetworkWireGuard() {
     )
   }
 
+  if (loadError) return <ListLoadState loading={false} error={loadError} errorTitle={t('network.wireguard.fetchFailed')} onRetry={() => void fetchData()} />
+
   // Not installed
   if (status && !status.installed) {
     return (
@@ -310,24 +317,8 @@ export default function NetworkWireGuard() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          {status?.version && (
-            <span className="text-caption text-muted-foreground">{status.version}</span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
-          <Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }}>
-            <Plus className="h-3.5 w-3.5" />
-            {t('network.wireguard.addConfig')}
-          </Button>
-        </div>
-      </div>
+      {/* The empty state has the same button. */}
+      {interfaces.length > 0 && <PageActions main={<Button size="sm" onClick={() => { setCreateTried(false); setCreateOpen(true) }}><Plus />{t('network.wireguard.addConfig')}</Button>} />}
 
       {/* Empty state */}
       {interfaces.length === 0 && (

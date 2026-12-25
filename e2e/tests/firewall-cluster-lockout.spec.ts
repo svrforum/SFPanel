@@ -49,6 +49,7 @@ async function open(page: Page, at: '/firewall/rules' | '/firewall/ports', activ
     else if (path === '/firewall/status') data = { active, default_incoming: 'deny', default_outgoing: 'allow', installed: true, manager: 'ufw' }
     else if (path === '/firewall/rules') data = { rules: shown, total: shown.length }
     else if (path === '/system/portmap') data = ports
+    else if (path === '/firewall/docker') data = { ports: [], rules: [] }
     await route.fulfill({ json: { success: true, data } })
   })
   await page.routeWebSocket(/\/ws\//, () => {})
@@ -91,14 +92,14 @@ test('a rule that closes a cluster port names it', async ({ page }) => {
 
 test('enabling ufw without the cluster ports names them all', async ({ page }) => {
   await open(page, '/firewall/rules', false)
-  await page.getByRole('button', { name: 'Enable' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Enable' }).click()
+  await page.getByRole('button', { name: 'Turn on' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click()
   await expectClusterLockout(page, '3629, 3630')
 })
 
 test('the ports page words the same refusal and can go ahead', async ({ page }) => {
   const posts = await open(page, '/firewall/ports', true)
-  await page.getByRole('row', { name: /sfpanel/ }).getByRole('button', { name: 'Add rule for 3629/TCP' }).click()
+  await page.getByRole('button', { name: 'Add rule for 3629/TCP' }).click()
   await deny(page, 'Add rule for 3629/TCP')
   await expectClusterLockout(page, '3629')
   await lockoutDialog(page).getByRole('button', { name: 'Proceed anyway' }).click()

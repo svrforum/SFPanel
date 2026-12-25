@@ -228,7 +228,8 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	}
 
 	// Unified port map handler — Cmd for ufw/ss, Docker (nil-safe) for DNAT.
-	portmapHandler := &portmap.Handler{Cmd: cmd, Docker: dockerConn.Client}
+	portmapHandler := &portmap.Handler{Cmd: cmd, Docker: dockerConn.Client,
+		ContainerRules: (&featureFirewall.Handler{Cmd: cmd}).ContainerRules}
 	// Stack directories hold relative bind-mount data, so their removal goes
 	// through the same trash the file manager uses rather than an
 	// unrecoverable RemoveAll.
@@ -736,7 +737,6 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	ts.POST("/logout", tailscaleHandler.Logout)
 	ts.GET("/peers", tailscaleHandler.ListPeers)
 	ts.PUT("/preferences", tailscaleHandler.SetPreferences)
-	ts.GET("/update-check", tailscaleHandler.CheckUpdate)
 
 	// Disk management
 	diskHandler := &featureDisk.Handler{Cmd: cmd}

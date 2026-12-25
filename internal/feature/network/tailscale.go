@@ -2,6 +2,7 @@ package network
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"os"
 	osExec "os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -618,6 +620,17 @@ func (h *TailscaleHandler) ListPeers(c echo.Context) error {
 		}
 		peers = append(peers, peer)
 	}
+	// Out of a map they came in another order with every read, the few that
+	// are online scattered among them.
+	slices.SortFunc(peers, func(a, b TailscalePeer) int {
+		if a.Online != b.Online {
+			if a.Online {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(strings.Compare(strings.ToLower(a.Hostname), strings.ToLower(b.Hostname)), strings.Compare(a.TailscaleIP, b.TailscaleIP))
+	})
 
 	return response.OK(c, peers)
 }
@@ -683,47 +696,4 @@ func (h *TailscaleHandler) SetPreferences(c echo.Context) error {
 	}
 
 	return response.OK(c, map[string]string{"message": "Preferences updated"})
-}
-
-// CheckUpdate checks if a newer version of Tailscale is available.
-// GET /network/tailscale/update-check
-func (h *TailscaleHandler) CheckUpdate(c echo.Context) error {
-	// Get current version
-	currentVersion := ""
-	versionOutput, err := h.Cmd.Run("tailscale", "version")
-	if err == nil {
-		lines := strings.Split(strings.TrimSpace(versionOutput), "\n")
-		if len(lines) > 0 {
-			currentVersion = strings.TrimSpace(lines[0])
-		}
-	}
-
-	// Check for update using `apt list --upgradable` and filter in Go
-	aptOutput, _ := h.Cmd.Run("apt", "list", "--upgradable")
-	output := ""
-	for _, line := range strings.Split(aptOutput, "\n") {
-		if strings.Contains(line, "tailscale") {
-			output = strings.TrimSpace(line)
-			break
-		}
-	}
-
-	updateAvailable := output != ""
-
-	// Parse the new version from apt output (format: tailscale/unknown 1.xx.x amd64 [upgradable from: 1.xx.x])
-	newVersion := ""
-	if updateAvailable {
-		parts := strings.Fields(output)
-		if len(parts) >= 2 {
-			// parts[1] is the version
-			newVersion = parts[1]
-		}
-	}
-
-	return response.OK(c, map[string]interface{}{
-		"current_version":  currentVersion,
-		"update_available": updateAvailable,
-		"new_version":      newVersion,
-		"apt_output":       output,
-	})
 }
