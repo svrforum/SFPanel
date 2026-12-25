@@ -1,57 +1,54 @@
 import type { ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { ServerSwitcher } from '@/components/server/ServerSwitcher'
-import { serverRole } from '@/components/server/serverRole'
 import { useServerScope } from '@/hooks/useServerScope'
-import { isSilent } from '@/lib/clusterNodes'
+import { serversOff } from '@/lib/clusterNodes'
 import { HOME } from '@/lib/landing'
 import { isTerminalRoute } from '@/lib/navigation'
 import { scopeKind } from '@/lib/serverScope'
 import { cn } from '@/lib/utils'
 
 /**
- * One line above every page in a cluster, saying what the page acts on: the
- * server it names, as the button that picks another (outlined when it is not
- * the server this panel runs on); all servers, with how many answer; or where
- * a setting is saved. A server the address or the store named that the
- * cluster does not have is said to be unknown, so the server shown in its
+ * One line above a page in a cluster, where the menu does not say it: what the
+ * page acts on. The server it names, as the button that picks another; all
+ * servers, with how many do not answer when some do not; or where a setting
+ * is saved. With the menu open beside the page (menuOpen, from md up) its head
+ * names the server and its open group says the rest, and only settings keep
+ * their line. A server the address or the store named that the cluster does
+ * not have is said to be unknown at every width, so the server shown in its
  * place never changes without a word. Drawn in the Android app too. Not on
  * the terminal, whose rows it would take, nor on the first screen, whose own
  * first line says how the servers are, nor on a single server, which has
  * nothing to tell apart. Sticky only where a window has the room.
  */
-export function ScopeBar() {
+export function ScopeBar({ menuOpen }: { menuOpen: boolean }) {
   const { t } = useTranslation()
   const { pathname, search } = useLocation()
-  const { clusterEnabled, nodes, selected, current, currentName, missing } = useServerScope()
+  const { clusterEnabled, nodes, currentName, missing } = useServerScope()
   const kind = scopeKind(pathname, search)
   if (clusterEnabled !== true || isTerminalRoute(pathname) || pathname === HOME || kind === null) return null
+  const saidByMenu = menuOpen && (kind === 'server' || kind === 'fleet')
 
   let scope: ReactNode
   if (kind === 'server') {
-    const remote = selected !== null
-    const label = [t('layout.scope.server', { name: currentName }), serverRole(current, t)].filter(Boolean).join(' · ')
     scope = (
       <ServerSwitcher>
         <button
           type="button"
-          data-remote={remote ? 'true' : 'false'}
-          className={cn(
-            'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 font-semibold text-foreground transition-[scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.96] outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            remote ? 'border-warning bg-warning/10' : 'border-transparent bg-card hover:bg-card/70',
-          )}
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1 font-semibold text-foreground transition-[scale,background-color] duration-150 ease-out outline-none hover:bg-card/70 focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.96]"
         >
-          <span className="truncate">{label}</span>
+          <span className="truncate">{t('layout.scope.server', { name: currentName })}</span>
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
       </ServerSwitcher>
     )
   } else if (kind === 'fleet') {
-    // Counted from the node list; before it comes, only what the page is about.
-    const online = nodes.filter((n) => n.status === 'online' && !isSilent(n)).length
-    scope = <p>{nodes.length > 0 ? t('layout.scope.fleet', { total: nodes.length, online }) : t('layout.groups.fleet')}</p>
+    const off = serversOff(nodes)
+    scope = off > 0
+      ? <Link to="/cluster/nodes?status=offline" className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{t('layout.groups.fleet')} · <span className="font-medium text-destructive">{t('layout.server.offline', { count: off })}</span></Link>
+      : <p>{t('layout.groups.fleet')}</p>
   } else {
     scope = (
       <p>
@@ -74,9 +71,10 @@ export function ScopeBar() {
   return (
     <div
       data-scope-bar
-      className="z-30 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8"
+      // Kept for the notice, which a screen reader hears only from a region that was there before it.
+      className={cn('z-30 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8', saidByMenu && !missing && 'md:sr-only')}
     >
-      {scope}
+      <div className={cn('flex min-w-0 max-w-full', saidByMenu && 'md:hidden')}>{scope}</div>
       {/* Always in place, empty until needed: a screen reader hears a notice
           only from a region that was there before it. */}
       <p role="status" className="flex min-w-0 items-center gap-1.5 font-medium text-warning">

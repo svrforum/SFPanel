@@ -103,7 +103,7 @@ test('filters by kind, status and group, and searches', async ({ page }) => {
 
   await page.getByRole('combobox', { name: 'Group' }).click()
   await page.getByRole('option', { name: 'All' }).click()
-  const search = page.getByRole('textbox', { name: 'Search name, address or label' })
+  const search = page.getByRole('searchbox', { name: 'Search name, address or label' })
   await search.fill('agent-37')
   await expect(rows(page)).toHaveCount(1)
   await expect(page.getByText('1 of 43', { exact: true })).toBeVisible()
@@ -120,7 +120,7 @@ test('a few servers have no search in front of them, unless a link brought a fil
   await mockCluster(page, { nodes: [manager(1, 'node-a'), manager(2, 'node-b'), agent(1, 'agent-1', { status: 'offline' })] })
   await page.goto('/cluster/nodes')
   await expect(rows(page)).toHaveCount(3)
-  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
 
   await page.goto('/cluster/nodes?status=offline')
   await expect(rows(page)).toHaveCount(1)
@@ -426,4 +426,18 @@ test.describe('on a phone', () => {
     const name = (await card(page, long).locator('[data-node-name]').boundingBox())!
     expect(name.x + name.width).toBeLessThanOrEqual(at.x + 1)
   })
+})
+
+// Used about once a year, so it is behind the list's ⋯ and not a tab beside it.
+test('key rotation is opened from the list and leads back to it, with the focus on the page', async ({ page }) => {
+  await mockCluster(page, { nodes: [manager(1, 'node-a'), manager(2, 'node-b'), agent(1, 'agent-1')] })
+  await page.goto('/cluster/nodes')
+  await expect(page.getByRole('heading', { level: 1, name: 'Nodes' })).toBeVisible()
+  await chooseForCluster(page, 'Key Rotation')
+  await expect(page).toHaveURL(/\/cluster\/security$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Key Rotation' })).toBeVisible()
+  // The menu it was picked in is gone with its page: the new view has the focus.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('main-content')
+  await page.getByRole('link', { name: 'Back to Nodes' }).click()
+  await expect(page).toHaveURL(/\/cluster\/nodes$/)
 })

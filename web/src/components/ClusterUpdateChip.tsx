@@ -2,9 +2,7 @@ import { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, CheckCircle2, CircleArrowUp, Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
-import { useOutputTask } from '@/components/OutputDialog'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { clearClusterUpdateRun, useClusterUpdateRun } from '@/pages/cluster/updateRun'
 import { reduceUpdateEvents } from '@/pages/cluster/components/updateProgress'
@@ -20,7 +18,6 @@ export function ClusterUpdateChip() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const run = useClusterUpdateRun()
-  const { state: task } = useOutputTask()
   const progress = useMemo(() => reduceUpdateEvents(run.events), [run.events])
   if (pathname === SERVERS || (!run.running && run.seen)) return null
   // The stream broke off: the manager this browser is on was restarted for its
@@ -30,19 +27,12 @@ export function ClusterUpdateChip() {
   const status = run.running
     ? `${progress.done} / ${progress.total}`
     : cutOff ? t('cluster.update.goesOn') : failed ? t('cluster.update.stopped') : t('cluster.update.finished')
-  // The long-task chip sits in the same corner; this one goes above it.
-  const above = task.open && task.minimized
   return (
     <button
       type="button"
       data-cluster-update-chip
       onClick={() => navigate(SERVERS)}
-      className={cn(
-        'fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-2xl bg-card py-2.5 pl-3.5 pr-4 text-left shadow-float outline-none transition-[scale,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.96]',
-        above
-          ? 'bottom-[calc(8.5rem+env(safe-area-inset-bottom))] md:bottom-20'
-          : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4',
-      )}
+      className="flex max-w-full items-center gap-2.5 rounded-2xl bg-card py-2.5 pl-3.5 pr-4 text-left shadow-float outline-none transition-[scale,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.96]"
     >
       {run.running && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />}
       {cutOff && <CircleArrowUp className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}

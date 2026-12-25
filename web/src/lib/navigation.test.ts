@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import ko from '../i18n/locales/ko.json'
 import en from '../i18n/locales/en.json'
-import { BOTTOM_NAV_ITEMS, GROUP_ORDER, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenuGroups, navFor, navOwner, navTabs, pageTitleKey } from './navigation'
+import addresses from './addresses.json'
+import { BOTTOM_NAV_ITEMS, GROUP_ORDER, NAV_ITEMS, TERMINAL_ROUTES, documentTitle, isTerminalRoute, moreMenu, navFor, navOwner, navTabs, pageHead, pageTitleKey, settingsEntry, viewKey } from './navigation'
 
 const at = (tree: unknown, key: string): unknown =>
   key.split('.').reduce<unknown>((n, p) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[p] : undefined), tree)
 
-const CLUSTER = ['/home', '/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings']
+const DAILY = ['/terminal', '/docker', '/files', '/logs']
+const MANAGE = ['/dashboard', '/services', '/network', '/firewall', '/disk']
+const FLEET = ['/cluster/running', '/cluster/nodes', '/cluster/tasks', '/map', '/agents']
 
 describe('the menu', () => {
-  it('lists 16 entries in a cluster and 13 on a single server, in sidebar order', () => {
-    expect(navFor(true).map((e) => e.to)).toEqual(CLUSTER)
-    expect(navFor(false).map((e) => e.to)).toEqual(CLUSTER.filter((to) => to !== '/cluster/running' && to !== '/cluster/tasks' && to !== '/agents'))
+  const byGroup = (cluster: boolean) => GROUP_ORDER.map((group) => navFor(cluster).filter((e) => e.group === group).map((e) => e.to))
+
+  // Eight rows with both groups closed: five of its own, the first screen and settings among them, are always there.
+  it('keeps what is opened daily in sight, and groups the rest of a server and the pages about all of them', () => {
+    expect(byGroup(true)).toEqual([['/home'], DAILY, MANAGE, FLEET, ['/settings']])
+    const rows = navFor(true).filter((e) => e.group !== 'manage' && e.group !== 'fleet').length + 2
+    expect(rows).toBe(8)
   })
 
-  it('groups the first screen by itself, nine server entries, then five for all servers, then settings', () => {
-    expect(navFor(true).map((e) => e.group)).toEqual(['home', ...Array(9).fill('server'), 'fleet', 'fleet', 'fleet', 'fleet', 'fleet', 'tail'])
+  it('has no pages about all servers to group on a single one: the two it has close its own list', () => {
+    expect(byGroup(false)).toEqual([['/home'], DAILY, [...MANAGE, '/map', '/cluster'], [], ['/settings']])
   })
 
   // The sidebar, the More drawer and the app draw group by group: an entry
@@ -44,27 +51,41 @@ describe('the menu', () => {
     expect(BOTTOM_NAV_ITEMS.map((e) => e.to)).toEqual(['/home', '/docker', '/terminal', '/logs'])
   })
 
-  it('gives system five tabs ending in performance tuning, the cluster two, the dashboard two, Docker six ending in the app store', () => {
+  it('gives system five tabs ending in performance tuning, the servers two, the dashboard two, Docker six ending in the app store', () => {
     expect(navTabs('/services').map((t) => t.to)).toEqual(['/services', '/processes', '/cron', '/packages', '/tuning'])
     expect(navOwner('/tuning')?.entry.to).toBe('/services')
     expect(pageTitleKey('/tuning')).toBe('layout.nav.tuning')
-    expect(navTabs('/cluster').map((t) => t.to)).toEqual(['/cluster/nodes', '/cluster/security'])
+    expect(navTabs('/cluster/nodes').map((t) => t.to)).toEqual(['/cluster/nodes', '/cluster/security'])
     expect(navTabs('/dashboard').map((t) => t.to)).toEqual(['/dashboard', '/running'])
     expect(navTabs('/docker').map((t) => t.to).at(-1)).toBe('/appstore')
     expect(navTabs('/docker')).toHaveLength(6)
   })
 
-  it('puts the disk setup work last, folded', () => {
-    const tabs = navTabs('/disk')
-    expect(tabs.map((t) => t.to)).toEqual(['/disk/overview', '/disk/usage', '/disk/filesystems', '/disk/swap', '/disk/network-shares', '/disk/partitions', '/disk/lvm', '/disk/raid'])
-    expect(tabs.filter((t) => t.fold === 'setup').map((t) => t.to)).toEqual(['/disk/partitions', '/disk/lvm', '/disk/raid'])
+  it('puts the disk setup work last', () => {
+    expect(navTabs('/disk').map((t) => t.to)).toEqual(['/disk/overview', '/disk/usage', '/disk/filesystems', '/disk/swap', '/disk/network-shares', '/disk/partitions', '/disk/lvm', '/disk/raid'])
+  })
+
+  it('folds the rare tabs into a menu named for what it holds, and performance tuning into none', () => {
+    const folds = Object.fromEntries(NAV_ITEMS.flatMap((e) => e.tabs ?? []).filter((t) => t.fold).map((t) => [t.to, t.fold]))
+    expect(folds).toEqual({
+      '/docker/images': 'resources', '/docker/volumes': 'resources', '/docker/networks': 'resources',
+      '/network/wireguard': 'vpn', '/network/tailscale': 'vpn',
+      '/disk/partitions': 'setup', '/disk/lvm': 'setup', '/disk/raid': 'setup',
+    })
+    // The menu stands where its first tab would, so its tabs stand together.
+    for (const { tabs = [] } of NAV_ITEMS) {
+      const runs = tabs.map((t) => t.fold).filter((fold, i, all) => fold && fold !== all[i - 1])
+      expect(new Set(runs).size).toBe(runs.length)
+    }
+    for (const tree of [ko, en]) expect(Object.values(folds).filter((fold) => typeof at(tree, `layout.tabs.${fold}`) !== 'string')).toEqual([])
   })
 
   it('finds the owner by the longest match', () => {
     expect(navOwner('/processes')).toMatchObject({ entry: { to: '/services' }, tab: { to: '/processes' } })
     expect(navOwner('/cluster/running')?.entry.to).toBe('/cluster/running')
     expect(navOwner('/cluster/tasks/runs/7')?.entry.to).toBe('/cluster/tasks')
-    expect(navOwner('/cluster/nodes')).toMatchObject({ entry: { to: '/cluster' }, tab: { to: '/cluster/nodes' } })
+    expect(navOwner('/cluster/nodes')).toMatchObject({ entry: { to: '/cluster/nodes' }, tab: { to: '/cluster/nodes' } })
+    expect(navOwner('/cluster/overview')?.entry.to).toBe('/cluster')
     expect(navOwner('/docker/stacks/web')?.tab?.to).toBe('/docker/stacks')
     // An entry that leads to its own first tab: the tab, so the page is titled by it.
     expect(navOwner('/services')).toMatchObject({ entry: { to: '/services' }, tab: { to: '/services' } })
@@ -96,28 +117,87 @@ describe('the menu', () => {
   })
 })
 
-describe('moreMenuGroups', () => {
-  const view = (cluster: boolean) => moreMenuGroups(cluster).map((g) => [g.group, g.items.map((e) => e.to)])
+describe('the head of a page', () => {
+  const head = (pathname: string, cluster: boolean | null) => {
+    const h = pageHead(pathname, cluster)
+    return h && { title: h.titleKey, tabs: h.tabs.map((t) => t.to), back: h.back?.to }
+  }
 
-  it('groups what the bottom bar does not carry: the server pages, all servers, then settings', () => {
-    expect(view(true)).toEqual([
-      ['server', ['/dashboard', '/files', '/services', '/network', '/firewall', '/disk']],
-      ['fleet', ['/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster']],
-      ['tail', ['/settings']],
-    ])
-    expect(view(false)).toEqual([
-      ['server', ['/dashboard', '/files', '/services', '/network', '/firewall', '/disk']],
-      ['fleet', ['/map', '/cluster']],
-      ['tail', ['/settings']],
-    ])
+  it("is its menu entry's name and the entry's tabs, and no strip for a page that has none beside it", () => {
+    expect(head('/processes', true)).toEqual({ title: 'layout.nav.system', tabs: ['/services', '/processes', '/cron', '/packages', '/tuning'], back: undefined })
+    expect(head('/docker/stacks/web', false)).toMatchObject({ title: 'layout.nav.docker', tabs: navTabs('/docker').map((t) => t.to) })
+    expect(head('/files', true)).toEqual({ title: 'layout.nav.files', tabs: [], back: undefined })
+    expect(head('/cluster/tasks/runs/7', true)).toEqual({ title: 'layout.nav.tasks', tabs: [], back: undefined })
+    expect(head('/no-such-page', true)).toBeNull()
   })
 
-  it('leaves out the bottom bar, and with it holds every entry once', () => {
+  // In a cluster the running board shows the same for every server.
+  it('puts what runs here beside the dashboard on a single server only', () => {
+    expect(head('/running', false)).toEqual({ title: 'layout.nav.dashboard', tabs: ['/dashboard', '/running'], back: undefined })
+    for (const cluster of [true, null]) {
+      expect(head('/dashboard', cluster)).toEqual({ title: 'layout.nav.dashboard', tabs: [], back: undefined })
+      expect(head('/running', cluster)).toEqual({ title: 'layout.tabs.runningHere', tabs: [], back: undefined })
+    }
+  })
+
+  it('leads from key rotation back to the server list, whose menu it is opened from', () => {
+    expect(head('/cluster/security', true)).toEqual({ title: 'cluster.nav.security', tabs: [], back: '/cluster/nodes' })
+    expect(head('/cluster/nodes', true)).toEqual({ title: 'layout.nav.nodes', tabs: [], back: undefined })
+    // A single server has a cluster to create or join and nothing beside it.
+    expect(head('/cluster/overview', false)).toEqual({ title: 'layout.nav.cluster', tabs: [], back: undefined })
+    // Its name is the browser tab's too, and the app's list still has it as a tab.
+    expect(pageTitleKey('/cluster/security')).toBe('cluster.nav.security')
+    expect(navTabs('/cluster/nodes').map((t) => t.to)).toContain('/cluster/security')
+  })
+
+  // The shell takes the focus to a new view and lets it rise; a tab pressed in
+  // the strip keeps the focus and is there at once.
+  it('tells a move to another view from a tab of the same one', () => {
+    expect(viewKey('/services')).toBe(viewKey('/cron'))
+    expect(viewKey('/cluster/nodes')).not.toBe(viewKey('/cluster/security'))
+    expect(viewKey('/cluster/nodes')).not.toBe(viewKey('/cluster/tasks'))
+    expect(viewKey('/no-such-page')).toBe('/no-such-page')
+  })
+
+  it('names every way back in ko and en', () => {
+    const keys = NAV_ITEMS.flatMap((e) => e.tabs ?? []).flatMap((t) => (t.back ? [t.back.labelKey] : []))
+    expect(keys).toHaveLength(1)
+    for (const tree of [ko, en]) expect(keys.filter((key) => typeof at(tree, key) !== 'string')).toEqual([])
+  })
+})
+
+// Bookmarks, links in messages and the pages an Android app remembers hold
+// these addresses. The list is frozen: an address may come to lead somewhere
+// else (its value is where it lands) and is never taken out. A page the menu
+// gains joins it, and the count goes up with it, never down.
+// e2e/tests/server-url.spec.ts opens every one of them.
+describe('the addresses that have to go on opening', () => {
+  const registry = [...new Set(NAV_ITEMS.flatMap((e) => [e.to, ...(e.tabs ?? []).map((t) => t.to)]))]
+  const kept = Object.keys(addresses)
+
+  it('are the 45 of 0.108 and the first screen, and none of the menu is missing', () => {
+    expect(kept).toHaveLength(46)
+    expect(registry.filter((to) => !kept.includes(to))).toEqual([])
+  })
+
+  it('belong to an entry of the menu, and land on a page it still has', () => {
+    expect(kept.filter((to) => navOwner(to) === null)).toEqual([])
+    expect(Object.entries(addresses).filter(([, lands]) => !registry.includes(lands))).toEqual([])
+  })
+})
+
+describe('moreMenu', () => {
+  const view = (cluster: boolean) => { const { server, fleet } = moreMenu(cluster); return { server: server.map((e) => e.to), fleet: fleet.map((e) => e.to) } }
+
+  it("holds what the bottom bar does not: the server's pages, then those about all servers", () => {
+    expect(view(true)).toEqual({ server: ['/files', ...MANAGE], fleet: FLEET })
+    expect(view(false)).toEqual({ server: ['/files', ...MANAGE, '/map', '/cluster'], fleet: [] })
+  })
+
+  it('with the bottom bar and settings has every entry once', () => {
     for (const cluster of [true, false]) {
-      const more = moreMenuGroups(cluster).flatMap((g) => g.items.map((e) => e.to))
-      const bottom = BOTTOM_NAV_ITEMS.map((e) => e.to)
-      expect(more.filter((to) => bottom.includes(to))).toEqual([])
-      expect([...bottom, ...more].sort()).toEqual(navFor(cluster).map((e) => e.to).sort())
+      const { server, fleet } = view(cluster)
+      expect([...BOTTOM_NAV_ITEMS.map((e) => e.to), ...server, ...fleet, settingsEntry.to].sort()).toEqual(navFor(cluster).map((e) => e.to).sort())
     }
   })
 })

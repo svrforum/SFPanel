@@ -1,4 +1,5 @@
 import { test, expect, type BrowserContext } from '@playwright/test'
+import { moreAction } from './helpers'
 
 async function fixture(context: BrowserContext) {
  await context.addInitScript(()=>{sessionStorage.setItem('token','docker-fixture'); localStorage.setItem('sfpanel_language','en')})
@@ -102,7 +103,7 @@ for (const width of [390, 1440]) {
   await page.setViewportSize({width,height:1000})
   for (const menu of ['stacks','containers','images','volumes','networks']) {
    await page.goto(`/docker/${menu}`)
-   await expect(page.getByRole('navigation', {name:'Docker'}).getByRole('link',{name:'Networks'})).toBeVisible()
+   await expect(page.getByRole('navigation', {name:'Docker'}).getByRole('link',{name:'Containers'})).toBeVisible()
    if(menu === 'containers') {
     await expect(page.locator('main').getByText('Unhealthy',{exact:true}).filter({visible:true}).first()).toBeVisible()
     await page.getByRole('button',{name:/Batch/}).click()
@@ -114,7 +115,7 @@ for (const width of [390, 1440]) {
    }
    if(['images','volumes','networks'].includes(menu)) {
     await expect(page.locator('main').getByRole('link',{name:'unhealthy-api'}).filter({visible:true}).first()).toBeVisible()
-    await page.getByRole('textbox',{name:menu === 'images' ? 'Search names, tags or containers' : 'Search names or containers'}).fill('no-match')
+    await page.getByRole('searchbox',{name:menu === 'images' ? 'Search names, tags or containers' : 'Search names or containers'}).fill('no-match')
     await expect(page.getByText('No resources match these filters.')).toBeVisible()
    }
    expect(await page.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
@@ -126,7 +127,7 @@ test('global cleanup refreshes the active list and shows per-resource results', 
  const state = await fixture(context)
  await page.goto('/docker/images')
  await expect(page.locator('main').getByText(/nginx:latest/).filter({visible:true}).first()).toBeVisible()
- await page.getByRole('button',{name:'Clean up all',exact:true}).click()
+ await moreAction(page,'Clean up all')
  await page.getByRole('dialog').getByRole('button',{name:/Prune/}).click()
  await page.getByRole('dialog').last().getByRole('button',{name:'Prune Selected',exact:true}).click()
  await expect.poll(() => state.pruned).toBe(true)

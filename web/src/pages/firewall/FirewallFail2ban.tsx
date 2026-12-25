@@ -449,14 +449,12 @@ export default function FirewallFail2ban() {
 
   if (statusError) {
     return (
-      <div className="mt-4">
-        <ListLoadState
-          loading={false}
-          error={statusError}
-          errorTitle={t('firewall.fail2ban.loadError')}
-          onRetry={fetchStatus}
-        />
-      </div>
+      <ListLoadState
+        loading={false}
+        error={statusError}
+        errorTitle={t('firewall.fail2ban.loadError')}
+        onRetry={fetchStatus}
+      />
     )
   }
 
@@ -466,7 +464,7 @@ export default function FirewallFail2ban() {
 
   if (!status?.installed) {
     return (
-      <div className="space-y-4 mt-4">
+      <div className="space-y-4">
         <div className="bg-card rounded-2xl p-6">
           <div className="flex flex-col items-center justify-center py-8 gap-4">
             <div className="p-3 rounded-2xl bg-destructive/10">
@@ -517,7 +515,7 @@ export default function FirewallFail2ban() {
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Status Card */}
       <div className="bg-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

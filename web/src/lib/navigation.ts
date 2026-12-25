@@ -38,13 +38,16 @@ import {
 
 /**
  * Where an entry sits in the menu, in the order every surface draws the
- * groups: the first screen, the chosen server's pages, the pages about all
- * servers, then settings. The first and the last have no heading.
+ * groups: the first screen, what the chosen server is opened for every day,
+ * the rest of its pages, the pages about all servers, then settings. The menu
+ * folds `manage` and `fleet`, each behind a row of its own (lib/menuGroups).
  */
-export const GROUP_ORDER = ['home', 'server', 'fleet', 'tail'] as const
+export const GROUP_ORDER = ['home', 'server', 'manage', 'fleet', 'tail'] as const
 export type NavGroup = (typeof GROUP_ORDER)[number]
 /** What an entry acts on: one server, all of them, or both (settings holds account and server settings). */
 export type NavScope = 'server' | 'fleet' | 'mixed'
+/** The menu a rarely opened tab stands in; its name is layout.tabs.<fold>. */
+export type NavFold = 'setup' | 'vpn' | 'resources'
 
 export interface NavTab {
   to: string
@@ -56,11 +59,20 @@ export interface NavTab {
    */
   ownTitle?: boolean
   /**
-   * Drawn in the tab strip inside its one Setup menu, which stands where the
-   * first such tab would; its address is its own. Lists that are not the
-   * strip (the Android app's) show it as a tab.
+   * Drawn in the tab strip inside the menu of this name, which stands where
+   * the first of its tabs would; its address is its own. Lists that are not
+   * the strip (the Android app's) show it as a tab.
    */
-  fold?: 'setup'
+  fold?: NavFold
+  /** In the strip only in a cluster: a single server has nothing to show there. */
+  clusterOnly?: boolean
+  /** In the strip only on a single server: a cluster shows the same for every server elsewhere. In a cluster the address opens under the tab's own name. */
+  standaloneOnly?: boolean
+  /**
+   * Not a tab beside the others but a page opened from another one's menu: it
+   * stands in no strip, and its head has its own name and the way back there.
+   */
+  back?: { to: string; labelKey: string }
 }
 
 export interface NavEntry {
@@ -73,6 +85,8 @@ export interface NavEntry {
   tabs?: NavTab[]
   /** Only in a cluster: a single server has nothing to show there. */
   clusterOnly?: boolean
+  /** Only on a single server: a cluster has its pages under names of their own. */
+  standaloneOnly?: boolean
   /** Shown as one of the four mobile bottom-bar tabs. */
   bottomNav?: boolean
   /** Bottom-bar label when it differs from the sidebar label (shorter). */
@@ -89,27 +103,27 @@ export const NAV_ITEMS: NavEntry[] = [
   { to: '/home', labelKey: 'layout.nav.home', icon: House, group: 'home', scope: 'fleet', bottomNav: true },
   { to: '/terminal', labelKey: 'layout.nav.terminal', icon: Terminal, group: 'server', scope: 'server', bottomNav: true, mobileLabelKey: 'layout.mobileNav.terminal' },
   {
-    to: '/dashboard', labelKey: 'layout.nav.dashboard', icon: LayoutDashboard, group: 'server', scope: 'server',
-    tabs: [
-      { to: '/dashboard', labelKey: 'layout.tabs.summary', icon: LayoutDashboard },
-      { to: '/running', labelKey: 'layout.tabs.runningHere', icon: Boxes, ownTitle: true },
-    ],
-  },
-  {
     to: '/docker', labelKey: 'layout.nav.docker', icon: Container, group: 'server', scope: 'server', bottomNav: true, mobileLabelKey: 'layout.mobileNav.docker',
     tabs: [
       { to: '/docker/stacks', labelKey: 'docker.sidebar.stacks', icon: Layers },
       { to: '/docker/containers', labelKey: 'docker.sidebar.containers', icon: Box },
-      { to: '/docker/images', labelKey: 'docker.sidebar.images', icon: Image },
-      { to: '/docker/volumes', labelKey: 'docker.sidebar.volumes', icon: HardDrive },
-      { to: '/docker/networks', labelKey: 'docker.sidebar.networks', icon: Network },
+      { to: '/docker/images', labelKey: 'docker.sidebar.images', icon: Image, fold: 'resources' },
+      { to: '/docker/volumes', labelKey: 'docker.sidebar.volumes', icon: HardDrive, fold: 'resources' },
+      { to: '/docker/networks', labelKey: 'docker.sidebar.networks', icon: Network, fold: 'resources' },
       { to: '/appstore', labelKey: 'layout.nav.appstore', icon: Store, ownTitle: true },
     ],
   },
   { to: '/files', labelKey: 'layout.nav.files', icon: FolderOpen, group: 'server', scope: 'server' },
   { to: '/logs', labelKey: 'layout.nav.logs', icon: FileText, group: 'server', scope: 'server', bottomNav: true },
   {
-    to: '/services', labelKey: 'layout.nav.system', icon: Cpu, group: 'server', scope: 'server',
+    to: '/dashboard', labelKey: 'layout.nav.dashboard', icon: LayoutDashboard, group: 'manage', scope: 'server',
+    tabs: [
+      { to: '/dashboard', labelKey: 'layout.tabs.summary', icon: LayoutDashboard },
+      { to: '/running', labelKey: 'layout.tabs.runningHere', icon: Boxes, ownTitle: true, standaloneOnly: true },
+    ],
+  },
+  {
+    to: '/services', labelKey: 'layout.nav.system', icon: Cpu, group: 'manage', scope: 'server',
     tabs: [
       { to: '/services', labelKey: 'layout.nav.services', icon: Cog, ownTitle: true },
       { to: '/processes', labelKey: 'layout.nav.processes', icon: Activity, ownTitle: true },
@@ -119,15 +133,15 @@ export const NAV_ITEMS: NavEntry[] = [
     ],
   },
   {
-    to: '/network', labelKey: 'layout.nav.networkVpn', icon: Network, group: 'server', scope: 'server',
+    to: '/network', labelKey: 'layout.nav.networkVpn', icon: Network, group: 'manage', scope: 'server',
     tabs: [
       { to: '/network/interfaces', labelKey: 'network.sidebar.interfaces', icon: Cable },
-      { to: '/network/wireguard', labelKey: 'network.sidebar.wireguard', icon: Shield },
-      { to: '/network/tailscale', labelKey: 'network.sidebar.tailscale', icon: Globe },
+      { to: '/network/wireguard', labelKey: 'network.sidebar.wireguard', icon: Shield, fold: 'vpn' },
+      { to: '/network/tailscale', labelKey: 'network.sidebar.tailscale', icon: Globe, fold: 'vpn' },
     ],
   },
   {
-    to: '/firewall', labelKey: 'layout.nav.firewall', icon: Shield, group: 'server', scope: 'server',
+    to: '/firewall', labelKey: 'layout.nav.firewall', icon: Shield, group: 'manage', scope: 'server',
     tabs: [
       { to: '/firewall/rules', labelKey: 'firewall.tabs.rules', icon: ShieldCheck },
       { to: '/firewall/ports', labelKey: 'firewall.tabs.ports', icon: Network },
@@ -136,7 +150,7 @@ export const NAV_ITEMS: NavEntry[] = [
     ],
   },
   {
-    to: '/disk', labelKey: 'layout.nav.disk', icon: HardDrive, group: 'server', scope: 'server',
+    to: '/disk', labelKey: 'layout.nav.disk', icon: HardDrive, group: 'manage', scope: 'server',
     tabs: [
       { to: '/disk/overview', labelKey: 'disk.tabs.overview', icon: LayoutGrid },
       { to: '/disk/usage', labelKey: 'disk.tabs.usage', icon: PieChart },
@@ -150,27 +164,34 @@ export const NAV_ITEMS: NavEntry[] = [
   },
   { to: '/cluster/running', labelKey: 'layout.nav.running', icon: Boxes, group: 'fleet', scope: 'fleet', clusterOnly: true },
   {
+    to: '/cluster/nodes', labelKey: 'layout.nav.nodes', icon: Server, group: 'fleet', scope: 'fleet', clusterOnly: true,
+    tabs: [
+      { to: '/cluster/nodes', labelKey: 'layout.nav.nodes', icon: Server },
+      { to: '/cluster/security', labelKey: 'cluster.nav.security', icon: ShieldCheck, back: { to: '/cluster/nodes', labelKey: 'cluster.nodes.backTo' } },
+    ],
+  },
+  { to: '/cluster/tasks', labelKey: 'layout.nav.tasks', icon: ListChecks, group: 'fleet', scope: 'fleet', clusterOnly: true },
+  {
     to: '/map', labelKey: 'layout.nav.map', icon: Waypoints, group: 'fleet', scope: 'fleet',
     tabs: [
       { to: '/map', labelKey: 'map.tabs.devices', icon: Router },
       { to: '/map/rack', labelKey: 'map.tabs.rack', icon: Server },
     ],
   },
-  { to: '/cluster/tasks', labelKey: 'layout.nav.tasks', icon: ListChecks, group: 'fleet', scope: 'fleet', clusterOnly: true },
   { to: '/agents', labelKey: 'layout.nav.agents', icon: Radar, group: 'fleet', scope: 'fleet', clusterOnly: true },
-  {
-    to: '/cluster', labelKey: 'layout.nav.cluster', icon: Server, group: 'fleet', scope: 'fleet',
-    tabs: [
-      { to: '/cluster/nodes', labelKey: 'cluster.nav.nodes', icon: Server },
-      { to: '/cluster/security', labelKey: 'cluster.nav.security', icon: ShieldCheck },
-    ],
-  },
+  // A cluster to create or to join. In one, the address leads to the servers.
+  { to: '/cluster', labelKey: 'layout.nav.cluster', icon: Server, group: 'fleet', scope: 'fleet', standaloneOnly: true, tabs: [{ to: '/cluster/overview', labelKey: 'layout.nav.cluster', icon: Server }] },
   { to: '/settings', labelKey: 'layout.nav.settings', icon: Settings, group: 'tail', scope: 'mixed' },
 ]
 
-/** The menu for the panel's mode: a single server has no cluster-only entries. */
+/**
+ * The menu for the panel's mode. A single server has no pages about all
+ * servers to group: the two it has close its own list. Those are copies, so
+ * entries are told apart by their address.
+ */
 export function navFor(cluster: boolean): NavEntry[] {
-  return cluster ? NAV_ITEMS : NAV_ITEMS.filter((e) => !e.clusterOnly)
+  if (cluster) return NAV_ITEMS.filter((e) => !e.standaloneOnly)
+  return NAV_ITEMS.filter((e) => !e.clusterOnly).map((e) => (e.group === 'fleet' ? { ...e, group: 'manage' as const } : e))
 }
 
 /** Whether a path is the page itself or one below it — /services, not /servicesx. */
@@ -211,13 +232,53 @@ export function navOwner(pathname: string): NavOwner | null {
 export function pageTitleKey(pathname: string): string | null {
   const owner = navOwner(pathname)
   if (!owner) return null
-  return owner.tab?.ownTitle ? owner.tab.labelKey : owner.entry.labelKey
+  return owner.tab?.ownTitle || owner.tab?.back ? owner.tab.labelKey : owner.entry.labelKey
 }
 
-/** An entry's tab strip, in the shape SubNavTabs draws (label is the i18n key). */
-export function navTabs(entryTo: string): { to: string; icon: LucideIcon; label: string; fold?: 'setup' }[] {
-  const entry = NAV_ITEMS.find((e) => e.to === entryTo)
-  return (entry?.tabs ?? []).map((tab) => ({ to: tab.to, icon: tab.icon, label: tab.labelKey, fold: tab.fold }))
+/** A tab in the shape SubNavTabs draws (label is the i18n key). */
+export interface NavStripItem {
+  to: string
+  icon: LucideIcon
+  label: string
+  fold?: NavFold
+}
+
+const stripItem = (tab: NavTab): NavStripItem => ({ to: tab.to, icon: tab.icon, label: tab.labelKey, fold: tab.fold })
+
+/** An entry's tabs, every one of them. What a page's strip draws of them is pageHead's to say. */
+export function navTabs(entryTo: string): NavStripItem[] {
+  return (NAV_ITEMS.find((e) => e.to === entryTo)?.tabs ?? []).map(stripItem)
+}
+
+export interface PageHead {
+  /** i18n key of the page's one level-1 heading. */
+  titleKey: string
+  /** The strip under it; empty for a page that has none beside it. */
+  tabs: NavStripItem[]
+  back?: { to: string; labelKey: string }
+}
+
+/**
+ * What stands at the head of the page at an address: its menu entry's name
+ * and the entry's tabs, or the page's own name when no strip has it. Null for
+ * a path no entry claims. While the panel's mode is not known (null) nothing
+ * is drawn that the answer might take away again.
+ */
+export function pageHead(pathname: string, cluster: boolean | null): PageHead | null {
+  const owner = navOwner(pathname)
+  if (!owner) return null
+  const { entry, tab } = owner
+  const alone = (t: NavTab) => t.back !== undefined || (t.standaloneOnly === true && cluster !== false)
+  if (tab && alone(tab)) return { titleKey: tab.labelKey, tabs: [], back: tab.back }
+  const drawn = (entry.tabs ?? []).filter((t) => !alone(t) && (!t.clusterOnly || cluster === true))
+  return { titleKey: entry.labelKey, tabs: drawn.length > 1 ? drawn.map(stripItem) : [] }
+}
+
+/** What the shell treats as one view: an entry's pages, whose tabs change it in place, and a page opened from one of them. */
+export function viewKey(pathname: string): string {
+  const owner = navOwner(pathname)
+  if (!owner) return pathname
+  return owner.tab?.back ? owner.tab.to : owner.entry.to
 }
 
 /**
@@ -259,18 +320,17 @@ export function shortcutCandidates(cluster: boolean): NavShortcut[] {
   })
 }
 
-export interface MoreGroup {
-  group: NavGroup
-  items: NavEntry[]
+/**
+ * The More drawer: everything the bottom bar does not carry. The drawer is the
+ * fold, so in it both groups are open: the chosen server's pages, then those
+ * about all servers. Settings stands beside logging out (settingsEntry).
+ */
+export function moreMenu(cluster: boolean): { server: NavEntry[]; fleet: NavEntry[] } {
+  const rest = navFor(cluster).filter((e) => !e.bottomNav)
+  return { server: rest.filter((e) => e.group === 'server' || e.group === 'manage'), fleet: rest.filter((e) => e.group === 'fleet') }
 }
 
-/** The More drawer: everything the bottom bar does not carry, by group, without empty groups. */
-export function moreMenuGroups(cluster: boolean): MoreGroup[] {
-  const rest = navFor(cluster).filter((e) => !e.bottomNav)
-  return GROUP_ORDER
-    .map((group) => ({ group, items: rest.filter((e) => e.group === group) }))
-    .filter((g) => g.items.length > 0)
-}
+export const settingsEntry = NAV_ITEMS.find((e) => e.group === 'tail')!
 
 /** The tab title: the page, the server it acts on when there is one, then the product; the product alone without a page. */
 export function documentTitle(page: string | null, server: string | null): string {

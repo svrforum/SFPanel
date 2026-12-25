@@ -48,7 +48,7 @@ test('a row that takes another place slides there, and one that comes back fades
   await open(page)
   // The first draw moves nothing.
   expect(await moves(page)).toEqual([])
-  const search = page.getByRole('searchbox').or(page.getByRole('textbox')).first()
+  const search = page.getByRole('searchbox')
   await search.fill('charlie')
   await expect(page.locator('tbody [data-row="alpha"]')).toHaveCount(0)
   // charlie was the third row and is now the first: it starts two rows down.
@@ -68,7 +68,7 @@ test('a row that takes another place slides there, and one that comes back fades
 test('with less motion asked for no row moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
-  await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('charlie')
+  await page.getByRole('searchbox').fill('charlie')
   await expect(page.locator('tbody [data-row="alpha"]')).toHaveCount(0)
   expect(await moves(page)).toEqual([])
 })

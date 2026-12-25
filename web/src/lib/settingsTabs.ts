@@ -2,6 +2,16 @@
 export const SETTINGS_TABS = ['account', 'browser', 'system', 'https', 'alerts', 'audit'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
+/** What each is called; the Android app's search finds them by it. */
+export const TAB_LABEL: Record<SettingsTab, string> = {
+  account: 'settings.tabAccount',
+  browser: 'settings.tabBrowser',
+  system: 'settings.tabSystem',
+  https: 'settings.tabHttps',
+  alerts: 'settings.tabAlerts',
+  audit: 'settings.tabAuditLog',
+}
+
 function isSettingsTab(value: string | null): value is SettingsTab {
   return (SETTINGS_TABS as readonly (string | null)[]).includes(value)
 }

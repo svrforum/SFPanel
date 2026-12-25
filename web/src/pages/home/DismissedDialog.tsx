@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useRowFocus } from '@/hooks/useRowFocus'
 import type { AttentionActions } from '@/hooks/useServerAttention'
-import { problemText, whereText, type ItemLine, type MutedLine } from '@/lib/attention'
+import { lineText, problemText, whereText, type ItemLine, type MutedLine } from '@/lib/attention'
 
 type Line = ItemLine | MutedLine
 type Act = 'restore' | 'hide'
@@ -34,7 +34,7 @@ export function DismissedDialog({ dismissed, muted, showServer, hide, restore }:
 
   const row = (line: Line, acts: { act: Act; label: string; run: () => Promise<void> }[]) => {
     // Hidden for good, an item has a kind and a name left and no data: it reads without the numbers.
-    const { title } = problemText(line.item, 'now' in line ? line.now : '', t)
+    const { title } = 'now' in line ? lineText(line, t) : problemText(line.item, '', t)
     const where = whereText(line, showServer)
     const press = async (pressed: HTMLElement, act: Act, run: () => Promise<void>) => {
       const dialog = pressed.closest<HTMLElement>('[role=dialog]')

@@ -99,6 +99,7 @@ type Item struct {
 // no field for free text, so nothing a program printed can leave with one.
 type Data struct {
 	Container    string     `json:"container,omitempty"`    // its id
+	Stack        string     `json:"stack,omitempty"`        // the compose project a container belongs to
 	Code         *int       `json:"code,omitempty"`         // what it ended with
 	State        string     `json:"state,omitempty"`        // "dead"; a share: "unmounted" "silent"; a pool: its health in lower case
 	OOM          bool       `json:"oom,omitempty"`          // the kernel ended it for want of memory

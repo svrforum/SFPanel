@@ -9,7 +9,9 @@ export function readShortcuts(storage: Pick<Storage, 'getItem'>, cluster: boolea
   try {
     const saved: unknown = JSON.parse(storage.getItem(SHORTCUTS_KEY) || 'null')
     if (Array.isArray(saved)) {
-      const valid = [...new Set(saved.filter((to): to is string => typeof to === 'string' && choices.some((item) => item.to === to)))].slice(0, 4)
+      // In a cluster its page is the list of its servers.
+      const now = saved.map((to: unknown) => (cluster && to === '/cluster' ? '/cluster/nodes' : to))
+      const valid = [...new Set(now.filter((to): to is string => typeof to === 'string' && choices.some((item) => item.to === to)))].slice(0, 4)
       if (valid.length) return valid
     }
   } catch { /* Restricted storage must not prevent opening the dashboard. */ }

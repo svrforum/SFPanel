@@ -254,12 +254,11 @@ const items = (page: Page, name: string) => section(page, name).getByRole('link'
 
 // ------------------------------------------------------------------ tests --
 
-test('the cluster page has two tabs and group tasks is a page of its own', async ({ page }) => {
+test('the server list has no tabs and group tasks is a page of its own', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/nodes')
-  await expect(tab(page, 'Nodes')).toHaveAttribute('aria-current', 'page')
-  const row = tab(page, 'Nodes').locator('..').getByRole('link')
-  expect(await row.evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual(['/cluster/nodes', '/cluster/security'])
+  await expect(page.getByRole('heading', { level: 1, name: 'Nodes' })).toBeVisible()
+  await expect(page.getByRole('main').locator('[data-tab-thumb]')).toHaveCount(0)
   await page.goto('/cluster/tasks')
   await expect(list(page)).toBeVisible()
   await expect(tab(page, 'Nodes')).toHaveCount(0)
@@ -293,8 +292,8 @@ test('lists built-in, own and Git tasks apart, in English, and the search narrow
   await expect(section(page, 'Git').getByRole('link')).toHaveText(['Nightly backup'])
   await search.fill('no such thing')
   await expect(list(page)).toContainText('No tasks match')
-  // The way back: the search cleared, and the field to type in again.
-  await list(page).getByRole('button', { name: 'Clear the search' }).click()
+  // The way back stands in the field: the word cleared, and the next one typed.
+  await list(page).getByRole('button', { name: 'Clear search' }).click()
   await expect(search).toHaveValue('')
   await expect(search).toBeFocused()
   await expect(items(page, 'My tasks')).toHaveText(['Deploy web', 'Rotate logs'])
@@ -336,7 +335,8 @@ test('a built-in task opened from its link stays chosen across a reload', async 
 test('every tasks route has its pane', async ({ page }) => {
   await mock(page)
   for (const [path, pane] of [
-    ['/cluster/tasks', 'task-pane-none'],
+    // No task chosen: what ran, instead of a card that explains the page.
+    ['/cluster/tasks', 'task-pane-history'],
     ['/cluster/tasks/new', 'task-pane-editor'],
     ['/cluster/tasks/runs', 'task-pane-history'],
     ['/cluster/tasks/runs/r-1', 'task-pane-run'],

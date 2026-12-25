@@ -210,7 +210,7 @@ export default function ComposeLogs({ project, serviceNames }: ComposeLogsProps)
           <Button
             variant="ghost"
             size="icon-xs"
-            className={`text-white/40 hover:text-white hover:bg-white/10 ${autoScroll ? 'text-primary bg-white/10' : ''}`}
+            className="text-white/40 hover:text-white hover:bg-white/10"
             title={t('logs.autoScroll')}
             aria-label={t('logs.autoScroll')}
             aria-pressed={autoScroll}
@@ -224,7 +224,7 @@ export default function ComposeLogs({ project, serviceNames }: ComposeLogsProps)
           <Button
             variant="ghost"
             size="icon-xs"
-            className={`text-white/40 hover:text-white hover:bg-white/10 ${searchOpen ? 'text-primary bg-white/10' : ''}`}
+            className="text-white/40 hover:text-white hover:bg-white/10"
             title={t('terminal.search')}
             aria-label={t('terminal.search')}
             aria-pressed={searchOpen}

@@ -24,7 +24,7 @@ const offScale = {
 // a new value by hand.
 const ceiling: Record<keyof typeof offScale, number> = {
   arbitraryTextSize: 138,
-  paletteColour: 103,
+  paletteColour: 97,
   hexColour: 88,
   arbitraryRadius: 3,
 }

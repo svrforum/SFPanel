@@ -27,7 +27,10 @@ export default function BottomNav({ onMorePress }: BottomNavProps) {
   // /appstore lights Docker — as in the sidebar and More.
   const owner = navOwner(location.pathname)
   const slots = BOTTOM_NAV_ITEMS.length + 1
-  const open = BOTTOM_NAV_ITEMS.findIndex((entry) => owner?.entry === entry)
+  const tabOpen = BOTTOM_NAV_ITEMS.findIndex((entry) => owner?.entry === entry)
+  // A page of the drawer's is under More; an address no entry claims under none.
+  const inMore = owner !== null && tabOpen < 0
+  const open = inMore ? BOTTOM_NAV_ITEMS.length : tabOpen
 
   // The home-indicator inset pads the bar, under its 56px row: inside the row
   // it left an iPhone 22px for each icon and its label, and the icons shrank.
@@ -36,7 +39,7 @@ export default function BottomNav({ onMorePress }: BottomNavProps) {
       <div className="relative flex items-center justify-around h-14">
         {/* The open tab has a bar over its icon and a heavier label, not only
             a colour: blue and grey differ by 1.2:1 in lightness. One bar, which
-            slides to the tab opened; a page of no tab (one from More) has none. */}
+            slides to the tab opened, More for a page of the drawer's. */}
         <span
           aria-hidden="true"
           data-tab-bar
@@ -65,9 +68,10 @@ export default function BottomNav({ onMorePress }: BottomNavProps) {
         <button
           onClick={onMorePress}
           aria-label={t('layout.mobileNav.more')}
-          className={cn(tab, 'font-medium text-muted-foreground')}
+          aria-current={inMore || undefined}
+          className={cn(tab, inMore ? 'font-bold text-primary' : 'font-medium text-muted-foreground')}
         >
-          <Menu className={icon} />
+          <Menu strokeWidth={inMore ? 2.3 : 2} className={icon} />
           <span>{t('layout.mobileNav.more')}</span>
         </button>
       </div>

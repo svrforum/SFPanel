@@ -12,12 +12,13 @@ import { MigrateStackDialog } from '@/pages/docker/components/MigrateStackDialog
 import { useStackProgress } from '@/pages/docker/useStackProgress'
 import { toast } from 'sonner'
 import ResourceStatus from '@/components/ResourceStatus'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useServerScope } from '@/hooks/useServerScope'
 import { terminalDirHref } from '@/lib/serverLinks'
 import { ContainerStateBadge } from '@/components/docker/ContainerStateBadge'
 import { api } from '@/lib/api'
+import { createDrafts } from '@/lib/pageHold'
 import { cn } from '@/lib/utils'
 import { isRiskyRefusal, riskLines } from '@/lib/composeRisk'
 import { matchesStackFilter, stackCounts, stackTally, type StackFilter } from '@/pages/docker/stackList'
@@ -164,12 +165,11 @@ const DiffSheet = lazy(() =>
   import('@/components/compose/DiffSheet').then((m) => ({ default: m.DiffSheet })),
 )
 
-type StackDraft = { yaml: string; env: string; diskYaml: string; diskEnv: string }
-const stackDrafts = new Map<string, StackDraft>()
-let draftSession: string | null = null
-function warnUnsavedDrafts(event: BeforeUnloadEvent) {
-  if (stackDrafts.size > 0 && draftSession === api.getToken()) { event.preventDefault(); event.returnValue = '' }
-}
+// Edits not saved yet, by server and stack. They go with the session they were
+// made in: hung on its token instead, they were gone once it was renewed.
+const stackDrafts = createDrafts<{ yaml: string; env: string; diskYaml: string; diskEnv: string }>()
+api.onSignOut(stackDrafts.clear)
+const stackDraftKey = (name: string) => `${api.currentNode ?? 'local'}:${name}`
 
 export default function DockerStacks() {
   const { t } = useTranslation()
@@ -237,24 +237,14 @@ export default function DockerStacks() {
   const [servicesError, setServicesError] = useState<string | null>(null)
   const [stackSearch, setStackSearch] = useState('')
   const [stackFilter, setStackFilter] = useState<StackFilter>('all')
-  const [drafts] = useState(() => {
-    if (draftSession !== api.getToken()) { stackDrafts.clear(); draftSession = api.getToken() }
-    return { current: stackDrafts }
-  })
   const [loadedDraftKey, setLoadedDraftKey] = useState('')
-  const draftKey = `${api.currentNode ?? 'local'}:${selectedName ?? ''}`
+  const draftKey = stackDraftKey(selectedName ?? '')
   const editorDirty = editYaml !== diskYaml || editEnv !== diskEnv
   useEffect(() => {
     if (!selectedName || loadedDraftKey !== draftKey || editorLoading || editorError) return
-    if (editorDirty) drafts.current.set(draftKey, { yaml: editYaml, env: editEnv, diskYaml, diskEnv })
-    else drafts.current.delete(draftKey)
-  }, [drafts, loadedDraftKey, draftKey, selectedName, editorLoading, editorError, editorDirty, editYaml, editEnv, diskYaml, diskEnv])
-  useEffect(() => {
-    // The listener remains while navigating to other menus: drafts live in memory
-    // until saved/discarded, and a reload from any menu would lose them.
-    if (drafts.current.size > 0) window.addEventListener('beforeunload', warnUnsavedDrafts)
-    else window.removeEventListener('beforeunload', warnUnsavedDrafts)
-  }, [editorDirty, drafts, loadedDraftKey])
+    if (editorDirty) stackDrafts.keep(draftKey, { yaml: editYaml, env: editEnv, diskYaml, diskEnv })
+    else stackDrafts.drop(draftKey)
+  }, [loadedDraftKey, draftKey, selectedName, editorLoading, editorError, editorDirty, editYaml, editEnv, diskYaml, diskEnv])
   const [editorTab, setEditorTab] = useState<'compose' | 'env'>('compose')
   const [mainTab, setMainTab] = useState<'services' | 'editor' | 'logs'>('services')
   // Deploy flow (save + up-stream) — the panel's own Save has separate state.
@@ -373,7 +363,7 @@ export default function DockerStacks() {
     setLoadedDraftKey('')
     if (selectedName) {
       void fetchServices(selectedName)
-      const draft = drafts.current.get(draftKey)
+      const draft = stackDrafts.read(draftKey)
       if (draft) {
         setLoadedDraftKey(draftKey)
         setEditYaml(draft.yaml); setEditEnv(draft.env)
@@ -391,7 +381,7 @@ export default function DockerStacks() {
       }
     }
     return () => { cancelled = true; latestSelectedRef.current = '' }
-  }, [selectedName, fetchServices, draftKey, editorAttempt, drafts])
+  }, [selectedName, fetchServices, draftKey, editorAttempt])
 
   useVisibleInterval(() => {
     void fetchProjects(false)
@@ -455,6 +445,8 @@ export default function DockerStacks() {
         removeVolumes: deleteVolumes,
       })
       toast.success(t('docker.compose.deleted'))
+      // Its unsaved edit goes with it: the next stack of that name would open with it.
+      stackDrafts.drop(stackDraftKey(deleteTarget.name))
       setDeleteTarget(null)
       setDeleteImages(false)
       setDeleteVolumes(false)
@@ -655,7 +647,7 @@ export default function DockerStacks() {
         </div>
 
         <ResourceStatus resource={{ loading, error: !!listError, updatedAt, retry: () => { void fetchProjects(false) } }} />
-        <SearchInput aria-label={t('docker.improvements.searchStacks')} placeholder={t('docker.improvements.searchStacks')} value={stackSearch} onChange={e => setStackSearch(e.target.value)} />
+        <SearchField label={t('docker.improvements.searchStacks')} value={stackSearch} onChange={setStackSearch} />
         <select className="h-9 w-full rounded-xl bg-secondary/50 px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body" aria-label={t('common.status')} value={stackFilter} onChange={e => setStackFilter(e.target.value as StackFilter)}>
           <option value="all">{t('docker.improvements.all')}</option><option value="running">{t('docker.stacks.running')}</option><option value="partial">{t('docker.stacks.partial')}</option><option value="stopped">{t('docker.stacks.stopped')}</option>
         </select>
@@ -1122,7 +1114,7 @@ export default function DockerStacks() {
 
               <TabsContent value="editor">
                 <p className="mb-3 text-sm text-muted-foreground" role="status">{t(editorDirty ? 'docker.improvements.unsaved' : 'docker.improvements.savedHint')}</p>
-                {editorDirty && <Button variant="outline" className="mb-3" onClick={async () => { if (await confirm({ title: t('docker.improvements.discard'), description: t('docker.improvements.discardConfirm'), confirmLabel: t('docker.improvements.discard'), danger: true })) { drafts.current.delete(draftKey); setEditYaml(diskYaml); setEditEnv(diskEnv); setEditorAttempt(n => n + 1) } }}>{t('docker.improvements.discard')}</Button>}
+                {editorDirty && <Button variant="outline" className="mb-3" onClick={async () => { if (await confirm({ title: t('docker.improvements.discard'), description: t('docker.improvements.discardConfirm'), confirmLabel: t('docker.improvements.discard'), danger: true })) { stackDrafts.drop(draftKey); setEditYaml(diskYaml); setEditEnv(diskEnv); setEditorAttempt(n => n + 1) } }}>{t('docker.improvements.discard')}</Button>}
                 {editorLoading ? <p>{t('common.loading')}</p> : editorError ? <ListErrorBanner message={editorError} onRetry={() => setEditorAttempt(n => n + 1)} /> : <>
                 {/* Only once the editor tab is the active one — a TabsContent
                     that is not selected still mounts its children. */}
@@ -1306,6 +1298,7 @@ export default function DockerStacks() {
         onMigrated={() => {
           // Stack moved off this node — refresh the list, and if it was the open
           // stack clear the now-stale detail route (matches the delete flow).
+          stackDrafts.drop(stackDraftKey(migrateProject))
           void fetchProjects(false)
           if (migrateProject && migrateProject === selectedName) navigate(basePath)
         }}

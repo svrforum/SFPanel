@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageHeader } from '@/components/PageHeader'
 import { Navigate } from 'react-router-dom'
-import { RefreshCw } from 'lucide-react'
 import { ListLoadState } from '@/components/ListLoadState'
-import { Button } from '@/components/ui/button'
 import { useServerScope } from '@/hooks/useServerScope'
 import { api } from '@/lib/api'
 import type { AgentSettingsInput, AgentSettingsView } from '@/types/api'
@@ -57,14 +54,7 @@ function AgentsPage() {
   }, [nodes, loads])
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4">
-      <PageHeader title={t('agents.title')} subtitle={t('agents.subtitle')}>
-        <Button variant="outline" size="sm" onClick={refresh}>
-          <RefreshCw aria-hidden="true" />
-          {t('common.refresh')}
-        </Button>
-      </PageHeader>
-
+    <div className="max-w-[1400px] space-y-4">
       <AgentSettingsCard
         settings={settings.view}
         loadError={settings.error}

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { ListLoadState } from '@/components/ListLoadState'
+import { PageActions } from '@/components/PageActions'
 import { Button } from '@/components/ui/button'
 import { useServerScope } from '@/hooks/useServerScope'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -59,7 +59,7 @@ interface Opened { dialog: 'labels' | 'address' | 'convert' | 'promote'; node: C
 export default function ClusterNodes() {
   const { t } = useTranslation()
   const confirm = useConfirm()
-  const { headSlot, exited } = useOutletContext<ClusterOutletContext>()
+  const { exited } = useOutletContext<ClusterOutletContext>()
   const { localId } = useServerScope()
   const [searchParams, setSearchParams] = useSearchParams()
   const { list, complete, error, asking, read, retry } = useClusterList()
@@ -288,8 +288,7 @@ export default function ClusterNodes() {
 
   return (
     <div className="space-y-4">
-      {headSlot && createPortal(
-        <>
+      <PageActions main={<>
           {/* The page's one thing to do only while there is nothing else on it. */}
           <Button size="sm" variant={nodes.length === 1 ? 'default' : 'outline'} onClick={() => setAdding(true)}>
             <Plus />
@@ -303,9 +302,7 @@ export default function ClusterNodes() {
             onRenamed={changed}
             onDisbanded={(warnings) => exited('disbanded', warnings)}
           />
-        </>,
-        headSlot,
-      )}
+        </>} />
 
       {leader === 'none' && <Notice tone="failed">{t('cluster.nodes.noLeader', votersNeeded(nodes))}</Notice>}
       {leader === 'unreachable' && <Notice tone="warning">{t('cluster.nodes.leaderUnreachable')}</Notice>}

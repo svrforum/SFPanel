@@ -258,8 +258,13 @@ export interface ItemLine {
   began: number | null
   /** The server's clock when it said so, for problemText. */
   now: string
-  /** The same as other servers say it, where that is one line here: what is done to the line is done to all of them. */
+  /**
+   * The same as other servers say it, or the other containers of `stack`,
+   * where that is one line here: what is done to the line is done to all of them.
+   */
   others?: ItemLine[]
+  /** The stack whose containers this line is about, when several are in trouble. */
+  stack?: string
 }
 
 export interface SessionLine {
@@ -291,6 +296,7 @@ export const sayings = <T extends { others?: T[] }>(line: T): T[] => [line, ...(
 /** What a line is about and where: its subject, then its servers, each once; what there is not is left out. */
 export function whereText(line: ItemLine | MutedLine, showServer = true): string[] {
   const { kind, subject } = line.item
+  if ('stack' in line && line.stack) return [line.stack, showServer ? line.server.name : ''].filter(Boolean)
   const servers = showServer && !isShared(kind) ? [line, ...(line.others ?? [])].map((l) => l.server.name).join(', ') : ''
   return [...new Set([subject, servers])].filter(Boolean)
 }
@@ -316,7 +322,8 @@ const newestFirst = (a: { began: number | null }, b: { began: number | null }) =
 const byOrder = (a: ItemLine, b: ItemLine) => rankOf(a.item.kind) - rankOf(b.item.kind) || newestFirst(a, b) || byKey(a, b)
 
 /** Where a line leads. What is the whole cluster's opens on whatever server is picked. */
-export function linePath({ item, server }: ItemLine): string {
+export function linePath({ item, server, stack }: ItemLine): string {
+  if (stack) return server.id ? hrefWithNode(`/docker/stacks/${encodeURIComponent(stack)}`, server.id) : `/docker/stacks/${encodeURIComponent(stack)}`
   return problemPath(item, isShared(item.kind) ? '' : server.id)
 }
 
@@ -336,6 +343,34 @@ function once<T extends ItemLine | MutedLine>(lines: T[], isOne: (kind: string) 
     return [{ line, own }]
   })
   return kept.map(({ line, own }) => (own.length > 0 ? { ...line, others: own } : line))
+}
+
+/**
+ * The containers of one stack made one line, where the worst of them stands: a
+ * stack that did not come up is one thing to look at, and nine lines of it
+ * pushed everything else off the page.
+ */
+function byStack(lines: ItemLine[]): ItemLine[] {
+  const first = new Map<string, ItemLine[]>()
+  const kept = lines.flatMap((line) => {
+    const { kind, data } = line.item
+    const stack = kind.startsWith('container_') ? data?.stack : undefined
+    const thing = `${line.server.id}/stack/${stack}`
+    const members = stack ? first.get(thing) : undefined
+    if (members) {
+      members.push(line)
+      return []
+    }
+    const own: ItemLine[] = []
+    if (stack) first.set(thing, own)
+    return [{ line, own, stack, thing }]
+  })
+  return kept.map(({ line, own, stack, thing }) => (own.length > 0 ? { ...line, key: thing, others: own, stack } : line))
+}
+
+/** What a line says: of a stack how many of its containers, else its one item's words. */
+export function lineText(line: ItemLine, t: TFunction): ItemText {
+  return line.stack ? { title: t('home.problem.stack', { count: sayings(line).length }), detail: '' } : problemText(line.item, line.now, t)
 }
 
 const readyLoad = (server: AttentionServer): Ready | null => (server.load?.phase === 'ready' ? server.load : null)
@@ -386,7 +421,7 @@ export function fleetProblems(servers: AttentionServer[]): ItemLine[] {
       const offline = server.silent?.dismissed ? null : offlineLine(server)
       return [...(offline ? [offline] : []), ...itemLines(server, 'problems')]
     })
-  return once(lines.sort(byOrder), isShared)
+  return byStack(once(lines.sort(byOrder), isShared))
 }
 
 export interface FleetSessions {
@@ -447,7 +482,7 @@ export function fleetAside(servers: AttentionServer[]): { dismissed: ItemLine[];
   const muted = servers.flatMap((server) => (readyLoad(server)?.report.muted ?? [])
     .map((item) => ({ key: `${server.id}/${item.kind}/${item.subject}`, server: refOf(server), item })))
   const isOne = (kind: string) => isShared(kind) || RECOMMENDED.has(kind)
-  return { dismissed: once(dismissed.sort(byOrder), isOne), muted: once(muted, isOne) }
+  return { dismissed: byStack(once(dismissed.sort(byOrder), isOne)), muted: once(muted, isOne) }
 }
 
 // ------------------------------------------------------------ server by server --

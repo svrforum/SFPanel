@@ -66,6 +66,27 @@ test.describe('on a phone', () => {
     await expect(buttons.first()).toHaveText('Cancel')
   })
 
+  // The sheet gave way to the keyboard and the editor in it did not: it was
+  // taller than the sheet, and Save lay under it.
+  test('what fills a sheet gives way to the keyboard too: the file editor keeps Save in view', async ({ page }) => {
+    await mock(page)
+    await page.route('**/api/v1/files**', (route) => {
+      const path = new URL(route.request().url()).pathname
+      const file = { name: 'app.conf', path: '/srv/app.conf', isDir: false, size: 12, modTime: '2026-01-01T00:00:00Z', mode: '-rw-r--r--', kind: 'text', owner: { uid: 0, gid: 0, user: 'root', group: 'root' } }
+      return route.fulfill({ json: { success: true, data: path.endsWith('/files/read') ? { content: 'port = 8080\n', modTime: file.modTime } : path.endsWith('/files') ? [file] : {} } })
+    })
+    await page.goto('/files?path=%2Fsrv')
+    await page.locator('[data-row-open]').filter({ hasText: 'app.conf', visible: true }).click()
+    const dialog = page.getByRole('dialog')
+    const save = dialog.getByRole('button', { name: 'Save', exact: true })
+    await expect(dialog.locator('.view-lines')).toContainText('port')
+    await page.waitForTimeout(1300)
+    await page.evaluate(() => document.documentElement.style.setProperty('--app-h', '460px'))
+    await expect.poll(async () => (await rect(page, '[data-slot="dialog-content"]')).bottom).toBe(460)
+    await expect.poll(async () => { const b = (await save.boundingBox())!; return b.y + b.height }).toBeLessThanOrEqual(460)
+    await expect(dialog.locator('.view-lines')).toBeInViewport()
+  })
+
   test('the sheet stands on the keyboard: on the window the keyboard leaves, and no taller than it', async ({ page }) => {
     const dialog = await openCreate(page)
     // The shell reads the visual viewport for a second after a load; then the

@@ -6,7 +6,6 @@ import { ProblemList } from '@/components/attention/ProblemList'
 import { useDismissLines } from '@/components/attention/useDismissLines'
 import { ListLoadState } from '@/components/ListLoadState'
 import { LoadingBlock } from '@/components/LoadingBlock'
-import { PageHeader } from '@/components/PageHeader'
 import { ResourceCards } from '@/components/ResourceCards'
 import ResourceStatus from '@/components/ResourceStatus'
 import { Button } from '@/components/ui/button'
@@ -57,12 +56,13 @@ function Head({ servers, now, list, why, children }: {
   const { t } = useTranslation()
   const { title, note } = headline({ problems: fleetProblems(servers).length, coverage: coverage(servers, now), list }, t)
   return (
-    <PageHeader
-      title={<><span className="sr-only">{t('home.title')}: </span><span aria-live="polite">{title}</span></>}
-      subtitle={[note, why].filter(Boolean).join(' · ')}
-    >
-      {children}
-    </PageHeader>
+    <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="min-w-0">
+        <h1 className="text-display font-bold tracking-tight text-balance"><span className="sr-only">{t('home.title')}: </span><span aria-live="polite">{title}</span></h1>
+        {(note || why) && <p className="mt-1 break-words text-body text-muted-foreground">{[note, why].filter(Boolean).join(' · ')}</p>}
+      </div>
+      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
+    </header>
   )
 }
 

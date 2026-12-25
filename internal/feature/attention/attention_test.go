@@ -312,7 +312,7 @@ func TestEverySource(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := &dockerStub{
-		list: []container.Summary{{ID: "c1", Names: []string{"/web"}, State: "created", Status: "Created"}},
+		list: []container.Summary{{ID: "c1", Names: []string{"/web"}, State: "created", Status: "Created", Labels: map[string]string{"com.docker.compose.project": "shop"}}},
 		inspect: map[string]container.InspectResponse{"c1": {ContainerJSONBase: &container.ContainerJSONBase{ID: "c1", State: &container.State{
 			Status: "created", ExitCode: 128, Error: canary}}}},
 	}
@@ -368,6 +368,9 @@ func TestEverySource(t *testing.T) {
 
 	// Docker does not describe the container in time: it is not over.
 	at := slices.IndexFunc(r.Problems, func(i notify.Item) bool { return i.Kind == notify.KindContainerFailed })
+	if got := r.Problems[at].Data.Stack; got != "shop" {
+		t.Errorf("the container's stack is %q", got)
+	}
 	id := r.Problems[at].ID
 	if _, err := e.Dismiss(context.Background(), id, false); err != nil {
 		t.Fatal(err)

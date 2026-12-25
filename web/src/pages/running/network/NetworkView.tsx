@@ -78,7 +78,7 @@ function Network({ entry, model, scope, query, level, onClear }: {
         <p className="text-body text-muted-foreground">
           {t('running.search.noMatch', { query })}{' '}
           <button type="button" onClick={onClear} className="min-h-11 rounded-md px-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {t('running.search.clear')}
+            {t('common.clearSearch')}
           </button>
         </p>
       ) : (

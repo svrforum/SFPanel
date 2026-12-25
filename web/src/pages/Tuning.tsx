@@ -162,12 +162,7 @@ export default function Tuning() {
   }
 
   // The page's name stays while the status loads or fails to.
-  const head = (
-    <div>
-      <h2 className="text-heading font-semibold">{t('tuning.title')}</h2>
-      <p className="text-body text-muted-foreground mt-1">{t('tuning.subtitle')}</p>
-    </div>
-  )
+  const head = <h2 className="sr-only">{t('layout.nav.tuning')}</h2>
   const swapLink = (
     <Link to={href('/disk/swap')} className="text-primary hover:underline">{t('settings.tuning.openSwap')}</Link>
   )

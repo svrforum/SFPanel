@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ALL_NODES, type NodeFilter } from '@/lib/clusterNodes'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 // Radix Select refuses '' as an item value, and '' is the "no group" filter.
 const ANY_GROUP = '__all__'
@@ -23,7 +23,7 @@ function Segments<T extends string>({ label, value, options, onChange }: {
         {options.map((o) => (
           <Button
             key={o.value}
-            variant={value === o.value ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
@@ -55,12 +55,11 @@ export function NodeFilterBar({ filter, onChange, groups, total, shown }: {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SearchInput
+      <SearchField
         className="flex-1 min-w-[200px]"
+        label={t('cluster.nodes.search')}
         value={filter.query}
-        onChange={(e) => set({ query: e.target.value })}
-        placeholder={t('cluster.nodes.search')}
-        aria-label={t('cluster.nodes.search')}
+        onChange={(query) => set({ query })}
       />
       <Segments
         label={t('cluster.nodes.filterKind')}

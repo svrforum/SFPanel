@@ -63,7 +63,7 @@ test('puts a failed unit first and words each state as the filters do', async ({
 
 test('a search that finds nothing offers to clear itself', async ({ page }) => {
   await open(page, () => listed)
-  await page.getByRole('textbox', { name: 'Search services' }).fill('nothing-like-this')
+  await page.getByRole('searchbox', { name: 'Search services' }).fill('nothing-like-this')
   await expect(page.getByRole('table').getByText('No service matches this search or filter.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear search and filter' }).click()
   await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()
@@ -78,13 +78,19 @@ test('a list read that fails keeps the list under a note, without a toast', asyn
 
   down = true
   await page.clock.runFor(16_000)
-  const note = page.getByRole('status').filter({ hasText: 'Could not refresh the service list. Showing the last one.' })
-  await expect(note).toBeVisible()
+  const note = page.getByRole('status').filter({ hasText: 'Could not refresh' })
+  await expect(note).toContainText('systemctl timed out')
+  // Sixteen seconds old: nothing to say yet of its age.
+  await expect(note).not.toContainText('ago')
   await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()
   await expect(page.getByText('Action failed')).toHaveCount(0)
 
+  // Past three minutes it says how old the list is, too.
+  await page.clock.runFor(190_000)
+  await expect(note).toContainText(/Could not refresh · from 3 minutes ago/)
+
   down = false
-  await page.clock.runFor(16_000)
+  await note.getByRole('button', { name: 'Retry' }).click()
   await expect(note).toHaveCount(0)
 })
 

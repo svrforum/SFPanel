@@ -181,7 +181,7 @@ test('on a narrow screen the toolbar terminal link keeps its name with its text 
 // is meant to wrap; it did not, and its buttons were drawn over the search box.
 test('at a laptop width the toolbar wraps instead of covering the search box', async ({ page }) => {
   await openFiles(page)
-  const search = page.getByRole('textbox', { name: 'Search this folder' })
+  const search = page.getByRole('searchbox', { name: 'Search this folder' })
   await expect(search).toBeVisible()
   // The controls whose boxes fall on the search box's, other than its own.
   const covered = await search.evaluate((input) => {
@@ -224,4 +224,27 @@ test('extracting over files that are there asks first, by name, and writes nothi
   await question.getByRole('button', { name: 'Replace' }).click()
   await expect(page.getByText('Extracted 12 entries')).toBeVisible()
   expect(asked[2]).toEqual({ path: '/srv/pack/app.tar.gz', dest: '/srv/pack/app', overwrite: true })
+})
+
+// A search of a large folder takes a while. Emptied before it answered, the
+// box went back to the folder and the answer then replaced the list anyway,
+// under an empty box.
+test('a search given up before it answers does not come back over the folder', async ({ page }) => {
+  await openFiles(page)
+  let answered = 0
+  await page.route('**/api/v1/files/search**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await route.fulfill({ json: { success: true, data: { results: [entry('/srv/data', 'inside.txt')], count: 1, truncated: false } } })
+    answered++
+  })
+  const search = page.getByRole('searchbox', { name: 'Search this folder' })
+  await search.fill('inside')
+  await search.press('Enter')
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  // The folder is there at once, not when the search is done with it.
+  await expect(page.locator('table').getByText('notes.txt')).toBeVisible({ timeout: 1000 })
+  await expect.poll(() => answered).toBe(1)
+  await page.waitForTimeout(300)
+  await expect(page.locator('table').getByText('notes.txt')).toBeVisible()
+  await expect(page.locator('table').getByText('inside.txt')).toHaveCount(0)
 })

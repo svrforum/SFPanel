@@ -54,7 +54,7 @@ async function open(page: Page, fx: Fixture = {}) {
 
 test('removing a package asks first, names it and what goes with it', async ({ page }) => {
   const posts = await open(page)
-  await page.getByRole('textbox', { name: 'Search packages' }).fill('nginx')
+  await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('row', { name: /nginx/ }).getByRole('button', { name: 'Remove' }).click()
 

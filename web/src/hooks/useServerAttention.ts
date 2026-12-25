@@ -137,8 +137,8 @@ export function useServerAttention(): { server: AttentionServer; now: number; re
 
   const retry = useCallback(() => ask([{ ...HERE, again: true }]), [ask])
   const dismiss = useCallback((lines: ItemLine[]) => forEachLine(lines, ({ item }) => dismissItem(HERE, item.id)), [dismissItem])
-  const hide = useCallback(({ item }: ItemLine) => hideItem(HERE, item.id), [hideItem])
-  const restore = useCallback((line: ItemLine | MutedLine) => restoreItem(HERE, restorable(line)), [restoreItem])
+  const hide = useCallback((line: ItemLine) => forEachLine([line], ({ item }) => hideItem(HERE, item.id)), [hideItem])
+  const restore = useCallback((line: ItemLine | MutedLine) => forEachLine<ItemLine | MutedLine>([line], (one) => restoreItem(HERE, restorable(one))), [restoreItem])
   const seeTo = useCallback(({ item }: ItemLine, act: (node?: string) => Promise<unknown>) => seeToItem(HERE, item.id, act), [seeToItem])
   return { server, now, retry, dismiss, hide, restore, seeTo }
 }

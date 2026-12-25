@@ -104,7 +104,7 @@ export function FilePreviewDialog({ target, onOpenChange, onDownload }: {
             <img
               src={url}
               alt={target?.name ?? ''}
-              className="max-h-[60vh] max-w-full rounded-lg object-contain"
+              className="max-h-dialog-body max-w-full rounded-lg object-contain"
             />
           ) : (
             <div className="flex flex-col items-center gap-2 py-8 text-center">

@@ -7,7 +7,7 @@ import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
 import { ServerList } from '@/components/server/ServerList'
 import { serverRole } from '@/components/server/serverRole'
 import { useServerScope } from '@/hooks/useServerScope'
-import { BOTTOM_NAV_ITEMS, isTerminalRoute, moreMenuGroups, navOwner, type MoreGroup, type NavEntry, type NavGroup } from '@/lib/navigation'
+import { BOTTOM_NAV_ITEMS, isTerminalRoute, moreMenu, navOwner, settingsEntry, type NavEntry } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
 
@@ -19,11 +19,12 @@ interface MoreMenuProps {
 }
 
 /**
- * The phone's menu beyond the bottom bar. In a cluster: the server the pages
- * act on, which opens the list to pick another in place; the pages for that
- * server under its name; the pages about all servers under theirs; then
- * settings, which belongs to neither, and logging out. On a single server
- * there is no other to tell its pages from: they share one grid, unheaded.
+ * The phone's menu beyond the bottom bar, all of it in sight at once: the
+ * drawer is the fold. In a cluster: the server the pages act on, which opens
+ * the list to pick another in place; the pages for that server, which its
+ * button has just named; the pages about all servers under theirs. Then
+ * settings, which belongs to neither, beside logging out. On a single server
+ * there is no other to tell its pages from: they share one grid.
  */
 export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuProps) {
   const navigate = useNavigate()
@@ -59,7 +60,7 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
     // The entry a page belongs to, tabs included: /processes lights System.
     // Marked by a bar and a heavier label as well as the tint (the colours
     // alone differ by 1.2:1 in lightness).
-    const active = owner?.entry === entry
+    const active = owner?.entry.to === entry.to
     return (
       <Link
         key={entry.to}
@@ -82,20 +83,9 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
   }
   const grid = (entries: NavEntry[]) => <div className="grid grid-cols-4 gap-2 py-2">{entries.map(tile)}</div>
 
-  const groups = moreMenuGroups(cluster)
-  // null: about neither the one server nor all of them. The first screen is
-  // in the bottom bar, so of these the drawer has settings.
-  const heading: Record<NavGroup, string | null> = { home: null, server: currentName, fleet: t('layout.groups.fleet'), tail: null }
-  const section = ({ group, items }: MoreGroup) => {
-    if (heading[group] === null) return <div key={group} className="mt-2 border-t border-border">{grid(items)}</div>
-    const headingId = `${idBase}-${group}`
-    return (
-      <section key={group} aria-labelledby={headingId} className="pt-2">
-        <h3 id={headingId} className="truncate px-1 text-caption font-semibold text-muted-foreground">{heading[group]}</h3>
-        {grid(items)}
-      </section>
-    )
-  }
+  const pages = moreMenu(cluster)
+  const inSettings = owner?.entry.to === settingsEntry.to
+  const lastRow = 'flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm outline-none transition-colors active:bg-secondary focus-visible:ring-2 focus-visible:ring-ring'
 
   const role = serverRole(current, t)
   const state = current ? t(`cluster.status.${current.status}`, { defaultValue: current.status }) : ''
@@ -109,7 +99,7 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
           <div className="mx-auto mt-2.5 mb-2 h-1 w-10 rounded-full bg-muted-foreground/30" />
           <Drawer.Title className="sr-only">{t('layout.mobileNav.more')}</Drawer.Title>
 
-          <div className="overflow-y-auto overscroll-contain px-4 pb-safe" style={{ maxHeight: '70vh' }}>
+          <div className="overflow-y-auto overscroll-contain px-4 pb-safe" style={{ maxHeight: 'calc(var(--app-h, 100dvh) * 0.85)' }}>
             {cluster && (
               <div className="pb-2 mb-2 border-b border-border">
                 <button
@@ -143,16 +133,23 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
               </div>
             )}
 
-            {cluster ? groups.map(section) : grid(groups.flatMap((g) => g.items))}
+            <section aria-label={currentName || undefined}>{grid(pages.server)}</section>
+            {pages.fleet.length > 0 && (
+              <section aria-labelledby={`${idBase}-fleet`} className="pt-1">
+                <h3 id={`${idBase}-fleet`} className="truncate px-1 text-caption font-semibold text-muted-foreground">{t('layout.groups.fleet')}</h3>
+                {grid(pages.fleet)}
+              </section>
+            )}
 
-            <div className="border-t border-border mt-2 pt-2 pb-4">
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex items-center gap-2 w-full rounded-xl py-3 px-4 text-destructive active:bg-secondary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+            <div className="mt-1 flex gap-2 border-t border-border py-2">
+              <Link to={href(settingsEntry.to)} onClick={close} aria-current={inSettings ? 'page' : undefined}
+                className={cn(lastRow, inSettings ? 'bg-primary/10 font-bold text-primary' : 'font-medium')}>
+                <settingsEntry.icon aria-hidden="true" className="h-5 w-5" />
+                {t(settingsEntry.labelKey)}
+              </Link>
+              <button type="button" onClick={handleLogout} className={cn(lastRow, 'font-medium text-destructive')}>
                 <LogOut aria-hidden="true" className="h-5 w-5" />
-                <span className="text-sm font-medium">{t('layout.logout')}</span>
+                {t('layout.logout')}
               </button>
             </div>
           </div>

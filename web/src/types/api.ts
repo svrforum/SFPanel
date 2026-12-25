@@ -2304,6 +2304,8 @@ export interface AIDirs {
  * program printed can leave a server with it.
  */
 export interface AttentionData {
+  /** The compose project a container belongs to. */
+  stack?: string
   /** The container's id. */
   container?: string
   /** What the container or the service ended with. */

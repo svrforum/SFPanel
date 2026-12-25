@@ -80,10 +80,9 @@ const listed = (page: Page) => expect(page.getByRole('button', { name: 'Choose a
 test('the dashboard and the tab name the server the pages act on', async ({ page }) => {
   await mock(page, { current: 'n-2' })
   await page.goto('/dashboard')
-  await expect(page.getByRole('heading', { level: 1, name: 'node-b' })).toBeVisible()
-  // The host's own name stays in view under it. The closed server details
-  // hold it too, so this has to be the visible line.
-  await expect(page.getByText('Hostname · host-b', { exact: true })).toBeVisible()
+  // Headed by what the page is; the line above it says whose.
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+  await expect(page.locator('[data-scope-bar]')).toContainText('Server node-b')
   await expect(page).toHaveTitle('Dashboard · node-b · SFPanel')
   expect(await page.title()).not.toContain('host-b')
 })
@@ -122,8 +121,7 @@ test('a node list that fails leaves the hostname', async ({ page }) => {
   await page.getByRole('button', { name: /Choose a server/ }).click()
   await expect(page.getByRole('dialog').getByText('Server list unavailable')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('heading', { level: 1, name: 'host-b' })).toBeVisible()
-  await expect(page.getByText('Hostname · host-b', { exact: true })).toHaveCount(0)
+  await expect(page.locator('[data-scope-bar]')).toContainText('Server host-b')
   await expect(page).toHaveTitle('Dashboard · SFPanel')
   await expect(page.getByText('Something went wrong')).toHaveCount(0)
 })

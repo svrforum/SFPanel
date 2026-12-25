@@ -1110,3 +1110,39 @@ test('a modifier armed for a key of the row is not spent on the character compos
   await expect.poll(() => t.input).toEqual(['분', '석', '\x1b\r'])
   await expect(alt).toHaveAttribute('aria-pressed', 'false')
 })
+
+// "Copied" and the session's own details lay on the composer until they were
+// closed: the toaster cleared a tab bar the terminal does not draw.
+test('a notice stands above the input area, however tall it is, and the page after it has the tab bar\'s place again', async ({ page }) => {
+  const t = await openTerminal(page)
+  await page.locator('[data-session-menu]').click()
+  await page.getByRole('menuitem', { name: 'Info', exact: true }).click()
+  const toast = page.locator('[data-sonner-toast]')
+  await expect(toast).toContainText('/srv/app')
+  const gap = async () => {
+    const box = (await toast.boundingBox())!
+    return Math.round((await t.area.boundingBox())!.y - (box.y + box.height))
+  }
+  await expect.poll(gap).toBe(12)
+  const before = (await t.area.boundingBox())!.height
+  await t.composer.fill('one\ntwo\nthree\nfour')
+  expect((await t.area.boundingBox())!.height).toBeGreaterThan(before + 40)
+  await expect.poll(gap).toBe(12)
+  // The keyboard comes up under the composer, and the notice rides on both.
+  await page.waitForTimeout(1300)
+  await page.evaluate(() => document.documentElement.style.setProperty('--app-h', '460px'))
+  await expect.poll(async () => { const b = (await t.area.boundingBox())!; return Math.round(b.y + b.height) }).toBe(460)
+  await expect.poll(gap).toBe(12)
+
+  await page.evaluate(() => document.documentElement.style.setProperty('--app-h', '860px'))
+  await page.goto('/logs')
+  const foot = () => page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.cssText = 'position:fixed;height:var(--foot)'
+    const h = probe.offsetHeight
+    probe.remove()
+    return h
+  })
+  // The bar's row and the line over it.
+  expect(await foot()).toBe(57)
+})

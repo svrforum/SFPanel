@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useFleetRunHref } from '@/hooks/useServerLinks'
 import {
-  Cog,
   RefreshCw,
   Play,
   Square,
@@ -15,14 +14,13 @@ import {
   MoreHorizontal,
   Lock,
   ShieldAlert,
-  AlertTriangle,
   ListChecks,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import type { ServiceAction, ServiceInfo } from '@/types/api'
 import { Button } from '@/components/ui/button'
-import { ListLoadState } from '@/components/ListLoadState'
+import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { StatusPill, type StatusPillTone } from '@/components/StatusPill'
@@ -45,7 +43,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/EmptyState'
 import { useListMotion } from '@/hooks/useListMotion'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 type Action = 'start' | 'enable' | ServiceAction
 
@@ -76,6 +74,7 @@ export default function Services() {
   const [allServices, setAllServices] = useState<ServiceInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [filter, setFilter] = useState<ServiceFilter>('all')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
@@ -100,6 +99,7 @@ export default function Services() {
       const data = await api.listServices()
       setAllServices(data.services || [])
       setError(null)
+      setUpdatedAt(Date.now())
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -109,6 +109,10 @@ export default function Services() {
 
   // Fetch on mount + every 15s while the tab is visible (paused when hidden).
   useVisibleInterval(fetchServices, 15000)
+  const readAgain = () => {
+    setLoading(true)
+    void fetchServices()
+  }
 
   // Client-side filtering: the search first, so each filter's count is what
   // choosing it would show.
@@ -322,30 +326,19 @@ export default function Services() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-heading font-semibold flex items-center gap-2">
-            <Cog className="h-5 w-5" />
-            {t('services.title')}
-          </h2>
-          <p className="text-body text-muted-foreground mt-1">{t('services.subtitle')}</p>
-        </div>
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('services.count', { count: allServices.length })}
-        </span>
-      </div>
+      <h2 className="sr-only">{t('layout.nav.services')}</h2>
+      <StaleListNote resource={{ loading, error: error !== null, message: error ?? '', updatedAt, retry: readAgain }} />
 
       {/* Search and controls */}
       <div className="flex items-center gap-3">
-        <SearchInput
+        <SearchField
           className="flex-1"
+          label={t('services.searchLabel')}
           placeholder={t('services.search')}
-          aria-label={t('services.searchLabel')}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={setSearchQuery}
         />
-        <Button variant="outline" size="sm" onClick={fetchServices} disabled={loading}>
+        <Button variant="outline" size="sm" onClick={readAgain} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </Button>
@@ -356,7 +349,7 @@ export default function Services() {
         {filters.map((f) => (
           <Button
             key={f.key}
-            variant={filter === f.key ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
@@ -372,16 +365,6 @@ export default function Services() {
           </span>
         )}
       </div>
-
-      {error && allServices.length > 0 && (
-        <div role="status" className="bg-warning/10 text-warning rounded-xl p-3 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
-          <div className="min-w-0">
-            <p className="text-body font-medium">{t('services.loadFailed')}</p>
-            <p className="text-caption opacity-80 mt-0.5 break-words">{error}</p>
-          </div>
-        </div>
-      )}
 
       {/* Load error / loading skeleton (first load only) */}
       {allServices.length === 0 && (

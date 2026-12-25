@@ -27,6 +27,8 @@
     },
     "confirm": "확인",
     "retry": "다시 시도",
+    "moreActions": "다른 동작",
+    "clearSearch": "검색어 지우기",
     "copy": "복사",
     "previous": "이전",
     "next": "다음",
@@ -64,7 +66,7 @@
       "running": "실행 현황",
       "map": "구성도",
       "docker": "Docker",
-      "files": "파일 관리",
+      "files": "파일",
       "cron": "예약 작업",
       "logs": "로그",
       "processes": "프로세스",
@@ -82,13 +84,20 @@
       "settings": "설정",
       "system": "시스템",
       "tasks": "그룹 작업",
-      "agents": "모니터링 에이전트"
+      "agents": "모니터링 에이전트",
+      "nodes": "서버 목록"
     },
     "tabs": {
       "summary": "요약",
       "runningHere": "실행 중인 항목",
       "setup": "구성",
-      "setupCurrent": "구성: {{tab}}"
+      "vpn": "VPN",
+      "resources": "리소스",
+      "foldCurrent": "{{fold}}: {{tab}}"
+    },
+    "newVersion": {
+      "title": "패널이 새 버전으로 바뀌었어요",
+      "reload": "새로고침"
     },
     "logout": "로그아웃",
     "collapse": "사이드바 접기",
@@ -99,7 +108,8 @@
     "mainMenu": "주 메뉴",
     "sidebar": "사이드바",
     "groups": {
-      "fleet": "모든 서버"
+      "fleet": "모든 서버",
+      "manage": "서버 관리"
     },
     "server": {
       "pick": "서버 고르기",
@@ -112,7 +122,6 @@
     },
     "scope": {
       "server": "서버 {{name}}",
-      "fleet": "모든 서버 · {{total}}대 중 {{online}}대 온라인",
       "savedFleet": "모든 서버 공통",
       "savedBrowser": "이 브라우저에만 저장돼요",
       "savedServer": "{{name}}에만 저장돼요",
@@ -253,7 +262,8 @@
       "certSoon": "HTTPS 인증서가 곧 만료돼요",
       "certExpired": "HTTPS 인증서가 만료됐어요",
       "certRestart": "패널을 다시 시작하면 새 인증서를 써요",
-      "other": "확인이 필요해요"
+      "other": "확인이 필요해요",
+      "stack": "스택의 컨테이너 {{count}}개에 문제가 있어요"
     },
     "session": {
       "permission": "승인을 기다려요",
@@ -368,8 +378,6 @@
     }
   },
   "dashboard": {
-    "title": "대시보드",
-    "subtitle": "실시간 시스템 현황",
     "live": "실시간",
     "disconnected": "연결 끊김",
     "hostInfo": "서버 상세",
@@ -414,7 +422,7 @@
     "noFirewallLogs": "방화벽 로그 없음",
     "quickActions": "자주 쓰는 기능",
     "quickActionsDesc": "자주 사용하는 기능 바로가기",
-    "actionFiles": "파일 관리",
+    "actionFiles": "파일",
     "actionDocker": "Docker",
     "actionPackages": "패키지",
     "actionCron": "크론 작업",
@@ -455,7 +463,6 @@
     "attentionUnread": "확인할 것을 읽지 못했어요: {{error}}",
     "incompleteData": "{{count}}개 항목을 갱신하지 못했어요. 각 영역에서 상태를 확인하고 다시 시도하세요.",
     "resources": "자원 상태",
-    "serverOverview": "서버 현황",
     "openProcesses": "프로세스 확인",
     "networkRate": "현재 송신 / 수신 속도",
     "waitingRate": "속도 측정 대기 중",
@@ -471,9 +478,6 @@
     "zfsCache": "ZFS 캐시 {{size}}"
   },
   "processes": {
-    "title": "프로세스",
-    "subtitle": "시스템 프로세스 모니터링 및 관리",
-    "total": "{{count}}개 프로세스",
     "searchPlaceholder": "이름, PID, 사용자, 명령어로 검색…",
     "sortBy": "정렬",
     "sort_cpu": "CPU",
@@ -489,7 +493,6 @@
     "killDescription": "SIGTERM은 정상 종료를 요청해요. SIGKILL은 즉시 강제 종료해요.",
     "killSuccess": "PID {{pid}}에 {{signal}} 시그널 전송됨",
     "killFailed": "프로세스 종료 실패",
-    "fetchFailed": "프로세스 목록 로딩 실패",
     "loadError": "프로세스를 불러올 수 없어요",
     "noResults": "검색 결과가 없어요",
     "empty": "프로세스가 없어요",
@@ -533,9 +536,6 @@
     "protectedLabel": "보호됨"
   },
   "services": {
-    "title": "서비스",
-    "subtitle": "Systemd 서비스 관리",
-    "count": "{{count}}개",
     "search": "서비스 검색…",
     "searchLabel": "서비스 검색",
     "filterAll": "전체",
@@ -573,7 +573,6 @@
     "disableSuccess": "서비스가 비활성화됐어요",
     "actionFailed": "작업 실패",
     "loadError": "서비스를 불러올 수 없어요",
-    "loadFailed": "서비스 목록을 새로 받지 못해 마지막으로 받은 목록을 보여 줘요.",
     "dependents": "이 서비스에 의존하는 서비스",
     "requires": "필요한 서비스",
     "wantedBy": "이 서비스를 원하는 유닛",
@@ -668,7 +667,6 @@
       "streamEnded": "마이그레이션 스트림이 예기치 않게 종료됐어요. 이전은 계속 진행 중일 수 있으니 대상 서버를 확인하세요.",
       "loadNodesFailed": "클러스터 서버를 불러오지 못했어요."
     },
-    "title": "Docker",
     "tabs": {
       "containers": "컨테이너",
       "images": "이미지",
@@ -1223,7 +1221,6 @@
     "fetchFailed": "사이트 목록을 가져올 수 없어요"
   },
   "cluster": {
-    "title": "클러스터",
     "nav": {
       "nodes": "서버 목록",
       "security": "키 교체"
@@ -1277,6 +1274,7 @@
       "node_address_updated": "주소 바뀜"
     },
     "nodes": {
+      "backTo": "서버 목록으로",
       "name": "이름",
       "role": "역할",
       "version": "버전",
@@ -1287,7 +1285,7 @@
       "confirmRemove": "{{name}} 서버를 클러스터에서 제거할까요?",
       "removed": "{{name}} 서버가 제거됐어요",
       "remove": "서버 제거",
-      "removeManagerDesc": "이 매니저는 JWT 서명 키와 CA 키 같은 클러스터의 비밀을 아직 갖고 있어요. 제거한 뒤 키 교체 탭에서 비밀을 교체하세요.",
+      "removeManagerDesc": "이 매니저는 JWT 서명 키와 CA 키 같은 클러스터의 비밀을 아직 갖고 있어요. 제거한 뒤 서버 목록의 ⋯ › 키 교체에서 비밀을 교체하세요.",
       "removeAgentDesc": "더 이상 여기서 관리하지 않아요. 그 서버에서 sudo sfpanel agent reset --yes를 실행하면 단독 패널로 돌아가요.",
       "editLabels": "그룹·라벨 편집",
       "editLabelsTitle": "{{name}} 그룹·라벨 편집",
@@ -1322,7 +1320,6 @@
       "shown": "{{total}}대 중 {{shown}}대",
       "noMatch": "조건에 맞는 서버가 없어요.",
       "clearFilters": "검색과 필터 지우기",
-      "loadFailed": "서버 목록을 새로 받지 못해 마지막으로 받은 목록을 보여 줘요.",
       "loadError": "서버 목록을 불러오지 못했어요.",
       "actionsFor": "{{name}} 서버 작업",
       "open": "서버 열기",
@@ -1337,7 +1334,8 @@
       "lastManager": "매니저가 한 대만 남아요",
       "lastManagerDesc": "그 한 대가 멈추면 클러스터를 바꿀 수 없어요. 그래도 {{name}}을(를) 제거할까요?",
       "removeAnyway": "그래도 제거",
-      "removedManager": "{{name}}을(를) 제거했어요. 그 서버가 갖고 있던 클러스터 비밀을 교체하세요."
+      "removedManager": "{{name}}을(를) 제거했어요. 그 서버가 갖고 있던 클러스터 비밀을 교체하세요.",
+      "loadFailed": "서버 목록을 새로 받지 못해 마지막으로 받은 목록을 보여 줘요."
     },
     "tokens": {
       "ttl": "유효 기간",
@@ -1484,7 +1482,7 @@
     "leave": {
       "action": "클러스터 떠나기",
       "confirm": "클러스터를 떠날까요?",
-      "confirmDesc": "이 서버는 서비스를 재시작하고 단독 패널이 돼요. 클러스터의 비밀을 계속 갖고 있으니, 떠난 뒤 남은 매니저의 키 교체 탭에서 비밀을 교체하세요.",
+      "confirmDesc": "이 서버는 서비스를 재시작하고 단독 패널이 돼요. 클러스터의 비밀을 계속 갖고 있으니, 떠난 뒤 남은 매니저의 서버 목록 ⋯ › 키 교체에서 비밀을 교체하세요.",
       "forceConfirm": "떠나면 클러스터가 정족수 아래로 떨어져요. 그래도 강제로 떠날까요? 남은 서버가 정족수를 잃을 수 있어요.",
       "forceAction": "그래도 떠나기",
       "success": "클러스터를 떠나는 중이에요. 서비스가 재시작돼요.",
@@ -1561,7 +1559,6 @@
         "mine": "내 작업",
         "git": "Git",
         "noMatch": "맞는 작업이 없어요",
-        "clearSearch": "검색어 지우기",
         "history": "실행 기록",
         "new": "새 작업",
         "choose": "작업 고르기",
@@ -1573,14 +1570,10 @@
       "active": {
         "count": "진행 중인 실행 {{count}}건"
       },
-      "empty": {
-        "title": "그룹 작업",
-        "description": "작업을 골라 원하는 서버에서 실행하거나, 실행 기록에서 무엇이 어디서 돌았는지 봐요."
-      },
       "history": {
         "kept": "클러스터는 끝난 실행을 최근 200개까지, 진행 중인 실행은 모두 보관해요.",
         "loadError": "실행 기록을 불러오지 못했어요",
-        "empty": "아직 실행한 작업이 없어요.",
+        "empty": "아직 실행한 작업이 없어요. 목록에서 작업을 고르세요.",
         "noMatch": "조건에 맞는 실행이 없어요.",
         "clearFilters": "필터 지우기",
         "statusFilter": "상태로 거르기",
@@ -2399,8 +2392,6 @@
     "notRestoredTitle": "스택 파일 일부를 되돌리지 못했어요",
     "notRestored": "패널 데이터와 설정은 복원했어요. 아래 파일은 지금 있는 그대로예요. 폴더 권한과 남은 공간을 확인한 뒤 다시 복원하세요.",
     "notRestoredSeen": "알겠어요",
-    "title": "설정",
-    "subtitle": "계정 및 시스템 설정을 관리해요",
     "tabAccount": "계정",
     "tabGeneral": "일반",
     "tabSecurity": "보안",
@@ -2499,7 +2490,7 @@
       "title": "옮긴 설정",
       "tuning": "성능 튜닝은 시스템 › 성능 튜닝으로 옮겼어요.",
       "terminal": "세션 타임아웃은 터미널 › 도구·계정의 ‘임시 셸 자동 종료’로 옮겼어요.",
-      "upload": "파일 업로드 한도는 파일 관리 › 업로드 ▾로 옮겼어요."
+      "upload": "파일 업로드 한도는 파일 › 업로드 ▾로 옮겼어요."
     },
     "update": "패널 업데이트",
     "updateDescription": "최신 버전 확인 및 업데이트 설치",
@@ -3314,7 +3305,6 @@
     }
   },
   "files": {
-    "title": "파일 관리",
     "count": "{{count}}개 항목",
     "name": "이름",
     "size": "크기",
@@ -3381,7 +3371,6 @@
     "downloadFailed": "파일 다운로드 실패",
     "search": "이 폴더에서 검색",
     "searchPlaceholder": "이 폴더에서 검색…",
-    "searchClear": "검색 지우기",
     "searchFailed": "검색 실패",
     "searchEmpty": "일치하는 파일이 없어요",
     "searchResultCount": "검색 결과 {{count}}개",
@@ -3513,8 +3502,6 @@
     "viewGrid": "격자"
   },
   "cron": {
-    "title": "예약 작업",
-    "subtitle": "시스템 예약 작업을 관리해요",
     "runNow": "지금 실행",
     "runNowTitle": "이 작업을 지금 실행할까요?",
     "runNowDesc": "예약 시각을 기다리지 않고 지금 root 권한으로 실행해요.",
@@ -3523,7 +3510,6 @@
     "deleteJob": "삭제: {{command}}",
     "running": "실행 중…",
     "noOutput": "(출력 없음)",
-    "count": "{{count}}개 작업",
     "showAll": "모든 항목 보기",
     "newJob": "새 작업",
     "tableTitle": "예약 작업",
@@ -3605,8 +3591,6 @@
     "noLogs": "크론 로그가 없어요."
   },
   "network": {
-    "title": "네트워크 / VPN",
-    "subtitle": "네트워크 인터페이스, VPN, DNS, 라우팅을 관리해요",
     "sidebar": {
       "interfaces": "인터페이스",
       "wireguard": "WireGuard",
@@ -3649,11 +3633,9 @@
     "applyWarning": "네트워크 설정 적용",
     "applyWarningDesc": "네트워크 설정을 적용하면 연결이 잠시 끊길 수 있어요. 적용 뒤 60초 안에 '연결 유지'를 누르지 않으면 이전 설정으로 돌아가요.",
     "dns": "DNS 설정",
-    "dnsSubtitle": "시스템 DNS 서버 설정",
     "searchDomains": "검색 도메인",
     "noDns": "DNS 서버 없음",
     "routes": "라우팅 테이블",
-    "routesSubtitle": "시스템 라우팅 테이블",
     "destination": "목적지",
     "gatewayCol": "게이트웨이",
     "interface": "인터페이스",
@@ -3662,7 +3644,6 @@
     "scope": "범위",
     "noRoutes": "라우트 없음",
     "bonding": "본딩 설정",
-    "bondingSubtitle": "네트워크 인터페이스 본딩 관리",
     "createBond": "새 본드",
     "bondName": "본드 이름",
     "bondNamePlaceholder": "bond0",
@@ -3889,8 +3870,6 @@
     }
   },
   "logs": {
-    "title": "로그",
-    "subtitle": "시스템 및 애플리케이션 로그를 확인하고 스트리밍해요",
     "sources": "로그 소스",
     "noSources": "사용 가능한 로그 소스가 없어요",
     "notFound": "없음",
@@ -3983,8 +3962,6 @@
     "otherRecords": "다른 기록"
   },
   "packages": {
-    "title": "패키지",
-    "subtitle": "시스템 패키지 관리 및 Docker 설치",
     "dockerStatus": "Docker 상태",
     "dockerDescription": "Docker Engine 설치 및 실행 상태",
     "checkingDocker": "Docker 상태 확인 중…",
@@ -4118,12 +4095,7 @@
     "bridgeNfNotLoaded": "꺼짐 (br_netfilter 미로드)",
     "forwardDropWarning": "FORWARD 정책이 DROP이에요. Docker가 포워딩을 켜면서 설정한 거예요. 라우팅되는 게스트 네트워크와, bridge-nf-call-iptables가 켜져 있을 때의 브리지 네트워크는 어떤 규칙도 허용하지 않는 트래픽을 잃어요. DOCKER-USER 체인에서 게스트 브리지를 허용하거나 Docker를 VM이나 컨테이너에서 실행하세요."
   },
-  "tuning": {
-    "title": "성능 튜닝",
-    "subtitle": "이 서버의 커널 설정을 맞춰요."
-  },
   "disk": {
-    "title": "디스크",
     "deviceInUse": "이 장치는 사용 중이에요(마운트, LVM, RAID, ZFS 또는 스왑). 먼저 사용을 해제하세요.",
     "tabs": {
       "overview": "개요",
@@ -4136,8 +4108,6 @@
       "shares": "네트워크 드라이브"
     },
     "usage": {
-      "title": "디스크 사용량",
-      "description": "무엇이 공간을 쓰는지 확인 — 폴더를 클릭해 파고드세요",
       "up": "상위로",
       "path": "경로",
       "empty": "하위 디렉터리 없음",
@@ -4585,7 +4555,6 @@
     }
   },
   "firewall": {
-    "title": "방화벽",
     "lockout": {
       "title": "이 변경으로 접속이 차단될 수 있어요",
       "titleCluster": "이 변경으로 이 서버가 클러스터에서 끊길 수 있어요",
@@ -4768,8 +4737,6 @@
       "days": "일"
     },
     "docker": {
-      "title": "컨테이너 포트 규칙",
-      "description": "Docker가 퍼블리싱한 포트의 외부 접근을 제어해요",
       "publishedPorts": "퍼블리싱된 포트",
       "userRules": "DOCKER-USER 규칙",
       "rulesCount": "{{count}}개 규칙",
@@ -4836,7 +4803,6 @@
   },
   "appStore": {
     "title": "앱스토어",
-    "subtitle": "원클릭으로 셀프호스팅 앱을 설치하세요",
     "refresh": "새로고침",
     "refreshing": "새로고침 중…",
     "refreshSuccess": "카탈로그를 새로고침했어요",
@@ -4908,7 +4874,6 @@
     "retry": "다시 시도",
     "backToForm": "설치 설정으로 돌아가기",
     "noResults": "\"{{query}}\" 검색 결과가 없어요",
-    "clearSearch": "검색 지우기",
     "copy": "복사",
     "copied": "복사됨",
     "copyFailed": "클립보드에 복사하지 못했어요. 직접 선택해 복사하세요.",
@@ -5006,25 +4971,16 @@
     "lanRackInvalid": "랙을 저장할 수 없어요. ({{serverMessage}})"
   },
   "map": {
-    "title": "구성도",
-    "subtitleCluster": "모든 서버가 스캔한 것을 하나로 보여 줘요. 스캔할 서버는 네트워크마다 골라요.",
-    "subtitleServer": "이 서버가 스캔한 네트워크와 랙이에요.",
     "tabs": {
       "devices": "기기",
       "rack": "랙"
     }
   },
   "running": {
-    "title": "실행 현황",
-    "subtitleCluster": "이 클러스터에서 지금 돌고 있는 것",
-    "subtitleNode": "{{host}}에서 지금 돌고 있는 것",
-    "subtitleThisNode": "이 서버에서 지금 돌고 있는 것",
-    "refresh": "새로고침",
     "overviewError": "클러스터의 서버 목록을 불러오지 못했어요",
     "view": {
-      "label": "보기",
-      "board": "보드",
-      "canvas": "캔버스",
+      "showCanvas": "캔버스로 보기",
+      "showBoard": "보드로 보기",
       "rack": "랙"
     },
     "canvas": {
@@ -5045,8 +5001,7 @@
     "search": {
       "label": "스택·컨테이너·서비스 이름으로 찾기",
       "placeholder": "스택·컨테이너·서비스 이름",
-      "noMatch": "‘{{query}}’에 맞는 것이 없어요.",
-      "clear": "검색어 지우기"
+      "noMatch": "‘{{query}}’에 맞는 것이 없어요."
     },
     "totals": {
       "nodes": "서버 온라인",
@@ -5375,8 +5330,6 @@
     }
   },
   "agents": {
-    "title": "모니터링 에이전트",
-    "subtitle": "Zabbix·Wazuh 에이전트를 모든 서버에 배포하고, 실제로 서버에 붙어 있는지 확인해요.",
     "server": "서버",
     "serversTitle": "서버별 상태",
     "select": "선택",

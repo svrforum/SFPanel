@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react'
 import React from 'react'
 import { LANGUAGE_KEY } from '../i18n'
+import { reloadForMissingPart } from '../lib/newVersion'
 
 interface Props {
     children: ReactNode
@@ -73,16 +74,8 @@ export class ErrorBoundary extends Component<Props, State> {
     componentDidCatch(error: Error, info: React.ErrorInfo) {
         console.error('ErrorBoundary caught:', error, info.componentStack)
         // Belt-and-suspenders for the post-upgrade stale-chunk case if the
-        // vite:preloadError handler in main.tsx didn't catch it: reload once to
-        // pull the fresh shell. A 10s timestamp guard prevents a reload loop.
-        if (isChunkLoadError(error)) {
-            const KEY = 'sfpanel:chunk-reload-at'
-            const last = Number(sessionStorage.getItem(KEY) || 0)
-            if (Date.now() - last > 10000) {
-                sessionStorage.setItem(KEY, String(Date.now()))
-                window.location.reload()
-            }
-        }
+        // vite:preloadError handler (lib/newVersion) didn't catch it.
+        if (isChunkLoadError(error)) reloadForMissingPart()
     }
 
     render() {

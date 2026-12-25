@@ -8,7 +8,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useListMotion } from '@/hooks/useListMotion'
 import { useRowFocus } from '@/hooks/useRowFocus'
-import { linePath, problemText, SHOWN_NARROW, SHOWN_WIDE, whereText, type ItemLine } from '@/lib/attention'
+import { linePath, lineText, SHOWN_NARROW, SHOWN_WIDE, whereText, type ItemLine } from '@/lib/attention'
 import { agoText } from '@/lib/relativeTime'
 import { cn } from '@/lib/utils'
 
@@ -48,7 +48,7 @@ export function ProblemList({ lines, now, showServer, onDismiss }: {
     <section aria-label={t('home.list.title')} className="overflow-hidden rounded-2xl bg-card">
       <ul ref={list} className="divide-y divide-border">
         {shown.map((line) => {
-          const { title, detail } = problemText(line.item, line.now, t)
+          const { title, detail } = lineText(line, t)
           const where = whereText(line, showServer)
           return (
             <li key={line.key} data-row={line.key} className="flex items-center">

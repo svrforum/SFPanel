@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useRef } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Server, ArrowUpRight, ChevronDown } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -13,7 +13,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ResourceCards } from '@/components/ResourceCards'
 import MetricsChart from '@/components/MetricsChart'
 import FirewallLogMiniTable from '@/components/FirewallLogMiniTable'
-import type { LayoutOutletContext } from '@/components/Layout'
 import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
 import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
 import { containerHealth, compareForSummary, containerNeedsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
@@ -63,9 +62,6 @@ function SegmentedControl<T extends string>({ options, value, onChange, label }:
 
 export default function Dashboard() {
   const { t, i18n } = useTranslation()
-  // In a cluster the heading is the name the node list gives, and the host's own
-  // name goes under it.
-  const serverName = useOutletContext<LayoutOutletContext | undefined>()?.serverName ?? null
   const { href } = useServerScope()
   const overview = useOverview()
   const containers = usePolledResource(loadContainers, 30000)
@@ -128,25 +124,18 @@ export default function Dashboard() {
   const failedSources = [overview, containers, filesystems, backup, processes, interfaces, history, systemLogs, firewallLogs].filter((resource) => resource.error).length
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4 md:space-y-5">
-      <header>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-caption font-medium text-muted-foreground">{t('dashboard.title')}</p>
-            <h1 className="mt-1 break-all text-xl font-bold tracking-tight">{serverName || hostInfo?.hostname || t('dashboard.serverOverview')}</h1>
-            {serverName && hostInfo?.hostname && hostInfo.hostname !== serverName && <p className="text-caption text-muted-foreground">{t('dashboard.hostname')} · {hostInfo.hostname}</p>}
-          </div>
-          <span className="inline-flex max-w-[50%] shrink-0 items-center gap-2 rounded-full bg-card px-3 py-2 text-caption text-muted-foreground">
+    <div className="max-w-[1400px] space-y-4 md:space-y-5">
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
             <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', liveFresh ? 'bg-success' : 'bg-warning')} />{t(metricsStatus)}
           </span>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
           <span>{t('dashboard.ipAddress')} · {primaryIP || '—'}</span>
           <span>{t('dashboard.uptime')} · {hostInfo ? formatUptime(liveUptime) : '—'}</span>
           {metricsAt != null && <span>{t('dashboard.updatedAt', { time: new Date(metricsAt).toLocaleTimeString(i18n.language) })}</span>}
         </div>
         {(overview.error || !overview.updatedAt) && <ResourceStatus resource={overview} label={t('dashboard.hostInfo')} />}
-      </header>
+      </div>
 
       <ProblemList lines={problems} now={now} showServer={false} onDismiss={(line) => void dismiss([line])} />
       {(unknown || failedSources > 0) && <div className="space-y-1 text-caption text-muted-foreground">

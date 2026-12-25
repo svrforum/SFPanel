@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { documentTitle, isTerminalRoute, navOwner, pageTitleKey } from '@/lib/navigation'
+import { documentTitle, isTerminalRoute, pageTitleKey, viewKey } from '@/lib/navigation'
 import { selectedNodeName } from '@/lib/clusterNodes'
 import { bridgeServer, buildBridge, publishBridge } from '@/lib/panelBridge'
 import { carriesNode, CLUSTER_MODE_KEY, LOCAL_ID_KEY } from '@/lib/serverScope'
 import { keepTitlePrefix } from '@/lib/aiSessions'
 import { enterView } from '@/lib/motion'
+import { sectionOpened } from '@/lib/newVersion'
 import { useTerminalCompact, useTerminalFocus } from '@/lib/terminalLayout'
 import { NODE_CHANGED } from '@/lib/nodeSelection'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -21,6 +22,7 @@ import SidebarSkeleton from '@/components/SidebarSkeleton'
 import BottomNav from '@/components/BottomNav'
 import { OutputTray } from '@/components/OutputTray'
 import { ClusterUpdateChip } from '@/components/ClusterUpdateChip'
+import { NewVersionChip } from '@/components/NewVersionChip'
 import MoreMenu from '@/components/MoreMenu'
 import { ScopeBar } from '@/components/server/ScopeBar'
 import type { ClusterStatus, DashboardOverview } from '@/types/api'
@@ -34,8 +36,6 @@ const SIDEBAR_KEY = 'sfpanel-sidebar-collapsed'
 // (consumers should fall back to their own fetch).
 export interface LayoutOutletContext {
   overview: { data: DashboardOverview | null; node: string | null; at: number } | null
-  /** Cluster name of the server the pages act on (api.currentNode, else the attached node); null standalone, before the node list, or when the list lacks it. */
-  serverName: string | null
   /** The shell's belief about cluster mode: the last /cluster/status answer, seeded from localStorage; null before any. */
   clusterEnabled: boolean | null
   /** This page load's latest /cluster/status answer; null until one arrives. */
@@ -103,7 +103,6 @@ export default function Layout() {
   // The page's own name in the tab and the history list: it said "SFPanel" on
   // every route. A menu entry's pages carry the entry's name, except a tab
   // that is a screen of its own.
-  const owner = navOwner(location.pathname)
   const titleKey = pageTitleKey(location.pathname)
   const pageLabel = titleKey ? t(titleKey) : location.pathname === '/' ? null : t('layout.notFound.title')
   // In a cluster, a server page also names the server it acts on: the one
@@ -121,8 +120,8 @@ export default function Layout() {
   // what the bridge carries counts, and t follows the language. A layout
   // effect declared before the title's: the app reads the bridge when the
   // title changes, so the bridge a title goes with is in place before it.
-  useLayoutEffect(() => publishBridge(window, buildBridge(clusterEnabled === true, bridgeServer(scope), t)),
-    [clusterEnabled, scope.current?.id, scope.current?.name, scope.current?.kind, scope.selected, i18n.language]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => publishBridge(window, buildBridge(clusterEnabled === true, serverInTitle ? bridgeServer(scope) : null, scope.current?.name ?? '', t)),
+    [clusterEnabled, serverInTitle, scope.current?.id, scope.current?.name, scope.current?.kind, scope.selected, i18n.language]) // eslint-disable-line react-hooks/exhaustive-deps
   // Signed out, the shell is gone: the app goes back to its own list and the connection's name.
   useEffect(() => () => { delete window.__sfpanel }, [])
 
@@ -147,13 +146,15 @@ export default function Layout() {
   // tab just pressed keeps focus), and not when the page already put focus
   // somewhere inside the view itself (the terminal, an autofocused field).
   const mainRef = useRef<HTMLElement>(null)
-  const sectionKey = owner?.entry.to ?? location.pathname
+  const sectionKey = viewKey(location.pathname)
   const shownSection = useRef(sectionKey)
   useEffect(() => {
     if (shownSection.current === sectionKey) return
     shownSection.current = sectionKey
     const main = mainRef.current
     if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true })
+    // And it is the moment a new version of the panel is loaded.
+    sectionOpened()
   }, [sectionKey])
 
   // And it opens from its top and rises into place. The view is the
@@ -242,8 +243,8 @@ export default function Layout() {
   }, [nodeKey])
 
   const outletContext = useMemo<LayoutOutletContext>(
-    () => ({ overview, serverName, clusterEnabled, clusterStatus, openMore }),
-    [overview, serverName, clusterEnabled, clusterStatus, openMore],
+    () => ({ overview, clusterEnabled, clusterStatus, openMore }),
+    [overview, clusterEnabled, clusterStatus, openMore],
   )
 
   // Track the visual viewport height so the app shell shrinks when the mobile
@@ -287,7 +288,7 @@ export default function Layout() {
 
   return (
     <ServerScopeContext.Provider value={scope}>
-    <div className="flex overflow-hidden bg-background" style={{ height: 'var(--app-h, 100dvh)' }}>
+    <div className="group/shell flex overflow-hidden bg-background" style={{ height: 'var(--app-h, 100dvh)' }}>
       {/* First thing a keyboard reaches: past the whole menu to the view. */}
       <a
         href="#main-content"
@@ -299,7 +300,7 @@ export default function Layout() {
       {/* First visit only: no remembered mode yet, so which menu to draw
           cannot be known without guessing. Hold the slot rather than
           collapsing it. */}
-      {clusterEnabled === null && !sidebarHidden ? <SidebarSkeleton /> : (
+      {clusterEnabled === null && !sidebarHidden ? <SidebarSkeleton widthPx={collapsed ? 68 : 240} /> : (
         <div className={cn('hidden h-full shrink-0', !sidebarHidden && 'md:flex')}>
           <Sidebar
             collapsed={collapsed}
@@ -321,9 +322,9 @@ export default function Layout() {
         // tabIndex -1 takes programmatic focus (the skip link, a section
         // change) without a ring: nothing to press is shown focused.
         "flex-1 min-h-0 min-w-0 outline-none",
-        isTerminal ? "p-0 overflow-hidden" : "overflow-y-auto overflow-x-hidden px-5 py-4 pb-bottom-nav md:p-8 md:pb-8"
+        isTerminal ? "p-0 overflow-hidden" : "overflow-y-auto overflow-x-hidden px-5 py-4 pb-foot md:p-8 md:pb-8"
       )}>
-        <ScopeBar />
+        <ScopeBar menuOpen={!collapsed && !sidebarHidden} />
         {/* The nodeKey key moved from <Outlet> to the boundary: remounting the
             boundary remounts the outlet tree identically, and also clears any
             caught error when the user switches nodes. The boundary itself keeps
@@ -338,8 +339,22 @@ export default function Layout() {
         </div>
       </main>
 
-      <OutputTray />
-      <ClusterUpdateChip />
+      {/* What goes on elsewhere, in the corner: at the foot of a page, and
+          under the header of the terminal, whose foot is where it is typed
+          into. The terminal's search box hangs in that corner too. */}
+      <div
+        data-corner={isTerminal ? 'head' : 'foot'}
+        className={cn(
+          'pointer-events-none fixed z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 *:pointer-events-auto',
+          !isTerminal ? 'right-4 bottom-[calc(var(--foot)+1rem)]'
+            : terminalCompact ? 'right-2 top-13 group-has-[[data-terminal-search]]/shell:top-28'
+              : 'right-6 top-17 group-has-[[data-terminal-search]]/shell:top-32',
+        )}
+      >
+        <NewVersionChip />
+        <ClusterUpdateChip />
+        <OutputTray />
+      </div>
       <BottomNav onMorePress={() => openMore()} />
       <MoreMenu open={more.open} fromTerminal={more.fromTerminal} onOpenChange={setMoreOpen} />
     </div>

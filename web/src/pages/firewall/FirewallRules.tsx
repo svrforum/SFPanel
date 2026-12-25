@@ -33,6 +33,7 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { normalizePort, ruleFormErrors, ruleToDeleteAfterEdit } from './ruleValidation'
 import { useLockoutGuard } from './useLockoutGuard'
 import { LoadingBlock } from '@/components/LoadingBlock'
+import { Row, RowList } from '@/components/RowList'
 
 interface FirewallStatus {
   active: boolean
@@ -513,7 +514,7 @@ export default function FirewallRules() {
     const badge = (on: boolean) =>
       `inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium ${on ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'}`
     return (
-      <div className="space-y-4 mt-4">
+      <div className="space-y-4">
         <div className="bg-card rounded-2xl p-5 space-y-4">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary/10 shrink-0">
@@ -562,7 +563,7 @@ export default function FirewallRules() {
   // Enable, which could only fail, read as a firewall turned off.
   if (status && !installed) {
     return (
-      <div className="space-y-4 mt-4">
+      <div className="space-y-4">
         <div className="bg-card rounded-2xl p-5">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary/10 shrink-0">
@@ -584,7 +585,7 @@ export default function FirewallRules() {
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Status Card */}
       <div className="bg-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -670,7 +671,7 @@ export default function FirewallRules() {
         </div>
       ) : (
         <div className="bg-card rounded-2xl overflow-hidden">
-          {/* A table from md, cards below it: six columns put the action and
+          {/* A table from md, rows below it: six columns put the action and
               the buttons past a phone's edge. */}
           <Table className="hidden md:table">
             <TableHeader>
@@ -705,26 +706,24 @@ export default function FirewallRules() {
               ))}
             </TableBody>
           </Table>
-          <ul className="md:hidden divide-y divide-border">
-            {rules.map((rule) => (
-              <li key={`${rule.number}-${rule.to}-${rule.action}-${rule.from}`} className="flex items-start gap-2 p-3">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-body font-medium break-all">
-                      {rule.to}
-                      {rule.v6 && v6Badge}
-                    </span>
-                    <span className={getActionStyle(rule.action)}>{getActionLabel(rule.action)}</span>
-                  </div>
-                  <p className="text-caption text-muted-foreground break-words">
-                    #{rule.number} · {t('firewall.rules.from')} <span className="font-mono">{rule.from}</span>
-                    {rule.comment && <> · {rule.comment}</>}
-                  </p>
-                </div>
-                {ruleActions(rule, '')}
-              </li>
-            ))}
-          </ul>
+          <div className="md:hidden">
+            <RowList label={t('firewall.rules.title')}>
+              {rules.map((rule) => (
+                <Row
+                  key={`${rule.number}-${rule.to}-${rule.action}-${rule.from}`}
+                  title={<span className="font-mono">{rule.to}{rule.v6 && v6Badge}</span>}
+                  value={<span className={getActionStyle(rule.action)}>{getActionLabel(rule.action)}</span>}
+                  meta={
+                    <>
+                      #{rule.number} · {t('firewall.rules.from')} <span className="font-mono">{rule.from}</span>
+                      {rule.comment && <> · {rule.comment}</>}
+                    </>
+                  }
+                  actions={ruleActions(rule, '')}
+                />
+              ))}
+            </RowList>
+          </div>
         </div>
       )}
 

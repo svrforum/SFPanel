@@ -5,9 +5,9 @@ import { OutputDialog, closeOutputTask, setOutputMinimized, useOutputTask } from
 /**
  * A long command set aside. While an install or an update runs its dialog can
  * be put away, and the page — or any other page — used meanwhile; this chip
- * stays at the foot of the screen saying what is running, and opens the output
- * again. When the page that started the command is no longer on screen the
- * shell shows the dialog itself.
+ * stays in the corner of the screen (Layout) saying what is running, and opens
+ * the output again. When the page that started the command is no longer on
+ * screen the shell shows the dialog itself.
  */
 export function OutputTray() {
   const { t } = useTranslation()
@@ -24,7 +24,7 @@ export function OutputTray() {
       type="button"
       data-output-tray
       onClick={() => setOutputMinimized(false)}
-      className="fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-2xl bg-card py-2.5 pl-3.5 pr-4 text-left shadow-float outline-none transition-[scale,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.96] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4"
+      className="flex max-w-full items-center gap-2.5 rounded-2xl bg-card py-2.5 pl-3.5 pr-4 text-left shadow-float outline-none transition-[scale,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.96]"
     >
       {!state.done && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />}
       {state.done && state.error && <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}

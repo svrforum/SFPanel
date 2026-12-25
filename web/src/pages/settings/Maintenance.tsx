@@ -388,7 +388,7 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
   }
 
   return (
-    <div className="space-y-6 mt-6">
+    <div className="space-y-6">
       {/* Panel Update */}
       <div className="bg-card rounded-2xl p-6" data-testid="panel-update">
         <h2 className="text-heading font-semibold">

@@ -67,6 +67,43 @@ it('logs out on the server even when the access token has expired', async () => 
   expect(calls).toContain('POST /auth/logout Bearer next')
 })
 
+// The drafts of a session hang on this. They hung on the token, and were gone
+// once it was renewed.
+it('tells of a session that was signed out of, not of one renewed or ended by the server', async () => {
+  const ended = vi.fn()
+  api.onSignOut(ended)
+  expiredServer({ '/system/overview': () => answer(200, { success: true, data: {} }) })
+  await api.request('/system/overview')
+  expect(api.getToken()).toBe('next')
+  expect(ended).not.toHaveBeenCalled()
+
+  // The server knows no such session any more: the page goes to the login form,
+  // and what was being written in it is not let go of first.
+  vi.stubGlobal('fetch', vi.fn(async () => expired()))
+  await expect(api.request('/system/overview')).rejects.toThrow()
+  expect(api.getToken()).toBeNull()
+  expect(window.location.href).toBe('/login')
+  expect(ended).not.toHaveBeenCalled()
+
+  api.clearToken()
+  expect(ended).toHaveBeenCalledTimes(1)
+})
+
+// The server ends the work of a request whose page has gone: a page that
+// reloads itself for a new version must not do it in the middle of one.
+it('holds the page while a write is waited for, and not for a read', async () => {
+  const { isHeld } = await import('./pageHold')
+  const answers: (() => void)[] = []
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answers.push(() => resolve(answer(200, { success: true, data: {} }))) })))
+  const read = api.request('/system/overview')
+  expect(isHeld()).toBe(false)
+  const write = api.request('/docker/containers/web/restart', { method: 'POST' })
+  expect(isHeld()).toBe(true)
+  for (const now of answers) now()
+  await Promise.all([read, write])
+  expect(isHeld()).toBe(false)
+})
+
 it('leaves a wrong password as what it is: no refresh, no logout', async () => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     calls.push(url)

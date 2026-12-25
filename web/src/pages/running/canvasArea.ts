@@ -5,4 +5,4 @@
  * and never less than most of a screen: the canvas is fitted to this area,
  * and is as readable as the area is large.
  */
-export const CANVAS_AREA = 'h-[max(70dvh,calc(100dvh-19rem))] min-h-80 w-full'
+export const CANVAS_AREA = 'h-[max(70dvh,calc(100dvh-14rem))] min-h-80 w-full'

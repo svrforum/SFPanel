@@ -7,7 +7,7 @@ import type { AttentionData, AttentionItem, AttentionReport, AttentionSession } 
 import { navOwner } from './navigation'
 import { SETTINGS_TABS, settingsTab } from './settingsTabs'
 import {
-  coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, guessingText, headline, linePath, noSessionsText,
+  coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, guessingText, headline, linePath, lineText, noSessionsText,
   problemPath, problemText, sayings, serverState, serverText, sessionPath, sessionsUnreadText, sessionText, sourcesText, suggestionText, whereText,
   type AttentionServer,
 } from './attention'
@@ -512,5 +512,25 @@ describe('the headline', () => {
     expect(say([old('')])).toBe('이 서버를 업데이트하면 확인할 것이 보여요')
     expect(head([waiting('')])).toEqual({ title: '확인하고 있어요', note: '' })
     expect(head([ready('', { problems: [item('disk_full')], unread: ['raid'] })])).toEqual({ title: '확인할 것이 1개 있어요', note: '이 서버의 상태를 다 읽지 못했어요' })
+  })
+})
+
+describe('a stack in trouble', () => {
+  const of = (stack: string, subject: string, minutes: number, kind = 'container_failed') => item(kind, { subject, since: ago(minutes), data: { stack, container: subject } })
+
+  it('is one line, where the worst of its containers stands, and is put aside as one', () => {
+    const servers = [
+      ready('a', { problems: [of('shop', 'web', 10), of('shop', 'db', 20, 'container_unhealthy'), of('blog', 'blog', 5), item('disk_full', { subject: '/' }), item('container_failed', { subject: 'alone', since: ago(1) })] }),
+      ready('b', { problems: [of('shop', 'web', 30)] }),
+    ]
+    const lines = fleetProblems(servers)
+    const shop = lines.filter((l) => l.stack === 'shop')
+    expect(shop).toHaveLength(1)
+    expect(sayings(shop[0]).map((l) => l.item.subject).sort()).toEqual(['db', 'web'])
+    expect(lineText(shop[0], tk).title).toBe('스택의 컨테이너 2개에 문제가 있어요')
+    expect(whereText(shop[0])).toEqual(['shop', 'a'])
+    expect(linePath(shop[0])).toBe('/docker/stacks/shop?node=a')
+    // One of a stack, and one of the same stack's name on another server, stay as they are.
+    expect(lines.filter((l) => !l.stack).map((l) => l.item.subject).sort()).toEqual(['/', 'alone', 'blog', 'web'])
   })
 })

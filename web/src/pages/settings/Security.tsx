@@ -232,7 +232,7 @@ export default function Security() {
   }
 
   return (
-    <div className="space-y-6 mt-6">
+    <div className="space-y-6">
       {/* Change Password */}
       <div className="bg-card rounded-2xl p-6">
         <h2 className="text-heading font-semibold">{t('settings.changePassword')}</h2>

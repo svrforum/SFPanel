@@ -713,6 +713,7 @@ AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/
 
 이름 없는 원천: 공인 IPv4가 붙은 서버에서 꺼진 ufw(`firewall_off`), 그리고 매니저만 `no_2fa` · `no_alerts` · `alerts_failing`.
 
+- 컨테이너 항목의 `data.stack`은 그 컨테이너가 속한 compose 프로젝트입니다. 화면은 한 스택의 문제 컨테이너가 둘 이상이면 한 줄로 보이고, 치워 두기도 함께 합니다.
 - `since`는 처음 볼 때 적고 이어지는 동안 바뀌지 않습니다(`attention_items`, db-schema). 디스크처럼 시작한 때를 알 수 없는 것은 처음 본 때입니다. 패널은 뜬 지 1분 뒤와 그 뒤 5분마다 스스로도 봅니다.
 - `id`는 종류·대상·`since`로 만들므로 같은 일은 같은 `id`이고, 다시 일어나면 새 `id`입니다.
 - `stale: true`는 패널이 처음 봤을 때 이미 하루가 넘은 일이라는 뜻이고, 알림을 보내지 않습니다.

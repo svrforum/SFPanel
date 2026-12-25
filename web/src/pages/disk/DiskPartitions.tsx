@@ -172,7 +172,7 @@ export default function DiskPartitions() {
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3 min-w-0">

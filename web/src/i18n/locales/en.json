@@ -27,6 +27,8 @@
     },
     "confirm": "Confirm",
     "retry": "Retry",
+    "moreActions": "More actions",
+    "clearSearch": "Clear search",
     "copy": "Copy",
     "previous": "Previous",
     "next": "Next",
@@ -82,13 +84,20 @@
       "settings": "Settings",
       "system": "System",
       "tasks": "Group Tasks",
-      "agents": "Monitoring Agents"
+      "agents": "Monitoring Agents",
+      "nodes": "Nodes"
     },
     "tabs": {
       "summary": "Summary",
       "runningHere": "Running here",
       "setup": "Setup",
-      "setupCurrent": "Setup: {{tab}}"
+      "vpn": "VPN",
+      "resources": "Resources",
+      "foldCurrent": "{{fold}}: {{tab}}"
+    },
+    "newVersion": {
+      "title": "The panel has a new version",
+      "reload": "Reload"
     },
     "logout": "Logout",
     "collapse": "Collapse sidebar",
@@ -99,7 +108,8 @@
     "mainMenu": "Main menu",
     "sidebar": "Sidebar",
     "groups": {
-      "fleet": "All servers"
+      "fleet": "All servers",
+      "manage": "This server"
     },
     "server": {
       "pick": "Choose a server",
@@ -112,7 +122,6 @@
     },
     "scope": {
       "server": "Server {{name}}",
-      "fleet": "All servers · {{online}} of {{total}} online",
       "savedFleet": "Same on every server",
       "savedBrowser": "Saved in this browser only",
       "savedServer": "Saved on {{name}} only",
@@ -255,7 +264,8 @@
       "certSoon": "The HTTPS certificate expires soon",
       "certExpired": "The HTTPS certificate has expired",
       "certRestart": "Restart the panel to serve the new one",
-      "other": "Needs a look"
+      "other": "Needs a look",
+      "stack": "{{count}} containers of the stack are in trouble"
     },
     "session": {
       "permission": "Waiting for approval",
@@ -375,8 +385,6 @@
     }
   },
   "dashboard": {
-    "title": "Dashboard",
-    "subtitle": "Real-time system overview",
     "live": "Live",
     "disconnected": "Disconnected",
     "hostInfo": "Server Details",
@@ -421,7 +429,7 @@
     "noFirewallLogs": "No firewall logs",
     "quickActions": "Quick Actions",
     "quickActionsDesc": "Shortcuts to common tasks",
-    "actionFiles": "File Manager",
+    "actionFiles": "Files",
     "actionDocker": "Docker",
     "actionPackages": "Packages",
     "actionCron": "Cron Jobs",
@@ -462,7 +470,6 @@
     "attentionUnread": "Could not read what needs attention: {{error}}",
     "incompleteData": "Could not refresh {{count}} sources. Check the status in each section and retry.",
     "resources": "Resources",
-    "serverOverview": "Server Overview",
     "openProcesses": "View processes",
     "networkRate": "Current upload / download",
     "waitingRate": "Waiting for speed samples",
@@ -480,9 +487,6 @@
     "zfsCache": "ZFS cache {{size}}"
   },
   "processes": {
-    "title": "Processes",
-    "subtitle": "Monitor and manage system processes",
-    "total": "{{count}} processes",
     "searchPlaceholder": "Search by name, PID, user, or command…",
     "sortBy": "Sort by",
     "sort_cpu": "CPU",
@@ -498,7 +502,6 @@
     "killDescription": "SIGTERM gracefully requests the process to stop. SIGKILL forcefully terminates it immediately.",
     "killSuccess": "Signal {{signal}} sent to PID {{pid}}",
     "killFailed": "Failed to kill process",
-    "fetchFailed": "Failed to load processes",
     "loadError": "Could not load processes",
     "noResults": "No processes match your search",
     "empty": "No processes found",
@@ -542,9 +545,6 @@
     "protectedLabel": "Protected"
   },
   "services": {
-    "title": "Services",
-    "subtitle": "Manage systemd services",
-    "count": "{{count}}",
     "search": "Search services…",
     "searchLabel": "Search services",
     "filterAll": "All",
@@ -582,7 +582,6 @@
     "disableSuccess": "Service disabled",
     "actionFailed": "Action failed",
     "loadError": "Could not load services",
-    "loadFailed": "Could not refresh the service list. Showing the last one.",
     "dependents": "Services depending on this",
     "requires": "Required services",
     "wantedBy": "Wanted by",
@@ -677,7 +676,6 @@
       "streamEnded": "The migration stream ended unexpectedly; it may still be running on the server. Check the target node.",
       "loadNodesFailed": "Failed to load cluster nodes."
     },
-    "title": "Docker",
     "tabs": {
       "containers": "Containers",
       "images": "Images",
@@ -1233,7 +1231,6 @@
     "fetchFailed": "Failed to fetch sites"
   },
   "cluster": {
-    "title": "Cluster",
     "nav": {
       "nodes": "Nodes",
       "security": "Key Rotation"
@@ -1287,6 +1284,7 @@
       "node_address_updated": "address changed"
     },
     "nodes": {
+      "backTo": "Back to Nodes",
       "name": "Name",
       "role": "Role",
       "version": "Version",
@@ -1297,7 +1295,7 @@
       "confirmRemove": "Remove node {{name}} from the cluster?",
       "removed": "Node {{name}} removed",
       "remove": "Remove node",
-      "removeManagerDesc": "This manager still holds the cluster's secrets, such as the JWT signing key and the CA key. After removing it, rotate them on the Key Rotation tab.",
+      "removeManagerDesc": "This manager still holds the cluster's secrets, such as the JWT signing key and the CA key. After removing it, rotate them under Nodes, ⋯, Key Rotation.",
       "removeAgentDesc": "It stops being managed here. On that server, run sudo sfpanel agent reset --yes to turn it back into a standalone panel.",
       "editLabels": "Edit group and labels",
       "editLabelsTitle": "Edit group and labels for {{name}}",
@@ -1332,7 +1330,6 @@
       "shown": "{{shown}} of {{total}}",
       "noMatch": "No node matches these filters.",
       "clearFilters": "Clear search and filters",
-      "loadFailed": "Could not refresh the node list. Showing the last one.",
       "loadError": "Could not load the node list.",
       "actionsFor": "Node actions for {{name}}",
       "open": "Open node",
@@ -1347,7 +1344,8 @@
       "lastManager": "One manager would be left",
       "lastManagerDesc": "If it stops, the cluster cannot be changed. Remove {{name}} anyway?",
       "removeAnyway": "Remove anyway",
-      "removedManager": "{{name}} is removed. It held the cluster's secrets: rotate them."
+      "removedManager": "{{name}} is removed. It held the cluster's secrets: rotate them.",
+      "loadFailed": "Could not refresh the node list. Showing the last one."
     },
     "tokens": {
       "ttl": "TTL",
@@ -1494,7 +1492,7 @@
     "leave": {
       "action": "Leave cluster",
       "confirm": "Leave the cluster?",
-      "confirmDesc": "This node restarts its service and becomes a standalone panel. It keeps the cluster's secrets, so rotate them on the Key Rotation tab of a remaining manager afterwards.",
+      "confirmDesc": "This node restarts its service and becomes a standalone panel. It keeps the cluster's secrets, so rotate them afterwards on a remaining manager, under Nodes, ⋯, Key Rotation.",
       "forceConfirm": "Leaving would drop the cluster below quorum. Force leave anyway? Remaining nodes may lose quorum.",
       "forceAction": "Leave anyway",
       "success": "Leaving cluster. The service will restart.",
@@ -1571,7 +1569,6 @@
         "mine": "My tasks",
         "git": "Git",
         "noMatch": "No tasks match",
-        "clearSearch": "Clear the search",
         "history": "Run history",
         "new": "New task",
         "choose": "Choose a task",
@@ -1584,14 +1581,10 @@
         "count_one": "{{count}} run under way",
         "count_other": "{{count}} runs under way"
       },
-      "empty": {
-        "title": "Group tasks",
-        "description": "Choose a task to run it on the nodes you pick, or open the run history to see what ran and where."
-      },
       "history": {
         "kept": "The cluster keeps its 200 latest ended runs, and every run under way.",
         "loadError": "Could not load the run history",
-        "empty": "No runs yet.",
+        "empty": "No runs yet. Choose a task from the list.",
         "noMatch": "No runs match these filters.",
         "clearFilters": "Clear the filters",
         "statusFilter": "Filter by status",
@@ -2419,8 +2412,6 @@
     "notRestoredTitle": "Some stack files were not restored",
     "notRestored": "The panel's data and settings are restored. The files below are as they were. Check the folder's permissions and free space, then restore again.",
     "notRestoredSeen": "Got it",
-    "title": "Settings",
-    "subtitle": "Manage your account and system settings",
     "tabAccount": "Account",
     "tabGeneral": "General",
     "tabSecurity": "Security",
@@ -3334,7 +3325,6 @@
     }
   },
   "files": {
-    "title": "Files",
     "count": "{{count}} items",
     "name": "Name",
     "size": "Size",
@@ -3401,7 +3391,6 @@
     "downloadFailed": "File download failed",
     "search": "Search this folder",
     "searchPlaceholder": "Search this folder…",
-    "searchClear": "Clear search",
     "searchFailed": "Search failed",
     "searchEmpty": "No matching files found",
     "searchResultCount": "{{count}} results",
@@ -3536,8 +3525,6 @@
     "viewGrid": "Grid"
   },
   "cron": {
-    "title": "Scheduled Tasks",
-    "subtitle": "Manage system scheduled tasks",
     "runNow": "Run now",
     "runNowTitle": "Run this task now?",
     "runNowDesc": "It runs now, as root, without waiting for its schedule.",
@@ -3546,7 +3533,6 @@
     "deleteJob": "Delete: {{command}}",
     "running": "Running…",
     "noOutput": "(no output)",
-    "count": "{{count}} tasks",
     "showAll": "Show all entries",
     "newJob": "New Task",
     "tableTitle": "Scheduled Tasks",
@@ -3628,8 +3614,6 @@
     "noLogs": "No cron logs found."
   },
   "network": {
-    "title": "Network / VPN",
-    "subtitle": "Manage network interfaces, VPN, DNS, and routing",
     "sidebar": {
       "interfaces": "Interfaces",
       "wireguard": "WireGuard",
@@ -3672,11 +3656,9 @@
     "applyWarning": "Apply Network Configuration",
     "applyWarningDesc": "Applying network configuration may briefly drop your connection. Unless you press \"Keep it\" within 60 seconds of applying, the previous configuration comes back.",
     "dns": "DNS Settings",
-    "dnsSubtitle": "System DNS server configuration",
     "searchDomains": "Search Domains",
     "noDns": "No DNS servers",
     "routes": "Routing Table",
-    "routesSubtitle": "System routing table",
     "destination": "Destination",
     "gatewayCol": "Gateway",
     "interface": "Interface",
@@ -3685,7 +3667,6 @@
     "scope": "Scope",
     "noRoutes": "No routes",
     "bonding": "Bonding",
-    "bondingSubtitle": "Network interface bonding management",
     "createBond": "New Bond",
     "bondName": "Bond Name",
     "bondNamePlaceholder": "bond0",
@@ -3912,8 +3893,6 @@
     }
   },
   "logs": {
-    "title": "Logs",
-    "subtitle": "View and stream system and application logs",
     "sources": "Log Sources",
     "noSources": "No log sources available",
     "notFound": "Not found",
@@ -3997,8 +3976,6 @@
     "otherRecords": "Other records"
   },
   "packages": {
-    "title": "Packages",
-    "subtitle": "System package management and Docker installation",
     "dockerStatus": "Docker Status",
     "dockerDescription": "Docker Engine installation and runtime status",
     "checkingDocker": "Checking Docker status…",
@@ -4134,12 +4111,7 @@
     "bridgeNfNotLoaded": "off (br_netfilter not loaded)",
     "forwardDropWarning": "The FORWARD policy is DROP, which Docker sets when it turns forwarding on. Routed guest networks, and bridged ones while bridge-nf-call-iptables is on, lose traffic that no rule accepts: allow the guests' bridges in the DOCKER-USER chain, or run Docker in a VM or container."
   },
-  "tuning": {
-    "title": "Performance Tuning",
-    "subtitle": "Kernel settings tuned for this server."
-  },
   "disk": {
-    "title": "Disks",
     "deviceInUse": "This device is in use (mounted, LVM, RAID, ZFS or swap). Release it first.",
     "tabs": {
       "overview": "Overview",
@@ -4152,8 +4124,6 @@
       "shares": "Network drives"
     },
     "usage": {
-      "title": "Disk Usage",
-      "description": "Find what's using space — click a folder to drill in",
       "up": "Up one level",
       "path": "Path",
       "empty": "No subdirectories",
@@ -4606,7 +4576,6 @@
     }
   },
   "firewall": {
-    "title": "Firewall",
     "lockout": {
       "title": "This change may lock you out",
       "titleCluster": "This change may cut this node off from the cluster",
@@ -4789,8 +4758,6 @@
       "days": "d"
     },
     "docker": {
-      "title": "Container Port Rules",
-      "description": "Control external access to Docker published ports",
       "publishedPorts": "Published Ports",
       "userRules": "DOCKER-USER Rules",
       "rulesCount": "{{count}} rules",
@@ -4857,7 +4824,6 @@
   },
   "appStore": {
     "title": "App Store",
-    "subtitle": "Install self-hosted apps with one click",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
     "refreshSuccess": "Catalog refreshed successfully",
@@ -4929,7 +4895,6 @@
     "retry": "Retry",
     "backToForm": "Back to install settings",
     "noResults": "No results for \"{{query}}\"",
-    "clearSearch": "Clear search",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy to the clipboard. Select the text and copy it yourself.",
@@ -5027,25 +4992,16 @@
     "lanRackInvalid": "The rack could not be saved. ({{serverMessage}})"
   },
   "map": {
-    "title": "Network Map",
-    "subtitleCluster": "What every server has scanned, as one. Pick the server that scans each network.",
-    "subtitleServer": "The networks this server has scanned, and its racks.",
     "tabs": {
       "devices": "Devices",
       "rack": "Rack"
     }
   },
   "running": {
-    "title": "Running",
-    "subtitleCluster": "What runs across this cluster right now",
-    "subtitleNode": "What runs on {{host}} right now",
-    "subtitleThisNode": "What runs on this server right now",
-    "refresh": "Refresh",
     "overviewError": "Could not load the cluster's nodes",
     "view": {
-      "label": "View",
-      "board": "Board",
-      "canvas": "Canvas",
+      "showCanvas": "Show as canvas",
+      "showBoard": "Show as board",
       "rack": "Rack"
     },
     "canvas": {
@@ -5066,8 +5022,7 @@
     "search": {
       "label": "Find by stack, container or service name",
       "placeholder": "Stack, container or service name",
-      "noMatch": "Nothing matches “{{query}}”.",
-      "clear": "Clear search"
+      "noMatch": "Nothing matches “{{query}}”."
     },
     "totals": {
       "nodes": "Nodes online",
@@ -5397,8 +5352,6 @@
     }
   },
   "agents": {
-    "title": "Monitoring Agents",
-    "subtitle": "Deploy the Zabbix and Wazuh agents to every server and see whether each really reaches its server.",
     "server": "Server",
     "serversTitle": "By server",
     "select": "Select",

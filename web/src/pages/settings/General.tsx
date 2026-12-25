@@ -15,7 +15,7 @@ export default function General() {
   ]
 
   return (
-    <div className="space-y-6 mt-6">
+    <div className="space-y-6">
       {/* Server Connection (Tauri only) */}
       {api.isTauri && api.serverUrl && (
         <div className="bg-card rounded-2xl p-5 mb-6">
@@ -45,7 +45,7 @@ export default function General() {
         <p className="text-body text-muted-foreground mt-1 mb-4">{t('settings.languageDescription')}</p>
         <div className="flex items-center gap-2">
           <Button
-            variant={i18n.language === 'en' ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             onClick={() => i18n.changeLanguage('en')}
            
@@ -54,7 +54,7 @@ export default function General() {
             English
           </Button>
           <Button
-            variant={i18n.language?.startsWith('ko') ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             onClick={() => i18n.changeLanguage('ko')}
            
@@ -73,7 +73,7 @@ export default function General() {
           {themeOptions.map((opt) => (
             <Button
               key={opt.value}
-              variant={theme === opt.value ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
               onClick={() => { setThemePref(opt.value); setTheme(opt.value) }}
              

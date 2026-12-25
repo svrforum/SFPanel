@@ -110,7 +110,7 @@ test('the update card opens a group package update on the server in the address'
 test('a search row opens a group install of that package, and the form previews exactly that', async ({ page }) => {
   const { plans } = await mock(page)
   await page.goto('/packages?node=agent-1')
-  await page.getByRole('textbox', { name: 'Search packages' }).fill('nginx')
+  await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   const link = page.getByRole('row', { name: /nginx/ }).getByRole('link', { name: 'nginx: install on several servers…', exact: true })
   await expect(link).toHaveText('Install on several servers…')
@@ -141,7 +141,7 @@ test("a service's menu opens a group restart of that unit", async ({ page }) => 
 test('a single server offers no group task', async ({ page }) => {
   await mock(page, { standalone: true })
   await page.goto('/packages')
-  await page.getByRole('textbox', { name: 'Search packages' }).fill('nginx')
+  await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByRole('row', { name: /nginx/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)
@@ -160,7 +160,7 @@ test('a cluster of one server offers no group task', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Choose a server: node-a' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Upgrade All' })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)
-  await page.getByRole('textbox', { name: 'Search packages' }).fill('nginx')
+  await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByRole('row', { name: /nginx/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)

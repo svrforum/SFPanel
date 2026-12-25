@@ -81,7 +81,11 @@ func (s Sources) Probes() []probe {
 			}
 			// What comes with an error is true, and is not all of it.
 			verdicts, err := monitor.JudgeContainers(ctx, s.DB, c, list, now())
-			return ofContainers(verdicts), err
+			stacks := map[string]string{}
+			for _, s := range list {
+				stacks[s.ID] = s.Labels["com.docker.compose.project"]
+			}
+			return ofContainers(verdicts, stacks), err
 		})
 	}
 	if s.Services != nil {
@@ -218,10 +222,10 @@ func (s Sources) Probes() []probe {
 	return out
 }
 
-func ofContainers(verdicts []monitor.ContainerVerdict) []found {
+func ofContainers(verdicts []monitor.ContainerVerdict, stacks map[string]string) []found {
 	var out []found
 	for _, v := range verdicts {
-		f := found{subject: v.Name, at: v.Since, data: notify.Data{Container: v.ID}}
+		f := found{subject: v.Name, at: v.Since, data: notify.Data{Container: v.ID, Stack: stacks[v.ID]}}
 		if v.OneOff { // somebody tried something, and saw how it went
 			f.level = notify.LevelNotice
 		}

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { comeBack } from './helpers'
 
 // On a Proxmox VE host a VM is a QEMU process: TERM to it is a power cut. The
 // list names the VM, and the kill dialog offers only Resume for it (the server
@@ -59,4 +60,23 @@ test('the process that holds the terminal sessions is not offered to kill', asyn
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/killing it would end them at once/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'SIGTERM' })).toBeDisabled()
+})
+
+// A read that failed was a toast every fifteen seconds over a list that said
+// nothing of its age.
+test('a process list that could not be read again is kept, and says so above it', async ({ page }) => {
+  await open(page)
+  await expect(page.getByRole('row', { name: /nginx/ })).toBeVisible()
+  let down = true
+  await page.route('**/api/v1/system/processes/list', (route) => down
+    ? route.fulfill({ status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR', message: 'too many open files' } } })
+    : route.fallback())
+  await comeBack(page)
+  const note = page.getByRole('main').getByRole('status').filter({ hasText: 'Could not refresh' })
+  await expect(note).toContainText('too many open files')
+  await expect(page.getByRole('row', { name: /nginx/ })).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  down = false
+  await note.getByRole('button', { name: 'Retry' }).click()
+  await expect(note).toHaveCount(0)
 })

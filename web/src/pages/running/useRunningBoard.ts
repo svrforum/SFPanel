@@ -375,7 +375,7 @@ export function useClusterBoard(): { state: ClusterBoardState; refresh: () => vo
  * The node the node menu is on: the server itself when there is no cluster or
  * the local node is selected, otherwise the selected node through ?node=.
  */
-export function useNodeBoard(): { board: BoardModel; host: string; metrics: Metrics | null; refresh: () => void } {
+export function useNodeBoard(): { board: BoardModel; metrics: Metrics | null; refresh: () => void } {
   const { loads, guestLoads, enqueue } = useNodeLoads()
   const current = api.currentNode
   const [system, setSystem] = useState<{ host: string; metrics: Metrics | null }>({ host: '', metrics: null })
@@ -433,7 +433,7 @@ export function useNodeBoard(): { board: BoardModel; host: string; metrics: Metr
     }
   }, [loads, guestLoads, interfaces, cluster, linkTo, system.host, current, enqueue, refresh])
 
-  return { board, host: system.host, metrics: system.metrics, refresh }
+  return { board, metrics: system.metrics, refresh }
 }
 
 function readFolded(): string[] {

@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { taskErrorMessage } from '@/lib/taskErrors'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
+import { SearchField } from '@/components/SearchField'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StatusPill } from '@/components/StatusPill'
 import type { AgentInstallTailnet, AgentInstallTailnetPeer } from '@/types/api'
@@ -77,23 +77,14 @@ export function TailnetPickDialog({ tailnet, onClose, onAdd }: TailnetPickDialog
     body = (
       <div className="space-y-3 min-w-0">
         {peers.length >= SEARCH_FROM && (
-          <Input
-            type="search"
-            aria-label={t('cluster.tasks.install.tailnet.search')}
-            placeholder={t('cluster.tasks.install.tailnet.search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
+          <SearchField label={t('cluster.tasks.install.tailnet.search')} value={search} onChange={setSearch} />
         )}
         {shown.length === 0 ? (
           <p className="text-body text-muted-foreground">{t('cluster.tasks.install.tailnet.noMatch')}</p>
         ) : (
-          // The list scrolls within half the screen, so the buttons below it
-          // stay in view on a phone.
-          <ul data-testid="install-tailnet-peers" className="max-h-[50vh] overflow-y-auto overscroll-contain rounded-xl border border-border divide-y divide-border">
+          // The list scrolls by itself, so the buttons below it stay in view
+          // on a phone, the keyboard up for the search or not.
+          <ul data-testid="install-tailnet-peers" className="max-h-dialog-body overflow-y-auto overscroll-contain rounded-xl border border-border divide-y divide-border">
             {shown.map((p) => {
               const box = `${id}-peer-${p.ip}`
               const can = pickable(p)

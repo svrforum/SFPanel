@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import Editor from '@monaco-editor/react'
 import '@/lib/monaco' // configures the bundled (non-CDN) Monaco; lazy with the Files page so it stays out of the entry bundle
 import { api } from '@/lib/api'
+import { holdPage } from '@/lib/pageHold'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ConfirmDialog'
 import {
@@ -66,6 +67,8 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
   const loadedRef = useRef('')
   const modTimeRef = useRef<string | undefined>(undefined)
   const dirty = !loading && content !== loadedRef.current
+  const unsaved = !!target && dirty
+  useEffect(() => (unsaved ? holdPage('edit') : undefined), [unsaved])
 
   // Reset before paint when a new file opens (adjust-state-during-render, same
   // pattern as TypeToConfirmDialog) so the previous file's content never flashes.
@@ -206,7 +209,7 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
           <div className="space-y-4">
             <div className="rounded-xl overflow-hidden border">
               <Editor
-                height="min(60vh, 500px)"
+                height="clamp(10rem, calc(var(--app-h, 100dvh) - 14rem), 500px)"
                 language={getLanguageFromFilename(target?.name ?? '')}
                 theme={theme}
                 value={content}

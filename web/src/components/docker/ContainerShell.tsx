@@ -5,6 +5,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { api } from '@/lib/api'
+import { holdPage } from '@/lib/pageHold'
 import { attachXtermTouchScroll } from '@/lib/xtermTouchScroll'
 import { terminalLinkProvider } from '@/lib/terminalLinks'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,8 @@ export default function ContainerShell({ containerId }: ContainerShellProps) {
     termRef.current?.focus()
   }
   const [connected, setConnected] = useState(false)
+  // A shell in a container ends with the page it is in.
+  useEffect(() => (connected ? holdPage('work') : undefined), [connected])
 
   const handleClear = () => {
     termRef.current?.clear()

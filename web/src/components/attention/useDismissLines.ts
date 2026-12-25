@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { AttentionActions } from '@/hooks/useServerAttention'
-import { problemText, whereText, type ItemLine } from '@/lib/attention'
+import { lineText, whereText, type ItemLine } from '@/lib/attention'
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
@@ -20,7 +20,7 @@ export function useDismissLines({ dismiss, restore }: AttentionActions, showServ
     }
   }
   return async (lines: ItemLine[]) => {
-    const { title } = problemText(lines[0].item, lines[0].now, t)
+    const { title } = lineText(lines[0], t)
     try {
       await dismiss(lines)
     } catch (err) {

@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { LoadingBlock } from '@/components/LoadingBlock'
+import { Row, RowList } from '@/components/RowList'
 
 interface DockerPublishedPort {
   container_name: string
@@ -259,20 +260,18 @@ export default function FirewallDocker() {
     // Surface the real failure (permissions, remote node, …): the chain is
     // named as missing only when the server says that is what failed.
     return (
-      <div className="mt-4">
-        <ListLoadState
-          loading={false}
-          error={error}
-          errorTitle={chainMissing ? t('firewall.docker.noDockerUserChain') : t('firewall.docker.loadError')}
-          onRetry={fetchData}
-        />
-      </div>
+      <ListLoadState
+        loading={false}
+        error={error}
+        errorTitle={chainMissing ? t('firewall.docker.noDockerUserChain') : t('firewall.docker.loadError')}
+        onRetry={fetchData}
+      />
     )
   }
 
   if (!dockerInstalled) {
     return (
-      <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground mt-4">
+      <div className="bg-card rounded-2xl p-8 text-center text-muted-foreground">
         <Container className="h-8 w-8 mx-auto mb-2 opacity-40" />
         <p className="text-body">{t('firewall.docker.notInstalled')}</p>
       </div>
@@ -280,21 +279,8 @@ export default function FirewallDocker() {
   }
 
   return (
-    <div className="space-y-4 mt-4">
-      {/* Header */}
-      <div className="bg-card rounded-2xl p-5">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-primary/10">
-            <ShieldBan className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <span className="text-heading font-semibold">{t('firewall.docker.title')}</span>
-            <p className="text-caption text-muted-foreground mt-0.5">
-              {t('firewall.docker.description')}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <h2 className="sr-only">{t('firewall.tabs.docker')}</h2>
 
       {/* Published Ports Section */}
       <div className="flex items-center justify-between">
@@ -310,7 +296,7 @@ export default function FirewallDocker() {
         </div>
       ) : (
         <div className="bg-card rounded-2xl overflow-hidden">
-          {/* A table from md, cards below it: on a phone the state and the
+          {/* A table from md, rows below it: on a phone the state and the
               Block button were past the screen's edge. */}
           <Table className="hidden md:table">
             <TableHeader>
@@ -344,28 +330,22 @@ export default function FirewallDocker() {
               })}
             </TableBody>
           </Table>
-          <ul className="md:hidden divide-y divide-border">
-            {ports.map((port) => {
-              const blocked = isPortBlocked(port.host_port, port.protocol)
-              return (
-                <li key={`${port.host_port}-${port.protocol}-${port.container_ip}`} className="flex items-center gap-2 p-3">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-body font-medium">{port.host_port}</span>
-                      <span className="text-caption uppercase text-muted-foreground">{port.protocol}</span>
-                      {portState(blocked, isLocal(port))}
-                    </div>
-                    <p className="text-caption text-muted-foreground break-words">
-                      <span className="font-medium text-foreground">{port.container_name}</span>:{port.container_port}
-                      {' · '}
-                      <span className="font-mono">{port.host_ip}</span>
-                    </p>
-                  </div>
-                  {!blocked && !isLocal(port) && blockButton(port, 'shrink-0')}
-                </li>
-              )
-            })}
-          </ul>
+          <div className="md:hidden">
+            <RowList label={t('firewall.docker.publishedPorts')}>
+              {ports.map((port) => {
+                const blocked = isPortBlocked(port.host_port, port.protocol)
+                return (
+                  <Row
+                    key={`${port.host_port}-${port.protocol}-${port.container_ip}`}
+                    title={<><span className="font-mono">{port.host_port}</span> <span className="text-caption font-normal uppercase text-muted-foreground">{port.protocol}</span></>}
+                    value={portState(blocked, isLocal(port))}
+                    meta={<>{port.container_name}:{port.container_port} · <span className="font-mono">{port.host_ip}</span></>}
+                    actions={!blocked && !isLocal(port) && blockButton(port, '')}
+                  />
+                )
+              })}
+            </RowList>
+          </div>
         </div>
       )}
 
@@ -425,23 +405,19 @@ export default function FirewallDocker() {
                 ))}
               </TableBody>
             </Table>
-            <ul className="md:hidden divide-y divide-border">
-              {rules.map((rule) => (
-                <li key={rule.number} className="flex items-center gap-2 p-3">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-body font-medium">{rule.port}</span>
-                      <span className="text-caption uppercase text-muted-foreground">{rule.protocol}</span>
-                      {ruleAction(rule)}
-                    </div>
-                    <p className="text-caption text-muted-foreground break-words">
-                      #{rule.number} · {t('firewall.docker.source')} <span className="font-mono">{rule.source || '*'}</span>
-                    </p>
-                  </div>
-                  {deleteButton(rule, 'shrink-0')}
-                </li>
-              ))}
-            </ul>
+            <div className="md:hidden">
+              <RowList label={t('firewall.docker.userRules')}>
+                {rules.map((rule) => (
+                  <Row
+                    key={rule.number}
+                    title={<><span className="font-mono">{rule.port}</span> <span className="text-caption font-normal uppercase text-muted-foreground">{rule.protocol}</span></>}
+                    value={ruleAction(rule)}
+                    meta={<>#{rule.number} · {t('firewall.docker.source')} <span className="font-mono">{rule.source || '*'}</span></>}
+                    actions={deleteButton(rule, '')}
+                  />
+                ))}
+              </RowList>
+            </div>
           </div>
         </div>
       )}

@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { settled } from './helpers'
 
 // In a cluster the address names the server a page acts on: ?node=<id>, the
 // attached server by its own id too, so a bookmark, a new tab or a reload opens
@@ -84,14 +87,25 @@ async function mock(page: Page, opts: MockOptions = {}) {
     }
     else if (path === '/cluster/overview') data = { name: 'lab', node_count: 4, leader_id: 'm-1', nodes, metrics: [] }
     else if (path === '/cluster/events') data = { events: [] }
+    else if (path === '/cluster/rotation') data = {
+      jwt: { generation: 1, managers: [] }, proxy: { generation: 1, managers: [] }, agent_keys: { generation: 1, pending: 0, agents: [] }, ca: { current_pin: 'c'.repeat(64), raft_tls: true },
+    }
+    // Nobody has saved the connection values, and no server has an agent.
+    else if (path === '/agents/settings') data = { zabbix: { server: '', server_active: '', host_metadata: '' }, wazuh: { manager: '', groups: '', version: '4.14.10' }, saved: false }
+    else if (path === '/agents/status') data = {
+      os: { id: 'debian', version_id: '13', codename: 'trixie', pretty: 'Debian GNU/Linux 13' }, zabbix: { state: 'none' }, wazuh: { state: 'none' }, checked_at: base.last_seen,
+    }
     // Whole enough for the dashboard to draw rather than its error screen.
     else if (path === '/system/overview') data = {
       version: '0.94.0', host: { hostname: 'm-1-host', os: 'linux', platform: 'debian', platform_version: '13', kernel: '6.12', uptime: 3600, num_cpu: 4 },
       metrics: { cpu: 12, mem_total: 8 * 1024 ** 3, mem_used: 2 * 1024 ** 3, mem_percent: 25, swap_total: 0, swap_used: 0, swap_percent: 0, disk_total: 100 * 1024 ** 3, disk_used: 30 * 1024 ** 3, disk_percent: 30, net_bytes_sent: 0, net_bytes_recv: 0, timestamp: 0 },
       metrics_history: [],
     }
-    else if (/^\/(system\/processes|system\/portmap|filesystems|network\/interfaces|cron|appstore\/categories|appstore\/apps|disks\/overview|disks\/iostat|docker\/volumes)$/.test(path) || /history/.test(path) && path !== '/alerts/history') data = []
+    else if (/^\/(system\/processes|system\/portmap|filesystems|network\/interfaces|cron|appstore\/categories|appstore\/apps|disks\/overview|disks\/iostat|docker\/volumes|docker\/images|docker\/networks|cluster\/tasks|cluster\/task-runs|raid)$/.test(path) || /history/.test(path) && path !== '/alerts/history') data = []
     else if (path === '/system/services') data = { services: [], total: 0 }
+    else if (path === '/system/tuning') data = { categories: [], total_params: 0, applied: 0, pending_rollback: false, rollback_remaining: 0, system_info: { cpu_cores: 2, total_ram: 2147483648, kernel: '6.12' } }
+    else if (path === '/disks/network-shares') data = { shares: [] }
+    else if (path === '/disks/network-shares/tools') data = { nfs: { installed: true, package: 'nfs-common' }, cifs: { installed: true, package: 'cifs-utils' } }
     else if (path === '/files/trash') data = { entries: [], retentionDays: 7 }
     else if (path === '/files' && opts.files?.[url.searchParams.get('path') ?? '']) {
       const status = opts.files[url.searchParams.get('path') ?? '']
@@ -343,46 +357,68 @@ test("the app's move to an entry lands on its tab with the server", async ({ pag
   await expect(tab(page, 'Interfaces')).toHaveAttribute('aria-current', 'page')
 })
 
-// The fifteen paths the first Android app's feature sheet opens, each still a
-// drawn page: the address it lands on, the page's own heading rather than the
-// error screen's (the terminal's is for screen readers: its chrome is what
-// shows), and on a page with a tab row, one tab open.
-const OLD_APP: { path: string; lands: RegExp; heading: string | RegExp; tabbed?: boolean }[] = [
-  { path: '/dashboard', lands: /\/dashboard\?node=m-1$/, heading: /^m-1/, tabbed: true },
-  { path: '/terminal', lands: /\/terminal\?node=m-1$/, heading: 'Terminal' },
-  { path: '/files', lands: /\/files\?node=m-1$/, heading: 'Files' },
-  { path: '/docker', lands: /\/docker\/stacks\?node=m-1$/, heading: 'Docker', tabbed: true },
-  { path: '/appstore', lands: /\/appstore\?node=m-1$/, heading: 'Docker', tabbed: true },
-  { path: '/services', lands: /\/services\?node=m-1$/, heading: 'System', tabbed: true },
-  { path: '/processes', lands: /\/processes\?node=m-1$/, heading: 'System', tabbed: true },
-  { path: '/cron', lands: /\/cron\?node=m-1$/, heading: 'System', tabbed: true },
-  { path: '/logs', lands: /\/logs\?(.+&)?node=m-1(&.+)?$/, heading: 'Logs' },
-  { path: '/network', lands: /\/network\/interfaces\?node=m-1$/, heading: 'Network / VPN', tabbed: true },
-  { path: '/firewall', lands: /\/firewall\/rules\?node=m-1$/, heading: 'Firewall', tabbed: true },
-  { path: '/disk', lands: /\/disk\/overview\?node=m-1$/, heading: 'Disks', tabbed: true },
-  { path: '/packages', lands: /\/packages\?node=m-1$/, heading: 'System', tabbed: true },
-  { path: '/cluster', lands: /\/cluster\/nodes$/, heading: 'Cluster', tabbed: true },
-  { path: '/settings', lands: /\/settings(\?tab=[a-z]+)?$/, heading: 'Settings' },
+// Every address the menu had in 0.108 is still a drawn page: the address it
+// lands on, the page's own heading rather than the error screen's (the
+// terminal's is for screen readers: its chrome is what shows), and on a page
+// with a tab strip, one tab open. The list is frozen (navigation.test.ts
+// keeps it): the fifteen paths of the first Android app's feature sheet, the
+// bookmarks and the links in old messages are all in it.
+const ADDRESSES: Record<string, string> = JSON.parse(readFileSync(resolve(__dirname, '../../web/src/lib/addresses.json'), 'utf8'))
+const SECTIONS: { name: string; at: RegExp; heading: string; tabbed?: boolean }[] = [
+  { name: 'the terminal', at: /^\/terminal$/, heading: 'Terminal' },
+  // Alone in a cluster, where the running board shows every server's: no strip.
+  { name: 'the dashboard', at: /^\/dashboard$/, heading: 'Dashboard' },
+  { name: 'what runs here', at: /^\/running$/, heading: 'Running here' },
+  { name: 'Docker', at: /^\/(docker|appstore)\b/, heading: 'Docker', tabbed: true },
+  { name: 'files', at: /^\/files$/, heading: 'Files' },
+  { name: 'logs', at: /^\/logs$/, heading: 'Logs' },
+  { name: 'system', at: /^\/(services|processes|cron|packages|tuning)$/, heading: 'System', tabbed: true },
+  { name: 'the network', at: /^\/network\b/, heading: 'Network / VPN', tabbed: true },
+  { name: 'the firewall', at: /^\/firewall\b/, heading: 'Firewall', tabbed: true },
+  { name: 'the disks', at: /^\/disk\b/, heading: 'Disks', tabbed: true },
+  { name: 'the running board', at: /^\/cluster\/running$/, heading: 'Running' },
+  { name: 'the map', at: /^\/map\b/, heading: 'Network Map', tabbed: true },
+  { name: 'group tasks', at: /^\/cluster\/tasks$/, heading: 'Group Tasks' },
+  { name: 'the monitoring agents', at: /^\/agents$/, heading: 'Monitoring Agents' },
+  { name: 'home', at: /^\/home$/, heading: '' },
+  { name: 'the server list', at: /^\/cluster(\/(overview|nodes))?$/, heading: 'Nodes' },
+  { name: 'key rotation', at: /^\/cluster\/security$/, heading: 'Key Rotation' },
+  { name: 'settings', at: /^\/settings$/, heading: 'Settings' },
 ]
+// The pages about all servers name none, and neither does the account.
+const NAMES_NO_SERVER = /^\/(cluster|map|agents|settings)\b/
 
-test("the first app's fifteen paths each open a drawn page", async ({ page }) => {
-  test.setTimeout(90000)
-  await mock(page, { storage: CLUSTER })
-  for (const { path, lands, heading, tabbed } of OLD_APP) {
-    // From a page about all servers each time: a page that broke would keep
-    // its error screen through the next move and hide whether that one drew.
-    await page.goto('/cluster/nodes')
-    await expect(page.getByRole('heading', { level: 1, name: 'Cluster' })).toBeVisible()
-    await moveTo(page, path)
-    // Soft: one path that fails does not hide the others.
-    await expect.soft(page, path).toHaveURL(lands)
-    const main = page.getByRole('main')
-    await expect.soft(main.getByRole('heading', { level: 1, name: heading }), path).toBeAttached()
-    if (path === '/terminal') await expect.soft(page.locator('[data-ai-workspace]'), path).toBeVisible()
-    else await expect.soft(main.getByRole('heading', { level: 1 }), path).toBeVisible()
-    if (tabbed) await expect.soft(main.locator('a[aria-current="page"]'), path).toHaveCount(1)
-  }
+test('every address of the list belongs to one section here', () => {
+  expect(Object.keys(ADDRESSES).filter((path) => SECTIONS.filter((s) => s.at.test(path)).length !== 1)).toEqual([])
 })
+
+for (const { name, at, heading, tabbed } of SECTIONS) {
+  test(`the addresses of ${name} each open a drawn page`, async ({ page }) => {
+    test.setTimeout(90000)
+    const requests = await mock(page, { storage: CLUSTER })
+    for (const [path, lands] of Object.entries(ADDRESSES).filter(([to]) => at.test(to))) {
+      // From a page about all servers each time: a page that broke would keep
+      // its error screen through the next move and hide whether that one drew.
+      await page.goto('/cluster/overview')
+      await expect(page.getByRole('heading', { level: 1, name: 'Cluster' })).toBeVisible()
+      await moveTo(page, path)
+      // Soft: one path that fails does not hide the others.
+      await expect.configure({ soft: true }).poll(() => {
+        const url = new URL(page.url())
+        return `${url.pathname} ${url.searchParams.get('node')}`
+      }, path).toBe(`${lands} ${NAMES_NO_SERVER.test(lands) ? null : 'm-1'}`)
+      await settled(() => requests.length)
+      const main = page.getByRole('main')
+      await expect.soft(main.getByRole('heading', { level: 1, name: heading }), path).toBeAttached()
+      await expect.soft(main.getByRole('heading', { level: 1 }), path).toHaveCount(1)
+      if (path === '/terminal') await expect.soft(page.locator('[data-ai-workspace]'), path).toBeVisible()
+      else await expect.soft(main.getByRole('heading', { level: 1 }), path).toBeVisible()
+      // A strip is the thumb and its tabs; an open tab inside a fold lights the fold's button.
+      if (tabbed) await expect.soft(main.locator('[data-tab-thumb]').locator('..').locator('[aria-current="page"]'), path).toHaveCount(1)
+      else await expect.soft(main.locator('header [data-tab-thumb]'), path).toHaveCount(0)
+    }
+  })
+}
 
 // A menu link that left the server out led to an address the page did not
 // show: pressing the open entry or tab again added a history entry each time

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleArrowUp, MoreHorizontal, Pencil, Power } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CircleArrowUp, MoreHorizontal, Pencil, Power, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePrompt } from '@/components/PromptDialog'
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
@@ -73,8 +74,8 @@ export function ClusterMenu({ name, hasLeader, updating, onUpdate, onRenamed, on
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon-sm" aria-label={t('cluster.actions')}>
-            <MoreHorizontal className="h-4 w-4" />
+          <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label={t('cluster.actions')}>
+            <MoreHorizontal aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -89,9 +90,12 @@ export function ClusterMenu({ name, hasLeader, updating, onUpdate, onRenamed, on
                 {asks(t('cluster.rename.action'))}
                 <span className="ml-auto max-w-40 truncate pl-3 text-muted-foreground">{name}</span>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuItem asChild>
+            <Link to="/cluster/security"><ShieldCheck />{t('cluster.nav.security')}</Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDisbandOpen(true)}>
             <Power />
             {asks(t('cluster.disband.action'))}

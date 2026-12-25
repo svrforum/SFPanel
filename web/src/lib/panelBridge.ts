@@ -1,5 +1,6 @@
 import { isAgent } from '@/lib/clusterNodes'
 import { GROUP_ORDER, navFor, type NavGroup } from '@/lib/navigation'
+import { SETTINGS_TABS, TAB_LABEL } from '@/lib/settingsTabs'
 import type { ServerScope } from '@/hooks/useServerScope'
 
 /**
@@ -39,7 +40,7 @@ export interface BridgeGroup {
 
 export interface PanelBridge {
   v: 1
-  /** Null on a single server, and in a cluster until the node list names the server. */
+  /** The server the open page acts on: null on a page about all servers or none, on a single server, and in a cluster until the node list names it. The app shows the connection's name then. */
   server: BridgeServer | null
   nav: BridgeGroup[]
 }
@@ -61,30 +62,34 @@ export function bridgeServer(scope: Pick<ServerScope, 'clusterEnabled' | 'curren
 }
 
 /**
- * The menu for the panel's mode, in sidebar order with every tab. In a
- * cluster the server group is headed by the server's name and the fleet group
- * by its own; the first screen, settings and a single server's menu have no
- * headings. A group added here shows in the apps already installed; a higher
+ * The menu for the panel's mode, in sidebar order with every tab, the folded
+ * ones and those of settings too: the app's search finds a page by any of
+ * them. In a cluster the server group is headed by the name of the chosen
+ * server, whatever page is open; the first screen and settings have no
+ * heading. A group added here shows in the apps already installed; a higher
  * v would make every one of them fall back to its own old list.
  */
-export function buildBridge(cluster: boolean, server: BridgeServer | null, t: (key: string) => string): PanelBridge {
+export function buildBridge(cluster: boolean, server: BridgeServer | null, chosen: string, t: (key: string) => string): PanelBridge {
   const entries = navFor(cluster)
   const title = (group: NavGroup): string => {
+    if (group === 'manage') return t('layout.groups.manage')
     if (!cluster) return ''
-    if (group === 'server') return server?.name ?? ''
+    if (group === 'server') return chosen
     if (group === 'fleet') return t('layout.groups.fleet')
     return ''
   }
   return {
     v: 1,
     server,
-    nav: GROUP_ORDER.map((group) => ({
+    nav: GROUP_ORDER.filter((group) => entries.some((e) => e.group === group)).map((group) => ({
       group,
       title: title(group),
       items: entries.filter((e) => e.group === group).map((e) => ({
         label: t(e.labelKey),
         path: e.to,
-        tabs: (e.tabs ?? []).map((tab) => ({ label: t(tab.labelKey), path: tab.to })),
+        tabs: e.group === 'tail'
+          ? SETTINGS_TABS.map((id) => ({ label: t(TAB_LABEL[id]), path: `/settings?tab=${id}` }))
+          : (e.tabs ?? []).map((tab) => ({ label: t(tab.labelKey), path: tab.to })),
       })),
     })),
   }

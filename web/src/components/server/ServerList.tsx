@@ -1,7 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Check, Search } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { AlertTriangle, Check } from 'lucide-react'
 import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
 import { sectionLabel } from '@/components/cluster/treeSection'
 import { useServerScope } from '@/hooks/useServerScope'
@@ -9,6 +8,7 @@ import { isAgent, treeSections } from '@/lib/clusterNodes'
 import { cn } from '@/lib/utils'
 import type { ClusterNode } from '@/types/api'
 import { LoadingBlock } from '@/components/LoadingBlock'
+import { SearchField } from '@/components/SearchField'
 
 /**
  * The cluster's servers to pick one from: the managers, then the agents by
@@ -79,18 +79,7 @@ export function ServerList({ onPick, autoFocus }: { onPick: (id: string) => void
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative shrink-0 p-2">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-4.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('layout.server.search')}
-          aria-label={t('layout.server.search')}
-          autoFocus={autoFocus}
-          className="h-9 rounded-lg border-0 bg-secondary/50 pl-8 text-base shadow-none md:text-body"
-        />
-      </div>
+      <SearchField className="m-2 shrink-0" label={t('layout.server.search')} value={query} onChange={setQuery} autoFocus={autoFocus} />
       <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-1">
         {/* The list may be the last one that came, or none at all. */}
         {nodesError && (

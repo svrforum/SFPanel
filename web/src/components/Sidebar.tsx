@@ -1,17 +1,19 @@
-import { Fragment, useId, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpCircle, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ArrowUpCircle, Check, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen, Server, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import GithubIcon from '@/components/GithubIcon'
 import Logo, { LogoMark } from '@/components/Logo'
 import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
 import { ServerSwitcher } from '@/components/server/ServerSwitcher'
 import { serverRole } from '@/components/server/serverRole'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useActiveThumb } from '@/hooks/useActiveThumb'
 import { useServerScope } from '@/hooks/useServerScope'
 import { serversOff } from '@/lib/clusterNodes'
 import { HOME } from '@/lib/landing'
-import { GROUP_ORDER, navFor, navOwner, type NavEntry, type NavGroup } from '@/lib/navigation'
+import { isGroupOpen, keepMenuGroups, readMenuGroups, type MenuGroup } from '@/lib/menuGroups'
+import { navFor, navOwner, type NavEntry, type NavGroup } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
 export interface SidebarProps {
@@ -104,65 +106,108 @@ function ServerHead({ collapsed }: { collapsed: boolean }) {
   )
 }
 
+const GROUP_ICON: Record<MenuGroup, LucideIcon> = { manage: SlidersHorizontal, fleet: Server }
+
 /**
- * The one menu, the same in both modes: the first screen, the chosen server's
- * pages under its name, the pages about all servers, then settings — in
- * registry order. What stands under the server acts on that server; what
- * stands above it or under all servers does not. In a cluster a server page's
- * link names the server shown (useServerScope's href).
+ * The one menu, the same in both modes: the first screen, what the chosen
+ * server is opened for every day under its name, then its other pages and
+ * those about all servers, each folded behind a row that opens in place, and
+ * settings. What stands under the server acts on that server; what stands
+ * above it or under all servers does not. In a cluster a server page's link
+ * names the server shown (useServerScope's href). Folded to a strip, each
+ * entry is its icon with its name under it — a hover title is nothing to a
+ * finger — and the two groups open beside themselves.
  */
 export default function Sidebar({ collapsed, onToggleCollapsed, version, update, versionTo, onLogout }: SidebarProps) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { clusterEnabled, href } = useServerScope()
   const cluster = clusterEnabled === true
-  const owner = navOwner(pathname)
+  // The entry a page belongs to, tabs included: /processes lights System.
+  const owner = navOwner(pathname)?.entry.to
+  const [groups, setGroups] = useState(readMenuGroups)
+  const idBase = useId()
 
-  // One tint behind the open entry, which slides to the next one opened: the
-  // eye follows it from where it was to where it is. Its width is the
-  // stylesheet's (the menu's own is in motion while it collapses).
-  const { list: nav, thumb: pill } = useActiveThumb<HTMLElement>('a[aria-current="page"]', 'y')
+  // One tint behind the open entry, or behind the closed group that holds it,
+  // which slides to the next one opened: the eye follows it from where it was
+  // to where it is. Its width is the stylesheet's (the menu's own is in motion
+  // while it collapses).
+  const { list: nav, thumb: pill } = useActiveThumb<HTMLElement>('[aria-current]', 'y')
   const items = navFor(cluster)
+  const of = (group: NavGroup) => items.filter((e) => e.group === group)
 
+  // The tint is the pill's, drawn once behind the list. The open entry is told
+  // apart by weight as well as colour: a heavier label and stroke.
+  const row = (active: boolean) => cn(
+    'relative flex rounded-xl transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    collapsed
+      ? 'min-h-13 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-center text-micro leading-tight short:min-h-9'
+      : 'min-h-9 w-full items-center gap-3 px-3 py-1 text-left text-sm',
+    active ? 'font-bold text-primary' : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
+  )
+  const face = (Icon: LucideIcon, label: string, active: boolean) => (
+    <>
+      <Icon aria-hidden="true" strokeWidth={active ? 2.3 : 2} className={cn('shrink-0', collapsed ? 'h-5 w-5' : 'h-[18px] w-[18px]')} />
+      <span className={cn('min-w-0', collapsed ? 'max-w-full break-words short:sr-only' : 'flex-1')}>{label}</span>
+    </>
+  )
   const link = (item: NavEntry) => {
-    // The entry a page belongs to, tabs included: /processes lights System.
-    const active = owner?.entry === item
-    const label = t(item.labelKey)
+    const active = owner === item.to
     return (
-      <Link
-        key={item.to}
-        to={href(item.to)}
-        aria-current={active ? 'page' : undefined}
-        aria-label={collapsed ? label : undefined}
-        title={collapsed ? label : undefined}
-        className={cn(
-          // The tint is the pill's, drawn once behind the list. The open entry
-          // is told apart by weight as well as colour: a heavier label and stroke.
-          // 32px a row: a cluster's sixteen entries fit a 768px window with none scrolled out of sight.
-          'relative flex h-8 items-center rounded-xl text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          collapsed ? 'justify-center px-0' : 'gap-3 px-3',
-          active ? 'font-bold text-primary' : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
-        )}
-      >
-        <item.icon aria-hidden="true" strokeWidth={active ? 2.3 : 2} className="h-[18px] w-[18px] shrink-0" />
-        {!collapsed && label}
+      <Link key={item.to} to={href(item.to)} aria-current={active ? 'page' : undefined} className={row(active)}>
+        {face(item.icon, t(collapsed ? item.mobileLabelKey ?? item.labelKey : item.labelKey), active)}
       </Link>
     )
   }
-  const rule = <hr className="mx-1 my-2 border-border" />
-  // What stands over each group's entries.
-  const lead: Record<NavGroup, ReactNode> = {
-    home: null,
-    server: <ServerHead collapsed={collapsed} />,
-    fleet: !cluster ? rule : collapsed ? (
-      <>
-        {rule}
-        <span className="sr-only">{t('layout.groups.fleet')}</span>
-      </>
-    ) : (
-      <p className="px-3 pt-3 pb-1 text-caption font-semibold text-muted-foreground">{t('layout.groups.fleet')}</p>
-    ),
-    tail: rule,
+
+  const group = (name: MenuGroup) => {
+    const pages = of(name)
+    if (pages.length === 0) return null
+    const label = name === 'manage' ? t('layout.groups.manage') : t('layout.groups.fleet')
+    const holds = pages.some((e) => e.to === owner)
+    if (collapsed) {
+      return (
+        <DropdownMenu key={name}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-current={holds || undefined} className={row(holds)}>{face(GROUP_ICON[name], label, holds)}</button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start">
+            <DropdownMenuLabel>{label}</DropdownMenuLabel>
+            {pages.map((e) => (
+              <DropdownMenuItem key={e.to} asChild>
+                <Link to={href(e.to)} aria-current={owner === e.to ? 'page' : undefined} className={cn(owner === e.to && 'font-bold')}>
+                  <e.icon aria-hidden="true" />{t(e.labelKey)}
+                  {owner === e.to && <Check aria-hidden="true" className="ml-auto" />}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    }
+    const open = isGroupOpen(groups, name, holds)
+    const listId = `${idBase}-${name}`
+    const toggle = () => {
+      const next = { ...groups, [name]: !open }
+      setGroups(next)
+      keepMenuGroups(next)
+    }
+    return (
+      <div key={name} className="space-y-0.5">
+        <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined} aria-current={(holds && !open) || undefined} onClick={toggle} className={row(holds && !open)}>
+          {face(GROUP_ICON[name], label, holds && !open)}
+          <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+        </button>
+        {open && (
+          <div id={listId} role="group" aria-label={label} className="space-y-0.5">
+            {pages.map((e) => (
+              // Without icons, indented to the group's own label: parts of it, not its equals.
+              <Link key={e.to} to={href(e.to)} aria-current={owner === e.to ? 'page' : undefined} className={cn(row(owner === e.to), 'pl-[42px]')}>{t(e.labelKey)}</Link>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   }
 
   const versionText = version ? `v${version}` : ''
@@ -191,12 +236,12 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
             collapsed ? 'inset-x-2' : 'inset-x-3',
           )}
         />
-        {GROUP_ORDER.map((group) => (
-          <Fragment key={group}>
-            {lead[group]}
-            {items.filter((e) => e.group === group).map(link)}
-          </Fragment>
-        ))}
+        {of('home').map(link)}
+        <ServerHead collapsed={collapsed} />
+        {of('server').map(link)}
+        {group('manage')}
+        {group('fleet')}
+        {of('tail').map(link)}
       </nav>
 
       {collapsed ? (

@@ -239,20 +239,18 @@ export default function DiskRAID() {
 
   if (loadError) {
     return (
-      <div className="mt-4">
-        <LoadFailure
-          error={loadError}
-          title={t('disk.raid.fetchFailed')}
-          toolTitle={t('disk.raid.toolMissing')}
-          command="apt install mdadm"
-          onRetry={fetchArrays}
-        />
-      </div>
+      <LoadFailure
+        error={loadError}
+        title={t('disk.raid.fetchFailed')}
+        toolTitle={t('disk.raid.toolMissing')}
+        command="apt install mdadm"
+        onRetry={fetchArrays}
+      />
     )
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CountPill>{t('disk.raid.arrayCount', { count: arrays.length })}</CountPill>

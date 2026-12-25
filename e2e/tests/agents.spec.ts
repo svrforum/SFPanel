@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { comeBack } from './helpers'
 
 // The agents page: the cluster's Zabbix and Wazuh connection values, set once,
 // and every server's two agents as that server reads them: whether each
@@ -333,7 +334,7 @@ test('an answer a refresh could not replace is dimmed, with when it was read', a
   for (const pill of await pills.all()) await expect(pill).toHaveClass(/text-success/)
   await expect(m1).not.toContainText('에 읽은 값')
 
-  await page.getByRole('button', { name: '새로고침', exact: true }).click()
+  await comeBack(page)
   await expect.poll(() => asked.filter((n) => n === 'm-1').length).toBe(2)
   await expect(m1).toContainText('읽지 못함: 이 매니저에서는 그 서버에 닿지 않아요')
   await expect(m1.getByText(/^.+에 읽은 값$/)).toHaveCount(2)
@@ -391,7 +392,7 @@ test('a server list that cannot be read again says what failed', async ({ page }
   await mock(page, { overviewOnce: true })
   await page.goto('/agents')
   await expect(row(page, 'm-1')).toContainText('연결됨')
-  await page.getByRole('button', { name: '새로고침', exact: true }).click()
+  await comeBack(page)
   await expect(page.getByRole('alert').filter({ hasText: '서버 목록' })).toHaveText('클러스터의 서버 목록을 다시 불러오지 못했어요: No cluster leader available')
   // The list seen before stays.
   await expect(row(page, 'm-1')).toContainText('연결됨')

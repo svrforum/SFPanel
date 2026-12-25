@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { SearchInput } from '@/components/SearchInput'
+import { SearchField } from '@/components/SearchField'
 
 // apt search, install and remove. An install is a package transaction
 // (useAptTransaction): apt runs in a unit of its own on the node and its
@@ -123,12 +123,12 @@ export function PackageSearchCard({ output, tx }: { output: SSEOutput; tx: AptTr
       <div className="px-6 pb-5 space-y-4">
         {/* Search bar */}
         <div className="flex items-center gap-2 max-w-xl">
-          <SearchInput
+          <SearchField
             className="flex-1"
+            label={t('packages.searchLabel')}
             placeholder={t('packages.searchPlaceholder')}
-            aria-label={t('packages.searchLabel')}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={setSearchQuery}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !searching) handleSearch()
             }}

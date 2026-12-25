@@ -209,10 +209,10 @@ export function SessionHeader({ item, hostInfo, fontSize, cols, onFontSize, sear
                   {t('terminal.fontSize')}
                   {colsLabel && <span className="text-muted-foreground"> · {colsLabel}</span>}
                 </span>
-                <DropdownMenuItem className="h-9 w-9 shrink-0 justify-center p-0" aria-label={t('terminal.fontSmaller')}
+                <DropdownMenuItem className="size-11 shrink-0 justify-center p-0" aria-label={t('terminal.fontSmaller')}
                   onSelect={(e) => { e.preventDefault(); onFontSize(-1) }}><Minus className="h-4 w-4" aria-hidden="true" /></DropdownMenuItem>
                 <span className="min-w-6 text-center text-sm tabular-nums" data-font-size>{fontSize}</span>
-                <DropdownMenuItem className="h-9 w-9 shrink-0 justify-center p-0" aria-label={t('terminal.fontLarger')}
+                <DropdownMenuItem className="size-11 shrink-0 justify-center p-0" aria-label={t('terminal.fontLarger')}
                   onSelect={(e) => { e.preventDefault(); onFontSize(1) }}><Plus className="h-4 w-4" aria-hidden="true" /></DropdownMenuItem>
               </div>
               <DropdownMenuSeparator />

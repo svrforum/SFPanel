@@ -256,15 +256,6 @@ function DocumentEditor({ draftKey: key, taskId, heading, back, init, restored, 
     if (dirty) keepDraft(key, doc)
     else dropDraft(key)
   }, [dirty, doc, key])
-  useEffect(() => {
-    if (!dirty) return
-    const ask = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [dirty])
 
   const edit = (fn: (d: TaskDraft) => TaskDraft) => {
     setDoc(fn)
