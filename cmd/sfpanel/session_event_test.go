@@ -359,6 +359,7 @@ func TestSessionEvent_WhoAsked(t *testing.T) {
 		for _, st := range tc.steps {
 			if st.key != "" { // after the wait there is
 				p.typed(featureAI.Stamp(time.Now()))
+				time.Sleep(20 * time.Millisecond) // a hook knows when it was started to a hundredth of a second, rounded down
 				wait = ""
 			}
 			p.event(st.event, st.stdin)
