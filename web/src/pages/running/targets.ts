@@ -28,7 +28,7 @@ export function containerTarget(scope: Scope, id: string, logs = false): Target 
   return { to: `/docker/containers?container=${encodeURIComponent(id)}${logs ? '&tab=logs' : ''}`, onNode: scope === 'cluster' }
 }
 
-/** The nodes that are not answering. The list's "offline" filter takes suspect ones too. */
+/** The servers that do not answer. */
 export const DOWN_NODES: Target = { to: '/cluster/nodes?status=offline', onNode: false }
 
 /** The element id of a node's section on the datacenter board, which a guest that is that node links to. */

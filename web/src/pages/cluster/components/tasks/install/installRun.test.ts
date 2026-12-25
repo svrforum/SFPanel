@@ -314,7 +314,7 @@ describe('installReasonText', () => {
         { status: 'failed', reason: 'AGENT_INSTALL_UNREACHABLE', reason_details: { address: '100.64.0.31:22', tailscale: 'leader_none', managers: 'm2,m3' } },
         ko,
       ),
-    ).toBe('100.64.0.31:22은(는) Tailscale 주소인데 리더가 Tailscale에 없어요. 서버 목록에서 Tailscale에 있는 매니저(m2, m3)로 리더십을 이전한 뒤 다시 설치하세요.')
+    ).toBe('100.64.0.31:22은(는) Tailscale 주소인데 리더가 Tailscale에 없어요. 서버 목록에서 Tailscale에 있는 매니저(m2, m3)를 리더로 만든 뒤 다시 설치하세요.')
   })
 
   it("says a saved login's password goes only to private and tailnet servers, and to type the account for this one", async () => {
@@ -339,7 +339,7 @@ describe('installReasonText', () => {
       "A saved login's password goes only to servers on a private network or in the leader's tailnet. The leader's tailnet has no device at 100.64.0.31. Check the address, or install this server with the account typed in.",
     )
     expect(off(en, 'unknown')).toBe(
-      'The leader could not check its tailnet (Tailscale is off or not answering), so the saved login was not sent to 100.64.0.31. Transfer the leadership to a manager with Tailscale on, then install again.',
+      'The leader could not check its tailnet (Tailscale is off or not answering), so the saved login was not sent to 100.64.0.31. Make a manager with Tailscale on the leader, then install again.',
     )
     // A value a newer leader may send reads as the code's own sentence.
     expect(off(en, 'sideways')).toBe(

@@ -68,8 +68,8 @@ async function mock(page: Page, opts: Opts = {}) {
 // 'token' picks the join command, where every token test starts.
 async function openDialog(page: Page, way: 'token' | 'choose' = 'token') {
   await page.goto('/cluster/nodes')
-  await page.getByRole('button', { name: 'Add agent' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add an agent' })
+  await page.getByRole('button', { name: 'Add server' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a server' })
   await expect(dialog).toBeVisible()
   if (way === 'token') await dialog.getByRole('button', { name: /Copy a join command \(token\)/ }).click()
   return dialog
@@ -179,7 +179,7 @@ test('takes the old tokens address to the dialog', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/tokens')
   await expect(page).toHaveURL(/\/cluster\/nodes\?add=agent$/)
-  await expect(page.getByRole('dialog', { name: 'Add an agent' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add a server' })).toBeVisible()
   // The tab is gone with the page it led to.
   await expect(page.getByRole('link', { name: 'Tokens' })).toHaveCount(0)
 
@@ -234,7 +234,7 @@ test('revoking a token that is gone keeps the operator signed in', async ({ page
   expect(calls.some((c) => c.method === 'DELETE' && c.path === '/cluster/tokens/tid-1')).toBe(true)
   await expect(page).toHaveURL(/\/cluster\/nodes/)
   await expect(page.getByText('token not found')).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: 'Add an agent' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add a server' })).toBeVisible()
 })
 
 // Opening the dialog only offers the two ways: a token is a credential, made

@@ -1,4 +1,4 @@
-import type { ClusterNode, ClusterOverview } from '@/types/api'
+import type { ClusterNode, ClusterNodeMetrics, ClusterOverview } from '@/types/api'
 import { relativeSince } from '@/lib/relativeTime'
 
 // The one place the cluster screens decide what a node is: its kind, role,
@@ -30,8 +30,18 @@ export function isManager(n: Pick<ClusterNode, 'kind'>): boolean {
  * counted 'offline', the line above the page everything but 'online', and for
  * three minutes the two named different numbers.
  */
-export function isSilent(n: Pick<ClusterNode, 'status' | 'silent_since'>): boolean {
+export function isSilent(n: { status: string; silent_since?: string }): boolean {
   return !!n.silent_since || n.status === 'suspect' || n.status === 'offline'
+}
+
+/**
+ * An answer with a list of servers, as every page is to read it: one that is
+ * silent is offline, whichever way the leader said so. Done once, where the
+ * answer comes in, so that no page has a rule of its own.
+ */
+export function settleNodes<T extends { nodes?: ClusterNode[] }>(answer: T): T {
+  if (!answer.nodes) return answer
+  return { ...answer, nodes: answer.nodes.map((n) => (isSilent(n) ? { ...n, status: 'offline' as const } : n)) }
 }
 
 export function serversOff(nodes: Pick<ClusterNode, 'status' | 'silent_since'>[]): number {
@@ -141,7 +151,7 @@ export function filterNodes(nodes: ClusterNode[], f: NodeFilter): ClusterNode[] 
   return nodes.filter((n) => {
     if (f.kind === 'manager' && !isManager(n)) return false
     if (f.kind === 'agent' && !isAgent(n)) return false
-    // Suspect and joining are not answering yet either, so "offline" takes them.
+    // One that is joining does not answer yet either, so "offline" takes it.
     if (f.status === 'online' && n.status !== 'online') return false
     if (f.status === 'offline' && n.status === 'online') return false
     if (f.group !== null && nodeGroup(n) !== f.group) return false
@@ -290,13 +300,17 @@ export function selectedNodeName(nodes: ClusterNode[], current: string | null, l
   return nodes.find((n) => n.id === id)?.name ?? null
 }
 
-/** The online nodes running a version below the reference, and that reference: the overview banner's rule, so the badge and the banner count alike. */
+/** The servers that answer and run a version below this one. */
+export function nodesBehind(nodes: ClusterNode[], metrics: ClusterNodeMetrics[], version: string | undefined): ClusterNode[] {
+  const versionOf = new Map(metrics.map((m) => [m.node_id, m.version]))
+  return nodes.filter((n) => n.status === 'online' && isOutdated(versionOf.get(n.id), version))
+}
+
+/** How many servers there are to update, and to what: the server list's rule, so the badge and the list count alike. */
 export function nodesToUpdate(
   o: Partial<Pick<ClusterOverview, 'nodes' | 'metrics' | 'latest_version'>> | null | undefined,
 ): { count: number; version: string | undefined } {
   const metrics = o?.metrics ?? []
   const version = referenceVersion(o?.latest_version, metrics.map((m) => m.version))
-  const versionOf = new Map(metrics.map((m) => [m.node_id, m.version]))
-  const count = (o?.nodes ?? []).filter((n) => n.status === 'online' && isOutdated(versionOf.get(n.id), version)).length
-  return { count, version }
+  return { count: nodesBehind(o?.nodes ?? [], metrics, version).length, version }
 }

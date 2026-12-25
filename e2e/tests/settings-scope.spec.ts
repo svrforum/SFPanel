@@ -45,7 +45,7 @@ test('a phone in cluster mode reaches every settings tab, each saying where it s
   await mock(page, true)
   // Any page with the phone's bottom bar will do, but not /terminal: it hides
   // the bar to give the terminal the screen.
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   await page.getByRole('button', { name: 'More' }).tap()
   await page.getByRole('button', { name: 'Settings' }).or(page.getByRole('link', { name: 'Settings' })).first().tap()
   await expect(page).toHaveURL(/\/settings$/)

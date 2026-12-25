@@ -19,6 +19,7 @@ import {
   roleChangeFailure,
   roleChangePhase,
   selectedNodeName,
+  settleNodes,
   sortNodes,
   treeSections,
 } from './clusterNodes'
@@ -51,6 +52,31 @@ describe('node kinds', () => {
     expect(nodeRoleKind(node({ id: 'm2', role: '' }), 'm1')).toBe('manager')
     expect(nodeRoleKind(node({ id: 'm1', role: 'voter' }), 'm1')).toBe('leader')
     expect(nodeRoleKind(node({ id: 'm3', role: 'nonvoter' }), 'm1')).toBe('nonvoter')
+  })
+})
+
+// The leader's own word is silent_since. An older one has 'suspect' for three
+// minutes, which a page called slow while the one beside it said offline.
+describe('settleNodes', () => {
+  it('has one word for a server that does not answer, whichever way the leader says it', () => {
+    const raw = [
+      node({ id: 'here' }),
+      { ...node({ id: 'older-leader' }), status: 'suspect' },
+      node({ id: 'judged', silent_since: '2026-12-25T00:00:00Z' }),
+      node({ id: 'gone', status: 'offline' }),
+      node({ id: 'new', status: 'joining' }),
+    ] as ClusterNode[]
+    const { nodes, name } = settleNodes({ name: 'lab', nodes: raw })
+    expect(nodes.map((n) => [n.id, n.status])).toEqual([
+      ['here', 'online'], ['older-leader', 'offline'], ['judged', 'offline'], ['gone', 'offline'], ['new', 'joining'],
+    ])
+    expect(nodes[2].silent_since).toBe('2026-12-25T00:00:00Z')
+    expect(name).toBe('lab')
+  })
+
+  it('leaves an answer without a list as it is', () => {
+    const answer: { nodes?: ClusterNode[]; name: string } = { name: '' }
+    expect(settleNodes(answer)).toBe(answer)
   })
 })
 
@@ -114,7 +140,7 @@ describe('sortNodes', () => {
 describe('filterNodes', () => {
   const nodes = [
     node({ id: 'm1', name: 'node-a', api_address: '192.0.2.10:3628', labels: { group: 'db' } }),
-    node({ id: 'm2', name: 'node-b', status: 'suspect' }),
+    node({ id: 'm2', name: 'node-b', status: 'offline' }),
     node({ id: 'a1', name: 'agent-01', kind: 'agent', role: '', grpc_address: '198.51.100.7:3629', labels: { group: 'db', zone: 'east' } }),
     node({ id: 'a2', name: 'agent-02', kind: 'agent', role: '', status: 'offline' }),
     node({ id: 'a3', name: 'agent-03', kind: 'agent', role: '', status: 'joining', labels: { group: 'web' } }),
@@ -130,7 +156,7 @@ describe('filterNodes', () => {
     expect(ids({ kind: 'agent' })).toEqual(['a1', 'a2', 'a3'])
   })
 
-  it('counts suspect and joining as offline', () => {
+  it('counts one that is joining as offline', () => {
     expect(ids({ status: 'online' })).toEqual(['m1', 'a1'])
     expect(ids({ status: 'offline' })).toEqual(['m2', 'a2', 'a3'])
   })

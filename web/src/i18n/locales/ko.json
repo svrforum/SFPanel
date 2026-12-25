@@ -52,7 +52,8 @@
       "causeUnknown": "원인을 알 수 없음",
       "rateLimited": "GitHub 요청 한도를 다 썼어요. {{reset_at}} 이후에 다시 하거나 토큰을 넣으세요.",
       "rateLimitReset": "한 시간 안에 한도가 초기화된"
-    }
+    },
+    "asks": "{{label}}…"
   },
   "layout": {
     "brand": "SFPanel",
@@ -106,7 +107,7 @@
       "noMatch": "일치하는 서버가 없어요.",
       "listUnavailable": "서버 목록을 가져올 수 없음",
       "attached": "접속 중",
-      "offline": "{{count}}대 꺼짐",
+      "offline": "{{count}}대 응답 없음",
       "agentGroup": "에이전트 (그룹 {{group}})"
     },
     "scope": {
@@ -1157,7 +1158,6 @@
   "cluster": {
     "title": "클러스터",
     "nav": {
-      "overview": "개요",
       "nodes": "서버 목록",
       "security": "키 교체"
     },
@@ -1199,78 +1199,17 @@
       "success": "클러스터에 가입했어요. 서비스를 재시작해요.",
       "or": "또는"
     },
-    "overview": {
-      "avgCpu": "평균 CPU",
-      "avgMemory": "평균 메모리",
-      "avgDisk": "평균 디스크",
-      "containers": "컨테이너",
-      "managers": "매니저",
-      "agents": "에이전트",
-      "leaderLabel": "리더",
-      "nodeStatus": "서버 상태",
-      "memory": "메모리",
-      "disk": "디스크",
-      "noMetrics": "메트릭 없음",
-      "metricsLoading": "메트릭 수집 중…",
-      "recentEvents": "최근 이벤트",
-      "nodeCount": "서버 {{count}}대",
-      "disband": "클러스터 해제",
-      "confirmDisband": "정말 클러스터를 해제할까요? 이 서버는 독립 모드로 전환돼요.",
-      "disbandConfirmTitle": "클러스터 {{name}} 해제",
-      "disbandConfirmDesc": "클러스터 {{name}}을(를) 해제하면 먼저 모든 에이전트를 내보낸 뒤, 모든 매니저를 독립 모드로 전환하고 클러스터 구성을 제거해요. 오프라인 에이전트는 알림을 받지 못하므로 그 서버에서 sudo sfpanel agent reset --yes를 실행해야 해요. 이 작업은 되돌릴 수 없어요.",
-      "disbanded": "클러스터가 해제됐어요. 서비스를 재시작해요.",
-      "rollingUpdate": "패널 순차 업데이트",
-      "simultaneousUpdate": "패널 동시 업데이트",
-      "confirmUpdate": "클러스터 전체를 업데이트할까요?",
-      "confirmUpdateTo": "클러스터를 {{version}}(으)로 업데이트할까요?",
-      "updateContinuesOnLeader": "이 서버가 업데이트로 재시작되어 진행 표시가 끊겼어요. 업데이트는 리더에서 계속 진행돼요.",
-      "updateAlreadyRunning": "이미 클러스터 업데이트가 진행 중이에요.",
-      "updating": "업데이트 중…",
-      "updateProgress": "업데이트 진행 상황",
-      "staleData": "마지막으로 알려진 클러스터 데이터를 표시 중 — 리더와 통신이 끊겼거나 파티션이 진행 중이에요. 표시된 값이 최신이 아닐 수 있어요.",
-      "updateFailed": "{{count}}개 실패",
-      "updateComplete": "업데이트 완료",
-      "step": {
-        "updating": "업데이트 중",
-        "waiting": "재시작 대기",
-        "transfer": "리더십 이전",
-        "complete": "업데이트 시작됨",
-        "online": "온라인 복귀",
-        "error": "실패",
-        "warning": "재시작 지연",
-        "skipped": "건너뜀 (오프라인)"
-      },
-      "rename": "이름 변경",
-      "renameTitle": "클러스터 이름 변경",
-      "renameHint": "모든 서버에 바로 반영돼요. 1~64자.",
-      "renamed": "클러스터 이름을 {{name}}(으)로 바꿨어요",
-      "renameInvalid": "이름은 1~64자이고 줄바꿈 같은 제어 문자를 쓸 수 없어요.",
-      "offlineAgents_one": "오프라인 에이전트 {{count}}대: {{names}}",
-      "offlineAgents_other": "오프라인 에이전트 {{count}}대: {{names}}",
-      "andMore": "외 {{count}}대",
-      "toUpdate_one": "업데이트할 서버 {{count}}대(최신 {{version}})",
-      "toUpdate_other": "업데이트할 서버 {{count}}대(최신 {{version}})",
-      "waveSize": "묶음 크기",
-      "waveSizeHint": "한 번에 함께 업데이트할 에이전트 수",
-      "confirmRollingOrder": "에이전트를 묶음별로 먼저, 그다음 다른 매니저를 한 대씩, 마지막으로 리더를 업데이트해요. 이미 최신인 서버와 오프라인 서버는 건너뛰어요.",
-      "confirmSimultaneousOrder": "모든 에이전트를 한 묶음으로 업데이트하고, 매니저는 이때도 한 대씩, 리더는 마지막에 업데이트해요.",
-      "updateTarget": "{{version}}(으)로 업데이트",
-      "wave": "묶음 {{wave}}/{{waves}}: {{nodes}}",
-      "stopped": "업데이트가 멈췄어요",
-      "leaderRestarting": "리더가 새 릴리스로 재시작해요.",
-      "disbandWarningsTitle": "클러스터를 해제했어요. 남은 일이 하나 있어요"
-    },
     "events": {
       "node_joined": "클러스터에 참가",
       "node_left": "클러스터에서 제거됨",
-      "node_online": "온라인 상태로 전환",
-      "node_suspect": "응답 지연 감지",
-      "node_offline": "오프라인 상태로 전환",
-      "leader_changed": "리더 변경됨",
-      "node_labels_updated": "라벨 업데이트됨"
+      "node_online": "다시 응답함",
+      "node_offline": "응답이 끊김",
+      "leader_changed": "리더가 됨",
+      "node_labels_updated": "그룹·라벨 바뀜",
+      "title": "최근 기록 {{count}}",
+      "node_address_updated": "주소 바뀜"
     },
     "nodes": {
-      "count": "서버 {{count}}대",
       "name": "이름",
       "role": "역할",
       "version": "버전",
@@ -1289,10 +1228,9 @@
       "labelKey": "키",
       "labelValue": "값",
       "labelsUpdated": "라벨이 업데이트됐어요",
-      "transferLeadership": "리더십 이전",
-      "confirmTransfer": "{{name}} 서버로 리더십을 이전할까요?",
+      "confirmTransfer": "{{name}}을(를) 리더로 만들까요?",
       "transferDesc": "새 리더가 정해지는 몇 초 동안 클러스터를 바꾸는 요청은 기다리거나 실패할 수 있어요.",
-      "leaderTransferred": "{{name}} 서버로 리더십이 이전됐어요",
+      "leaderTransferred": "{{name}}이(가) 리더가 됐어요",
       "editAddress": "주소 편집",
       "addressUpdated": "서버 주소가 업데이트됐어요",
       "addLabel": "라벨 추가",
@@ -1303,7 +1241,6 @@
       "kind": "종류",
       "outdated": "최신 아님",
       "outdatedTitle": "최신: {{version}}",
-      "lastSeen": "마지막 응답",
       "group": "그룹",
       "noGroup": "그룹 없음",
       "filterKind": "종류",
@@ -1313,7 +1250,7 @@
       "managers": "매니저",
       "agents": "에이전트",
       "online": "온라인",
-      "offline": "오프라인",
+      "offline": "응답 없음",
       "search": "이름·주소·라벨 검색",
       "shown": "{{total}}대 중 {{shown}}대",
       "noMatch": "조건에 맞는 서버가 없어요.",
@@ -1322,7 +1259,18 @@
       "loadError": "서버 목록을 불러오지 못했어요.",
       "actionsFor": "{{name}} 서버 작업",
       "open": "서버 열기",
-      "groupHint": "같은 그룹의 서버는 함께 묶여 보여요."
+      "groupHint": "같은 그룹의 서버는 함께 묶여 보여요.",
+      "address": "주소",
+      "lastAnswer": "마지막 응답 {{ago}}",
+      "neverAnswered": "응답한 적 없음",
+      "noLeader": "리더가 없어 서버 상태를 알 수 없어요. 매니저 {{total}}대 중 {{need}}대가 켜져 있어야 리더가 정해져요.",
+      "leaderUnreachable": "리더에 닿지 못해 마지막으로 받은 목록이에요.",
+      "makeLeader": "이 서버를 리더로",
+      "transferAction": "리더로 만들기",
+      "lastManager": "매니저가 한 대만 남아요",
+      "lastManagerDesc": "그 한 대가 멈추면 클러스터를 바꿀 수 없어요. 그래도 {{name}}을(를) 제거할까요?",
+      "removeAnyway": "그래도 제거",
+      "removedManager": "{{name}}을(를) 제거했어요. 그 서버가 갖고 있던 클러스터 비밀을 교체하세요."
     },
     "tokens": {
       "ttl": "유효 기간",
@@ -1346,8 +1294,8 @@
       "token": "토큰"
     },
     "addAgent": {
-      "button": "에이전트 추가",
-      "title": "에이전트 추가",
+      "button": "서버 추가",
+      "title": "서버 추가",
       "choose": "새 서버를 클러스터에 넣는 방법을 고르세요.",
       "waySsh": "SSH로 설치",
       "waySshHint": "클러스터 리더가 SSH로 서버에 접속해 에이전트를 설치하고 등록해요. 붙여 넣을 명령이 없어요.",
@@ -1371,7 +1319,7 @@
     },
     "convert": {
       "menu": "에이전트로 전환",
-      "leaderHint": "리더는 전환할 수 없어요. 먼저 리더십을 이전하세요.",
+      "leaderHint": "리더는 전환할 수 없어요. 먼저 다른 매니저를 리더로 만드세요.",
       "title": "{{name}}을(를) 에이전트로 전환",
       "intro": "같은 서버 ID·이름·라벨로 에이전트가 되어 여기서 관리돼요. 투표권과 클러스터 비밀은 내려놓아요.",
       "erased": "그 서버에서 지워지는 것",
@@ -1407,7 +1355,7 @@
       "proxy": "내부 프록시 비밀",
       "proxyConfirm": "모든 매니저가 새 비밀을 받은 뒤 함께 전환하고, 이전 비밀도 2분 동안 더 허용해요. 세션은 끝나지 않아요.",
       "agentKeys": "에이전트 키",
-      "agentKeysConfirm": "모든 에이전트가 다음 하트비트에서 새 키를 받아요. 오프라인 에이전트는 돌아온 뒤 받아요.",
+      "agentKeysConfirm": "모든 에이전트가 다음 하트비트에서 새 키를 받아요. 응답 없는 에이전트는 돌아온 뒤 받아요.",
       "ca": "클러스터 CA",
       "caConfirm": "가장 위험한 교체예요. 에이전트를 포함한 모든 서버가 온라인이고 이 교체를 지원하는 버전이어야 해요. promote 전에 멈추면 현재 CA로 돌아가고, promote 뒤에는 되돌릴 수 없어요. 진행 중에는 가입·업데이트·전환·승격이 거부돼요.",
       "typeName": "확인하려면 클러스터 이름을 입력하세요",
@@ -1422,7 +1370,7 @@
       "refused": "교체를 시작하지 못했어요",
       "abortRefused": "교체를 멈추지 못했어요",
       "waitingLine": {
-        "offline": "{{name}}: 오프라인",
+        "offline": "{{name}}: 응답 없음",
         "notHeard": "{{name}}: 응답 없음",
         "oldVersion": "{{name}}: {{version}}, 교체를 지원하지 않는 버전 — 업데이트하세요",
         "notHeardSince": "{{name}}: {{phase}} 단계 시작 뒤 응답 없음",
@@ -1482,9 +1430,9 @@
     },
     "status": {
       "online": "온라인",
-      "suspect": "응답 지연",
-      "offline": "오프라인",
-      "joining": "참가 중"
+      "offline": "응답 없음",
+      "joining": "참가 중",
+      "unknown": "알 수 없음"
     },
     "role": {
       "voter": "투표 서버",
@@ -1497,7 +1445,7 @@
       "agent": "에이전트"
     },
     "errors": {
-      "routeNotOnAgent": "클러스터 관리는 매니저에서 해요. 데이터센터나 매니저를 먼저 고르세요.",
+      "routeNotOnAgent": "클러스터 관리는 매니저에서 해요. 서버 고르기에서 매니저를 고르세요.",
       "agentAuthFailed": "이 매니저가 에이전트에 보낼 요청에 서명하지 못했어요. 에이전트가 아직 클러스터에 있는지, 시계가 맞는지 확인하세요.",
       "agentPanelInsecure": "에이전트의 패널 인증서가 아직 클러스터에 없어 암호화 없이 중계하지 않아요. 1분쯤 기다리거나 에이전트를 재시작하세요.",
       "nodeUnreachable": "이 매니저에서는 {{name}}에 닿지 않아요. 그 서버와 같은 망(LAN·Tailscale)에 있는 매니저 화면에서 여세요.",
@@ -1725,7 +1673,7 @@
         "runOn": "{{count}}대에서 실행",
         "leftReason": {
           "unknown": "없는 서버",
-          "offline": "오프라인",
+          "offline": "응답 없음",
           "outdated": "그룹 작업을 모르는 버전",
           "unreachable": "리더가 닿지 못함",
           "busy": "다른 실행이 잡고 있음",
@@ -1803,7 +1751,7 @@
           "endedBeforeTurn": "이 서버의 차례가 오기 전에 실행이 끝났어요.",
           "notHandedOver": "리더 자리를 {{node}}에 넘기지 못했어요: {{error}}",
           "notInCluster": "서버가 더는 클러스터에 없어요.",
-          "offline": "차례가 왔을 때 서버가 오프라인이었어요.",
+          "offline": "차례가 왔을 때 서버가 응답하지 않았어요.",
           "unreachable": "이 리더가 서버에 닿지 못해요.",
           "busy": "서버가 다른 실행 {{run}}({{task}})의 잡 {{job}}을(를) 돌리고 있었어요.",
           "stepFailed": "단계 {{n}}({{step}})이(가) 실패했어요.",
@@ -2002,8 +1950,8 @@
         "reason": {
           "unreachable": "리더가 {{address}}에 SSH로 접속할 수 없어요. 서버가 켜져 있는지, SSH 포트가 맞는지, 방화벽이 리더를 막지 않는지 확인한 뒤 다시 설치하세요.",
           "unreachableHost": "리더가 {{host}}의 주소를 찾을 수 없어요. 이름을 확인하거나 서버의 IP를 넣으세요.",
-          "unreachableTailscale": "{{address}}은(는) Tailscale 주소인데 리더가 Tailscale에 없어요. 서버 목록에서 Tailscale에 있는 매니저({{managers}})로 리더십을 이전한 뒤 다시 설치하세요.",
-          "unreachableTailscaleNone": "{{address}}은(는) Tailscale 주소인데 이 클러스터에는 Tailscale에 있는 매니저가 없어요. 매니저 하나를 tailnet에 넣고 그 매니저로 리더십을 이전한 뒤 다시 설치하세요.",
+          "unreachableTailscale": "{{address}}은(는) Tailscale 주소인데 리더가 Tailscale에 없어요. 서버 목록에서 Tailscale에 있는 매니저({{managers}})를 리더로 만든 뒤 다시 설치하세요.",
+          "unreachableTailscaleNone": "{{address}}은(는) Tailscale 주소인데 이 클러스터에는 Tailscale에 있는 매니저가 없어요. 매니저 하나를 tailnet에 넣고 그 매니저를 리더로 만든 뒤 다시 설치하세요.",
           "authFailed": "서버가 SSH 로그인을 거부했어요. 사용자와 비밀번호 또는 키를 확인한 뒤 다시 설치하세요.",
           "authCheckTimeout": "Tailscale SSH 확인이 시간 안에 승인되지 않았어요. 다시 설치하고 10분 안에 브라우저에서 확인을 승인하세요.",
           "hostKeyChanged": "서버의 호스트 키가 승인한 것과 달라요(지금 서버가 보이는 키: {{host_key}}, 승인한 키: {{approved}}). 다른 기기가 이 주소에서 답하고 있을 수 있으니 서버에서 직접 키를 확인한 뒤 다시 설치하세요.",
@@ -2027,9 +1975,9 @@
           "nameInvalid": "{{name}}은(는) 클러스터에서 쓸 이름이 될 수 없어요(영문·숫자·.·-·_ 1~63자, 영문이나 숫자로 시작). 다른 이름을 넣은 뒤 다시 설치하세요.",
           "nameInvalidHostname": "서버의 hostname {{hostname}}은(는) 클러스터에서 쓸 이름이 될 수 없어요. 이름 칸에 다른 이름을 넣은 뒤 다시 설치하세요.",
           "clusterNotReady": "클러스터가 지금은 새 에이전트를 받지 않아요. {{gate}}",
-          "joinAddress": "리더에 이 서버의 망 주소가 없어 서버가 가입할 곳이 없어요. 서버 목록에서 그 망에 있는 매니저로 리더십을 이전한 뒤 다시 설치하세요.",
-          "joinAddressTailscale": "이 서버는 Tailscale 주소인데 리더가 Tailscale에 없어 가입할 리더 주소가 없어요. 서버 목록에서 Tailscale에 있는 매니저({{managers}})로 리더십을 이전한 뒤 다시 설치하세요.",
-          "joinAddressTailscaleNone": "이 서버는 Tailscale 주소인데 이 클러스터에는 Tailscale에 있는 매니저가 없어요. 매니저 하나를 tailnet에 넣고 그 매니저로 리더십을 이전한 뒤 다시 설치하세요.",
+          "joinAddress": "리더에 이 서버의 망 주소가 없어 서버가 가입할 곳이 없어요. 서버 목록에서 그 망에 있는 매니저를 리더로 만든 뒤 다시 설치하세요.",
+          "joinAddressTailscale": "이 서버는 Tailscale 주소인데 리더가 Tailscale에 없어 가입할 리더 주소가 없어요. 서버 목록에서 Tailscale에 있는 매니저({{managers}})를 리더로 만든 뒤 다시 설치하세요.",
+          "joinAddressTailscaleNone": "이 서버는 Tailscale 주소인데 이 클러스터에는 Tailscale에 있는 매니저가 없어요. 매니저 하나를 tailnet에 넣고 그 매니저를 리더로 만든 뒤 다시 설치하세요.",
           "identityTaken": "클러스터의 다른 서버가 이름 {{name}} 또는 주소 {{ip}}을(를) 이미 쓰고 있어요. 다른 이름을 고르거나 먼저 예전 서버를 제거하세요.",
           "identityTakenIp": "이 설치의 다른 서버({{row}})도 주소 {{ip}}을(를) 써요. 서버마다 한 번씩만 넣으세요.",
           "identityTakenName": "이 설치의 다른 서버({{row}})도 이름 {{name}}을(를) 써요. 서버마다 다른 이름을 넣으세요.",
@@ -2156,7 +2104,7 @@
           "notRunning": "클러스터 리더의 Tailscale이 실행 중이 아니에요(중지했거나 로그아웃됨).",
           "noAddress": "클러스터 리더에 Tailscale IPv4 주소가 없어요.",
           "offTailnet": "클러스터 리더가 Tailscale에 없어요.",
-          "leaderHint": "목록은 리더의 tailnet에서 읽으므로 리더가 Tailscale에 있는 매니저여야 해요. 서버 목록에서 그런 매니저로 리더십을 이전한 뒤 다시 시도하세요.",
+          "leaderHint": "목록은 리더의 tailnet에서 읽으므로 리더가 Tailscale에 있는 매니저여야 해요. 서버 목록에서 그런 매니저를 리더로 만든 뒤 다시 시도하세요.",
           "switched": "추가한 서버가 모두 Tailscale SSH를 써서 인증을 Tailscale SSH로 바꿨어요.",
           "withoutSsh": "추가한 서버 중 Tailscale SSH를 쓰지 않는 서버가 있어 인증은 그대로 두었어요. 쓰지 않는 서버: {{servers}}"
         },
@@ -2306,6 +2254,76 @@
         "restartOnMany": "여러 서버에서 재시작…",
         "runSnippet": "여러 서버에서 실행",
         "runSnippetFor": "여러 서버에서 실행: {{text}}"
+      }
+    },
+    "rename": {
+      "action": "이름 변경",
+      "title": "클러스터 이름 변경",
+      "hint": "모든 서버에 바로 반영돼요. 1~64자.",
+      "done": "클러스터 이름을 {{name}}(으)로 바꿨어요",
+      "invalid": "이름은 1~64자이고 줄바꿈 같은 제어 문자를 쓸 수 없어요."
+    },
+    "disband": {
+      "action": "클러스터 해제",
+      "title": "클러스터 {{name}} 해제",
+      "description": "클러스터 {{name}}을(를) 해제하면 먼저 모든 에이전트를 내보낸 뒤, 모든 매니저를 독립 모드로 전환하고 클러스터 구성을 제거해요. 응답 없는 에이전트에는 알리지 못하니 그 서버에서 sudo sfpanel agent reset --yes를 실행해야 해요. 이 작업은 되돌릴 수 없어요.",
+      "done": "클러스터가 해제됐어요. 서비스를 재시작해요.",
+      "warningsTitle": "클러스터를 해제했어요. 남은 일이 하나 있어요"
+    },
+    "actions": "클러스터 작업",
+    "start": {
+      "loadError": "이 서버가 클러스터에 있는지 확인하지 못했어요."
+    },
+    "update": {
+      "menu": "패널 업데이트",
+      "action": "업데이트",
+      "behind_one": "업데이트할 서버 {{count}}대(최신 {{version}})",
+      "behind_other": "업데이트할 서버 {{count}}대(최신 {{version}})",
+      "title": "{{version}}(으)로 업데이트",
+      "order_one": "서버 {{count}}대를 에이전트, 매니저, 리더 순서로 업데이트해요. 실패하면 거기서 멈춰요.",
+      "order_other": "서버 {{count}}대를 에이전트, 매니저, 리더 순서로 업데이트해요. 실패하면 거기서 멈춰요.",
+      "look": "새 버전이 있는지 확인하고, 있으면 에이전트, 매니저, 리더 순서로 업데이트해요.",
+      "skips": "응답 없는 서버는 건너뛰어요: {{names}}",
+      "atATime": "에이전트를 한 번에",
+      "agentCount": "{{count}}대",
+      "allAgents": "모두",
+      "starting": "업데이트를 시작하고 있어요",
+      "running": "{{version}}(으)로 업데이트 중 · {{count}}대 남음",
+      "finishing": "{{version}}(으)로 업데이트 중",
+      "done_one": "서버 {{count}}대를 {{version}}(으)로 업데이트했어요",
+      "done_other": "서버 {{count}}대를 {{version}}(으)로 업데이트했어요",
+      "current": "모두 최신이에요({{version}})",
+      "leaderRestarting": "리더가 새 버전으로 다시 시작하고 있어요.",
+      "stopped": "업데이트가 멈췄어요",
+      "alreadyRunning": "이미 클러스터 업데이트가 진행 중이에요.",
+      "chip": "패널 업데이트",
+      "goesOn": "리더에서 계속 진행 중",
+      "finished": "업데이트 완료",
+      "step": {
+        "turn": "차례 기다리는 중",
+        "updating": "업데이트 중",
+        "waiting": "재시작 기다리는 중",
+        "transfer": "다른 매니저를 리더로 세우는 중",
+        "current": "이미 최신",
+        "skipped": "건너뜀 (응답 없음)",
+        "failed": "실패: {{reason}}"
+      },
+      "reason": {
+        "unreachable": "서버에 닿지 못했어요",
+        "refused": "서버가 거절했어요(HTTP {{status}})",
+        "tooOld": "이 서버에서 직접 업데이트해야 해요",
+        "install": "설치하지 못했어요 — {{detail}}",
+        "unread": "최신이라고 답했지만 버전을 읽지 못했어요",
+        "notBack": "4분 안에 돌아오지 않았어요",
+        "rolledBack": "{{version}}(으)로 되돌아갔어요"
+      },
+      "stop": {
+        "lookup": "새 버전을 찾지 못했어요. 잠시 뒤 다시 해 보세요.",
+        "wave": "{{names}}에서 실패했어요. 매니저는 건드리지 않았어요.",
+        "manager": "{{names}}에서 실패했어요. 나머지는 그대로예요.",
+        "handover": "리더를 넘겨받을 매니저가 없어 리더는 업데이트하지 않았어요.",
+        "leader": "리더 {{names}}의 업데이트가 실패했어요.",
+        "leaderMoved": "그새 리더가 바뀌었어요. 다시 업데이트하면 나머지를 이어서 해요."
       }
     }
   },
@@ -4987,7 +5005,7 @@
       "openNodes": "서버 보기"
     },
     "node": {
-      "lastSeen": "마지막 확인 {{ago}}",
+      "lastSeen": "마지막 응답 {{ago}}",
       "notAsked": "응답하지 않는 서버에는 묻지 않아요. 다시 응답하면 보여요.",
       "noDocker": "Docker가 설치되어 있지 않거나 실행 중이 아니에요.",
       "loadError": "실행 중인 것을 불러오지 못했어요",
@@ -5352,7 +5370,7 @@
     },
     "lastKeepalive": "마지막 keepalive {{time}}",
     "readAt": "{{time}}에 읽은 값",
-    "offline": "오프라인",
+    "offline": "응답 없음",
     "absent": "이 서버의 패널이 이 기능을 모르는 버전 — 업데이트하세요",
     "readError": "읽지 못함: {{error}}",
     "overviewError": "클러스터의 서버 목록을 다시 불러오지 못했어요: {{error}}",

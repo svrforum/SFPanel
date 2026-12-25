@@ -361,7 +361,15 @@
   main:not(:has([data-terminal-session])) [data-slot="select-trigger"],
   [data-slot="dialog-content"] [data-slot="select-trigger"],
   [data-slot="dialog-close"],
-  [data-slot="sheet-close"] {
+  [data-slot="sheet-close"],
+  /* A menu's entries are drawn outside the page and the dialogs, wherever the
+     menu was opened: 32px high, Remove was a finger's slip from Rename. */
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="select-item"] {
     min-height: 44px;
   }
   main:not(:has([data-terminal-session])) [data-size^="icon"],

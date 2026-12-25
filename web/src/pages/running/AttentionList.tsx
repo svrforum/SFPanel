@@ -40,7 +40,6 @@ export function AttentionList({ items, scope, level }: { items: AttentionItem[];
     if (s.kind === 'node') {
       const status = {
         online: t('cluster.status.online'),
-        suspect: t('cluster.status.suspect'),
         offline: t('cluster.status.offline'),
         joining: t('cluster.status.joining'),
       }[s.status]

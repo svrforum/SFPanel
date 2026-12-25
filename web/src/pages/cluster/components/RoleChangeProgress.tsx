@@ -1,12 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react'
 import type { ClusterNode } from '@/types/api'
 import { roleChangePhase, type RoleChange, type RoleChangeFailure } from '@/lib/clusterNodes'
 import { useNow } from '@/hooks/useNow'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Notice, type NoticeTone } from './Notice'
 
 // One line per conversion or promotion the node list is following. The server
 // said 202 and nothing more, so where the change stands is read from the list
@@ -30,59 +29,37 @@ export function RoleChangeProgress({ nodeId, name, target, nodes, startedAt, onD
   }, [phase, nodeId, onDone])
 
   const toAgent = target === 'agent'
-  let tone: 'running' | 'warning' | 'success' = 'running'
-  let text: string
+  let tone: NoticeTone = 'running'
+  let text = toAgent ? t('cluster.convert.started', { name }) : t('cluster.promote.started', { name })
   let action: ReactNode = null
   if (phase === 'done') {
     tone = 'success'
     text = toAgent ? t('cluster.convert.doneCard', { name }) : t('cluster.promote.done', { name })
     // The node held the JWT key and the proxy secret until a moment ago.
-    if (toAgent) {
-      action = (
-        <Button asChild size="sm" variant="outline">
-          <Link to="/cluster/security">{t('cluster.convert.toSecurity')}</Link>
-        </Button>
-      )
-    }
+    if (toAgent) action = <RotateLink />
   } else if (phase === 'raftPort') {
     tone = 'warning'
     text = t('cluster.promote.raftPort', { name })
   } else if (phase === 'timeout') {
     tone = 'warning'
     text = toAgent ? t('cluster.convert.timeout') : t('cluster.promote.timeout')
-  } else {
-    text = toAgent ? t('cluster.convert.started', { name }) : t('cluster.promote.started', { name })
   }
 
-  const icon = {
-    running: <Loader2 className="h-4 w-4 mt-0.5 shrink-0 animate-spin" aria-hidden />,
-    warning: <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />,
-    success: <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />,
-  }[tone]
-
   return (
-    <div
-      role="status"
-      data-testid="role-change"
-      className={cn(
-        'rounded-xl p-3 flex items-start gap-2',
-        tone === 'running' && 'bg-secondary/50',
-        tone === 'warning' && 'bg-warning/10 text-warning',
-        tone === 'success' && 'bg-success/10 text-success',
-      )}
-    >
-      {icon}
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-body font-medium break-words">{text}</p>
-        {action}
-      </div>
-      {/* A change still under way has nothing to close: it ends by itself. */}
-      {phase !== 'running' && (
-        <Button variant="ghost" size="icon-xs" aria-label={t('common.close')} onClick={() => onDismiss(nodeId)}>
-          <X className="h-4 w-4" />
-        </Button>
-      )}
-    </div>
+    // A change still under way has nothing to close: it ends by itself.
+    <Notice tone={tone} action={action} onClose={phase === 'running' ? undefined : () => onDismiss(nodeId)} data-testid="role-change">
+      {text}
+    </Notice>
+  )
+}
+
+/** Where the secrets are rotated that a server took with it. */
+export function RotateLink() {
+  const { t } = useTranslation()
+  return (
+    <Button asChild size="sm" variant="outline">
+      <Link to="/cluster/security">{t('cluster.convert.toSecurity')}</Link>
+    </Button>
   )
 }
 

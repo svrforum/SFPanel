@@ -254,15 +254,15 @@ const items = (page: Page, name: string) => section(page, name).getByRole('link'
 
 // ------------------------------------------------------------------ tests --
 
-test('the cluster page keeps three tabs and group tasks is a page of its own', async ({ page }) => {
+test('the cluster page has two tabs and group tasks is a page of its own', async ({ page }) => {
   await mock(page)
-  await page.goto('/cluster/overview')
-  await expect(tab(page, 'Overview')).toHaveAttribute('aria-current', 'page')
-  const row = tab(page, 'Overview').locator('..').getByRole('link')
-  expect(await row.evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual(['/cluster/overview', '/cluster/nodes', '/cluster/security'])
+  await page.goto('/cluster/nodes')
+  await expect(tab(page, 'Nodes')).toHaveAttribute('aria-current', 'page')
+  const row = tab(page, 'Nodes').locator('..').getByRole('link')
+  expect(await row.evaluateAll((a) => a.map((l) => l.getAttribute('href')))).toEqual(['/cluster/nodes', '/cluster/security'])
   await page.goto('/cluster/tasks')
   await expect(list(page)).toBeVisible()
-  await expect(tab(page, 'Overview')).toHaveCount(0)
+  await expect(tab(page, 'Nodes')).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1, name: 'Group Tasks' })).toBeVisible()
 })
 
@@ -2105,8 +2105,8 @@ test.describe('editor', () => {
     const editor = editorPane(page)
     await editor.getByLabel('Task name').fill('Half done')
     // Moves inside the app, whichever menu draws the links.
-    await page.evaluate(() => { history.pushState({}, '', '/cluster/overview'); dispatchEvent(new PopStateEvent('popstate')) })
-    await expect(page).toHaveURL(/\/cluster\/overview$/)
+    await page.evaluate(() => { history.pushState({}, '', '/cluster/nodes'); dispatchEvent(new PopStateEvent('popstate')) })
+    await expect(page).toHaveURL(/\/cluster\/nodes$/)
     await page.evaluate(() => { history.pushState({}, '', '/cluster/tasks'); dispatchEvent(new PopStateEvent('popstate')) })
     await expect(page).toHaveURL(/\/cluster\/tasks$/)
     await list(page).getByRole('link', { name: 'New task' }).click()
@@ -2588,7 +2588,7 @@ test.describe('agent install', () => {
     await open()
     const off = picker(page).getByTestId('install-tailnet-off')
     await expect(off).toContainText('Tailscale is not running on the cluster leader: it is stopped or logged out.')
-    await expect(off).toContainText('On the Nodes page, transfer the leadership to one')
+    await expect(off).toContainText('On the Nodes page, make one the leader')
     await expect(picker(page).getByRole('button', { name: 'Add 0 servers' })).toBeDisabled()
     await picker(page).getByRole('button', { name: 'Cancel' }).click()
 

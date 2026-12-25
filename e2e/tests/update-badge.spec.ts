@@ -2,9 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 
 // In cluster mode the sidebar said nothing of servers behind: the standalone
 // sidebar's update badge had no place in the old tree, and the count lived on
-// the overview alone. The version under the menu now carries it, counted as
-// the overview's banner counts it, from the same /cluster/overview, and links
-// there. Mocked API: four managers, node-d offline; the node list answers
+// one page alone. It stands under the menu, counted as the server list counts
+// it, from the same /cluster/overview, and links there. Mocked API: four managers, node-d offline; the node list answers
 // late, as a leader does.
 test.use({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
 
@@ -73,16 +72,16 @@ const badge = (page: Page) => page.locator('aside').getByRole('link', { name: /t
 // The node list has come: the picker counts the offline node.
 const listed = (page: Page) => expect(page.getByRole('button', { name: /Choose a server/ })).toContainText('1 offline')
 
-test('the footer links the count of servers behind to the overview', async ({ page }) => {
+test('the footer links the count of servers behind to their list', async ({ page }) => {
   // No remembered mode: the shell learns it is a cluster after it has drawn.
   await mock(page)
   await page.goto('/cluster/nodes')
 
   const link = page.locator('aside').getByRole('link', { name: /2 to update/ })
   await expect(link).toBeVisible()
-  await expect(link).toHaveAttribute('href', '/cluster/overview')
+  await expect(link).toHaveAttribute('href', '/cluster/nodes')
   await link.click()
-  await expect(page).toHaveURL(/\/cluster\/overview$/)
+  await expect(page).toHaveURL(/\/cluster\/nodes$/)
   // The same number: offline node-d is behind, and neither counts it.
   await expect(page.getByText(`2 nodes to update to ${LATEST}`)).toBeVisible()
 })
@@ -93,7 +92,7 @@ test('a collapsed sidebar keeps the count in the link\'s name', async ({ page })
 
   const link = page.locator('aside').getByRole('link', { name: /2 to update/ })
   await expect(link).toBeVisible()
-  await expect(link).toHaveAttribute('href', '/cluster/overview')
+  await expect(link).toHaveAttribute('href', '/cluster/nodes')
 })
 
 test('no badge when every online server is current', async ({ page }) => {

@@ -132,7 +132,7 @@ const wsUrl = `${protocol}//${window.location.host}/ws/...?token=${token}`
 | **통신 방향** | 서버 -> 클라이언트 (단방향 푸시) |
 | **전송 주기** | **5초** (`overviewBroadcastInterval`) |
 | **메시지 타입** | JSON (TextMessage) |
-| **사용 페이지** | `ClusterOverview.tsx` |
+| **사용 페이지** | `cluster/ClusterNodes.tsx` |
 | **라우트 등록** | `e.GET("/ws/cluster/overview", featureWS.ClusterOverviewWS(...))` |
 
 기존 15초 HTTP 3중 폴링(`/cluster/status` + `/cluster/overview` + `/cluster/events`)을 대체한다. 노드별 **단일 공유 샘플러**(`internal/feature/websocket/cluster_overview.go`)가 스냅샷을 만들어 그 노드의 모든 대시보드 연결에 fan-out한다. 리더는 로컬 Raft FSM + 이벤트 버스에서 만들고, 팔로워는 틱마다 리더의 `GET /cluster/overview`를 한 번 받아 그 개요를 싣는다(v0.79.4+, 노드 상태는 리더만 듣는 하트비트에서 온다). 리더에 닿지 않을 때만 팔로워 자신의 FSM 뷰를 `stale=true`로 보낸다: 누가 클러스터에 있는지는 맞지만 서버의 상태는 리더만 안다. 프론트는 `leader_id`가 비어 있으면(리더 없음) 그 목록을 상태 "알 수 없음"으로 그리고, 리더가 있으면 마지막으로 받은 목록을 둔다. 최근 기록(`events`)도 리더의 것이다. `latest_version`은 리더의 업데이트 확인기가 마지막으로 본 릴리스로, 리더의 스냅샷과 리더 개요를 옮긴 팔로워의 스냅샷에만 있다(확인기가 아직 못 봤으면 없음). 메시지 형식:

@@ -235,11 +235,10 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
             title={versionName}
             className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {/* Beside a long count a long version is cut short: the title keeps it whole. */}
-            <span className="truncate text-caption font-medium text-muted-foreground">{versionText || '…'}</span>
-            {update && (
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">{update.label}</span>
-            )}
+            {/* There is room for one of the two, and beside the count the version was a lone "v": the title has it. */}
+            {update
+              ? <span className="truncate rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">{update.label}</span>
+              : <span className="truncate text-caption font-medium text-muted-foreground">{versionText || '…'}</span>}
           </Link>
           <a href="https://github.com/svrforum/SFPanel" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub" className={iconButton}>
             <GithubIcon className="h-3.5 w-3.5" />

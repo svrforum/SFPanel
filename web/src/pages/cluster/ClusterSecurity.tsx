@@ -274,7 +274,8 @@ export default function ClusterSecurity() {
         }
         action={rotateButton('agentKeys', () => rotate('agentKeys'))}
         failure={failures.agentKeys}
-        columns={[agentKey]}
+        // Before the first rotation there is no new key for an agent to have.
+        columns={rotation.agent_keys.generation > 0 ? [agentKey] : []}
         rows={rotation.agent_keys.agents ?? []}
       />
 

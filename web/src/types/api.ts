@@ -1033,7 +1033,9 @@ export interface ClusterNode {
   // lib/clusterNodes, never by testing role: an agent's role is empty.
   kind?: 'manager' | 'agent'
   role: 'voter' | 'nonvoter' | ''
-  status: 'online' | 'suspect' | 'offline' | 'joining'
+  // As the pages read it. The leader also says 'suspect', for the first three
+  // minutes of a silence; that is settled where the lists come in (lib/clusterNodes settleNodes).
+  status: 'online' | 'offline' | 'joining'
   labels?: Record<string, string>
   joined_at: string
   last_seen: string
@@ -1062,6 +1064,10 @@ export interface ClusterOverview {
   metrics?: ClusterNodeMetrics[]
   // The leader's cached latest release. Absent from an older leader.
   latest_version?: string
+  // The release the leader is bringing the cluster to, while it is.
+  updating?: string
+  // The latest that happened, newest first. Absent from an older leader.
+  events?: ClusterEvent[]
 }
 
 // One event of the POST /cluster/update stream: the run (overall), a wave of
@@ -1072,6 +1078,10 @@ export interface ClusterUpdateEvent {
   wave?: number; nodes?: string[]
   node_id?: string; node_name?: string; step?: string; message?: string
   updated?: number; failed?: number; leader_restarting?: boolean
+  // Why a node failed, or that it needed nothing ('current'), and why a run
+  // stopped, with the servers it stopped at in nodes. An older leader has only
+  // the message.
+  code?: string; detail?: string
 }
 
 // POST /cluster/leave and /cluster/disband: the message stays for the CLI and

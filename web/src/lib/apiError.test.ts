@@ -112,7 +112,7 @@ describe('clusterUpdateStream', () => {
   it('rejects a refused update with its code, not a bare status', async () => {
     const { api } = await freshApi()
     vi.stubGlobal('fetch', () => Promise.resolve(envelope(409, { code: 'UPDATE_IN_PROGRESS', message: 'update already running' })))
-    const err = await api.clusterUpdateStream('rolling', () => {}).then(
+    const err = await api.clusterUpdateStream(() => {}, 1).then(
       () => undefined,
       (e: unknown) => e as { status?: number; code?: string; message: string },
     )

@@ -109,7 +109,7 @@ describe('waitingLine', () => {
   // Every reason the leader writes (agent_register.go, proxy_rotation.go,
   // ca_rotation.go), in both languages.
   it.each([
-    ['agent-03 (offline)', 'agent-03: offline', 'agent-03: 오프라인'],
+    ['agent-03 (offline)', 'agent-03: offline', 'agent-03: 응답 없음'],
     ['agent-03 (not heard from)', 'agent-03: not heard from', 'agent-03: 응답 없음'],
     ['agent-04 (0.79.3)', 'agent-04: runs 0.79.3, which cannot follow a rotation — update it', 'agent-04: 0.79.3, 교체를 지원하지 않는 버전 — 업데이트하세요'],
     ['agent-04 (0.80.0-rc1)', 'agent-04: runs 0.80.0-rc1, which cannot follow a rotation — update it', 'agent-04: 0.80.0-rc1, 교체를 지원하지 않는 버전 — 업데이트하세요'],
@@ -150,7 +150,7 @@ describe('notReadyText', () => {
   // (agent_register.go nodesNotReady), in both languages: a bare version is
   // one that does not know group tasks, not one that cannot rotate.
   it.each([
-    ['manager-3 (offline)', 'manager-3: offline', 'manager-3: 오프라인'],
+    ['manager-3 (offline)', 'manager-3: offline', 'manager-3: 응답 없음'],
     ['manager-3 (not heard from)', 'manager-3: not heard from', 'manager-3: 응답 없음'],
     ['manager-2 (0.79.0)', 'manager-2: runs 0.79.0, which does not know group tasks — update it', 'manager-2: 0.79.0, 그룹 작업을 모르는 버전 — 업데이트하세요'],
   ])('words %s', (line, inEnglish, inKorean) => {

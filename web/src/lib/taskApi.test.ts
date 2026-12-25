@@ -426,7 +426,7 @@ describe('TASK_MANAGERS_NOT_READY managers', () => {
   it('reads in Korean', async () => {
     const word = await wording('ko')
     expect(word(managers)).toBe(
-      '모든 매니저가 온라인이고 그룹 작업을 아는 버전이어야 해요. 기다리는 매니저: manager-3: 오프라인; manager-2: 0.79.0, 그룹 작업을 모르는 버전 — 업데이트하세요',
+      '모든 매니저가 온라인이고 그룹 작업을 아는 버전이어야 해요. 기다리는 매니저: manager-3: 응답 없음; manager-2: 0.79.0, 그룹 작업을 모르는 버전 — 업데이트하세요',
     )
   })
 

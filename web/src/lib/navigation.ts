@@ -161,7 +161,6 @@ export const NAV_ITEMS: NavEntry[] = [
   {
     to: '/cluster', labelKey: 'layout.nav.cluster', icon: Server, group: 'fleet', scope: 'fleet',
     tabs: [
-      { to: '/cluster/overview', labelKey: 'cluster.nav.overview', icon: LayoutDashboard },
       { to: '/cluster/nodes', labelKey: 'cluster.nav.nodes', icon: Server },
       { to: '/cluster/security', labelKey: 'cluster.nav.security', icon: ShieldCheck },
     ],

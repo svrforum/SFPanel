@@ -125,7 +125,7 @@ test('shows where each rotation stands', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/security')
 
-  // The cluster page's tab; the sidebar's datacenter menu has the same link.
+  // The cluster page's tab.
   await expect(page.getByRole('main').getByRole('link', { name: 'Key Rotation' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByText("Rotate the cluster's secrets after a manager is converted to an agent or removed")).toBeVisible()
 
@@ -161,6 +161,18 @@ test('shows where each rotation stands', async ({ page }) => {
   // The countdown moves with the clock.
   await page.clock.setFixedTime(new Date(NOW.getTime() + 61_000))
   await expect(ca.getByTestId('countdown')).toHaveText('19:59')
+})
+
+// Every agent of a cluster that never rotated its keys was said to have the new one.
+test('says nothing of new keys before the first rotation of them', async ({ page }) => {
+  const never = state({ caPhase: null })
+  never.agent_keys = { ...never.agent_keys, generation: 0, pending: 0, agents: never.agent_keys.agents.map((a) => ({ ...a, pending: false, issued: false })) }
+  await mock(page, { rotation: () => never })
+  await page.goto('/cluster/security')
+  const keys = card(page, 'agent-keys')
+  await expect(keys.getByRole('row', { name: /agent-01/ })).toContainText('Online')
+  await expect(keys.getByRole('columnheader')).toHaveText(['Name', 'Status', 'Supports rotation'])
+  await expect(keys).not.toContainText('Switched')
 })
 
 test('starts a proxy rotation and follows it', async ({ page }) => {

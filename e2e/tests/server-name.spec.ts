@@ -96,7 +96,7 @@ test('the attached server is named when no other is chosen', async ({ page }) =>
 
 test('cluster screens and the settings no server holds carry no server', async ({ page }) => {
   await mock(page)
-  for (const [path, title] of [['/cluster/overview', 'Cluster · SFPanel'], ['/cluster/running', 'Running · SFPanel'], ['/settings', 'Settings · SFPanel'], ['/settings?tab=browser', 'Settings · SFPanel']]) {
+  for (const [path, title] of [['/cluster/nodes', 'Cluster · SFPanel'], ['/cluster/running', 'Running · SFPanel'], ['/settings', 'Settings · SFPanel'], ['/settings?tab=browser', 'Settings · SFPanel']]) {
     await page.goto(path)
     await listed(page)
     await expect(page).toHaveTitle(title)

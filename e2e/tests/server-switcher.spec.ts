@@ -94,7 +94,7 @@ const picker = (page: Page) => page.getByRole('button', { name: /Choose a server
 
 test('the menu is one list: 16 entries in a cluster', async ({ page }) => {
   await mock(page)
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   const menu = page.getByRole('navigation', { name: 'Main menu' })
   await expect(menu.getByRole('link')).toHaveCount(16)
   expect(await menu.getByRole('link').evaluateAll((a) => a.map((l) => new URL((l as HTMLAnchorElement).href).pathname)))
@@ -211,7 +211,7 @@ test('switching stays on the page and replaces the address', async ({ page }) =>
 
 test('on an all-servers page, picking opens that server\'s dashboard', async ({ page }) => {
   await mock(page)
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   await picker(page).click()
   await page.getByRole('dialog').getByRole('button', { name: /^agent-1\b/ }).click()
   await expect(page).toHaveURL(/\/dashboard\?node=agent-1$/)
@@ -269,7 +269,7 @@ test('the version under the menu is the open server\'s', async ({ page }) => {
 test('shows a change the page reports at once', async ({ page }) => {
   let list: unknown[] = nodes
   await mock(page, { list: () => list })
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   await picker(page).click()
   const ungrouped = page.getByRole('dialog').getByRole('region', { name: 'No group' })
   await expect(ungrouped.getByRole('button')).toHaveCount(13)

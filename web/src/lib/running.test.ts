@@ -288,10 +288,10 @@ describe('attention', () => {
   const exited = (name: string, status: string, project?: string) =>
     ctr(name, 'exited', status, { Labels: project ? { [PROJECT]: project } : {} })
 
-  it('flags a node that is suspect or offline, and not one that is joining', () => {
+  it('flags a node that does not answer, and not one that is joining', () => {
     const items = attention([
       node('a', [], [], { status: 'offline', contents: null, lastSeen: '2026-11-20T00:00:00Z' }),
-      node('b', [], [], { status: 'suspect', contents: null }),
+      node('b', [], [], { status: 'offline', contents: null }),
       node('c', [], [], { status: 'joining', contents: null }),
       node('d', []),
     ])

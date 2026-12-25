@@ -187,7 +187,7 @@ test('an agent that runs but does not reach its server reads as not connected', 
   await expect(m1.getByText('주소가 중앙 값과 같음', { exact: true })).toHaveCount(2)
   await expect(m1).toContainText('마지막 keepalive 2026-11-26 10:00:00')
 
-  await expect(row(page, 'a-2')).toContainText('오프라인')
+  await expect(row(page, 'a-2')).toContainText('응답 없음')
   await expect(row(page, 'm-2')).toContainText('업데이트하세요')
 
   // Each status is read on its own server; an offline one is not asked.

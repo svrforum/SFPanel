@@ -421,7 +421,7 @@ export interface AttentionItem {
 }
 
 /**
- * What needs looking at, in this order: a node that is suspect or offline; a
+ * What needs looking at, in this order: a node that does not answer; a
  * container restarting, unhealthy or dead; a stack that runs in part; a
  * container that exited non-zero or could not be started. Within a rank, by the
  * order the nodes are given, then by name. A stack runs in part, for this
@@ -437,7 +437,7 @@ export function attention(nodes: BoardNode[]): AttentionItem[] {
   const items: { item: AttentionItem; order: number; name: string }[] = []
   nodes.forEach((node, order) => {
     const base = { nodeId: node.id, nodeName: node.name }
-    if (node.status === 'suspect' || node.status === 'offline') {
+    if (node.status === 'offline') {
       items.push({
         order, name: node.name,
         item: { ...base, rank: 1, subject: { kind: 'node', status: node.status, lastSeen: node.lastSeen }, problems: [], opens: { kind: 'nodes' } },

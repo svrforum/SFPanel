@@ -107,6 +107,7 @@ import type {
   TelegramChats,
 } from '@/types/api'
 import type { TFunction } from 'i18next'
+import { settleNodes } from './clusterNodes'
 import { CODE_DEFAULTS, CODE_DETAIL_FORMATS, CODE_MESSAGES } from './codeMessages'
 import type { ApiWarning } from './warnings'
 
@@ -2792,11 +2793,11 @@ class ApiClient {
   }
 
   getClusterOverview() {
-    return this.request<ClusterOverview>('/cluster/overview')
+    return this.request<ClusterOverview>('/cluster/overview').then(settleNodes)
   }
 
   getClusterNodes() {
-    return this.request<ClusterNodesResponse>('/cluster/nodes')
+    return this.request<ClusterNodesResponse>('/cluster/nodes').then(settleNodes)
   }
 
   createClusterToken(ttl?: string, kind: 'manager' | 'agent' = 'manager') {
@@ -2806,8 +2807,9 @@ class ApiClient {
     })
   }
 
-  removeClusterNode(nodeId: string) {
-    return this.request<{ removed: string }>(`/cluster/nodes/${encodeURIComponent(nodeId)}`, {
+  /** force: the answer to a refusal with CLUSTER_QUORUM, once asked about. */
+  removeClusterNode(nodeId: string, force = false) {
+    return this.request<{ removed: string }>(`/cluster/nodes/${encodeURIComponent(nodeId)}${force ? '?force=true' : ''}`, {
       method: 'DELETE',
     })
   }
@@ -2920,16 +2922,15 @@ class ApiClient {
 
   // leaderId targets the leader explicitly — the orchestration only runs
   // there — so the button works from any node, whichever node is selected.
-  // waveSize is sent only when given: an older leader ignores the field, and
-  // without agents there is no wave to size.
-  clusterUpdateStream(mode: 'rolling' | 'simultaneous', onEvent: (e: ClusterUpdateEvent) => void, leaderId?: string, waveSize?: number): Promise<void> {
+  // agentsAtATime is the size of a wave; managers always go one by one.
+  clusterUpdateStream(onEvent: (e: ClusterUpdateEvent) => void, agentsAtATime: number, leaderId?: string): Promise<void> {
     return new Promise((resolve, reject) => {
       if (!this.token) return reject(new Error('No token'))
       const target = leaderId ? `?node=${encodeURIComponent(leaderId)}` : ''
       fetch(`${this.apiBase}/cluster/update${target}`, {
         method: 'POST',
         headers: this.streamHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(waveSize === undefined ? { mode } : { mode, wave_size: waveSize }),
+        body: JSON.stringify({ mode: 'rolling', wave_size: agentsAtATime }),
       }).then(async resp => {
         if (!resp.ok) return reject(await errorFromResponse(resp))
         if (!resp.body) return reject(Object.assign(new Error(`HTTP ${resp.status}`), { status: resp.status }))

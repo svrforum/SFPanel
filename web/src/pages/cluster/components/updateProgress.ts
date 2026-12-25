@@ -1,50 +1,71 @@
 import type { ClusterUpdateEvent } from '@/types/api'
 
-export interface UpdateRunState {
-  overall?: 'started' | 'complete' | 'error'; target?: string; total: number; done: number; failed: number
-  wave?: number; waves?: number; waveNodes: string[]; stopReason?: string; leaderRestarting: boolean
-  nodes: { id: string; name: string; step: string; message: string }[]   // in the order first seen
+/** Where a server stands in an update: on its way, or how it ended. */
+export type UpdateStepName = 'updating' | 'waiting' | 'transfer' | 'skipped' | 'current' | 'done' | 'failed'
+
+export interface UpdateStep {
+  id: string
+  name: string
+  step: UpdateStepName
+  /** Why it failed, and what about it (updateWords). An older leader has only the message. */
+  code?: string
+  detail?: string
+  message: string
 }
 
-// A node counts as done only once it was asked to update and came back. The
-// leader also lists nodes it skipped (offline) or did not need to touch
-// ("Already on …", step online without updating first); those are shown, not
-// counted — total_nodes leaves them out too. An older leader reports a node
-// done as "complete".
-const DONE_STEPS = new Set(['online', 'complete'])
+export interface UpdateRunState {
+  /** Absent until the leader has said how the run ended. */
+  verdict?: 'complete' | 'stopped'
+  target?: string
+  total: number
+  done: number
+  failed: number
+  /** Why it stopped, and the servers it stopped at. */
+  stop?: { code?: string; nodes: string[]; message: string }
+  leaderRestarting: boolean
+  nodes: UpdateStep[] // in the order first seen
+}
 
-/** Folds the cluster-update stream into what the progress card draws. */
+/** An older leader reports a server done as "complete" and one slow to restart as "warning". */
+const STEPS: Record<string, UpdateStepName> = {
+  updating: 'updating', waiting: 'waiting', warning: 'waiting', transfer: 'transfer', skipped: 'skipped', online: 'done', complete: 'done', error: 'failed',
+}
+
+/**
+ * Folds the cluster-update stream into where each server and the run stand. A
+ * server counts as done only once it was asked to update and came back. The
+ * leader also lists those it skipped and those that needed nothing, which it
+ * calls online like one that has come back: total_nodes leaves them out too.
+ */
 export function reduceUpdateEvents(events: ClusterUpdateEvent[]): UpdateRunState {
-  const s: UpdateRunState = { total: 0, done: 0, failed: 0, waveNodes: [], leaderRestarting: false, nodes: [] }
-  const byId = new Map<string, UpdateRunState['nodes'][number]>()
+  const s: UpdateRunState = { total: 0, done: 0, failed: 0, leaderRestarting: false, nodes: [] }
+  const byId = new Map<string, UpdateStep>()
   const asked = new Set<string>()
+  const back = new Set<string>()
   let reported: { updated?: number; failed?: number } | undefined
 
   for (const e of events) {
+    if (e.overall === 'started') {
+      s.total = e.total_nodes ?? 0
+      s.target = e.target?.replace(/^v/, '')
+      continue
+    }
     if (e.overall) {
-      s.overall = e.overall
-      if (e.overall === 'started') {
-        s.total = e.total_nodes ?? 0
-        s.target = e.target
-        if (typeof e.waves === 'number') s.waves = e.waves
-      } else {
-        // The run's own verdict outranks a count read off the steps.
-        reported = { updated: e.updated, failed: e.failed }
-        if (e.overall === 'error') s.stopReason = e.message
-        if (e.leader_restarting) s.leaderRestarting = true
-      }
+      s.verdict = e.overall === 'complete' ? 'complete' : 'stopped'
+      // The run's own verdict outranks a count read off the steps.
+      reported = { updated: e.updated, failed: e.failed }
+      if (e.overall === 'error') s.stop = { code: e.code, nodes: e.nodes ?? [], message: e.message ?? '' }
+      if (e.leader_restarting) s.leaderRestarting = true
       continue
     }
-    if (typeof e.wave === 'number') {
-      s.wave = e.wave
-      if (typeof e.waves === 'number') s.waves = e.waves
-      s.waveNodes = e.nodes ?? []
-      continue
-    }
-    if (!e.node_id) continue
-    const step = e.step ?? ''
+    const step = STEPS[e.step ?? '']
+    if (!e.node_id || !step) continue
     if (step === 'updating') asked.add(e.node_id)
-    const entry = { id: e.node_id, name: e.node_name || e.node_id, step, message: e.message ?? '' }
+    if (step === 'done') back.add(e.node_id)
+    const current = step === 'done' && (e.code === 'current' || !asked.has(e.node_id))
+    const entry: UpdateStep = {
+      id: e.node_id, name: e.node_name || e.node_id, step: current ? 'current' : step, code: e.code, detail: e.detail, message: e.message ?? '',
+    }
     const seen = byId.get(e.node_id)
     if (seen) Object.assign(seen, entry)
     else {
@@ -53,9 +74,25 @@ export function reduceUpdateEvents(events: ClusterUpdateEvent[]): UpdateRunState
     }
   }
 
-  s.done = s.nodes.filter((n) => asked.has(n.id) && DONE_STEPS.has(n.step)).length
-  s.failed = s.nodes.filter((n) => n.step === 'error').length
-  if (typeof reported?.updated === 'number') s.done = reported.updated
-  if (typeof reported?.failed === 'number') s.failed = reported.failed
+  s.done = reported?.updated ?? [...back].filter((id) => asked.has(id)).length
+  s.failed = reported?.failed ?? s.nodes.filter((n) => n.step === 'failed').length
   return s
+}
+
+/** Where a server's row has it in the update; 'turn' is one that waits for its turn. */
+export type RowStep = { step: 'turn' } | UpdateStep
+
+/**
+ * What the update has to say in one server's row; undefined leaves the row its
+ * version. `behind`: the list still has it on a version below the update's.
+ * While it runs, whatever there is. Once it is over: why this one failed, and
+ * that one is done whose next heartbeat has yet to say so.
+ */
+export function rowStep(run: UpdateRunState, running: boolean, id: string, behind: boolean): RowStep | undefined {
+  const at = run.nodes.find((n) => n.id === id)
+  if (at?.step === 'done') return behind ? at : undefined
+  if (running) return at ?? (behind && run.target ? { step: 'turn' } : undefined)
+  if (at?.step === 'failed') return at
+  // The leader goes last: it says that it is done, and restarts.
+  return at?.step === 'updating' && run.leaderRestarting && behind ? { ...at, step: 'waiting' } : undefined
 }

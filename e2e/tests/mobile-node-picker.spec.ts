@@ -38,7 +38,7 @@ async function mock(page: Page, leaderAnswers: () => boolean, cluster = true) {
 test('the node picker is there once the leader answers again, without a reload', async ({ page }) => {
   let leaderAnswers = false
   await mock(page, () => leaderAnswers)
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   // Every ask for the node list made while the page loaded was refused.
   await page.waitForLoadState('networkidle')
   leaderAnswers = true
@@ -60,7 +60,7 @@ const hrefs = (links: Locator) => links.evaluateAll(els => els.map(el => el.getA
 
 test('More groups the menu under the server and all servers', async ({ page }) => {
   await mock(page, () => true)
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   await page.getByRole('button', { name: 'More' }).tap()
   const drawer = page.getByRole('dialog')
   await expect(drawer.getByRole('heading', { name: 'node-a' })).toBeVisible()

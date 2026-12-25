@@ -317,7 +317,7 @@
     - Execute: 6단계 원자적 조인 (Join RPC → CA/노드 인증서 저장 → Config 업데이트 → Config 원자 저장 → DB 어드민 동기화 → `LiveActivate` 콜백으로 Manager+gRPC 서버 시작). 각 단계 실패 시 롤백 경로 명시
   - **Zero-Restart 라이프사이클**: `LiveActivate` 콜백 (`main.go`에서 주입)으로 Raft/gRPC를 프로세스 재시작 없이 활성화. 기존 `existingMgr` 파라미터로 Raft 셧다운/재시작 레이스 회피. 탈퇴/해산만 바이너리 재시작 필요
   - **IP 자동 감지** (`internal/cluster/detect.go`): Tailscale(100.64.0.0/10), 동일 서브넷 매칭, TCP 다이얼 기반 감지, 리더 주소 기반 라우팅 힌트
-  - **클러스터 업데이트**: 롤링/동시 모드로 전체 클러스터 SFPanel 업데이트 오케스트레이션 (SSE 진행률 스트리밍, 노드별 step+status 이벤트). UI는 평면 로그 대신 **노드별 스테퍼 + 전체 진행 바**(완료/총 노드, 실패 카운트)로 렌더 — 각 노드의 지역화된 단계 상태(업데이트 중/재시작 대기/리더십 이전/온라인 복귀/느린 재시작/건너뜀/실패)를 백엔드가 이미 내보내던 구조화 SSE에서 도출
+  - **클러스터 업데이트**: 전체 클러스터 SFPanel 업데이트 오케스트레이션 (SSE 진행률 스트리밍, 노드별 step+status 이벤트와 실패·중단 이유의 코드). 서버 목록이 각 서버의 줄에 단계(차례 기다리는 중/업데이트 중/재시작 기다리는 중/이미 최신/건너뜀/실패: 이유)를 보이고, 진행 중이라는 것은 리더의 개요(`updating`)로도 알려져 시작하지 않은 브라우저와 스트림이 끊긴 브라우저도 같은 줄을 본다
   - **노드 주소 편집·탈퇴 (인라인)**: 노드 행에서 광고 주소(advertise address) 인라인 편집(API + gRPC), 로컬 노드 행에서 클러스터 탈퇴 — 정족수 손실 시 force 오버라이드 지원
   - **(v0.47.0–v0.48.0) Cluster › Docker 스택 뷰**: 전 노드 compose 스택 집계(`GET /docker/compose/cluster-stacks` — 노드별 동시 fan-out, bounded 타임아웃, 불달 노드는 안정 에러코드 + 빈 목록) + 마스터-디테일(`/cluster/stacks/:node/:name` — 소유 노드가 URL에 포함되어 동명 스택 오타겟 방지). 어느 노드의 스택이든 그 자리에서 마이그레이션 시작 가능. 클러스터 사이드바 트리는 기본 접힘. 이 화면은 이제 없다: 모든 노드의 스택은 실행 현황(`/cluster/running`)이 보이고, 옛 주소는 그곳과 `/docker/stacks/:name?node=:node`로 간다. 집계 엔드포인트는 서버에 남아 있지만 웹은 더 부르지 않는다
   - **(v0.55.0) CA 개인키 Raft FSM 복제**: 클러스터 CA 개인키를 JWT 시크릿과 함께 FSM으로 복제하고 필요 시 디스크에 구체화 — **어떤 리더든 join 서명 가능** (issue #5: founding 노드가 아닌 리더가 join을 받으면 `ca.key` 부재로 실패하던 문제). 기존 클러스터는 키 보유 노드가 리더가 되는 시점에 자가치유
@@ -356,9 +356,9 @@
 - **WebSocket 릴레이** (`internal/cluster/ws_relay.go`): `WrapEchoWSHandler`로 터미널/로그/메트릭/Docker exec 등 모든 WS를 원격 노드로 양방향 포워딩. 메시지 타입(바이너리/텍스트) 보존, 한쪽 종료 시 전파
 - **내부 프록시 인증**: `X-SFPanel-Internal-Proxy-V2` 헤더 — 타임스탬프·nonce·메서드·경로에 대한 HMAC-SHA256 (JWT 비의존, nonce 재사용 거부). 서명 비밀은 매니저가 Raft로 복제하는 무작위 비밀(`cluster_proxy_secret`). 리더는 그것을 심고 1분이 지난 뒤, 모든 멤버가 온라인이고 그 비밀을 받아들인다고 하트비트로 알려 오면 전환 시각을 기록. 그 전까지 쓰던 이전 방식(CA 인증서 SHA-256)은 전환 뒤 2분까지만 받음. 노드는 마지막으로 적용한 비밀을 데이터 디렉터리에 남겨 재시작 직후에도 이전 방식으로 돌아가지 않음. `X-SFPanel-Original-User` 헤더로 원본 사용자 전파
 - **동시성 보호**: `Manager.joiningMu`(Init/Join 중복 방지), `Config.configMu`(Cluster 필드 보호), `Handler.mu` RWMutex(Manager 포인터 동기화), `Handler.OnManagerActivated` 콜백(다른 핸들러가 Manager 활성화 시 갱신)
-- **클러스터 UI (한 열 메뉴)**: 단일 서버와 같은 한 열 사이드바(`Sidebar`)를 쓴다. 맨 위 서버 고르기 버튼(`ServerSwitcher` — 데스크톱 팝오버, 폰 시트)이 지금 보는 서버를 상태·역할(매니저/에이전트 그룹)·접속 중 여부·꺼진 서버 수와 함께 보이고, 목록(`ServerList`)은 매니저 → 에이전트 그룹 → 그룹 없음 순, 검색은 늘 보인다. 메뉴는 서버 묶음 9개(터미널~디스크, 고른 서버에 작용) → `모든 서버`(실행 현황·구성도·그룹 작업·모니터링 에이전트·클러스터) → 설정. 서버를 바꾸면 보던 화면에 머물고 주소의 `?node=`를 replace로 바꾸며, `모든 서버` 화면에서 고를 때만 그 서버의 대시보드로 간다. 고른 서버는 `api.setCurrentNode`로 요청에 `?node=`를 붙이고 주소에도 남긴다(접속 중인 서버는 자기 id). 예전 2단 트리(`ClusterSidebar`·데이터센터 메뉴)와 그 저장 키는 없앴다
-- **데이터센터 개요** (`/cluster/overview`): 노드별 메트릭 집계 (평균 CPU/메모리/디스크, 총 컨테이너, online/total), 팔로워 stale 응답 시 경고 배너, 최근 이벤트, 리더 전용 롤링/동시 업데이트 버튼(SSE 진행률). 미초기화 시 `ClusterInitForm`(init/join) 렌더
-  - **WebSocket 푸시** (`/ws/cluster/overview`, v0.31.0): 세 HTTP 엔드포인트를 15초마다 폴링하는 대신, **상태 + 개요 + 최근 이벤트** 스냅샷을 소켓으로 수신. 노드당 **공유 샘플러 1개**가 로컬(Raft 복제) FSM + 이벤트 버스에서 5초마다 스냅샷을 재구성해 열려 있는 모든 대시보드로 팬아웃 — 탭별 리더 RPC 없음. 팔로워는 복제된 뷰를 `stale` 플래그로 제공(UI가 배너 렌더). 페이지는 즉시 첫 페인트용 마운트 시점 fetch 1회만 유지하고 이후 소켓으로 라이브 업데이트
+- **클러스터 UI (한 열 메뉴)**: 단일 서버와 같은 한 열 사이드바(`Sidebar`)를 쓴다. 맨 위 서버 고르기 버튼(`ServerSwitcher` — 데스크톱 팝오버, 폰 시트)이 지금 보는 서버를 상태·역할(매니저/에이전트 그룹)·접속 중 여부·응답 없는 서버 수와 함께 보이고, 목록(`ServerList`)은 매니저 → 에이전트 그룹 → 그룹 없음 순, 검색은 늘 보인다. 메뉴는 서버 묶음 9개(터미널~디스크, 고른 서버에 작용) → `모든 서버`(실행 현황·구성도·그룹 작업·모니터링 에이전트·클러스터) → 설정. 서버를 바꾸면 보던 화면에 머물고 주소의 `?node=`를 replace로 바꾸며, `모든 서버` 화면에서 고를 때만 그 서버의 대시보드로 간다. 고른 서버는 `api.setCurrentNode`로 요청에 `?node=`를 붙이고 주소에도 남긴다(접속 중인 서버는 자기 id). 예전 2단 트리(`ClusterSidebar`·데이터센터 메뉴)와 그 저장 키는 없앴다
+- **서버 목록** (`/cluster/nodes`): 클러스터의 화면. 서버마다 한 줄, 패널 업데이트, 클러스터 이름 변경·해제, 접힌 최근 기록. 리더가 없어도 줄은 남고 상태만 "알 수 없음"이 된다. 서버들의 상태와 자원은 홈(`/home`)이 보인다. 클러스터가 없는 서버는 `/cluster/overview`에서 만들기·가입
+  - **WebSocket 푸시** (`/ws/cluster/overview`, v0.31.0): 세 HTTP 엔드포인트를 15초마다 폴링하는 대신, **상태 + 개요 + 최근 이벤트** 스냅샷을 소켓으로 수신. 노드당 **공유 샘플러 1개**가 로컬(Raft 복제) FSM + 이벤트 버스에서 5초마다 스냅샷을 재구성해 열려 있는 모든 대시보드로 팬아웃 — 탭별 리더 RPC 없음. 팔로워는 리더의 개요를 옮기고, 리더에 닿지 않을 때만 복제된 뷰를 `stale` 플래그로 제공. 페이지는 첫 페인트용으로 한 번 읽고 이후 소켓으로 받으며, 소켓이 조용하면 다시 읽는다
 - **클러스터 업데이트 순서와 가드**: 에이전트를 물결로(`wave_size`, 기본 1 — 동시 모드는 모든 에이전트를 한 물결로) → 다른 매니저 한 대씩 → 리더. 스트림 안의 오류와 4분 안에 새 버전으로 답하지 않는 것도 실패로 보고 첫 실패에서 중단. 리더는 다른 매니저 투표자에게 리더십을 넘긴 뒤에만 자신을 업데이트 (`cluster-ops.md`의 "Update orchestration")
 - **Graceful 누락 처리**: 원격 노드에 ufw/crontab/rsyslog 미설치 시 500 대신 빈 결과 반환
 - **알려진 제약**:
@@ -902,7 +902,7 @@ SQLite (WAL 모드, busy_timeout 5000ms, `SetMaxOpenConns(4)`, 추가 프래그�
 | Dashboard | `web/src/pages/Dashboard.tsx` | 시스템 대시보드 |
 | AppStore | `web/src/pages/AppStore.tsx` | 앱스토어 (원클릭 Docker 앱 설치, `/appstore/:appId` 딥링크) |
 | Cluster | `web/src/pages/Cluster.tsx` | 클러스터 관리 셸 (사이드 탭 + Outlet) |
-| ClusterOverview / ClusterNodes | `web/src/pages/cluster/` | 클러스터 개요 / 노드 관리(에이전트 추가 대화상자가 참가 토큰을 맡음) |
+| ClusterStart / ClusterNodes | `web/src/pages/cluster/` | 클러스터 만들기·가입 / 서버 목록(서버 추가 대화상자가 참가 토큰을 맡음) |
 | Agents | `web/src/pages/Agents.tsx` + `pages/agents/**` | 모니터링 에이전트 — 클러스터의 Zabbix·Wazuh 연결값과 서버마다의 실제 연결, 배포는 그룹 작업으로(§30). 클러스터에서만 있고 `?node=`가 없다 |
 | Map | `web/src/pages/Map.tsx` + `pages/map/MapDevices·MapRack.tsx` | 구성도 — 탭: 기기(`/map`, nmap 스캔 결과·지켜보기), 랙(`/map/rack`). 클러스터에서는 모든 서버의 것이라 `?node=`가 없다 |
 | Docker | `web/src/pages/Docker.tsx` | Docker 관리 (탭: Stacks, Containers, Images, Volumes, Networks) |

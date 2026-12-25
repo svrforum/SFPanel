@@ -79,7 +79,6 @@ describe('formatUptime', () => {
 describe('nodeStatusColor', () => {
   const cases: [status: string, want: string][] = [
     ['online', 'bg-success'],
-    ['suspect', 'bg-warning'],
     ['offline', 'bg-destructive'],
     ['', 'bg-muted-foreground'],
     ['unknown', 'bg-muted-foreground'],

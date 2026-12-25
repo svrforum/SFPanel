@@ -1,150 +1,126 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Server, RefreshCw, AlertTriangle, Plus, Loader2 } from 'lucide-react'
-import { api } from '@/lib/api'
-import type { ClusterNode, ClusterStatus, ClusterNodeMetrics } from '@/types/api'
+import { Loader2, Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { ListLoadState } from '@/components/ListLoadState'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
+import { useServerScope } from '@/hooks/useServerScope'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
+import { api, type ApiError } from '@/lib/api'
 import {
   ALL_NODES,
-  GROUP_LABEL,
   ROLE_CHANGE_TIMEOUT_MS,
   filterFromQuery,
   filterNodes,
   isAgent,
-  lastSeenAgo,
+  isOutdated,
   nodeGroups,
   nodeRoleKind,
+  nodesBehind,
   referenceVersion,
   sortNodes,
   type NodeFilter,
   type RoleChange,
 } from '@/lib/clusterNodes'
-import { NodeLabelsDialog } from './components/NodeLabelsDialog'
-import { EditNodeAddressDialog } from './components/EditNodeAddressDialog'
-import { NodeRowMenu } from './components/NodeRowMenu'
-import { KindBadge } from './components/KindBadge'
-import { NodeFilterBar } from './components/NodeFilterBar'
-import { NodeCard, NodeGroup, NodeStatus, NodeVersion } from './components/NodeCard'
+import type { ClusterNode } from '@/types/api'
 import { AddAgentDialog } from './components/AddAgentDialog'
+import { ClusterMenu } from './components/ClusterMenu'
+import { ClusterUpdateDialog } from './components/ClusterUpdateDialog'
+import { ClusterUpdateLine } from './components/ClusterUpdateLine'
 import { ConvertNodeDialog } from './components/ConvertNodeDialog'
+import { EditNodeAddressDialog } from './components/EditNodeAddressDialog'
+import type { NodeLine } from './components/NodeCard'
+import { NodeFilterBar } from './components/NodeFilterBar'
+import { NodeLabelsDialog } from './components/NodeLabelsDialog'
+import { NodeList } from './components/NodeList'
+import { NodeRowMenu } from './components/NodeRowMenu'
+import { Notice } from './components/Notice'
 import { PromoteNodeDialog } from './components/PromoteNodeDialog'
-import { RoleChangeProgress } from './components/RoleChangeProgress'
+import { RecentEvents } from './components/RecentEvents'
+import { RoleChangeProgress, RotateLink } from './components/RoleChangeProgress'
+import { reduceUpdateEvents, rowStep } from './components/updateProgress'
+import { votersNeeded } from './clusterList'
+import type { ClusterOutletContext } from './outlet'
+import { startClusterUpdate } from './startClusterUpdate'
+import { markClusterUpdateSeen, settleClusterUpdateRun, updatingTo, useClusterUpdateRun } from './updateRun'
+import { useClusterList } from './useClusterList'
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-export default function ClusterNodes() {
-  const { t, i18n } = useTranslation()
-  const confirm = useConfirm()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [status, setStatus] = useState<ClusterStatus | null>(null)
-  // null until the first list arrives: a failed refresh keeps the last one.
-  const [nodes, setNodes] = useState<ClusterNode[] | null>(null)
-  const [nodesError, setNodesError] = useState<string | null>(null)
-  const [metrics, setMetrics] = useState<ClusterNodeMetrics[]>([])
-  const [latest, setLatest] = useState<string | undefined>()
-  const [localId, setLocalId] = useState('')
-  const [loading, setLoading] = useState(true)
-  // Read once: the overview's links open the list already filtered, and from
-  // then on the filter is the page's own and the address is left alone.
-  const [filter, setFilter] = useState<NodeFilter>(() => filterFromQuery(searchParams))
+/** With fewer servers than this they are all in sight, and a search in front of them is in the way. */
+const SEARCH_FROM = 11
 
+/** The dialog of one server that is open, and the server: kept while it closes. */
+interface Opened { dialog: 'labels' | 'address' | 'convert' | 'promote'; node: ClusterNode; open: boolean }
+
+export default function ClusterNodes() {
+  const { t } = useTranslation()
+  const confirm = useConfirm()
+  const { headSlot, exited } = useOutletContext<ClusterOutletContext>()
+  const { localId } = useServerScope()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { list, complete, error, asking, read, retry } = useClusterList()
+
+  // Read once: a link opens the list already filtered, and from then on the
+  // filter is the page's own and the address is left alone.
+  const [filter, setFilter] = useState<NodeFilter>(() => filterFromQuery(searchParams))
+  const [linked] = useState(() => ['kind', 'status', 'group', 'q'].some((key) => searchParams.has(key)))
   // The old token page's address lands here with ?add=agent (App.tsx).
   const [addOpen, setAddOpen] = useState(() => searchParams.get('add') === 'agent')
-
-  // Label editing
-  const [labelDialogOpen, setLabelDialogOpen] = useState(false)
-  const [labelNode, setLabelNode] = useState<ClusterNode | null>(null)
-  // Address editing
-  const [addressDialogOpen, setAddressDialogOpen] = useState(false)
-  const [addressNode, setAddressNode] = useState<ClusterNode | null>(null)
-  // Conversion and promotion
-  const [convertOpen, setConvertOpen] = useState(false)
-  const [convertNode, setConvertNode] = useState<ClusterNode | null>(null)
-  const [promoteOpen, setPromoteOpen] = useState(false)
-  const [promoteNode, setPromoteNode] = useState<ClusterNode | null>(null)
-  // The changes the page follows. Kept in this page only: a reload forgets
-  // them, and the list still shows where each node ended up.
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const [updateOpen, setUpdateOpen] = useState(false)
+  // The conversions and promotions the page follows, and the managers removed
+  // here, whose secrets are to be rotated. Kept in this page only: a reload
+  // forgets them, and the list still shows where each server ended up.
   const [changes, setChanges] = useState<(RoleChange & { done?: boolean })[]>([])
-  const following = useRef(false)
+  const [removed, setRemoved] = useState<{ id: string; name: string }[]>([])
 
-  // Background refreshes don't toggle the page-level loading spinner —
-  // only the initial mount and the Refresh button do. Calling
-  // setLoading(true) inside loadNodes would trip react-hooks/set-state-in-effect
-  // because the interval below kicks it off synchronously.
-  const loadNodes = useCallback(() => {
-    // Each answer stands on its own: a refused node list must not cost the
-    // status that says whether this is a cluster at all.
-    Promise.allSettled([
-      api.getClusterStatus(),
-      api.getClusterNodes(),
-      api.getClusterOverview(),
-    ]).then(([s, n, o]) => {
-      if (s.status === 'fulfilled') setStatus(s.value)
-      if (n.status === 'fulfilled') {
-        setNodes(n.value.nodes ?? [])
-        setLocalId(n.value.local_id)
-        setNodesError(null)
-      } else {
-        setNodesError(message(n.reason))
-      }
-      if (o.status === 'fulfilled' && o.value) {
-        if (o.value.metrics) setMetrics(o.value.metrics)
-        setLatest(o.value.latest_version)
-      }
-    }).finally(() => setLoading(false))
+  const run = useClusterUpdateRun()
+  const progress = useMemo(() => reduceUpdateEvents(run.events), [run.events])
+  useEffect(() => { if (!run.running) markClusterUpdateSeen() }, [run])
+  useEffect(() => { if (list?.leader === 'heard' && !list.updating) settleClusterUpdateRun() }, [list, run])
+
+  // Every 3s while a conversion or promotion is under way. A conversion takes
+  // a voter out of Raft and a promotion adds one, so the managers may be
+  // electing a leader: a 503 or any other miss is not shown, the next read
+  // asks again. Past the timeout the ordinary pace is enough.
+  useVisibleInterval(() => {
+    const now = Date.now()
+    if (changes.some((c) => !c.done && now - c.startedAt <= ROLE_CHANGE_TIMEOUT_MS)) void read({ quiet: true })
+  }, 3000)
+
+  // After a change the list is read again and the shell is told, so the server
+  // picker shows the same servers, groups and leader as this list.
+  const changed = useCallback(() => {
+    void read()
+    window.dispatchEvent(new Event('sfpanel:cluster-changed'))
+  }, [read])
+
+  const changeDone = useCallback((nodeId: string) => {
+    setChanges((prev) => prev.map((c) => (c.nodeId === nodeId ? { ...c, done: true } : c)))
+    changed()
+  }, [changed])
+
+  const dismissChange = useCallback((nodeId: string) => {
+    setChanges((prev) => prev.filter((c) => c.nodeId !== nodeId))
   }, [])
 
-  const refresh = () => {
-    setLoading(true)
-    loadNodes()
+  const reference = useMemo(() => referenceVersion(list?.latest, list?.metrics.map((m) => m.version) ?? []), [list])
+  const target = list ? updatingTo(run, progress, list) : null
+
+  const startChange = (node: ClusterNode, to: RoleChange['target']) => {
+    setChanges((prev) => [
+      ...prev.filter((c) => c.nodeId !== node.id),
+      { nodeId: node.id, name: node.name, target: to, startedAt: Date.now() },
+    ])
   }
 
-  // Load on mount + poll every 15s while visible (paused when the tab is hidden).
-  useVisibleInterval(loadNodes, 15000)
-
-  // Every 3s while a conversion or promotion is under way, only the list. A
-  // conversion takes a voter out of Raft and a promotion adds one, so the
-  // managers may be electing a leader: a 503 or any other miss is not shown,
-  // the next poll asks again. Past the timeout the 15s poll is enough.
-  const followChanges = () => {
-    const now = Date.now()
-    if (following.current || !changes.some((c) => !c.done && now - c.startedAt <= ROLE_CHANGE_TIMEOUT_MS)) return
-    following.current = true
-    api.getClusterNodes()
-      .then((res) => {
-        setNodes(res.nodes ?? [])
-        setLocalId(res.local_id)
-      })
-      .catch(() => {})
-      .finally(() => { following.current = false })
-  }
-  useVisibleInterval(followChanges, 3000)
-
-  const leaderId = status?.leader_id ?? ''
-  const versions = useMemo(() => new Map(metrics.map((m) => [m.node_id, m.version])), [metrics])
-  const reference = useMemo(() => referenceVersion(latest, metrics.map((m) => m.version)), [latest, metrics])
-  const groups = useMemo(() => nodeGroups(nodes ?? []), [nodes])
-  const shown = useMemo(() => sortNodes(filterNodes(nodes ?? [], filter), leaderId), [nodes, filter, leaderId])
-
-  // After a change the list is fetched again and the shell is told, so the
-  // server picker shows the same nodes, groups and leader as this table.
-  const changed = useCallback(() => {
-    loadNodes()
-    window.dispatchEvent(new Event('sfpanel:cluster-changed'))
-  }, [loadNodes])
-
-  const handleRemove = async (node: ClusterNode) => {
+  const remove = async (node: ClusterNode) => {
     // A removed agent stays an agent until it is reset on its own server: the
-    // operator needs the command that makes it a standalone panel again. A
-    // removed manager still holds the cluster's secrets, which the security
-    // tab rotates.
+    // operator needs the command that makes it a standalone panel again.
     const ok = await confirm({
       title: t('cluster.nodes.confirmRemove', { name: node.name }),
       description: isAgent(node) ? t('cluster.nodes.removeAgentDesc') : t('cluster.nodes.removeManagerDesc'),
@@ -154,18 +130,36 @@ export default function ClusterNodes() {
     if (!ok) return
     try {
       await api.removeClusterNode(node.id)
-      toast.success(t('cluster.nodes.removed', { name: node.name }))
-      changed()
     } catch (err) {
-      toast.error(message(err))
+      if ((err as ApiError).code !== 'CLUSTER_QUORUM') {
+        toast.error(message(err))
+        return
+      }
+      const anyway = await confirm({
+        title: t('cluster.nodes.lastManager'),
+        description: t('cluster.nodes.lastManagerDesc', { name: node.name }),
+        confirmLabel: t('cluster.nodes.removeAnyway'),
+        danger: true,
+      })
+      if (!anyway) return
+      try {
+        await api.removeClusterNode(node.id, true)
+      } catch (again) {
+        toast.error(message(again))
+        return
+      }
     }
+    if (isAgent(node)) toast.success(t('cluster.nodes.removed', { name: node.name }))
+    // It still holds the cluster's secrets. The question said so, and was gone with the answer.
+    else setRemoved((prev) => [...prev, { id: node.id, name: node.name }])
+    changed()
   }
 
-  const handleTransferLeadership = async (node: ClusterNode) => {
+  const transfer = async (node: ClusterNode) => {
     const ok = await confirm({
       title: t('cluster.nodes.confirmTransfer', { name: node.name }),
       description: t('cluster.nodes.transferDesc'),
-      confirmLabel: t('cluster.nodes.transferLeadership'),
+      confirmLabel: t('cluster.nodes.transferAction'),
     })
     if (!ok) return
     try {
@@ -178,24 +172,41 @@ export default function ClusterNodes() {
     }
   }
 
-  const startChange = (node: ClusterNode, target: RoleChange['target']) => {
-    setChanges((prev) => [
-      ...prev.filter((c) => c.nodeId !== node.id),
-      { nodeId: node.id, name: node.name, target, startedAt: Date.now() },
-    ])
+  const leave = async () => {
+    const ok = await confirm({
+      title: t('cluster.leave.confirm'),
+      description: t('cluster.leave.confirmDesc'),
+      confirmLabel: t('cluster.leave.action'),
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      exited('left', (await api.leaveCluster()).warnings)
+    } catch (err) {
+      const { status, code, serverMessage } = err as ApiError
+      // Only a quorum refusal is one that forcing gets past. The reason (how
+      // many voters would be left) is in the server's sentence.
+      if (status !== 409 || code !== 'CLUSTER_QUORUM') {
+        toast.error(message(err))
+        return
+      }
+      const force = await confirm({
+        title: t('cluster.leave.forceConfirm'),
+        description: serverMessage,
+        confirmLabel: t('cluster.leave.forceAction'),
+        danger: true,
+      })
+      if (!force) return
+      try {
+        exited('left', (await api.leaveCluster(true)).warnings)
+      } catch (again) {
+        toast.error(message(again))
+      }
+    }
   }
 
-  const changeDone = useCallback((nodeId: string) => {
-    setChanges((prev) => prev.map((c) => (c.nodeId === nodeId ? { ...c, done: true } : c)))
-    changed()
-  }, [changed])
-
-  const dismissChange = useCallback((nodeId: string) => {
-    setChanges((prev) => prev.filter((c) => c.nodeId !== nodeId))
-  }, [])
-
   // Closed, the dialog is not asked for again by a reload of the same address.
-  const setAddAgent = (open: boolean) => {
+  const setAdding = (open: boolean) => {
     setAddOpen(open)
     if (!open && searchParams.has('add')) {
       setSearchParams((prev) => {
@@ -206,133 +217,136 @@ export default function ClusterNodes() {
     }
   }
 
-  const openLabelDialog = (node: ClusterNode) => {
-    setLabelNode(node)
-    setLabelDialogOpen(true)
-  }
-
-  const openAddressDialog = (node: ClusterNode) => {
-    setAddressNode(node)
-    setAddressDialogOpen(true)
-  }
-
-  const openConvertDialog = (node: ClusterNode) => {
-    setConvertNode(node)
-    setConvertOpen(true)
-  }
-
-  const openPromoteDialog = (node: ClusterNode) => {
-    setPromoteNode(node)
-    setPromoteOpen(true)
-  }
-
-  // Only an answer that says so means "not a cluster". Before the first answer,
-  // or when it failed, the page used to say this too.
-  if (status?.enabled === false) {
+  // An answer without a server in it is one of a server that is in no cluster
+  // any more: the status is about to say so.
+  if (!list || list.nodes.length === 0) {
     return (
-      <div className="bg-card rounded-2xl p-8 text-center">
-        <Server className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-        <p className="text-body text-muted-foreground">{t('cluster.notEnabled.title')}</p>
-      </div>
+      <ListLoadState loading={asking} error={asking ? null : error ?? ''} errorTitle={t('cluster.nodes.loadError')} onRetry={retry} />
     )
   }
 
-  if (nodes === null) {
-    return (
-      <ListLoadState
-        loading={loading}
-        error={loading ? null : nodesError ?? ''}
-        errorTitle={t('cluster.nodes.loadError')}
-        onRetry={refresh}
-      />
-    )
-  }
+  const { nodes, metrics, leaderId, leader } = list
+  const hasLeader = leader !== 'none'
+  const versions = new Map(metrics.map((m) => [m.node_id, m.version]))
+  // Where the update this browser started has each server, against the release it brings.
+  const steps = new Map(nodes.map((n) => [n.id, rowStep(progress, run.running, n.id, isOutdated(versions.get(n.id), progress.target))]))
+  // What it has done, or has left the leader to end with, is not left to do.
+  const behind = nodesBehind(nodes, metrics, target || reference).filter((n) => {
+    const step = steps.get(n.id)?.step
+    return step !== 'done' && !(progress.verdict === 'complete' && step === 'waiting')
+  })
+  const groups = nodeGroups(nodes)
+  const searching = nodes.length >= SEARCH_FROM || linked
+  const shown = sortNodes(filterNodes(nodes, filter), '')
 
-  // Every leader operation needs a leader to land on; NodeRowMenu decides
-  // which of them a node is offered.
-  const hasLeader = !!status?.is_leader || !!leaderId
+  const openFor = (dialog: Opened['dialog']) => (node: ClusterNode) => setOpened({ dialog, node, open: true })
+  const dialog = (which: Opened['dialog']) => ({
+    open: opened?.dialog === which && opened.open,
+    onOpenChange: (next: boolean) => { if (!next) setOpened((o) => o && { ...o, open: false }) },
+    node: opened?.dialog === which ? opened.node : null,
+  })
 
-  const labelChips = (node: ClusterNode) => (
-    <div className="flex items-center gap-1 flex-wrap">
-      {Object.entries(node.labels ?? {}).filter(([k]) => k !== GROUP_LABEL).map(([k, v]) => (
-        <span key={k} className="inline-flex items-center px-1.5 py-0.5 rounded text-caption font-medium bg-secondary text-muted-foreground">
-          {k}={v}
-        </span>
-      ))}
-    </div>
-  )
-
-  const menu = (node: ClusterNode) => (
+  const menuOf = (node: ClusterNode) => (
     <NodeRowMenu
       node={node}
       localId={localId}
       leaderId={leaderId}
       hasLeader={hasLeader}
-      onLabels={openLabelDialog}
-      onAddress={openAddressDialog}
-      onTransfer={handleTransferLeadership}
-      onRemove={handleRemove}
-      onConvert={openConvertDialog}
-      onPromote={openPromoteDialog}
+      onLabels={openFor('labels')}
+      onAddress={openFor('address')}
+      onTransfer={transfer}
+      onRemove={remove}
+      onConvert={openFor('convert')}
+      onPromote={openFor('promote')}
+      onLeave={leave}
     />
   )
-
+  const lines: NodeLine[] = shown.map((node) => {
+    const attached = node.id === localId
+    const step = steps.get(node.id)
+    // Back on the release, though its next heartbeat has yet to say so.
+    const updated = step?.step === 'done'
+    return {
+      node,
+      attached,
+      reference,
+      kind: nodeRoleKind(node, leaderId),
+      // This server answers: the page is open on it.
+      status: list.statesKnown ? node.status : attached ? 'online' : 'unknown',
+      version: updated ? progress.target : versions.get(node.id),
+      step: updated ? undefined : step,
+      // While an update runs the line above says how many it has to go.
+      behind: target === null && behind.includes(node),
+      menu: menuOf(node),
+    }
+  })
   // A converting node leaves Raft before it registers as an agent, and for
   // that moment the list does not have it: its row stays, saying so.
-  const absent = changes.filter((c) => !c.done && !nodes.some((n) => n.id === c.nodeId))
-  const startedText = (c: RoleChange) =>
-    c.target === 'agent' ? t('cluster.convert.started', { name: c.name }) : t('cluster.promote.started', { name: c.name })
-
-  const seen = (node: ClusterNode) => lastSeenAgo(node.last_seen, i18n.language) || '—'
+  const absent = changes
+    .filter((c) => !c.done && !nodes.some((n) => n.id === c.nodeId))
+    .map((c) => ({ id: c.nodeId, name: c.name, text: c.target === 'agent' ? t('cluster.convert.started', { name: c.name }) : t('cluster.promote.started', { name: c.name }) }))
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('cluster.nodes.count', { count: nodes.length })}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
-            <RefreshCw className={cn("h-4 w-4 mr-1", loading && "animate-spin")} />
-            {t('common.refresh')}
-          </Button>
-          <Button size="sm" onClick={() => setAddAgent(true)}>
-            <Plus className="h-4 w-4 mr-1" />
+      {headSlot && createPortal(
+        <>
+          {/* The page's one thing to do only while there is nothing else on it. */}
+          <Button size="sm" variant={nodes.length === 1 ? 'default' : 'outline'} onClick={() => setAdding(true)}>
+            <Plus />
             {t('cluster.addAgent.button')}
           </Button>
-        </div>
-      </div>
-
-      {nodesError && (
-        <div role="status" className="bg-warning/10 text-warning rounded-xl p-3 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-body font-medium">{t('cluster.nodes.loadFailed')}</p>
-            <p className="text-caption opacity-80 mt-0.5 break-words">{nodesError}</p>
-          </div>
-        </div>
+          <ClusterMenu
+            name={list.name}
+            hasLeader={hasLeader}
+            updating={target !== null}
+            onUpdate={() => setUpdateOpen(true)}
+            onRenamed={changed}
+            onDisbanded={(warnings) => exited('disbanded', warnings)}
+          />
+        </>,
+        headSlot,
       )}
 
-      {changes.length > 0 && (
-        <div className="space-y-2">
-          {changes.map((c) => (
-            <RoleChangeProgress
-              key={c.nodeId}
-              nodeId={c.nodeId}
-              name={c.name}
-              target={c.target}
-              startedAt={c.startedAt}
-              nodes={nodes}
-              onDone={changeDone}
-              onDismiss={dismissChange}
-            />
-          ))}
-        </div>
+      {leader === 'none' && <Notice tone="failed">{t('cluster.nodes.noLeader', votersNeeded(nodes))}</Notice>}
+      {leader === 'unreachable' && <Notice tone="warning">{t('cluster.nodes.leaderUnreachable')}</Notice>}
+      {error && leader !== 'none' && (
+        <Notice
+          tone="warning"
+          detail={error}
+          action={<Button size="sm" variant="outline" onClick={retry} disabled={asking}>{asking && <Loader2 className="animate-spin" />}{t('common.retry')}</Button>}
+        >
+          {t('cluster.nodes.loadFailed')}
+        </Notice>
       )}
+      <ClusterUpdateLine
+        target={target}
+        progress={progress}
+        behind={behind}
+        reference={reference}
+        hasLeader={hasLeader}
+        onUpdate={() => setUpdateOpen(true)}
+      />
+      {changes.map((c) => (
+        <RoleChangeProgress
+          key={c.nodeId}
+          nodeId={c.nodeId}
+          name={c.name}
+          target={c.target}
+          startedAt={c.startedAt}
+          nodes={nodes}
+          onDone={changeDone}
+          onDismiss={dismissChange}
+        />
+      ))}
+      {removed.map(({ id, name }) => (
+        <Notice key={id} tone="success" action={<RotateLink />} onClose={() => setRemoved((prev) => prev.filter((r) => r.id !== id))}>
+          {t('cluster.nodes.removedManager', { name })}
+        </Notice>
+      ))}
 
-      <NodeFilterBar filter={filter} onChange={setFilter} groups={groups} total={nodes.length} shown={shown.length} />
+      {searching && <NodeFilterBar filter={filter} onChange={setFilter} groups={groups} total={nodes.length} shown={shown.length} />}
 
-      {shown.length === 0 ? (
+      {shown.length === 0 && absent.length === 0 ? (
         <div className="bg-card rounded-2xl p-8 text-center text-body text-muted-foreground space-y-3">
           <p>{t('cluster.nodes.noMatch')}</p>
           <Button variant="outline" size="sm" onClick={() => setFilter(ALL_NODES)}>
@@ -340,118 +354,23 @@ export default function ClusterNodes() {
           </Button>
         </div>
       ) : (
-        <>
-          <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('cluster.nodes.name')}</TableHead>
-                  <TableHead>{t('cluster.nodes.kind')}</TableHead>
-                  <TableHead>{t('common.status')}</TableHead>
-                  <TableHead>{t('cluster.nodes.version')}</TableHead>
-                  <TableHead>{t('cluster.nodes.group')}</TableHead>
-                  <TableHead>{t('cluster.nodes.labels')}</TableHead>
-                  <TableHead>{t('cluster.nodes.lastSeen')}</TableHead>
-                  <TableHead className="max-lg:hidden">{t('cluster.nodes.apiAddress')}</TableHead>
-                  <TableHead>{t('common.actions')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((node) => (
-                  <TableRow key={node.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span data-node-name className="text-body font-medium">{node.name}</span>
-                        {node.id === localId && (
-                          <span className="text-caption text-muted-foreground">({t('layout.cluster.localNode')})</span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell><KindBadge kind={nodeRoleKind(node, leaderId)} /></TableCell>
-                    <TableCell><NodeStatus status={node.status} /></TableCell>
-                    <TableCell className="text-body"><NodeVersion version={versions.get(node.id)} reference={reference} /></TableCell>
-                    <TableCell className="text-body"><NodeGroup node={node} /></TableCell>
-                    <TableCell>{labelChips(node)}</TableCell>
-                    <TableCell className="text-body text-muted-foreground">{seen(node)}</TableCell>
-                    <TableCell className="text-body text-muted-foreground max-lg:hidden">{node.api_address}</TableCell>
-                    <TableCell>{menu(node)}</TableCell>
-                  </TableRow>
-                ))}
-                {absent.map((c) => (
-                  <TableRow key={`absent-${c.nodeId}`}>
-                    <TableCell>
-                      <span data-node-name className="text-body font-medium">{c.name}</span>
-                    </TableCell>
-                    <TableCell colSpan={8} className="text-body text-muted-foreground">
-                      <span className="inline-flex items-center gap-2">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                        {startedText(c)}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="md:hidden space-y-2">
-            {shown.map((node) => (
-              <NodeCard
-                key={node.id}
-                node={node}
-                kind={nodeRoleKind(node, leaderId)}
-                isLocal={node.id === localId}
-                version={versions.get(node.id)}
-                reference={reference}
-                lastSeen={seen(node)}
-                labels={labelChips(node)}
-                menu={menu(node)}
-              />
-            ))}
-            {absent.map((c) => (
-              <div key={`absent-${c.nodeId}`} className="bg-card rounded-2xl p-4 space-y-1">
-                <p className="text-body font-medium">{c.name}</p>
-                <p className="text-caption text-muted-foreground inline-flex items-center gap-2">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                  {startedText(c)}
-                </p>
-              </div>
-            ))}
-          </div>
-        </>
+        <NodeList lines={lines} absent={absent} versionsKnown={complete} />
       )}
 
-      {/* Label editing dialog */}
-      <NodeLabelsDialog
-        open={labelDialogOpen}
-        onOpenChange={setLabelDialogOpen}
-        node={labelNode}
-        onSaved={changed}
-      />
+      <RecentEvents events={list.events} />
 
-      <AddAgentDialog open={addOpen} onOpenChange={setAddAgent} onJoined={changed} />
-
-      <EditNodeAddressDialog
-        open={addressDialogOpen}
-        onOpenChange={setAddressDialogOpen}
-        node={addressNode}
-        onSaved={changed}
-      />
-
-      <ConvertNodeDialog
-        open={convertOpen}
-        onOpenChange={setConvertOpen}
-        node={convertNode}
-        localId={localId}
+      <AddAgentDialog open={addOpen} onOpenChange={setAdding} onJoined={changed} />
+      <NodeLabelsDialog {...dialog('labels')} onSaved={changed} />
+      <EditNodeAddressDialog {...dialog('address')} onSaved={changed} />
+      <ConvertNodeDialog {...dialog('convert')} localId={localId} nodes={nodes} onStarted={(node) => startChange(node, 'agent')} />
+      <PromoteNodeDialog {...dialog('promote')} onStarted={(node) => startChange(node, 'manager')} />
+      <ClusterUpdateDialog
+        open={updateOpen}
+        onOpenChange={setUpdateOpen}
         nodes={nodes}
-        onStarted={(node) => startChange(node, 'agent')}
-      />
-
-      <PromoteNodeDialog
-        open={promoteOpen}
-        onOpenChange={setPromoteOpen}
-        node={promoteNode}
-        onStarted={(node) => startChange(node, 'manager')}
+        behind={behind}
+        version={reference}
+        onStart={(agentsAtATime) => void startClusterUpdate({ leaderId, onLeader: leaderId === localId, agentsAtATime, t })}
       />
     </div>
   )

@@ -53,14 +53,14 @@ async function fixture(page: Page, opts: { cluster?: boolean } = {}) {
 
 test('an old firewall-logs address opens the logs screen on the firewall source', async ({ page }) => {
   const reads = await fixture(page)
-  await page.goto('/cluster/overview')
+  await page.goto('/cluster/nodes')
   await page.goto('/firewall/logs')
   await expect(page).toHaveURL(/\/logs\?source=firewall$/)
   await expect.poll(() => reads).toEqual(['firewall'])
   // Replaced, not pushed: Back leaves the screen instead of bouncing off the
   // old address back onto it.
   await page.goBack()
-  await expect(page).toHaveURL(/\/cluster\/overview$/)
+  await expect(page).toHaveURL(/\/cluster\/nodes$/)
 })
 
 test('the firewall tabs have no logs tab', async ({ page }) => {

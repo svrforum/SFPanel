@@ -8,10 +8,10 @@ const POLL_MS = 60_000
 
 /**
  * How many online servers run behind the cluster's version, for the sidebar.
- * Counted from /cluster/overview by nodesToUpdate, the rule the overview's
- * banner uses, so the two cannot disagree on the number — only on when they
- * last looked: the overview is pushed live, this reads once a minute while
- * the tab is shown. 0 while `enabled` is false. A read that fails keeps the
+ * Counted from /cluster/overview by nodesToUpdate, the rule the server list
+ * uses, so the two cannot disagree on the number — only on when they last
+ * looked: the list is pushed live, this reads once a minute while the tab is
+ * shown. 0 while `enabled` is false. A read that fails keeps the
  * last count: a leader that cannot answer for a moment says nothing about
  * who is behind.
  */

@@ -301,7 +301,7 @@ test('an old cluster stack address opens the stack screen on its server through 
   // without a word, and the picker went on naming the attached one.
   await expect(page.getByRole('button', { name: /Choose a server: agent-1/ })).toBeVisible()
   await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Cluster' }).click()
-  await expect(page).toHaveURL(/\/cluster\/overview$/)
+  await expect(page).toHaveURL(/\/cluster\/nodes$/)
   // Leaving does not put the server back: it is the one chosen now.
   expect(await stored(page)).toBe('agent-1')
 })
@@ -361,7 +361,7 @@ const OLD_APP: { path: string; lands: RegExp; heading: string | RegExp; tabbed?:
   { path: '/firewall', lands: /\/firewall\/rules\?node=m-1$/, heading: 'Firewall', tabbed: true },
   { path: '/disk', lands: /\/disk\/overview\?node=m-1$/, heading: 'Disks', tabbed: true },
   { path: '/packages', lands: /\/packages\?node=m-1$/, heading: 'System', tabbed: true },
-  { path: '/cluster', lands: /\/cluster\/overview$/, heading: 'Cluster', tabbed: true },
+  { path: '/cluster', lands: /\/cluster\/nodes$/, heading: 'Cluster', tabbed: true },
   { path: '/settings', lands: /\/settings(\?tab=[a-z]+)?$/, heading: 'Settings' },
 ]
 
@@ -371,7 +371,7 @@ test("the first app's fifteen paths each open a drawn page", async ({ page }) =>
   for (const { path, lands, heading, tabbed } of OLD_APP) {
     // From a page about all servers each time: a page that broke would keep
     // its error screen through the next move and hide whether that one drew.
-    await page.goto('/cluster/overview')
+    await page.goto('/cluster/nodes')
     await expect(page.getByRole('heading', { level: 1, name: 'Cluster' })).toBeVisible()
     await moveTo(page, path)
     // Soft: one path that fails does not hide the others.
@@ -501,7 +501,7 @@ test.describe('phone', () => {
   // does More, its menu now under the new server's name.
   test('a pick that opens a dashboard closes More; one that stays keeps it', async ({ page }) => {
     await mock(page, { storage: CLUSTER })
-    await page.goto('/cluster/overview')
+    await page.goto('/cluster/nodes')
     await page.getByRole('button', { name: 'More' }).tap()
     const drawer = page.getByRole('dialog')
     await drawer.getByRole('button', { name: /^m-1/ }).tap()

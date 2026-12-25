@@ -39,7 +39,7 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
   const { t } = useTranslation()
 
   const online = (row: R) => (
-    <StatusPill tone={row.online ? 'success' : 'muted'}>
+    <StatusPill tone={row.online ? 'success' : 'destructive'}>
       {row.online ? t('cluster.status.online') : t('cluster.status.offline')}
     </StatusPill>
   )

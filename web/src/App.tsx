@@ -48,7 +48,7 @@ const FirewallPorts = lazy(() => import('@/pages/firewall/FirewallPorts'))
 const FirewallFail2ban = lazy(() => import('@/pages/firewall/FirewallFail2ban'))
 const FirewallDocker = lazy(() => import('@/pages/firewall/FirewallDocker'))
 const Cluster = lazy(() => import('@/pages/Cluster'))
-const ClusterOverview = lazy(() => import('@/pages/cluster/ClusterOverview'))
+const ClusterStart = lazy(() => import('@/pages/cluster/ClusterStart'))
 const ClusterNodes = lazy(() => import('@/pages/cluster/ClusterNodes'))
 const ClusterSecurity = lazy(() => import('@/pages/cluster/ClusterSecurity'))
 const ClusterTasks = lazy(() => import('@/pages/cluster/ClusterTasks'))
@@ -241,8 +241,9 @@ export default function App() {
                 <Route path="cluster/stacks" element={<Navigate to="/cluster/running" replace />} />
                 <Route path="cluster/stacks/:node/:name" element={<LegacyClusterStack />} />
                 <Route path="cluster" element={<Cluster />}>
-                  <Route index element={<Navigate to="overview" replace />} />
-                  <Route path="overview" element={<ClusterOverview />} />
+                  <Route index element={<Navigate to="nodes" replace />} />
+                  {/* Where a cluster is created or joined; in one, its old address leads to the servers. */}
+                  <Route path="overview" element={<ClusterStart />} />
                   <Route path="running" element={<Running scope="cluster" />} />
                   <Route path="nodes" element={<ClusterNodes />} />
                   <Route path="security" element={<ClusterSecurity />} />

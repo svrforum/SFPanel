@@ -138,8 +138,6 @@ export function nodeStatusColor(status: string): string {
   switch (status) {
     case 'online':
       return 'bg-success'
-    case 'suspect':
-      return 'bg-warning'
     case 'offline':
       return 'bg-destructive'
     default:

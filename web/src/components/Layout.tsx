@@ -271,10 +271,10 @@ export default function Layout() {
   }, [])
 
   // Under the menu: what is behind leads to where it is updated. A cluster
-  // counts its servers behind and sends to the overview, whose banner counts
+  // counts its servers behind and sends to their list, whose first line counts
   // the same; a single server sends to its own update.
   const update = clusterEnabled === true
-    ? (updateCount > 0 ? { label: t('layout.updateCount', { count: updateCount }), to: '/cluster/overview' } : null)
+    ? (updateCount > 0 ? { label: t('layout.updateCount', { count: updateCount }), to: '/cluster/nodes' } : null)
     : (updateAvailable ? { label: t('layout.updateAvailable'), to: '/settings?tab=system' } : null)
   const versionTo = '/settings?tab=system'
 

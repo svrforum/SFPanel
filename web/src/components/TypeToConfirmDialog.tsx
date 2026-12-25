@@ -61,7 +61,8 @@ export function TypeToConfirmDialog({
     setTyped('')
   }
 
-  const matches = typed === confirmPhrase
+  // A name that is not known yet is no phrase: an empty field would match it.
+  const matches = confirmPhrase !== '' && typed === confirmPhrase
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

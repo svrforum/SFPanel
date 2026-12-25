@@ -43,7 +43,7 @@ async function mock(page: Page, opts: Opts = {}) {
     const path = new URL(req.url()).pathname.replace('/api/v1', '')
     if (req.method() !== 'GET') calls.push({ method: req.method(), path })
     const list = opts.nodes?.() ?? [leader, nodeB, nodeC, agent]
-    if (path === '/cluster/nodes' && list === 503) {
+    if ((path === '/cluster/nodes' || path === '/cluster/overview') && list === 503) {
       await route.fulfill({ status: 503, json: { success: false, error: { code: 'INTERNAL_ERROR', message: 'no leader' } } })
       return
     }
@@ -184,7 +184,7 @@ test('the leader cannot be converted', async ({ page }) => {
   const item = menu.getByRole('menuitem', { name: 'Convert to agent' })
   await expect(item).toBeVisible()
   await expect(item).toBeDisabled()
-  await expect(menu).toContainText('The leader cannot be converted. Transfer leadership first.')
+  await expect(menu).toContainText('The leader cannot be converted. Make another manager the leader first.')
   await page.keyboard.press('Escape')
 
   // Another manager's item is not held back, and carries no such hint.

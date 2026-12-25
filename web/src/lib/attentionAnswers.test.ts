@@ -181,7 +181,7 @@ describe('the servers of the cluster', () => {
   // For the first half minute of a new leader every other server is
   // "offline" by its status: it has not heard from them yet.
   it('that are only marked offline are believed to be when they do not answer here either', () => {
-    const nodes = [node('a', { status: 'offline' }), node('b', { status: 'suspect' }), node('c', { status: 'offline' })]
+    const nodes = [node('a', { status: 'offline' }), node('b', { status: 'offline' }), node('c', { status: 'offline' })]
     const silent = fleetServers(nodes, [], loads({ a: bad, b: good, c: { phase: 'loading' } }), () => false).map((s) => s.silent)
     // b answered: attention.ts draws no line for it, whatever is said here.
     expect(silent).toEqual([{ since: '2026-12-24T12:50:00Z', dismissed: false }, { since: '2026-12-24T12:50:00Z', dismissed: false }, undefined])
