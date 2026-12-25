@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { settled } from './helpers'
 
 // In a cluster the address names the server a page acts on: ?node=<id>, the
 // attached server by its own id too, so a bookmark, a new tab or a reload opens
@@ -86,6 +87,14 @@ async function mock(page: Page, opts: MockOptions = {}) {
     }
     else if (path === '/cluster/overview') data = { name: 'lab', node_count: 4, leader_id: 'm-1', nodes, metrics: [] }
     else if (path === '/cluster/events') data = { events: [] }
+    else if (path === '/cluster/rotation') data = {
+      jwt: { generation: 1, managers: [] }, proxy: { generation: 1, managers: [] }, agent_keys: { generation: 1, pending: 0, agents: [] }, ca: { current_pin: 'c'.repeat(64), raft_tls: true },
+    }
+    // Nobody has saved the connection values, and no server has an agent.
+    else if (path === '/agents/settings') data = { zabbix: { server: '', server_active: '', host_metadata: '' }, wazuh: { manager: '', groups: '', version: '4.14.10' }, saved: false }
+    else if (path === '/agents/status') data = {
+      os: { id: 'debian', version_id: '13', codename: 'trixie', pretty: 'Debian GNU/Linux 13' }, zabbix: { state: 'none' }, wazuh: { state: 'none' }, checked_at: base.last_seen,
+    }
     // Whole enough for the dashboard to draw rather than its error screen.
     else if (path === '/system/overview') data = {
       version: '0.94.0', host: { hostname: 'm-1-host', os: 'linux', platform: 'debian', platform_version: '13', kernel: '6.12', uptime: 3600, num_cpu: 4 },
@@ -385,7 +394,7 @@ test('every address of the list belongs to one section here', () => {
 for (const { name, at, heading, tabbed } of SECTIONS) {
   test(`the addresses of ${name} each open a drawn page`, async ({ page }) => {
     test.setTimeout(90000)
-    await mock(page, { storage: CLUSTER })
+    const requests = await mock(page, { storage: CLUSTER })
     for (const [path, lands] of Object.entries(ADDRESSES).filter(([to]) => at.test(to))) {
       // From a page about all servers each time: a page that broke would keep
       // its error screen through the next move and hide whether that one drew.
@@ -397,6 +406,7 @@ for (const { name, at, heading, tabbed } of SECTIONS) {
         const url = new URL(page.url())
         return `${url.pathname} ${url.searchParams.get('node')}`
       }, path).toBe(`${lands} ${NAMES_NO_SERVER.test(lands) ? null : 'm-1'}`)
+      await settled(() => requests.length)
       const main = page.getByRole('main')
       await expect.soft(main.getByRole('heading', { level: 1, name: heading }), path).toBeAttached()
       await expect.soft(main.getByRole('heading', { level: 1 }), path).toHaveCount(1)

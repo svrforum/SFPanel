@@ -22,7 +22,7 @@ async function mock(page: Page) {
     else if (path.endsWith('/alerts/channels') || path.endsWith('/alerts/rules')) data = []
     else if (path.endsWith('/audit/logs')) data = { logs: [], total: 0 }
     else if (path.endsWith('/appstore/categories') || path.endsWith('/appstore/apps')) data = []
-    else if (path.endsWith('/docker/compose') || path.endsWith('/docker/containers') || path.endsWith('/cron')) data = []
+    else if (path.endsWith('/docker/compose') || path.endsWith('/docker/containers') || path.endsWith('/cron') || path.endsWith('/logs/sources')) data = []
     await route.fulfill({ json: { success: true, data } })
   })
 }

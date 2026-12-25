@@ -95,7 +95,8 @@ test('every page begins at the same place under its head on a phone', async ({ p
     ['/services', true], ['/cron', true], ['/firewall/rules', true], ['/disk/overview', true], ['/network/interfaces', true],
     ['/files', false], ['/settings', false],
   ] as const) {
-    await page.goto(path)
+    // Judged with its answers drawn, not in the moment before they come.
+    await page.goto(path, { waitUntil: 'networkidle' })
     const head = page.getByRole('main').locator('header').first()
     await expect(head.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(head.locator('[data-tab-thumb]')).toHaveCount(tabbed ? 1 : 0)

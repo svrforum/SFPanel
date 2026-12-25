@@ -45,6 +45,18 @@ export async function comeBack(page: Page): Promise<void> {
   })
 }
 
+// What the page asked for has been answered and drawn: no request more for half
+// a second. A page that breaks on an answer shows its name first, and a test
+// that looks only then calls it drawn. `asked` counts the requests.
+export async function settled(asked: () => number): Promise<void> {
+  let before = -1
+  await expect.poll(() => {
+    const quiet = asked() === before
+    before = asked()
+    return quiet
+  }, { intervals: [500] }).toBe(true)
+}
+
 // What a page can do besides its one main action is behind the ⋯ in its head.
 export async function moreAction(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: /^(More actions|다른 동작)$/ }).click()
