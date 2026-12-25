@@ -2568,10 +2568,6 @@
     "connectedServer": "Connected Server",
     "disconnectServer": "Disconnect",
     "tuning": {
-      "systemSpecs": "System Specs",
-      "cores": "Cores",
-      "kernel": "Kernel",
-      "optimizationStatus": "Optimization Status",
       "optimized": "Optimized",
       "apply": "Apply",
       "applyAll": "Apply All",
@@ -2630,7 +2626,11 @@
           "body": "zfs_arc_max is 0, so since OpenZFS 2.3 the ARC may grow to the larger of five eighths of memory and all of it less 1 GiB. Set zfs_arc_max in /etc/modprobe.d/zfs.conf by the Proxmox guideline (2 GiB base plus 1 GiB per TiB of storage); with root on ZFS it takes effect after update-initramfs -u -k all and a reboot."
         }
       },
-      "openSwap": "Open Disks › Swap"
+      "openSwap": "Open Disks › Swap",
+      "differing": "{{count}} settings differ from the recommended values",
+      "allRecommended": "All at the recommended values",
+      "differ": "{{count}} differ",
+      "resetNothing": "The settings file is gone. The current values stay until the server restarts."
     },
     "tabAlerts": "Alerts",
     "alerts": {

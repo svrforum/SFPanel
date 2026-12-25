@@ -5,11 +5,10 @@ import { api, type ApiError } from '@/lib/api'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { useServerScope } from '@/hooks/useServerScope'
 import { ListLoadState } from '@/components/ListLoadState'
-import { formatBytes } from '@/lib/utils'
-import type { TuningStatus, TuningCategory } from '@/types/api'
+import type { TuningStatus, TuningCategory, TuningParam } from '@/types/api'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { ChevronDown, ChevronRight, Check, Minus, RotateCcw, Zap, Shield, HardDrive, Cpu, MemoryStick, Network, Info, AlertTriangle, Timer } from 'lucide-react'
+import { ChevronDown, ChevronRight, Check, Minus, RotateCcw, Zap, Shield, HardDrive, MemoryStick, Network, Info, AlertTriangle, Timer } from 'lucide-react'
 import { LoadingBlock } from '@/components/LoadingBlock'
 
 const CATEGORY_META: Record<string, { icon: typeof Network; color: string }> = {
@@ -146,8 +145,10 @@ export default function Tuning() {
     }))) return
     setResetting(true)
     try {
-      await api.resetTuning()
-      toast.success(t('settings.tuning.resetSuccess'))
+      const r = await api.resetTuning()
+      // A settings file from before the old values were kept has none to put back.
+      if (r?.restored === 0) toast.warning(t('settings.tuning.resetNothing'))
+      else toast.success(t('settings.tuning.resetSuccess'))
       await loadStatus()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('settings.tuning.resetFailed')
@@ -185,63 +186,23 @@ export default function Tuning() {
     )
   }
 
-  const overallPercent = status.total_params > 0
-    ? Math.round((status.applied / status.total_params) * 100)
-    : 0
+  // By what the kernel has, not by what the panel's own file says.
+  const differs = (p: TuningParam) => (p.current ?? '').trim().split(/\s+/).join(' ') !== p.recommended.trim().split(/\s+/).join(' ')
+  const differing = status.categories.reduce((n, cat) => n + cat.params.filter(differs).length, 0)
 
   return (
     <div className="space-y-6">
       {head}
 
-      {/* System Specs */}
       <div className="bg-card rounded-2xl p-5">
-        <div className="flex items-center gap-2 mb-4">
-          <Cpu className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-heading font-semibold">{t('settings.tuning.systemSpecs')}</h3>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-1">
-            <p className="text-caption text-muted-foreground uppercase tracking-wider">CPU</p>
-            <p className="text-body font-medium">{status.system_info.cpu_cores} {t('settings.tuning.cores')}</p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-caption text-muted-foreground uppercase tracking-wider">RAM</p>
-            <p className="text-body font-medium">{formatBytes(status.system_info.total_ram)}</p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-caption text-muted-foreground uppercase tracking-wider">{t('settings.tuning.kernel')}</p>
-            <p className="text-body font-medium">{status.system_info.kernel}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Overall Progress */}
-      <div className="bg-card rounded-2xl p-5">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-primary" />
-            <h3 className="text-heading font-semibold">{t('settings.tuning.optimizationStatus')}</h3>
-          </div>
-          <span className="text-body font-semibold text-primary">
-            {status.applied} / {status.total_params}
-          </span>
-        </div>
-        <div className="h-2 rounded-full bg-secondary overflow-hidden mb-4">
-          <div
-            className="h-full rounded-full transition-[width] duration-500"
-            style={{
-              width: `${overallPercent}%`,
-              backgroundColor: overallPercent === 100 ? 'var(--success)' : overallPercent > 50 ? 'var(--primary)' : 'var(--warning)',
-            }}
-          />
-        </div>
+        <h3 className="mb-3 text-heading font-semibold">{differing > 0 ? t('settings.tuning.differing', { count: differing }) : t('settings.tuning.allRecommended')}</h3>
         <div className="flex flex-wrap gap-2">
           <Button
+            variant="outline"
             onClick={() => handleApply()}
-            disabled={applying !== null || countdown > 0 || status.applied === status.total_params}
-           
+            disabled={applying !== null || countdown > 0 || differing === 0}
           >
-            <Zap className="h-4 w-4 mr-2" />
+            <Zap />
             {applying === 'all' ? t('settings.tuning.applying') : t('settings.tuning.applyAll')}
           </Button>
           <Button
@@ -360,7 +321,7 @@ export default function Tuning() {
         const meta = CATEGORY_META[cat.name] || { icon: Zap, color: 'var(--primary)' }
         const Icon = meta.icon
         const isExpanded = expanded[cat.name] || false
-        const allApplied = cat.applied === cat.total
+        const off = cat.params.filter(differs).length
 
         return (
           <div key={cat.name} className="bg-card rounded-2xl overflow-hidden">
@@ -396,7 +357,7 @@ export default function Tuning() {
               </div>
 
               <div className="flex shrink-0 items-center gap-3">
-                {allApplied ? (
+                {off === 0 ? (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success">
                     <Check className="h-3 w-3 mr-1" />
                     {t('settings.tuning.optimized')}
@@ -404,13 +365,13 @@ export default function Tuning() {
                 ) : (
                   <>
                     <span className="text-caption text-muted-foreground">
-                      {cat.applied}/{cat.total}
+                      {t('settings.tuning.differ', { count: off })}
                     </span>
                     <Button
                       size="sm"
                       variant="outline"
                       className="relative z-10 rounded-lg h-7 text-caption"
-                      disabled={applying !== null}
+                      disabled={applying !== null || countdown > 0}
                       onClick={() => handleApply([cat.name])}
                     >
                       {applying === cat.name ? t('settings.tuning.applying') : t('settings.tuning.apply')}
@@ -446,20 +407,19 @@ export default function Tuning() {
                       <div className="min-w-0 flex-1 basis-48">
                         <div className="flex items-center gap-2">
                           <code className="text-caption font-mono text-foreground/80 break-all">{param.key}</code>
-                          {param.applied ? (
+                          {!differs(param) ? (
                             <Check className="h-3.5 w-3.5 text-success shrink-0" />
                           ) : (
                             <Minus className="h-3.5 w-3.5 text-warning shrink-0" />
                           )}
                         </div>
                         <p className="text-caption text-muted-foreground mt-0.5">{param.description}</p>
-                        {param.key === 'vm.swappiness' && <p className="text-caption mt-0.5">{swapLink}</p>}
                       </div>
                       <div className="min-w-0 text-right ms-auto">
                         <div className="flex flex-wrap items-center justify-end gap-x-2 text-caption">
                           <span className="text-muted-foreground break-all">{param.current || '-'}</span>
                           <span className="text-muted-foreground/50">→</span>
-                          <span className={`break-all ${param.applied ? 'text-success font-medium' : 'text-primary font-medium'}`}>
+                          <span className={`break-all ${!differs(param) ? 'text-success font-medium' : 'text-primary font-medium'}`}>
                             {param.recommended}
                           </span>
                         </div>

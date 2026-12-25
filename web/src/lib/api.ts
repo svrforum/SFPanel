@@ -952,7 +952,7 @@ class ApiClient {
   }
 
   resetTuning() {
-    return this.request<{ message: string }>('/system/tuning/reset', {
+    return this.request<{ message: string; restored?: number }>('/system/tuning/reset', {
       method: 'POST',
     })
   }

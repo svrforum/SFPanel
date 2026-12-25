@@ -2548,10 +2548,6 @@
     "connectedServer": "연결된 서버",
     "disconnectServer": "연결 해제",
     "tuning": {
-      "systemSpecs": "시스템 사양",
-      "cores": "코어",
-      "kernel": "커널",
-      "optimizationStatus": "최적화 현황",
       "optimized": "적용됨",
       "apply": "적용",
       "applyAll": "전체 적용",
@@ -2610,7 +2606,11 @@
           "body": "zfs_arc_max가 0이라 OpenZFS 2.3부터 ARC가 메모리의 5/8과 '전체 − 1 GiB' 중 큰 쪽까지 커질 수 있어요. Proxmox 문서의 기준(기본 2 GiB + 스토리지 1 TiB당 1 GiB)으로 /etc/modprobe.d/zfs.conf에 zfs_arc_max를 정하세요. 루트가 ZFS면 update-initramfs -u -k all 후 재부팅해야 적용돼요."
         }
       },
-      "openSwap": "디스크 › 스왑 열기"
+      "openSwap": "디스크 › 스왑 열기",
+      "differing": "권장값과 다른 설정 {{count}}개",
+      "allRecommended": "모두 권장값이에요",
+      "differ": "다른 값 {{count}}개",
+      "resetNothing": "설정 파일은 지웠어요. 지금 값은 서버를 다시 시작할 때까지 남아요."
     },
     "tabAlerts": "알림",
     "alerts": {

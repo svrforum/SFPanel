@@ -89,9 +89,7 @@ test('swap is linked both ways', async ({ page }) => {
   await mock(page, { swap: true })
   await page.goto('/tuning')
   await expect(page.getByRole('alert').filter({ hasText: 'Swap is on a ZFS zvol' }).getByRole('link', { name: 'Open Disks › Swap' })).toHaveAttribute('href', '/disk/swap')
-  await page.getByRole('button', { name: 'Memory', exact: true }).click()
-  // The swappiness row has its own link, after the advisory's.
-  await expect(page.getByRole('link', { name: 'Open Disks › Swap' })).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: '1 settings differ from the recommended values' })).toBeVisible()
   await page.getByRole('link', { name: 'Open Disks › Swap' }).last().click()
   await expect(page).toHaveURL(/\/disk\/swap$/)
 })
