@@ -1667,7 +1667,7 @@ class ApiClient {
   // existing file at all, which is what "New file" needs — sharing this route
   // without it truncated whatever was already there.
   writeFile(path: string, content: string, opts?: { expectModTime?: string; createOnly?: boolean }) {
-    return this.request('/files/write', {
+    return this.request<{ path: string; modTime?: string }>('/files/write', {
       method: 'POST',
       body: JSON.stringify({
         path,
@@ -1717,7 +1717,7 @@ class ApiClient {
   }
 
   searchFiles(path: string, q: string, limit = 200) {
-    return this.request<{ results: FileEntry[]; count: number; truncated: boolean }>(
+    return this.request<{ results: FileEntry[]; count: number; truncated: boolean; timed_out?: boolean }>(
       `/files/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}&limit=${limit}`
     )
   }

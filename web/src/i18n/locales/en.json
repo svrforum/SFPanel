@@ -55,7 +55,8 @@
       "rateLimited": "GitHub's request allowance is used up. Try again after {{reset_at}}, or add a token.",
       "rateLimitReset": "it resets, within the hour"
     },
-    "asks": "{{label}}…"
+    "asks": "{{label}}…",
+    "undo": "Undo"
   },
   "layout": {
     "brand": "SFPanel",
@@ -3291,7 +3292,6 @@
     }
   },
   "files": {
-    "count": "{{count}} items",
     "name": "Name",
     "size": "Size",
     "modified": "Modified",
@@ -3318,7 +3318,6 @@
     "upload": "Upload",
     "uploadSuccess": "\"{{name}}\" uploaded",
     "uploadFailed": "Failed to upload file",
-    "uploadOptions": "Upload options",
     "uploadLimit": {
       "menu": "Upload limit…",
       "title": "Upload limit",
@@ -3335,7 +3334,7 @@
     "editFile": "Edit File",
     "loadingFile": "Loading file content…",
     "readFailed": "Failed to read file",
-    "saveSuccess": "File saved",
+    "saveSuccess": "Saved",
     "saveFailed": "Failed to save file",
     "download": "Download",
     "rename": "Rename",
@@ -3356,7 +3355,7 @@
     "uploading": "Uploading file",
     "downloadFailed": "File download failed",
     "search": "Search this folder",
-    "searchPlaceholder": "Search this folder…",
+    "searchPlaceholder": "Find a file name under this folder…",
     "searchFailed": "Search failed",
     "searchEmpty": "No matching files found",
     "searchResultCount": "{{count}} results",
@@ -3408,9 +3407,6 @@
     "previewTooLarge": "Too large to preview — download it to open it.",
     "previewBinary": "This file is not text and cannot be shown here.",
     "previewFailed": "Could not load the preview. Download the file to open it.",
-    "hiddenCount": "{{count}} hidden",
-    "showHidden": "Show dotfiles",
-    "folder": "Folder",
     "move": "Move",
     "moveTo": "Move to…",
     "moveTitle": "Move to folder",
@@ -3433,7 +3429,6 @@
     "deletingNth": "{{index}} of {{total}}",
     "deleteDirWarning": "{{count}} of these are folders — everything inside goes too.",
     "deleteManyWarning": "About to move {{count}} entries, {{dirs}} of them folders, to the trash with everything inside them. Any on another disk than the trash are deleted permanently instead.",
-    "browsingNode": "Browsing {{node}}",
     "permissionsSaved": "Permissions updated",
     "permissionsFailed": "Could not update permissions",
     "permissionsSymlink": "This is a link to {{target}}. Change permissions on that file instead.",
@@ -3487,8 +3482,17 @@
     "emptyTrash": "Empty trash",
     "emptyTrashTitle": "Empty the trash?",
     "emptyTrashBody": "{{count}} entries will be gone for good.",
-    "viewList": "List",
-    "viewGrid": "Grid"
+    "viewList": "Show as a list",
+    "viewGrid": "Show as a grid",
+    "saveUndone": "Put back as it was before the save",
+    "undoStale": "The file changed since, so it was not put back",
+    "savedState": "saved",
+    "openItsFolder": "Open its folder",
+    "searchTimedOut": "The search stopped after 10 seconds. Try from a folder further in.",
+    "new": "New",
+    "showDotfiles_one": "Show {{count}} dotfile",
+    "showDotfiles_other": "Show {{count}} dotfiles",
+    "hideDotfiles": "Hide dotfiles"
   },
   "cron": {
     "runNow": "Run now",

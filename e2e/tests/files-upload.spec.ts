@@ -70,10 +70,10 @@ test('a file over the limit says so and offers to change the limit', async ({ pa
   await page.getByRole('button', { name: 'Change limit' }).click()
   const dialog = page.getByRole('dialog', { name: 'Upload limit' })
   await expect(dialog).toBeVisible()
-  // Closed, it hands the focus to Upload options: the toast's button is gone.
+  // Closed, it hands the focus to New, beside Upload: the toast's button is gone.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Upload options' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toBeFocused()
 })
 
 test('in Korean the refusal reads in Korean', async ({ page }) => {

@@ -122,7 +122,7 @@ test.describe('touch', () => {
   test('both halves of the upload button are the same height', async ({ page }) => {
     await open(page, '/files', 360, 740)
     const upload = await box(page.getByRole('button', { name: '업로드', exact: true }))
-    const more = await box(page.getByRole('button', { name: '업로드 설정' }))
+    const more = await box(page.getByRole('button', { name: '새로 만들기' }))
     expect(more.height).toBe(upload.height)
   })
 })

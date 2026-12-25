@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -84,6 +85,9 @@ type FileEntry struct {
 	// TargetIsDir says whether the link resolves to a directory, so a click
 	// can navigate into it instead of failing.
 	TargetIsDir bool `json:"targetIsDir,omitempty"`
+	// LinkPath is the file a link leads to. Reading, saving and downloading
+	// refuse a link itself, so it is this path they are asked for.
+	LinkPath string `json:"linkPath,omitempty"`
 }
 
 // Handler exposes REST handlers for server-side file management.
@@ -347,6 +351,46 @@ func isReadProtectedPath(p string) bool {
 
 // ---------- ListDir ----------
 
+// kernelDirs are what the kernel shows as files.
+var kernelDirs = []string{"/proc", "/sys", "/dev"}
+
+// describeEntry is one row of a listing or of what a search found; false for
+// a file that may not be read (TLS keys, /etc/shadow, the panel's own
+// configuration), whose size and time are not given away either.
+func describeEntry(fullPath string, info os.FileInfo, owners *ownerLookup) (FileEntry, bool) {
+	if isReadProtectedPath(fullPath) {
+		return FileEntry{}, false
+	}
+	fe := FileEntry{
+		Name:    info.Name(),
+		Path:    fullPath,
+		Size:    info.Size(),
+		Mode:    info.Mode().String(),
+		ModTime: info.ModTime(),
+		IsDir:   info.IsDir(),
+		Kind:    KindForName(info.Name(), info.IsDir()),
+		Owner:   owners.describe(info),
+	}
+	// Resolve a symlink enough to say where it goes and whether following
+	// it lands in a directory. Stat (not Lstat) follows; a broken link
+	// simply reports no target rather than failing the whole listing.
+	if info.Mode()&os.ModeSymlink != 0 {
+		if target, err := os.Readlink(fullPath); err == nil {
+			fe.LinkTarget = target
+		}
+		if resolved, err := os.Stat(fullPath); err == nil {
+			fe.TargetIsDir = resolved.IsDir()
+			if fe.TargetIsDir {
+				fe.Kind = KindDir
+			} else if real, err := filepath.EvalSymlinks(fullPath); err == nil && resolved.Mode().IsRegular() {
+				fe.LinkPath = real
+				fe.Size = resolved.Size()
+			}
+		}
+	}
+	return fe, true
+}
+
 // ListDir returns the contents of a directory.
 // GET /files?path=/some/path
 func (h *Handler) ListDir(c echo.Context) error {
@@ -393,35 +437,9 @@ func (h *Handler) ListDir(c echo.Context) error {
 			continue
 		}
 		fullPath := filepath.Join(dirPath, entry.Name())
-		// Hide read-protected files (TLS certs, /etc/shadow, SFPanel config) from
-		// directory listings so their existence, size, and mtime aren't leaked
-		// to clients that can't read them anyway.
-		if isReadProtectedPath(fullPath) {
+		fe, ok := describeEntry(fullPath, info, owners)
+		if !ok {
 			continue
-		}
-		fe := FileEntry{
-			Name:    entry.Name(),
-			Path:    fullPath,
-			Size:    info.Size(),
-			Mode:    info.Mode().String(),
-			ModTime: info.ModTime(),
-			IsDir:   entry.IsDir(),
-			Kind:    KindForName(entry.Name(), entry.IsDir()),
-			Owner:   owners.describe(info),
-		}
-		// Resolve a symlink enough to say where it goes and whether following
-		// it lands in a directory. Stat (not Lstat) follows; a broken link
-		// simply reports no target rather than failing the whole listing.
-		if info.Mode()&os.ModeSymlink != 0 {
-			if target, lerr := os.Readlink(fullPath); lerr == nil {
-				fe.LinkTarget = target
-			}
-			if resolved, serr := os.Stat(fullPath); serr == nil {
-				fe.TargetIsDir = resolved.IsDir()
-				if fe.TargetIsDir {
-					fe.Kind = KindDir
-				}
-			}
 		}
 		filesList = append(filesList, fe)
 	}
@@ -596,7 +614,12 @@ func (h *Handler) WriteFile(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, err.Error())
 	}
 
-	return response.OK(c, map[string]string{"message": "file written", "path": req.Path})
+	answer := map[string]any{"message": "file written", "path": req.Path}
+	// What the next save of the same text is held against.
+	if info, err := os.Stat(req.Path); err == nil {
+		answer["modTime"] = info.ModTime()
+	}
+	return response.OK(c, answer)
 }
 
 // ---------- MkDir ----------
@@ -948,7 +971,8 @@ func (h *Handler) SearchFiles(c echo.Context) error {
 	matches := NewMatcher(query)
 	deadline := time.Now().Add(maxSearchDuration)
 	results := make([]FileEntry, 0, limit)
-	truncated := false
+	owners := newOwnerLookup()
+	truncated, late := false, false
 
 	// WalkDir does not follow a root that is itself a link (/bin); the
 	// trailing separator names the folder it points to.
@@ -958,23 +982,22 @@ func (h *Handler) SearchFiles(c echo.Context) error {
 			return nil // skip dirs/files we can't read rather than aborting
 		}
 		if len(results) >= limit || time.Now().After(deadline) {
-			truncated = true
+			truncated, late = true, len(results) < limit
 			return filepath.SkipAll
 		}
 		if p == walkRoot {
 			return nil
 		}
+		// Not files, and the time a search has was gone in them before it came
+		// to /srv or /var. Searched from inside, they are what was asked for.
+		if d.IsDir() && slices.Contains(kernelDirs, p) {
+			return filepath.SkipDir
+		}
 		if matches(d.Name()) {
 			if fi, ierr := d.Info(); ierr == nil {
-				results = append(results, FileEntry{
-					Name:    d.Name(),
-					Path:    p,
-					Size:    fi.Size(),
-					Mode:    fi.Mode().String(),
-					ModTime: fi.ModTime(),
-					IsDir:   d.IsDir(),
-					Kind:    KindForName(d.Name(), d.IsDir()),
-				})
+				if fe, ok := describeEntry(p, fi, owners); ok {
+					results = append(results, fe)
+				}
 			}
 		}
 		return nil
@@ -984,6 +1007,8 @@ func (h *Handler) SearchFiles(c echo.Context) error {
 		"results":   results,
 		"count":     len(results),
 		"truncated": truncated,
+		// The search ended for want of time: what was not found may be there.
+		"timed_out": late,
 	})
 }
 

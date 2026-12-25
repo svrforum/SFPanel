@@ -167,7 +167,7 @@ test("on another server the tools sheet leads to that server's packages", async 
 
 test("the file manager's upload menu holds the upload limit", async ({ page }) => {
   const m = await mock(page); await page.goto('/files?path=%2Fsrv')
-  await page.getByRole('button', { name: 'Upload options' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Upload limit…' }).click()
   const dialog = page.getByRole('dialog', { name: 'Upload limit' })
   const field = dialog.getByLabel('Largest file'); await expect(field).toHaveValue('512')
@@ -182,12 +182,12 @@ test("the file manager's upload menu holds the upload limit", async ({ page }) =
   // Closing it gives the keyboard back to the button that opened the menu.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Upload options' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toBeFocused()
 })
 
 test("on another server the limit is that server's", async ({ page }) => {
   const m = await mock(page, { cluster: true, current: 'agent-1' }); await page.goto('/files?path=%2Fsrv&node=agent-1')
-  await page.getByRole('button', { name: 'Upload options' }).click(); await page.getByRole('menuitem', { name: 'Upload limit…' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click(); await page.getByRole('menuitem', { name: 'Upload limit…' }).click()
   const field = page.getByRole('dialog', { name: 'Upload limit' }).getByLabel('Largest file')
   // The hint names the server whose limit this is: the dialog covers the line above the page that does.
   await expect(field).toHaveAccessibleDescription(/agent-1 accepts: 1–1024 MB/)

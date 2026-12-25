@@ -18,10 +18,11 @@ import {
   Copy,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
   LayoutGrid,
   List as ListIcon,
   FolderInput,
-  Server,
+  FolderOpen,
   MoreHorizontal,
   Lock,
   FileArchive,
@@ -30,6 +31,7 @@ import {
   EyeOff,
   ChevronDown,
   SquareTerminal,
+  Gauge,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type ApiError } from '@/lib/api'
@@ -39,9 +41,11 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { usePrompt } from '@/components/PromptDialog'
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { ListLoadState } from '@/components/ListLoadState'
+import { formatWhen } from '@/lib/relativeTime'
 import { formatBytes, formatDate, parentPath, pathJoin, downloadBlob, cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PageActions } from '@/components/PageActions'
 import { SearchField } from '@/components/SearchField'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -49,6 +53,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -106,10 +111,9 @@ import { listKey } from './files/listKeys'
 import type { FileEntry } from '@/types/api'
 
 
-// The actions that stay visible in a desktop row. Everything else moves into
-// the overflow menu — eight icons in a line is a target-picking problem, not a
-// toolbar.
-const PRIMARY_ACTIONS = new Set(['edit', 'download', 'delete'])
+// What stays visible in a desktop row. The name opens the file, and the rest
+// is in the menu, where delete comes last behind a line.
+const PRIMARY_ACTIONS = new Set(['download'])
 
 // The orders the sort menu offers, as `key:direction`. Size and time come
 // biggest and newest first, as a click on their column starts.
@@ -128,13 +132,21 @@ function shownRow(root: HTMLElement | null, index: number): HTMLElement | undefi
 // folder still showing the last one's rows, Back pressed under a dialog.
 const entryPath = (entry: FileEntry) => entry.path
 
+// What is opened, saved and downloaded: of a link to a file, the file it leads
+// to, since the server refuses the link itself.
+const contentPath = (entry: FileEntry) => entry.linkPath ?? entry.path
+
 export default function Files() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const confirm = useConfirm()
   const prompt = usePrompt()
   const navigate = useNavigate()
   const { href } = useServerScope()
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // The folder this server's files were last left in. A bare address opens it:
+  // every visit to the same stack's folder began at /.
+  const lastKey = `sfpanel-files-last:${api.currentNode ?? 'local'}`
 
   // The directory lives in the URL, not only in component state.
   //
@@ -144,7 +156,16 @@ export default function Files() {
   // /opt/stacks/immich" meant describing the clicks — and a refresh dropped
   // you at /.
   const [searchParams, setSearchParams] = useSearchParams()
-  const pathParam = searchParams.get('path') || '/'
+  const [cameBare] = useState(() => !searchParams.get('path'))
+  const [lastFolder] = useState(() => { try { return localStorage.getItem(lastKey) } catch { return null } })
+  const landed = useRef(false)
+  const pathParam = searchParams.get('path') || (cameBare && !landed.current && lastFolder?.startsWith('/') ? lastFolder : '/')
+  useEffect(() => {
+    landed.current = true
+    if (cameBare && pathParam !== '/') setSearchParams((prev) => { prev.set('path', pathParam); return prev }, { replace: true })
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Core state
   const [currentPath, setCurrentPath] = useState(pathParam)
@@ -192,18 +213,12 @@ export default function Files() {
   // cursor moves over a row; counting keeps it stable.
   const dragDepth = useRef(0)
   const [dragActive, setDragActive] = useState(false)
-  // Which machine's filesystem this is. In a cluster the same page targets a
-  // different host depending on the node picker, and a path like /etc looks
-  // identical on every one of them — deleting the right file on the wrong
-  // machine is a mistake the UI was doing nothing to prevent.
-  const [nodeName, setNodeName] = useState<string | null>(null)
-
   // Search state
   const [searchQuery, setSearchQuery] = useState('')
   const [searchActive, setSearchActive] = useState(false)
   const [searchResults, setSearchResults] = useState<FileEntry[]>([])
-  const [searchTruncated, setSearchTruncated] = useState(false)
-  const [searchCount, setSearchCount] = useState(0)
+  // Cut short: by the number of hits, or by the time it may take.
+  const [searchCut, setSearchCut] = useState<'count' | 'time' | null>(null)
   const [searchLoading, setSearchLoading] = useState(false)
 
   // Multi-select state
@@ -237,6 +252,7 @@ export default function Files() {
       const data = await api.listFiles(currentPath)
       if (!current()) return
       setFiles(data || [])
+      try { localStorage.setItem(lastKey, currentPath) } catch { /* Blocked storage: the next visit begins at /. */ }
     } catch (err: unknown) {
       if (!current()) return
       if (first && currentPath !== '/' && (err as ApiError).code === 'NOT_FOUND') {
@@ -249,7 +265,7 @@ export default function Files() {
     } finally {
       if (current()) setLoading(false)
     }
-  }, [currentPath, t])
+  }, [currentPath, lastKey, t])
 
   useEffect(() => {
     fetchFiles()
@@ -271,8 +287,7 @@ export default function Files() {
     setSearchActive(false)
     setSearchQuery('')
     setSearchResults([])
-    setSearchTruncated(false)
-    setSearchCount(0)
+    setSearchCut(null)
     setSelectedPaths(new Set())
   }
 
@@ -291,8 +306,7 @@ export default function Files() {
       // The folder was left, or another search asked since.
       if (currentPathRef.current !== pathAtStart || asked !== searchAsked.current) return
       setSearchResults(data.results || [])
-      setSearchCount(data.count || 0)
-      setSearchTruncated(!!data.truncated)
+      setSearchCut(data.timed_out ?? (data.truncated && data.count < 200) ? 'time' : data.truncated ? 'count' : null)
       setSearchActive(true)
     } catch (err: unknown) {
       if (asked !== searchAsked.current) return
@@ -614,7 +628,7 @@ export default function Files() {
     // catches an extensionless binary this branch would have missed.
     if (entry.kind === 'image' || entry.kind === 'binary') {
       setPreviewTarget({
-        path: entryPath(entry),
+        path: contentPath(entry),
         name: entry.name,
         size: entry.size,
         kind: entry.kind,
@@ -635,7 +649,7 @@ export default function Files() {
       if (ok) void handleDownload(entry)
       return
     }
-    setEditorTarget({ path: entryPath(entry), name: entry.name })
+    setEditorTarget({ path: contentPath(entry), name: entry.name })
   }
 
   // Fetch a file and hand it to the browser as a download. Split out from
@@ -655,7 +669,7 @@ export default function Files() {
     // Prefer the entry's own absolute path. Re-joining onto currentPath is
     // wrong for anything that did not come from the current directory —
     // search results carry a path from wherever they were found.
-    await downloadByPath(entryPath(entry), entry.name)
+    await downloadByPath(contentPath(entry), entry.name)
   }
 
   // New file
@@ -671,10 +685,8 @@ export default function Files() {
       confirmLabel: t('files.createFile'),
     })
     if (!name?.trim()) return
-    let fileName = name.trim()
-    // A name with no dot gets .txt. Dotfiles are left alone — ".env" is a
-    // complete name, not an extensionless one.
-    if (!fileName.startsWith('.') && !fileName.includes('.')) fileName += '.txt'
+    // As it was typed: Dockerfile and Makefile became Dockerfile.txt.
+    const fileName = name.trim()
     const pathAtStart = currentPathRef.current
     try {
       // createOnly, or typing the name of an existing file EMPTIES it — the
@@ -853,7 +865,7 @@ export default function Files() {
       } else {
         toast.warning(t('files.deletedPermanently', { name: entry.name }))
       }
-      if (currentPathRef.current === parentPath(target)) await fetchFiles()
+      if (searchActive || currentPathRef.current === parentPath(target)) await readAgain()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('files.deleteFailed')
       toast.error(message)
@@ -875,7 +887,7 @@ export default function Files() {
     try {
       await api.renamePath(target, pathJoin(parent, trimmed))
       toast.success(t('files.renameSuccess'))
-      if (currentPathRef.current === parent) await fetchFiles()
+      if (searchActive || currentPathRef.current === parent) await readAgain()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('files.renameFailed')
       toast.error(message)
@@ -909,26 +921,6 @@ export default function Files() {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false
-    // Only meaningful in a cluster; a standalone panel has one filesystem and
-    // naming it would be noise.
-    if (!api.currentNode) {
-      setNodeName(null)
-      return
-    }
-    api.getClusterNodes()
-      .then((data) => {
-        if (cancelled) return
-        const node = data?.nodes?.find((n) => n.id === api.currentNode)
-        // Fall back to the id: a name we could not resolve is still better
-        // than no indication of which machine this is.
-        setNodeName(node?.name || api.currentNode)
-      })
-      .catch(() => { if (!cancelled) setNodeName(api.currentNode) })
-    return () => { cancelled = true }
-  }, [])
-
   // Ordering and the dotfile filter, both remembered per browser.
   const { sort, toggleSort, chooseSort, showHidden, toggleHidden, mode, setMode } = useFileView()
   const sortedFiles = useVisibleEntries(files, sort, showHidden)
@@ -940,12 +932,7 @@ export default function Files() {
   // Rows currently shown: search results when searching, otherwise the directory listing.
   const displayedFiles = searchActive ? sortedSearchResults : sortedFiles
 
-  // How many rows the dotfile filter is holding back, so the count is honest
-  // about what it is not showing.
-  const hiddenCount = useMemo(
-    () => (showHidden ? 0 : files.filter((e) => e.name.startsWith('.')).length),
-    [files, showHidden],
-  )
+  const dotCount = useMemo(() => files.filter((e) => e.name.startsWith('.')).length, [files])
 
   // What is selected is what is selected and on screen: dotfiles picked and
   // then hidden went with a bulk delete whose dialog did not name them.
@@ -954,29 +941,19 @@ export default function Files() {
     return new Set([...picked].filter((p) => shown.has(p)))
   }, [picked, displayedFiles])
 
-  // Open a search-result row: navigate into dirs, files jump to the parent dir.
-  const handleSearchResultClick = (entry: FileEntry) => {
-    if (isDirLike(entry)) {
-      const path = entry.path
-      exitSearch()
-      navigateTo(path)
-      return
-    }
-    const dir = entry.path.replace(/\/[^/]*$/, '') || '/'
-    exitSearch()
-    navigateTo(dir)
-  }
-
-  // Open a row: navigate into dirs, open files in the editor.
+  // Open a row: a folder is gone into, a file opens in the editor — one that
+  // was found too, with what else was found still behind it.
   const openEntry = (entry: FileEntry) => {
-    if (searchActive) {
-      handleSearchResultClick(entry)
-    } else if (isDirLike(entry)) {
+    if (isDirLike(entry)) {
+      if (searchActive) exitSearch()
       handleDirectoryClick(entry)
     } else {
       void handleEditFile(entry)
     }
   }
+
+  // After a change, what is on screen is read again: the folder, or the search.
+  const readAgain = () => (searchActive ? handleSearch() : fetchFiles())
 
   // Arrow-key navigation over the listing.
   //
@@ -1095,9 +1072,17 @@ export default function Files() {
 
   const entryActions = (entry: FileEntry): EntryAction[] => [
     {
+      key: 'folder',
+      Icon: FolderOpen,
+      show: searchActive,
+      label: t('files.openItsFolder'),
+      menuLabel: t('files.openItsFolder'),
+      onClick: () => { exitSearch(); navigateTo(parentPath(entryPath(entry))) },
+    },
+    {
       key: 'edit',
       Icon: Pencil,
-      show: !searchActive && !isDirLike(entry),
+      show: !isDirLike(entry),
       rowOnly: true,
       label: t('files.edit'),
       menuLabel: t('files.contextMenu.edit'),
@@ -1106,7 +1091,7 @@ export default function Files() {
     {
       key: 'download',
       Icon: Download,
-      show: !searchActive && !isDirLike(entry),
+      show: !isDirLike(entry),
       label: t('files.download'),
       menuLabel: t('files.contextMenu.download'),
       onClick: () => void handleDownload(entry),
@@ -1154,7 +1139,7 @@ export default function Files() {
     {
       key: 'permissions',
       Icon: Lock,
-      show: !searchActive,
+      show: true,
       label: t('files.permissions'),
       menuLabel: t('files.permissions'),
       onClick: () => setPermissionsTarget(entry),
@@ -1163,7 +1148,7 @@ export default function Files() {
       key: 'rename',
       Icon: Pencil,
       iconClassName: 'h-3 w-3',
-      show: !searchActive,
+      show: true,
       label: t('files.rename'),
       menuLabel: t('files.contextMenu.rename'),
       onClick: () => void handleRename(entry),
@@ -1171,7 +1156,7 @@ export default function Files() {
     {
       key: 'delete',
       Icon: Trash2,
-      show: !searchActive,
+      show: true,
       destructive: true,
       label: t('common.delete'),
       menuLabel: t('files.contextMenu.delete'),
@@ -1250,18 +1235,6 @@ export default function Files() {
           className="-mx-2 flex items-center gap-1 overflow-x-auto rounded-md border border-transparent px-2 py-1.5 text-sm text-muted-foreground transition-colors cursor-text hover:border-border"
           onClick={handlePathEditStart}
         >
-          {/* Name the machine before the path. In a cluster /etc looks the
-              same on every host, and the sidebar that would otherwise say
-              which one is not there on a phone. */}
-          {nodeName && (
-            <span
-              className="mr-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 font-mono text-caption text-warning"
-              title={t('files.browsingNode', { node: nodeName, defaultValue: 'Browsing {{node}}' })}
-            >
-              <Server className="h-3 w-3" aria-hidden="true" />
-              {nodeName}
-            </span>
-          )}
           <button
             onClick={(e) => { e.stopPropagation(); navigateToSegment(-1) }}
             className="flex items-center gap-1 hover:text-foreground transition-colors shrink-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
@@ -1298,135 +1271,11 @@ export default function Files() {
         </nav>
       )}
 
-      {/* Toolbar.
-          Wraps, and the search box is fluid below sm. It used to be a single
-          non-wrapping row holding a fixed 224px input and four buttons, which
-          pushed Upload off the right edge of a 390px screen entirely — the
-          control was not small, it was unreachable. The left half grows from
-          its own width, not from zero: from zero it never wrapped, and at a
-          laptop's width the buttons were drawn over the search box. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-auto items-center gap-2 min-w-0">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary shrink-0">
-            {searchActive
-              ? t('files.searchResultCount', { count: searchCount })
-              : t('files.count', { count: displayedFiles.length })}
-          </span>
-          {hiddenCount > 0 && (
-            <span className="hidden text-caption text-muted-foreground sm:inline">
-              {t('files.hiddenCount', { count: hiddenCount, defaultValue: '{{count}} hidden' })}
-            </span>
-          )}
-          <SearchField
-            className="min-w-0 flex-1 sm:w-56 sm:flex-none"
-            label={t('files.search')}
-            placeholder={t('files.searchPlaceholder')}
-            value={searchQuery}
-            // An empty box is the folder again, however it was emptied.
-            onChange={(q) => (q ? setSearchQuery(q) : exitSearch())}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSearch()
-              else if (e.key === 'Escape' && searchActive) exitSearch()
-            }}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* List stays the default: it shows size, date, owner and permissions
-              at a glance and fits more rows. The grid is for looking at images,
-              which is the one thing the list cannot do. */}
-          <div className="flex items-center rounded-xl border p-0.5">
-            <Button
-              variant={mode === 'list' ? 'secondary' : 'ghost'}
-              size="icon-xs"
-              className="rounded-lg"
-              onClick={() => setMode('list')}
-              aria-pressed={mode === 'list'}
-              title={t('files.viewList', { defaultValue: 'List' })}
-              aria-label={t('files.viewList', { defaultValue: 'List' })}
-            >
-              <ListIcon />
-            </Button>
-            <Button
-              variant={mode === 'grid' ? 'secondary' : 'ghost'}
-              size="icon-xs"
-              className="rounded-lg"
-              onClick={() => setMode('grid')}
-              aria-pressed={mode === 'grid'}
-              title={t('files.viewGrid', { defaultValue: 'Grid' })}
-              aria-label={t('files.viewGrid', { defaultValue: 'Grid' })}
-            >
-              <LayoutGrid />
-            </Button>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to={href(terminalDirHref(currentPath))} title={t('terminal.openHere')} aria-label={t('terminal.openHere')}>
-              <SquareTerminal />
-              <span className="hidden sm:inline">{t('terminal.openHere')}</span>
-            </Link>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-           
-            onClick={() => setTrashOpen(true)}
-            title={t('files.trash', { defaultValue: 'Trash' })}
-          >
-            <Trash2 />
-            <span className="hidden sm:inline">{t('files.trash', { defaultValue: 'Trash' })}</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-           
-            onClick={toggleHidden}
-            // One name and the pressed state, not a name that flips with it:
-            // "Hide dotfiles, pressed" read as the opposite of what was on.
-            title={t('files.showHidden', { defaultValue: 'Show dotfiles' })}
-            aria-label={t('files.showHidden', { defaultValue: 'Show dotfiles' })}
-            aria-pressed={showHidden}
-          >
-            {showHidden ? <Eye /> : <EyeOff />}
-            <span className="hidden sm:inline">
-              {t('files.showHidden', { defaultValue: 'Show dotfiles' })}
-            </span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchFiles}
-            disabled={loading}
-          >
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCreateFile}
-          >
-            <FilePlus2 />
-            {t('files.newFile')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCreateFolder}
-          >
-            <FolderPlus />
-            {t('files.newFolder')}
-          </Button>
+      <PageActions
+        main={(
           <div className="flex">
-            <Button
-              size="sm"
-              className="rounded-r-none"
-              onClick={handleUploadClick}
-              disabled={uploading}
-            >
-              {uploading ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Upload />
-              )}
+            <Button size="sm" className="rounded-r-none" onClick={handleUploadClick} disabled={uploading}>
+              {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
               {t('files.upload')}
             </Button>
             <DropdownMenu>
@@ -1435,8 +1284,8 @@ export default function Files() {
                   ref={limitTriggerRef}
                   size="icon-sm"
                   className="rounded-l-none border-l border-primary-foreground/25"
-                  aria-label={t('files.uploadOptions')}
-                  title={t('files.uploadOptions')}
+                  aria-label={t('files.new')}
+                  title={t('files.new')}
                 >
                   <ChevronDown />
                 </Button>
@@ -1454,31 +1303,74 @@ export default function Files() {
                   setLimitOpen(true)
                 }}
               >
-                <DropdownMenuItem onSelect={() => { limitAsked.current = true }}>
-                  {t('files.uploadLimit.menu')}
-                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void handleCreateFile()}><FilePlus2 />{t('files.newFile')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void handleCreateFolder()}><FolderPlus />{t('files.newFolder')}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => { limitAsked.current = true }}><Gauge />{t('files.uploadLimit.menu')}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={handleFileSelected}
-          />
-        </div>
+        )}
+        menu={(
+          <>
+            {/* The list shows more of each file and more of them; the grid is
+                for looking at images, which the list cannot do. */}
+            <DropdownMenuItem onSelect={() => setMode(mode === 'list' ? 'grid' : 'list')}>
+              {mode === 'list' ? <LayoutGrid /> : <ListIcon />}
+              {mode === 'list' ? t('files.viewGrid') : t('files.viewList')}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to={href(terminalDirHref(currentPath))}><SquareTerminal />{t('terminal.openHere')}</Link></DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTrashOpen(true)}><Trash2 />{t('files.trash')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={loading} onSelect={() => void fetchFiles()}><RefreshCw />{t('common.refresh')}</DropdownMenuItem>
+          </>
+        )}
+      />
+      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileSelected} />
+
+      <div className="flex items-center gap-2">
+        <SearchField
+          className="min-w-0 flex-1 sm:max-w-sm"
+          label={t('files.search')}
+          placeholder={t('files.searchPlaceholder')}
+          value={searchQuery}
+          // An empty box is the folder again, however it was emptied.
+          onChange={(q) => (q ? setSearchQuery(q) : exitSearch())}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleSearch()
+            else if (e.key === 'Escape' && searchActive) exitSearch()
+          }}
+        />
+        {/* The table's header sorts it; the cards and the grid have none. */}
+        <Select
+          value={`${sort.key}:${sort.direction}`}
+          onValueChange={(value) => {
+            const [key, direction] = value.split(':') as [SortKey, 'asc' | 'desc']
+            chooseSort({ key, direction })
+          }}
+        >
+          <SelectTrigger className={cn('w-auto shrink-0 rounded-xl', mode === 'list' && 'md:hidden')} aria-label={t('files.sortBy')}>
+            <ArrowUpDown className="size-4 sm:hidden" aria-hidden="true" />
+            <span className="max-sm:sr-only"><SelectValue /></span>
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_CHOICES.map((choice) => (
+              <SelectItem key={choice} value={choice}>{t(`files.sort_${choice.replace(':', '_')}`)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      {searchActive && searchTruncated && (
-        <p className="text-body text-muted-foreground">
-          {t('files.searchTruncated', { count: searchResults.length })}
+      {searchActive && (
+        <p role="status" className="text-caption text-muted-foreground">
+          {searchCut === 'time' ? t('files.searchTimedOut')
+            : searchCut === 'count' ? t('files.searchTruncated', { count: searchResults.length })
+            : t('files.searchResultCount', { count: searchResults.length })}
         </p>
       )}
 
       {/* Bulk action bar */}
       {selectedPaths.size > 0 && (
-        <div className="flex items-center justify-between rounded-lg border bg-secondary/40 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-3 py-2">
           <span className="text-body font-medium">
             {t('files.selectedCount', { count: selectedPaths.size })}
           </span>
@@ -1486,6 +1378,7 @@ export default function Files() {
             <Button variant="ghost" size="sm" onClick={() => setSelectedPaths(new Set())}>
               {t('common.cancel')}
             </Button>
+            {!allSelected && <Button variant="ghost" size="sm" onClick={() => selectAll(true)}>{t('files.selectAll')}</Button>}
             {/* Selecting rows used to lead to exactly one action. Deleting is
                 rarely the only thing you want done to forty files. */}
             <Button
@@ -1513,34 +1406,6 @@ export default function Files() {
               {t('files.deleteSelected')}
             </Button>
           </div>
-        </div>
-      )}
-
-      {/* The table's header holds select-all and the sort columns. The phone's
-          cards and the grid have no header, so they had neither: no way to
-          select a folder's worth at once, and no "recently modified first". */}
-      {displayedFiles.length > 0 && !(loadError && !searchActive) && (
-        <div className={cn('flex items-center justify-between gap-2', mode === 'list' && 'md:hidden')}>
-          <label className="flex min-h-11 items-center gap-2 px-1 text-body">
-            <Checkbox checked={allSelected} onCheckedChange={(checked) => selectAll(checked === true)} />
-            {t('files.selectAll')}
-          </label>
-          <Select
-            value={`${sort.key}:${sort.direction}`}
-            onValueChange={(value) => {
-              const [key, direction] = value.split(':') as [SortKey, 'asc' | 'desc']
-              chooseSort({ key, direction })
-            }}
-          >
-            <SelectTrigger className="w-auto rounded-xl" aria-label={t('files.sortBy')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_CHOICES.map((choice) => (
-                <SelectItem key={choice} value={choice}>{t(`files.sort_${choice.replace(':', '_')}`)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       )}
 
@@ -1612,10 +1477,10 @@ export default function Files() {
             </TableHead>
             <TableHead aria-sort={ariaSort('name')}><SortHeader column="name" label={t('files.name')} /></TableHead>
             <TableHead className="w-28" aria-sort={ariaSort('size')}><SortHeader column="size" label={t('files.size')} /></TableHead>
-            <TableHead className="w-44" aria-sort={ariaSort('modTime')}><SortHeader column="modTime" label={t('files.modified')} /></TableHead>
-            <TableHead className="w-32">{t('files.owner', { defaultValue: 'Owner' })}</TableHead>
-            <TableHead className="w-28">{t('files.permissions')}</TableHead>
-            <TableHead className="text-right w-36">{t('common.actions')}</TableHead>
+            <TableHead className="w-36" aria-sort={ariaSort('modTime')}><SortHeader column="modTime" label={t('files.modified')} /></TableHead>
+            <TableHead className="w-32 max-xl:hidden">{t('files.owner', { defaultValue: 'Owner' })}</TableHead>
+            <TableHead className="w-28 max-xl:hidden">{t('files.permissions')}</TableHead>
+            <TableHead className="text-right w-24">{t('common.actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -1699,15 +1564,15 @@ export default function Files() {
                   <TableCell className="text-muted-foreground text-sm">
                     {isDirLike(entry) ? '-' : formatBytes(entry.size)}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {formatDate(entry.modTime)}
+                  <TableCell className="text-muted-foreground text-sm" title={formatDate(entry.modTime)}>
+                    {formatWhen(entry.modTime, i18n.language)}
                   </TableCell>
-                  <TableCell className="truncate font-mono text-caption text-muted-foreground">
+                  <TableCell className="truncate font-mono text-caption text-muted-foreground max-xl:hidden">
                     {entry.owner
                       ? `${entry.owner.user || entry.owner.uid}:${entry.owner.group || entry.owner.gid}`
                       : '-'}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-caption font-mono">
+                  <TableCell className="text-muted-foreground text-caption font-mono max-xl:hidden">
                     {entry.mode || '-'}
                   </TableCell>
                   <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -1738,14 +1603,13 @@ export default function Files() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {actions.filter((a) => a.show && !PRIMARY_ACTIONS.has(a.key)).map((a) => (
-                              <DropdownMenuItem
-                                key={a.key}
-                                variant={a.destructive ? 'destructive' : undefined}
-                                onClick={a.onClick}
-                              >
-                                <a.Icon className="h-4 w-4" />
-                                {a.menuLabel}
-                              </DropdownMenuItem>
+                              <Fragment key={a.key}>
+                                {a.destructive && <DropdownMenuSeparator />}
+                                <DropdownMenuItem variant={a.destructive ? 'destructive' : undefined} onClick={a.onClick}>
+                                  <a.Icon className="h-4 w-4" />
+                                  {a.menuLabel}
+                                </DropdownMenuItem>
+                              </Fragment>
                             ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -1789,6 +1653,13 @@ export default function Files() {
       </div>
 
         </>
+      )}
+      {/* Said where the list ends, so that the .env one came for is announced. */}
+      {!searchActive && !loadError && dotCount > 0 && (
+        <Button variant="ghost" className="mt-2 w-full text-muted-foreground" onClick={toggleHidden}>
+          {showHidden ? <EyeOff /> : <Eye />}
+          {showHidden ? t('files.hideDotfiles') : t('files.showDotfiles', { count: dotCount })}
+        </Button>
       )}
           </div>
         </ContextMenuTrigger>

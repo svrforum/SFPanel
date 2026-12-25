@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Loader2, Save } from 'lucide-react'
+import { Loader2, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import Editor from '@monaco-editor/react'
 import '@/lib/monaco' // configures the bundled (non-CDN) Monaco; lazy with the Files page so it stays out of the entry bundle
-import { api } from '@/lib/api'
+import { api, type ApiError } from '@/lib/api'
 import { holdPage } from '@/lib/pageHold'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -66,6 +66,10 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
   // unsaved work and nag on close.
   const loadedRef = useRef('')
   const modTimeRef = useRef<string | undefined>(undefined)
+  // The text as the file was opened: what an undo puts back, however many
+  // saves came between.
+  const openedRef = useRef('')
+  const [saved, setSaved] = useState(false)
   const dirty = !loading && content !== loadedRef.current
   const unsaved = !!target && dirty
   useEffect(() => (unsaved ? holdPage('edit') : undefined), [unsaved])
@@ -78,7 +82,9 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
     if (target) {
       setContent('')
       loadedRef.current = ''
+      openedRef.current = ''
       modTimeRef.current = undefined
+      setSaved(false)
       setLoading(true)
     }
   }
@@ -103,6 +109,7 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
         if (cancelled) return
         setContent(data.content || '')
         loadedRef.current = data.content || ''
+        openedRef.current = data.content || ''
         modTimeRef.current = data.modTime
       })
       .catch((err: unknown) => {
@@ -118,22 +125,45 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target])
 
-  const handleSave = useCallback(async (force = false) => {
+  // Said once the dialog is gone: a toast's button cannot be pressed under it.
+  const closeSaved = () => {
+    const { path } = target!
+    const before = openedRef.current
+    const written = modTimeRef.current
+    onOpenChange(false)
+    toast.success(t('files.saveSuccess'), {
+      duration: 10_000,
+      action: before === loadedRef.current ? undefined : {
+        label: t('common.undo'),
+        onClick: () => {
+          api.writeFile(path, before, { expectModTime: written })
+            .then(() => { toast.success(t('files.saveUndone')); onSaved?.() })
+            .catch((err: unknown) => toast.error((err as ApiError).code === 'STALE_WRITE' ? t('files.undoStale') : err instanceof Error ? err.message : t('files.saveFailed')))
+        },
+      },
+    })
+  }
+
+  // The button saves and closes; Ctrl+S saves and stays, so that the next key
+  // goes on into the text and not to the list of files behind.
+  const handleSave = useCallback(async (stay: boolean, force = false) => {
     if (!target) return
     setSaving(true)
     try {
-      await api.writeFile(target.path, content, {
+      const { modTime } = await api.writeFile(target.path, content, {
         expectModTime: force ? undefined : modTimeRef.current,
       })
-      toast.success(t('files.saveSuccess'))
       loadedRef.current = content
+      // An older server does not say it, and the file is asked for its own.
+      modTimeRef.current = modTime ?? (await api.readFile(target.path).then((d) => d.modTime, () => undefined))
+      setSaved(true)
       onSaved?.()
-      onOpenChange(false)
+      if (!stay) closeSaved()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('files.saveFailed')
       // The server refuses a save whose file moved on. Offer the choice rather
       // than either discarding the edit or overwriting somebody's work.
-      if (/changed on disk|no longer exists/i.test(message)) {
+      if ((err as ApiError).code === 'STALE_WRITE') {
         const proceed = await confirm({
           title: t('files.conflictTitle', { defaultValue: 'This file changed on disk' }),
           description: t('files.conflictBody', {
@@ -143,7 +173,7 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
           confirmLabel: t('files.conflictOverwrite', { defaultValue: 'Overwrite anyway' }),
           danger: true,
         })
-        if (proceed) await handleSave(true)
+        if (proceed) await handleSave(stay, true)
         return
       }
       toast.error(message)
@@ -161,16 +191,17 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        if (!saving && !loading) void handleSave()
+        if (!saving && !loading && dirty) void handleSave(true)
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [target, saving, loading, handleSave])
+  }, [target, saving, loading, dirty, handleSave])
 
   const requestClose = useCallback(async () => {
     if (!dirty) {
-      onOpenChange(false)
+      if (saved) closeSaved()
+      else onOpenChange(false)
       return
     }
     const discard = await confirm({
@@ -181,8 +212,12 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
       confirmLabel: t('files.discardConfirm', { defaultValue: 'Discard' }),
       danger: true,
     })
-    if (discard) onOpenChange(false)
-  }, [dirty, confirm, onOpenChange, t])
+    if (!discard) return
+    if (saved) closeSaved()
+    else onOpenChange(false)
+    // closeSaved is made anew with every render and reads refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, saved, target, confirm, onOpenChange, t])
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => { if (!open) void requestClose() }}>
@@ -190,9 +225,9 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {t('files.editFile')}
-            {dirty && (
-              <span className="text-caption font-normal text-warning">
-                {t('files.unsaved', { defaultValue: 'unsaved' })}
+            {(dirty || saved) && (
+              <span role="status" className={dirty ? 'text-caption font-normal text-warning' : 'text-caption font-normal text-muted-foreground'}>
+                {dirty ? t('files.unsaved', { defaultValue: 'unsaved' }) : t('files.savedState')}
               </span>
             )}
           </DialogTitle>
@@ -227,14 +262,13 @@ export function FileEditorDialog({ target, onOpenChange, onSaved }: {
               />
             </div>
             <DialogFooter className="gap-2 sm:gap-2">
-              <span className="mr-auto hidden items-center gap-1 text-caption text-muted-foreground sm:flex">
-                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              <span className="mr-auto hidden items-center text-caption text-muted-foreground sm:flex">
                 {t('files.saveHint', { defaultValue: 'Ctrl+S saves' })}
               </span>
               <Button variant="outline" onClick={() => void requestClose()}>
-                {t('common.cancel')}
+                {saved && !dirty ? t('common.close') : t('common.cancel')}
               </Button>
-              <Button onClick={() => void handleSave()} disabled={saving}>
+              <Button onClick={() => void handleSave(false)} disabled={saving}>
                 {saving ? (
                   <>
                     <Loader2 className="animate-spin" />

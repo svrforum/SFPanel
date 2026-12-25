@@ -270,3 +270,81 @@ func TestADeadLinkCanBeDeletedAndAFolderLinkSearched(t *testing.T) {
 		t.Errorf("searching a folder through its link found nothing: %s", rec.Body)
 	}
 }
+
+// A link to a file could be neither opened nor downloaded: both refuse a link
+// itself, and nothing said where it led.
+func TestAListingSaysWhichFileALinkLeadsTo(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(dir, "real.conf")
+	if err := errors.Join(os.WriteFile(real, []byte("12345"), 0o644), os.Symlink("real.conf", filepath.Join(dir, "enabled.conf")), os.Symlink("/nowhere", filepath.Join(dir, "dead"))); err != nil {
+		t.Fatal(err)
+	}
+	for name, h := range map[string]string{"list": "/files?path=" + dir, "search": "/files/search?q=enabled&path=" + dir} {
+		handler := (&Handler{}).ListDir
+		if name == "search" {
+			handler = (&Handler{}).SearchFiles
+		}
+		body := get(t, handler, h).Body.String()
+		if !strings.Contains(body, `"linkPath":"`+real+`"`) || !strings.Contains(body, `"linkTarget":"real.conf"`) {
+			t.Errorf("%s: %s", name, body)
+		}
+		if name == "list" && strings.Count(body, "linkPath") != 1 {
+			t.Errorf("a dead link leads somewhere: %s", body)
+		}
+	}
+}
+
+// A folder's listing leaves out what may not be read, so that its size and
+// time are not given away. A search listed it.
+func TestASearchLeavesOutWhatTheFolderDoes(t *testing.T) {
+	if _, err := os.Stat("/etc/shadow"); err != nil {
+		t.Skip("no /etc/shadow here")
+	}
+	if body := get(t, (&Handler{}).SearchFiles, "/files/search?q=shadow&path=/etc").Body.String(); strings.Contains(body, `"/etc/shadow"`) {
+		t.Errorf("listed: %s", body)
+	}
+}
+
+func TestASearchFromAboveStaysOutOfTheKernelsFolders(t *testing.T) {
+	if _, err := os.Stat("/proc/self/status"); err != nil {
+		t.Skip("no /proc here")
+	}
+	was := kernelDirs
+	defer func() { kernelDirs = was }()
+	dir := t.TempDir()
+	inside := filepath.Join(dir, "proc")
+	if err := errors.Join(os.Mkdir(inside, 0o755), os.WriteFile(filepath.Join(inside, "needle"), nil, 0o644), os.WriteFile(filepath.Join(dir, "needle"), nil, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	kernelDirs = []string{inside}
+	search := func(path string) string {
+		return get(t, (&Handler{}).SearchFiles, "/files/search?q=needle&path="+path).Body.String()
+	}
+	if body := search(dir); !strings.Contains(body, `"count":1`) || !strings.Contains(body, `"timed_out":false`) {
+		t.Errorf("from above: %s", body)
+	}
+	if body := search(inside); !strings.Contains(body, `"count":1`) {
+		t.Errorf("from inside: %s", body)
+	}
+}
+
+func TestASaveAnswersTheTimeTheNextOneNeeds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app.conf")
+	req := httptest.NewRequest(http.MethodPost, "/files/write", strings.NewReader(`{"path":"`+path+`","content":"a"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	if err := (&Handler{}).WriteFile(echo.New().NewContext(req, rec)); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp, _ := info.ModTime().MarshalJSON()
+	if !strings.Contains(rec.Body.String(), `"modTime":`+string(stamp)) {
+		t.Errorf("answered %s, the file is of %s", rec.Body, stamp)
+	}
+}

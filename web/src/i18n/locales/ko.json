@@ -55,7 +55,8 @@
       "rateLimited": "GitHub 요청 한도를 다 썼어요. {{reset_at}} 이후에 다시 하거나 토큰을 넣으세요.",
       "rateLimitReset": "한 시간 안에 한도가 초기화된"
     },
-    "asks": "{{label}}…"
+    "asks": "{{label}}…",
+    "undo": "되돌리기"
   },
   "layout": {
     "brand": "SFPanel",
@@ -3271,7 +3272,6 @@
     }
   },
   "files": {
-    "count": "{{count}}개 항목",
     "name": "이름",
     "size": "크기",
     "modified": "수정일",
@@ -3298,7 +3298,6 @@
     "upload": "업로드",
     "uploadSuccess": "\"{{name}}\" 업로드 완료",
     "uploadFailed": "파일 업로드 실패",
-    "uploadOptions": "업로드 설정",
     "uploadLimit": {
       "menu": "업로드 한도…",
       "title": "업로드 한도",
@@ -3315,7 +3314,7 @@
     "editFile": "파일 편집",
     "loadingFile": "파일 내용 로딩 중…",
     "readFailed": "파일을 읽을 수 없어요",
-    "saveSuccess": "파일이 저장됐어요",
+    "saveSuccess": "저장했어요",
     "saveFailed": "파일 저장 실패",
     "download": "다운로드",
     "rename": "이름 변경",
@@ -3336,7 +3335,7 @@
     "uploading": "파일 업로드 중",
     "downloadFailed": "파일 다운로드 실패",
     "search": "이 폴더에서 검색",
-    "searchPlaceholder": "이 폴더에서 검색…",
+    "searchPlaceholder": "이 폴더 아래에서 파일 이름 찾기…",
     "searchFailed": "검색 실패",
     "searchEmpty": "일치하는 파일이 없어요",
     "searchResultCount": "검색 결과 {{count}}개",
@@ -3388,9 +3387,6 @@
     "previewTooLarge": "미리보기에는 너무 커요 — 내려받아서 여세요.",
     "previewBinary": "텍스트 파일이 아니라 여기서는 볼 수 없어요.",
     "previewFailed": "미리보기를 불러오지 못했어요. 다운로드해서 여세요.",
-    "hiddenCount": "{{count}}개 숨김",
-    "showHidden": "숨김 파일 보기",
-    "folder": "폴더",
     "move": "이동",
     "moveTo": "폴더로 이동…",
     "moveTitle": "이동할 폴더",
@@ -3413,7 +3409,6 @@
     "deletingNth": "{{total}}개 중 {{index}}번째",
     "deleteDirWarning": "이 중 {{count}}개는 폴더예요 — 안의 내용도 함께 삭제돼요.",
     "deleteManyWarning": "{{count}}개 항목(그중 폴더 {{dirs}}개)을 안의 내용과 함께 휴지통으로 옮겨요. 휴지통과 다른 디스크에 있는 항목은 바로 영구 삭제돼요.",
-    "browsingNode": "{{node}} 탐색 중",
     "permissionsSaved": "권한을 변경했어요",
     "permissionsFailed": "권한을 변경하지 못했어요",
     "permissionsSymlink": "{{target}}을(를) 가리키는 링크예요. 그 파일의 권한을 바꾸세요.",
@@ -3464,8 +3459,17 @@
     "emptyTrash": "휴지통 비우기",
     "emptyTrashTitle": "휴지통을 비울까요?",
     "emptyTrashBody": "{{count}}개 항목이 영구히 사라져요.",
-    "viewList": "목록",
-    "viewGrid": "격자"
+    "viewList": "목록으로 보기",
+    "viewGrid": "격자로 보기",
+    "saveUndone": "저장 전 내용으로 되돌렸어요",
+    "undoStale": "그 뒤에 파일이 바뀌어 되돌리지 않았어요",
+    "savedState": "저장됨",
+    "openItsFolder": "있는 폴더 열기",
+    "searchTimedOut": "10초 안에 다 찾지 못했어요. 더 안쪽 폴더에서 찾아 보세요.",
+    "new": "새로 만들기",
+    "showDotfiles_one": "숨김 파일 {{count}}개 보기",
+    "showDotfiles_other": "숨김 파일 {{count}}개 보기",
+    "hideDotfiles": "숨김 파일 가리기"
   },
   "cron": {
     "runNow": "지금 실행",

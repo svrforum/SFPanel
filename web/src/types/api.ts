@@ -620,6 +620,8 @@ export interface FileEntry {
   linkTarget?: string
   /** Whether the link resolves to a directory, so a click can navigate. */
   targetIsDir?: boolean
+  /** The file the link leads to: a link itself is neither read, saved nor downloaded. */
+  linkPath?: string
 }
 
 // Packages

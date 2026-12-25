@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { formatWhen } from '@/lib/relativeTime'
 import { formatBytes, formatDate } from '@/lib/utils'
 import type { FileEntry } from '@/types/api'
 import type { EntryAction } from '../entryActions'
@@ -81,7 +82,7 @@ export function FileCardList({
   }
 
   return (
-    <div className="space-y-2 md:hidden">
+    <div className="divide-y divide-border overflow-hidden rounded-2xl bg-card md:hidden">
       {entries.map((entry, index) => (
         <FileCard
           key={entryPath(entry)}
@@ -109,14 +110,14 @@ function FileCard({ index, entry, rowPath, selected, actions, onToggleSelect, on
   onOpen: (entry: FileEntry) => void
   searchActive: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const innerTrigger = useInnerTrigger()
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-          <div {...innerTrigger} data-row-index={index} className="rounded-2xl bg-card p-3">
-            <div className="flex items-start gap-3">
+          <div {...innerTrigger} data-row-index={index} className="py-1 pl-1 pr-1">
+            <div className="flex items-center gap-1">
               {/* A 44px hit area around the checkbox: the desktop one is a
                   16px square, which is a coin-flip with a thumb. */}
               <label className="flex h-11 w-11 shrink-0 items-center justify-center">
@@ -135,26 +136,19 @@ function FileCard({ index, entry, rowPath, selected, actions, onToggleSelect, on
               >
                 <div className="flex items-center gap-2">
                   <EntryIcon entry={entry} />
-                  <span className="min-w-0 break-all text-body font-medium">{entry.name}</span>
+                  <span className="min-w-0 break-all text-body font-medium">
+                    {entry.name}
+                    {entry.linkTarget && <span className="font-normal text-muted-foreground"> → {entry.linkTarget}</span>}
+                  </span>
                 </div>
                 {/* Wrapped, not cut: the path and the link target are shown
                     nowhere else on a phone. */}
                 {searchActive && (
                   <p className="mt-0.5 break-all font-mono text-caption text-muted-foreground">{entry.path}</p>
                 )}
-                {entry.linkTarget && (
-                  <p className="mt-0.5 break-all font-mono text-caption text-muted-foreground">→ {entry.linkTarget}</p>
-                )}
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
-                  <span>{isDirLike(entry) ? t('files.folder', { defaultValue: 'Folder' }) : formatBytes(entry.size)}</span>
-                  <span>{formatDate(entry.modTime)}</span>
-                  <span className="font-mono">{entry.mode || '-'}</span>
-                  {entry.owner && (
-                    <span className="font-mono">
-                      {entry.owner.user || entry.owner.uid}:{entry.owner.group || entry.owner.gid}
-                    </span>
-                  )}
-                </div>
+                <p className="mt-0.5 text-caption text-muted-foreground" title={formatDate(entry.modTime)}>
+                  {[isDirLike(entry) ? null : formatBytes(entry.size), formatWhen(entry.modTime, i18n.language)].filter(Boolean).join(' · ')}
+                </p>
               </button>
 
               {actions.length > 0 && (

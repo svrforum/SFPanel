@@ -67,9 +67,10 @@ test('the arrows move the focus between rows, and Enter elsewhere presses what h
   await expect(f.nameOf(1)).toBeFocused()
   await page.keyboard.press('End')
   await expect(f.nameOf(3)).toBeFocused()
-  // Enter on New Folder used to open the row the arrows had reached.
-  await page.getByRole('button', { name: 'New Folder' }).focus()
+  // Enter on a button used to open the row the arrows had reached.
+  await page.getByRole('button', { name: 'New', exact: true }).focus()
   await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'New Folder' }).press('Enter')
   await expect(page.getByRole('dialog', { name: 'Create New Folder' })).toBeVisible()
   expect(new URL(page.url()).searchParams.get('path')).toBe('/srv')
   await page.keyboard.press('Escape')
@@ -105,15 +106,22 @@ test('keys pressed in a dialog stay in the dialog', async ({ page }) => {
   await expect(dialog.getByRole('textbox', { name: 'Owner' })).toHaveValue('tester')
 })
 
+const remove = async (page: Page, row: number) => {
+  await page.locator(`table [data-row-index="${row}"]`).getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+}
+
 test('a delete says it went to the trash, or that it could not', async ({ page }) => {
   const f = await openFiles(page)
-  await page.locator('[data-row-index="3"]').getByRole('button', { name: 'Delete', exact: true }).click()
+  // Not on the row: behind the menu, last and behind a line.
+  await expect(page.locator('[data-row-index]').getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
+  await remove(page, 3)
   const confirm = page.getByRole('dialog', { name: 'Delete "notes.txt"?' })
   await expect(confirm).toContainText('It moves to the trash')
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByText('"notes.txt" moved to the trash')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open trash' })).toBeVisible()
-  await page.locator('[data-row-index="2"]').getByRole('button', { name: 'Delete', exact: true }).click()
+  await remove(page, 2)
   await page.getByRole('dialog', { name: 'Delete "mounted.txt"?' }).getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByText('"mounted.txt" was on another disk than the trash and has been deleted permanently')).toBeVisible()
   expect(f.deleted).toEqual(['/srv/notes.txt', '/srv/mounted.txt'])
@@ -146,9 +154,8 @@ test('a listing that answers after the folder changed is dropped', async ({ page
 
 test('a link to a directory is a folder: no editor, and a click goes into it', async ({ page }) => {
   const f = await openFiles(page)
-  const row = page.locator('[data-row-index="1"]')
   await expect(f.nameOf(1)).toContainText('web')
-  await expect(row.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+  await expect(page.locator('table [data-row-index="1"]').getByRole('button', { name: 'Download' })).toHaveCount(0)
   await f.nameOf(1).click()
   await expect.poll(() => new URL(page.url()).searchParams.get('path')).toBe('/srv/web')
   await expect(f.nameOf(0)).toHaveText('compose.yml')
@@ -157,24 +164,15 @@ test('a link to a directory is a folder: no editor, and a click goes into it', a
 test('the folder on screen and each folder row offer a terminal opened there', async ({ page }) => {
   await page.addInitScript(() => { const push = history.pushState.bind(history); (window as any).__pushed = []; history.pushState = (s, u, url) => { (window as any).__pushed.push(String(url)); push(s, u, url) } })
   const { table } = await openFiles(page)
-  await expect(page.getByRole('link', { name: 'Open a terminal here' })).toHaveAttribute('href', '/terminal?dir=%2Fsrv')
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Open a terminal here' })).toHaveAttribute('href', '/terminal?dir=%2Fsrv')
+  await page.keyboard.press('Escape')
   await table.getByRole('row', { name: /notes\.txt/ }).getByRole('button', { name: 'Actions' }).click()
   await expect(page.getByRole('menuitem', { name: 'Open a terminal here' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await table.getByRole('row', { name: /\bdata\b/ }).getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Open a terminal here' }).click()
   await expect.poll(() => page.evaluate(() => (window as any).__pushed)).toContain('/terminal?dir=%2Fsrv%2Fdata')
-})
-
-// Below the small breakpoint the link shows only its icon; a title alone is a
-// tooltip, which not every screen reader reads as the name.
-test('on a narrow screen the toolbar terminal link keeps its name with its text hidden', async ({ page }) => {
-  await page.setViewportSize({ width: 600, height: 800 })
-  await openFiles(page)
-  const link = page.locator('a[href="/terminal?dir=%2Fsrv"]')
-  await expect(link).toBeVisible()
-  await expect(link.getByText('Open a terminal here')).toBeHidden()
-  await expect(link).toHaveAttribute('aria-label', 'Open a terminal here')
 })
 
 // The toolbar is wider than a laptop's window once a sidebar is beside it. It
@@ -208,7 +206,7 @@ test('extracting over files that are there asks first, by name, and writes nothi
       : { status: 409, json: { success: false, error: { code: 'DESTINATION_EXISTS', message: '5 files of the archive are already in /srv/pack/app', details: { count: '5', names: 'compose.yml\n.env\nconf/app.conf' } } } })
   })
   const extract = async () => {
-    await page.locator('[data-row-index="0"]').getByRole('button', { name: /more|actions/i }).click()
+    await page.locator('table [data-row-index="0"]').getByRole('button', { name: 'Actions' }).click()
     await page.getByRole('menuitem', { name: 'Extract archive' }).click()
     await page.getByRole('dialog', { name: 'Extract archive' }).getByRole('button', { name: 'Extract', exact: true }).click()
   }
@@ -247,4 +245,105 @@ test('a search given up before it answers does not come back over the folder', a
   await page.waitForTimeout(300)
   await expect(page.locator('table').getByText('notes.txt')).toBeVisible()
   await expect(page.locator('table').getByText('inside.txt')).toHaveCount(0)
+})
+
+// Every visit to the same stack's folder began at /.
+test('a bare address opens the folder this server was last left in, and the root once that is gone', async ({ page }) => {
+  await openFiles(page, '/srv/data')
+  await expect(page.locator('table').getByText('inside.txt')).toBeVisible()
+  await page.goto('/files')
+  await expect(page).toHaveURL(/\/files\?path=%2Fsrv%2Fdata$/)
+  await expect(page.locator('table').getByText('inside.txt')).toBeVisible()
+  // Another server's folder is its own.
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sfpanel-files-last')))).toEqual(['sfpanel-files-last:local'])
+  await page.evaluate(() => localStorage.setItem('sfpanel-files-last:local', '/srv/gone'))
+  await page.route('**/api/v1/files?path=%2Fsrv%2Fgone', (route) => route.fulfill({ status: 404, json: { success: false, error: { code: 'NOT_FOUND', message: 'Directory not found' } } }))
+  await page.route('**/api/v1/files?path=%2F', (route) => route.fulfill({ json: { success: true, data: [entry('', 'srv', { isDir: true })] } }))
+  await page.goto('/files')
+  await expect(page.locator('table').getByText('srv', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/files$/)
+})
+
+// The editor: opened as the file it is, a link by the file it leads to.
+async function editor(page: Page) {
+  const writes: { path: string; content: string; expect_mod_time?: string }[] = []
+  let stale = false
+  await openFiles(page)
+  await page.route('**/api/v1/files/search**', (route) => route.fulfill({ json: { success: true, data: { count: 1, truncated: true, timed_out: true, results: [entry('/srv/web', 'site.conf', { linkTarget: '../data/site.conf', linkPath: '/srv/data/site.conf', mode: 'lrwxrwxrwx' })] } } }))
+  await page.route('**/api/v1/files/read**', (route) => route.fulfill({ json: { success: true, data: { content: 'listen 80', size: 9, kind: 'text', modTime: '2026-01-01T00:00:00Z' } } }))
+  await page.route('**/api/v1/files/write', (route) => {
+    writes.push(route.request().postDataJSON())
+    if (stale) return route.fulfill({ status: 409, json: { success: false, error: { code: 'STALE_WRITE', message: 'x' } } })
+    return route.fulfill({ json: { success: true, data: { path: 'x', modTime: `2026-01-01T00:00:0${writes.length}Z` } } })
+  })
+  const search = page.getByRole('searchbox', { name: 'Search this folder' })
+  await search.fill('site')
+  await search.press('Enter')
+  await page.locator('table [data-row-open]').filter({ hasText: 'site.conf' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.view-lines')).toContainText('listen')
+  const type = async (text: string) => {
+    await dialog.locator('.monaco-editor').click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.insertText(text)
+    await expect(dialog.getByRole('status')).toHaveText('unsaved')
+  }
+  return { writes, dialog, type, becomeStale: () => { stale = true } }
+}
+
+test('a file found by a search opens there, saves, and a save is taken back', async ({ page }) => {
+  const { writes, dialog, type } = await editor(page)
+  await expect(page.getByText('The search stopped after 10 seconds.')).toBeAttached()
+  await type('listen 81')
+  // Ctrl+S saves and stays; the next one is held against the time it got.
+  await page.keyboard.press('Control+s')
+  await expect(dialog.getByRole('status')).toHaveText('saved')
+  await type('listen 82')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(writes.map((w) => [w.path, w.content, w.expect_mod_time])).toEqual([
+    ['/srv/data/site.conf', 'listen 81', '2026-01-01T00:00:00Z'],
+    ['/srv/data/site.conf', 'listen 82', '2026-01-01T00:00:01Z'],
+  ])
+  // What was found is still there behind it.
+  await expect(page.locator('table [data-row-open]')).toContainText('site.conf')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText('Put back as it was before the save')).toBeVisible()
+  expect(writes.at(-1)).toMatchObject({ content: 'listen 80', expect_mod_time: '2026-01-01T00:00:02Z' })
+})
+
+test('a save is not taken back over somebody else\'s', async ({ page }) => {
+  const { dialog, type, becomeStale } = await editor(page)
+  await type('listen 81')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  becomeStale()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText('The file changed since, so it was not put back')).toBeVisible()
+})
+
+test('dotfiles are announced where the list ends, and a name is made as it was typed', async ({ page }) => {
+  LISTINGS['/srv/app'] = [entry('/srv/app', '.env'), entry('/srv/app', 'compose.yml')]
+  await openFiles(page, '/srv/app')
+  await expect(page.locator('table').getByText('compose.yml')).toBeVisible()
+  await expect(page.locator('table').getByText('.env')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show 1 dotfile', exact: true }).click()
+  await expect(page.locator('table').getByText('.env')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide dotfiles', exact: true })).toBeVisible()
+
+  const made = page.waitForRequest((r) => r.url().includes('/files/write'))
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'New File' }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill('Dockerfile')
+  await page.keyboard.press('Enter')
+  expect((await made).postDataJSON()).toMatchObject({ path: '/srv/app/Dockerfile', create_only: true })
+})
+
+test('on a phone the list begins on the first screen, two lines a file', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await openFiles(page)
+  const first = page.locator('[data-row-index="0"]:visible')
+  const box = (await first.boundingBox())!
+  expect(box.y).toBeLessThan(260)
+  expect(box.height).toBeLessThanOrEqual(64)
 })
