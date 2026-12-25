@@ -45,12 +45,12 @@ async function open(page: Page, answer: Answer = () => ok) {
   })
   await page.routeWebSocket(/\/ws\//, () => {})
   await page.goto('/services')
-  await expect(page.getByRole('row', { name: /nginx\.service/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Actions for nginx.service' })).toBeVisible()
   return posts
 }
 
 async function choose(page: Page, name: string, action: RegExp) {
-  await page.getByRole('row', { name: new RegExp(name.replace('.', '\\.')) }).getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('button', { name: `Actions for ${name}` }).click()
   await page.getByRole('menuitem', { name: action }).click()
 }
 

@@ -30,6 +30,7 @@ async function mock(page: Page, cluster: boolean) {
     else if (path.endsWith('/cluster/events')) data = { events: [] }
     else if (path.includes('/alerts/')) data = []
     else if (path.endsWith('/system/tls')) data = { enabled: false }
+    else if (path.endsWith('/system/backup/schedule')) data = { schedule: { enabled: false, interval_hours: 24, retention: 7, last_run: null, last_status: '', last_error: '' }, files: [] }
     else if (path.endsWith('/audit/logs')) data = { logs: [], total: 0 }
     await route.fulfill({ json: { success: true, data } })
   })
@@ -82,7 +83,7 @@ test('an old node-scope address opens the same tab on the same server, by replac
   await expect.poll(params).toEqual({ tab: 'audit', node: 'node-a' })
 })
 
-test('a single server shows the same six tabs, no scope line and no server in the address', async ({ page }) => {
+test('a single server shows the same five tabs, no scope line and no server in the address', async ({ page }) => {
   await mock(page, false)
   await page.goto('/settings?tab=alerts')
   await expect(page.getByRole('tab')).toHaveText(TABS)

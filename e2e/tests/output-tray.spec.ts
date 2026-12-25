@@ -90,8 +90,8 @@ test('a second command is refused while one runs, and the first comes back into 
 
   // Away and back: the page starts afresh, and knows nothing of the first.
   const nav = page.getByRole('navigation', { name: 'Main menu' })
-  await nav.getByRole('link', { name: 'Logs' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Logs' })).toBeVisible()
+  await nav.getByRole('link', { name: 'Terminal' }).click()
+  await expect(page.locator('[data-ai-workspace]')).toBeVisible()
   await nav.getByRole('link', { name: 'Docker' }).click()
   await page.getByRole('button', { name: 'Install Docker' }).click()
   const dialog = page.getByRole('dialog')

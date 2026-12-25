@@ -370,7 +370,8 @@ const SECTIONS: { name: string; at: RegExp; heading: string; tabbed?: boolean }[
   { name: 'the terminal', at: /^\/terminal$/, heading: 'Terminal' },
   // Alone in a cluster, where the running board shows every server's: no strip.
   { name: 'the dashboard', at: /^\/dashboard$/, heading: 'Dashboard' },
-  { name: 'what runs here', at: /^\/running$/, heading: 'Running here' },
+  // In a cluster, that server's part of the running board.
+  { name: 'what runs here', at: /^\/running$/, heading: 'Running' },
   { name: 'Docker', at: /^\/(docker|appstore)\b/, heading: 'Docker', tabbed: true },
   { name: 'files', at: /^\/files$/, heading: 'Files' },
   { name: 'logs', at: /^\/logs$/, heading: 'Logs' },
