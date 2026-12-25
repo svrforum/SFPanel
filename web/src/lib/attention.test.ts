@@ -7,8 +7,9 @@ import type { AttentionData, AttentionItem, AttentionReport, AttentionSession } 
 import { navOwner } from './navigation'
 import { SETTINGS_TABS, settingsTab } from './settingsTabs'
 import {
-  coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, guessingText, headline,
-  problemPath, problemText, sessionPath, sessionsUnreadText, sessionText, suggestionText, type AttentionServer,
+  coverage, fleetAside, fleetProblems, fleetSessions, fleetSuggestions, guessingText, headline, linePath, noSessionsText,
+  problemPath, problemText, sayings, serverState, serverText, sessionPath, sessionsUnreadText, sessionText, sourcesText, suggestionText, whereText,
+  type AttentionServer,
 } from './attention'
 
 let tk: TFunction
@@ -177,6 +178,24 @@ describe('the problems of all servers', () => {
     expect(lines.map((l) => l.server)).toEqual([{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }])
     expect(new Set(lines.map((l) => l.key)).size).toBe(2)
   })
+
+  // The alert connection is one for the cluster and every manager answers for
+  // it: three lines and a count of three for one thing that is wrong.
+  it('that all managers say of what they share are one line, put aside on every one of them', () => {
+    const failing = (minutes: number) => item('alerts_failing', { since: ago(minutes) })
+    const lines = fleetProblems([ready('a', { problems: [failing(90)] }), ready('b', { problems: [failing(95), item('backup_failed')] }), ready('c', { problems: [failing(85)] })])
+    expect(lines.map((l) => [l.item.kind, sayings(l).map((s) => s.server.id).sort()])).toEqual([['alerts_failing', ['a', 'b', 'c']], ['backup_failed', ['b']]])
+    // It names none of them, in its words or in its link: it is about no one server.
+    expect(lines.map((l) => [whereText(l), linePath(l)])).toEqual([[[], '/settings?tab=alerts'], [['b'], '/settings?tab=system&node=b']])
+  })
+
+  it('say what they are about and on which server, each once', () => {
+    const [off, disk] = fleetProblems([failing('a', { name: 'alpha-node', silent: { since: ago(9), dismissed: false } }), ready('b', { problems: [item('disk_full', { subject: '/data' })] })])
+    expect(whereText(off)).toEqual(['alpha-node'])
+    expect(whereText(disk)).toEqual(['/data', 'b'])
+    // On the page of one server.
+    expect(whereText(disk, false)).toEqual(['/data'])
+  })
 })
 
 // The leader hears nothing from a server; the page asks it all the same. A
@@ -233,6 +252,26 @@ describe('the sessions of all servers', () => {
     expect(lines.map((l) => l.session.id)).toEqual(['s'])
   })
 
+  // "None is waiting" is a claim about every server; short of that the line
+  // says how far it goes, and does not repeat the numbers of the headline.
+  it('are said to be none only when every server has said so', () => {
+    const say = (servers: AttentionServer[], list: Parameters<typeof headline>[0]['list'] = 'ready', t = tk) => {
+      const { unread } = fleetSessions(servers, T0)
+      return noSessionsText({ unread: unread.length, coverage: coverage(servers, T0), list }, t)
+    }
+    expect(say([ready('a'), ready('b')])).toBe('기다리는 세션이 없어요')
+    expect(say([ready('a'), ready('b')], 'ready', te)).toBe('No session is waiting')
+    for (const other of [waiting('b'), failing('b'), old('b'), ready('b', { unread: ['sessions'] })]) expect(say([ready('a'), other])).toBe('확인한 서버에는 기다리는 세션이 없어요')
+    // Without a list of servers, or beside a cluster that did not start, one was asked.
+    for (const list of ['failed', 'noLeader', 'notStarted'] as const) expect(say([ready('a')], list)).toBe('확인한 서버에는 기다리는 세션이 없어요')
+    expect(say([waiting('a'), waiting('b')])).toBe('세션을 확인하고 있어요')
+    // Who else there is to ask is on its way.
+    expect(say([ready('a')], 'loading')).toBe('세션을 확인하고 있어요')
+    expect(say([], 'loading')).toBe('세션을 확인하고 있어요')
+    expect(say([failing('a'), old('b')])).toBe('기다리는 세션이 있는지 알 수 없어요')
+    expect(say([ready('', { unread: ['sessions'] })])).toBe('기다리는 세션이 있는지 알 수 없어요')
+  })
+
   it('that are not known get one line, and none when all are', () => {
     expect(sessionsUnreadText(2, 6, tk)).toBe('서버 2대의 세션을 확인하지 못했어요')
     expect(sessionsUnreadText(1, 6, te)).toBe('The sessions of 1 server could not be checked')
@@ -279,6 +318,68 @@ describe('what was put aside', () => {
     ])
     expect(aside.dismissed.map((l) => [l.server.id, l.item.kind])).toEqual([['a', 'disk_full'], ['b', 'container_failed'], ['a', 'no_backup']])
     expect(aside.muted).toMatchObject([{ server: { id: 'a', name: 'a' }, item: { kind: 'container_failed', subject: 'nightly' } }])
+  })
+
+  // Put aside with one press on every server that recommends it, it is one
+  // line here too: "3 put aside" after one press was not what was done.
+  it('is one line for a recommendation, however many servers make it; a problem stays one per server', () => {
+    const { dismissed, muted } = fleetAside([
+      ready('a', { dismissed: [item('no_backup'), item('no_alerts'), item('backup_failed')], muted: [{ kind: 'updates', subject: '' }] }),
+      ready('b', { dismissed: [item('no_backup'), item('no_alerts'), item('backup_failed')], muted: [{ kind: 'updates', subject: '' }, { kind: 'container_failed', subject: 'nightly' }] }),
+    ])
+    expect(dismissed.map((l) => [l.item.kind, whereText(l)])).toEqual([['backup_failed', ['a']], ['backup_failed', ['b']], ['no_alerts', []], ['no_backup', ['a, b']]])
+    expect(muted.map((l) => [l.item.kind, whereText(l), sayings(l).length])).toEqual([['updates', ['a, b'], 2], ['container_failed', ['nightly', 'b'], 1]])
+  })
+})
+
+// One row per server says how it is; the numbers beside it are the leader's.
+describe('the state of a server', () => {
+  const ago = (at: number) => `${(T0 - at) / 60_000}분 전`
+  const say = (server: AttentionServer, t = tk) => {
+    const { mark, text, detail } = serverText(serverState(server), ago, t)
+    return [mark, text, detail]
+  }
+  const silent = { since: new Date(T0 - 12 * 60_000).toISOString(), dismissed: false }
+
+  it('is well only when it has said so itself and could read everything', () => {
+    expect(say(ready('a'))).toEqual(['online', '정상', ''])
+    expect(serverText(serverState(ready('a')), ago, tk).usual).toBe(true)
+    expect(say(ready('a', { problems: [item('disk_full'), item('backup_failed')] }))).toEqual(['suspect', '확인할 것 2', ''])
+    expect(say(ready('a', { problems: [item('disk_full')] }), te)).toEqual(['suspect', '1 needs attention', ''])
+  })
+
+  it('names what it could not read, but not the updates it is still counting', () => {
+    expect(say(ready('a', { unread: ['updates'] }))).toEqual(['online', '정상', ''])
+    expect(say(ready('a', { unread: ['raid', 'updates', 'sessions'] }))).toEqual(['suspect', '다 읽지 못했어요', '확인하지 못한 것: RAID, 세션'])
+    // A server with a problem that could not read everything says both.
+    expect(say(ready('a', { problems: [item('disk_full')], unread: ['containers'] }))).toEqual(['suspect', '확인할 것 1', '확인하지 못한 것: 컨테이너'])
+  })
+
+  it('of one that does not answer is told by who hears nothing from it, and since when', () => {
+    expect(say(failing('a', { silent }))).toEqual(['offline', '응답 없음', '마지막 응답 12분 전'])
+    expect(say(failing('a', { silent: { ...silent, since: '0001-01-01T00:00:00Z' } }))).toEqual(['offline', '응답 없음', '응답한 적 없음'])
+    // The leader hears it, this page does not: with why, where the panel has words for that.
+    expect(say(failing('a'))).toEqual(['suspect', '답하지 않아요', ''])
+    expect(say(failing('a', { load: { phase: 'error', error: 'x', why: '시계가 맞는지 확인하세요.' } }))).toEqual(['suspect', '답하지 않아요', '시계가 맞는지 확인하세요.'])
+    expect(say({ ...ready('a'), load: { phase: 'ready', report: report({ problems: [item('disk_full')] }), at: T0 - 60_000, lag: 0, refreshError: 'timeout' } })).toEqual(['suspect', '답하지 않아요', '마지막 답 1분 전'])
+  })
+
+  it('switched off on purpose is no alarm any more', () => {
+    expect(say(failing('a', { silent: { ...silent, dismissed: true } }))).toEqual(['', '응답 없음', '마지막 응답 12분 전'])
+  })
+
+  it('that is not known yet is not said to be well', () => {
+    expect(say(waiting('a'))).toEqual(['', '확인하고 있어요', ''])
+    expect(say(old('a'))).toEqual(['', '업데이트하면 보여요', ''])
+    expect(say({ ...waiting('a'), joining: true })).toEqual(['', '참가 중', ''])
+  })
+
+  it('has a word for every source there is, and one for a source not known', () => {
+    const sources = ['containers', 'services', 'filesystems', 'raid', 'backup', 'certificate', 'updates', 'sessions']
+    expect(sourcesText(sources, tk)).toBe('컨테이너, 서비스, 디스크, RAID, 예약 백업, 인증서, 업데이트, 세션')
+    for (const t of [tk, te]) expect(sourcesText([...sources, 'quotas', 'shares'], t)).not.toMatch(/home\.|quotas|shares/)
+    // Two not known are one word.
+    expect(sourcesText(['quotas', 'shares'], tk)).toBe('그 밖의 것')
   })
 })
 
@@ -387,6 +488,21 @@ describe('the headline', () => {
     expect(say([ready('a')], { list: 'loading' })).toBe('확인하고 있어요')
     expect(say([], { list: 'ready' })).not.toBe('확인할 것이 없어요')
     expect(say([ready('a', { problems: [item('disk_full')] })], { list: 'failed' })).toBe('확인할 것이 1개 있어요')
+  })
+
+  // The count alone read as the count of all servers.
+  it('that counts the problems of the one server asked says under it that the list did not come', () => {
+    const one = ready('a', { problems: [item('disk_full')] })
+    expect(head([one], { list: 'failed' })).toEqual({ title: '확인할 것이 1개 있어요', note: '서버 목록을 불러오지 못했어요' })
+    expect(head([ready('a', { problems: [item('disk_full')], unread: ['raid'] })], { list: 'failed' }).note).toBe('서버 목록을 불러오지 못했어요 · 이 서버의 상태를 다 읽지 못했어요')
+  })
+
+  // The panel is a member of a cluster that did not start: it speaks for
+  // itself alone, and the others may have anything.
+  it('of a member whose cluster did not start never says that there is nothing', () => {
+    expect(head([ready('')], { list: 'notStarted' })).toEqual({ title: '이 서버의 클러스터가 시작되지 않았어요', note: '다른 서버는 확인하지 못했어요' })
+    expect(head([ready('', { problems: [item('disk_full')] })], { list: 'notStarted' }, te)).toEqual({ title: "This server's cluster did not start", note: 'The other servers were not checked' })
+    expect(head([failing('')], { list: 'notStarted' }).note).toBe('다른 서버는 확인하지 못했어요 · 이 서버의 상태를 다 읽지 못했어요')
   })
 
   it('of a panel that is one server speaks of that server', () => {

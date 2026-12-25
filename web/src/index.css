@@ -354,6 +354,7 @@
   main:not(:has([data-terminal-session])) :is([data-slot="button"], [data-variant][data-size]),
   [data-slot="dialog-content"] :is([data-slot="button"], [data-variant][data-size]),
   [data-slot="sheet-content"] :is([data-slot="button"], [data-variant][data-size]),
+  [data-sonner-toast] [data-button],
   main:not(:has([data-terminal-session])) select,
   [data-slot="dialog-content"] select,
   main:not(:has([data-terminal-session])) [data-slot="input"],

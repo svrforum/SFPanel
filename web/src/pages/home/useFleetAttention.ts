@@ -9,11 +9,12 @@ import { fleetServers, loadOf, type FleetServer } from '@/lib/attentionAnswers'
 import type { ClusterNode, ClusterNodeMetrics } from '@/types/api'
 
 /**
- * How many servers are asked at once: as many as a browser opens connections
- * to one address. The answer is one read that the server keeps ready, and one
- * that is off must not stand in front of the others for its ten seconds.
+ * How many servers are asked at once. The answer is one read that the server
+ * keeps ready, and one that is off must not stand in front of the others for
+ * its ten seconds; but over plain HTTP a browser opens six connections to one
+ * address, and the code of the page opened next needs one of them.
  */
-const CONCURRENCY = 6
+const CONCURRENCY = 5
 
 /**
  * How soon a list that was refused is asked for again. An election, or a
@@ -29,6 +30,8 @@ interface List {
   metrics: ClusterNodeMetrics[]
   /** The moment it was asked at, by the count the answers are ordered by. */
   asked: number
+  /** When it came, by this browser's clock. */
+  at: number
 }
 
 interface ListFailure {
@@ -50,6 +53,8 @@ export interface FleetAttention extends AttentionActions {
   list: HeadlineState['list']
   /** Why the last read of the list failed; an earlier one stays drawn beside it. */
   listError: string | null
+  /** When the numbers beside the servers came; null before any have. */
+  listAt: number | null
   refresh: () => void
   retry: (id: string) => void
 }
@@ -65,7 +70,7 @@ export interface FleetAttention extends AttentionActions {
  */
 export function useFleetAttention(): FleetAttention {
   const { localId, nodes: shell, nodesError } = useServerScope()
-  const { answers, now, ask, moment, dismissItem, hideItem, restoreItem } = useAttentionAnswers(CONCURRENCY)
+  const { answers, now, ask, moment, dismissItem, hideItem, restoreItem, seeToItem } = useAttentionAnswers(CONCURRENCY)
   const [read, setRead] = useState<List | null>(null)
   const [lastFailure, setLastFailure] = useState<ListFailure | null>(null)
   // One from before the page was out of sight says nothing of now.
@@ -94,7 +99,7 @@ export function useFleetAttention(): FleetAttention {
     try {
       const data = await api.getClusterOverview()
       if (!overtaken()) {
-        setRead({ nodes: data.nodes ?? [], metrics: data.metrics ?? [], asked })
+        setRead({ nodes: data.nodes ?? [], metrics: data.metrics ?? [], asked, at: Date.now() })
         setLastFailure(null)
       }
       return idsOf(data.nodes ?? [])
@@ -153,14 +158,17 @@ export function useFleetAttention(): FleetAttention {
   const dismiss = useCallback((lines: ItemLine[]) => forEachLine(lines, ({ server: { id }, item }) => (
     item.kind === 'server_offline' ? dismissOff(id) : dismissItem({ id, node: id }, item.id)
   )), [dismissItem, dismissOff])
-  const hide = useCallback(({ server: { id }, item }: ItemLine) => hideItem({ id, node: id }, item.id), [hideItem])
-  const restore = useCallback(async (line: ItemLine | MutedLine) => {
-    const { id } = line.server
-    if (line.item.kind !== 'server_offline') return restoreItem({ id, node: id }, restorable(line))
+  const hide = useCallback((line: ItemLine) => forEachLine([line], ({ server: { id }, item }) => hideItem({ id, node: id }, item.id)), [hideItem])
+  const restore = useCallback((line: ItemLine | MutedLine) => forEachLine<ItemLine | MutedLine>([line], async (one) => {
+    const { id } = one.server
+    if (one.item.kind !== 'server_offline') return restoreItem({ id, node: id }, restorable(one))
     await api.restoreOffline(id)
     setOffAside((prev) => ({ ...prev, [id]: 0 }))
     await loadList()
-  }, [restoreItem, loadList])
+  }), [restoreItem, loadList])
+  const seeTo = useCallback((line: ItemLine, act: (node?: string) => Promise<unknown>) => (
+    forEachLine([line], ({ server: { id }, item }) => seeToItem({ id, node: id }, item.id, act))
+  ), [seeToItem])
 
   return {
     servers,
@@ -169,6 +177,7 @@ export function useFleetAttention(): FleetAttention {
     // refusal here is one read that failed: "no alerts are sent" needs both.
     list: failure?.refused && nodesError ? 'noLeader' : nodes ? 'ready' : failure ? 'failed' : 'loading',
     listError: failure?.message ?? null,
-    refresh, retry, dismiss, hide, restore,
+    listAt: read?.at ?? null,
+    refresh, retry, dismiss, hide, restore, seeTo,
   }
 }

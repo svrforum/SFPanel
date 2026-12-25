@@ -21,7 +21,8 @@ export type AttentionLoad =
    * refreshError: the last ask since then failed.
    */
   | { phase: 'ready'; report: AttentionReport; at: number; lag: number; refreshError?: string }
-  | { phase: 'error'; error: string }
+  /** why: the reason in the panel's own words, where it has some. The rest of what a server refuses with is English, and often a library's. */
+  | { phase: 'error'; error: string; why?: string }
   | { phase: 'old' }
 
 export interface ServerRef {
@@ -169,6 +170,37 @@ export function sessionsUnreadText(count: number, total: number, t: TFunction): 
   return total === 1 ? t('home.session.unreadHere') : t('home.session.unread', { count })
 }
 
+/**
+ * What stands in place of the sessions when none that waits is known. "None"
+ * is a claim about every server there is: without the list of them only the
+ * attached one was asked.
+ */
+export function noSessionsText({ unread, coverage: { total, waiting }, list }: { unread: number } & Pick<HeadlineState, 'coverage' | 'list'>, t: TFunction): string {
+  if (list === 'loading') return t('home.session.checking')
+  if (unread === 0 && list === 'ready') return t('home.session.none')
+  if (unread < total) return t('home.session.noneKnown')
+  return waiting ? t('home.session.checking') : t('home.session.unknown')
+}
+
+function sourceText(source: string, t: TFunction): string {
+  switch (source) {
+    case 'containers': return t('home.source.containers')
+    case 'services': return t('home.source.services')
+    case 'filesystems': return t('home.source.filesystems')
+    case 'raid': return t('home.source.raid')
+    case 'backup': return t('home.source.backup')
+    case 'certificate': return t('home.source.certificate')
+    case 'updates': return t('home.source.updates')
+    case 'sessions': return t('home.source.sessions')
+    default: return t('home.source.other')
+  }
+}
+
+/** What a server could not read, by name. */
+export function sourcesText(sources: string[], t: TFunction): string {
+  return [...new Set(sources.map((source) => sourceText(source, t)))].join(', ')
+}
+
 export interface SuggestionText {
   /** What to do. */
   title: string
@@ -206,6 +238,13 @@ const ORDER = new Map([
 
 const rankOf = (kind: string) => ORDER.get(kind) ?? ORDER.size
 
+/** One for the whole cluster, and every manager answers for it: said once, and of no server. */
+const SHARED = new Set(['alerts_failing', 'no_alerts', 'no_2fa'])
+const RECOMMENDED = new Set(['no_alerts', 'no_2fa', 'no_backup', 'updates', 'reboot_required', 'firewall_off'])
+
+/** Whether what a kind says is of the whole cluster rather than of the servers that say it. */
+export const isShared = (kind: string) => SHARED.has(kind)
+
 const REASONS = ['permission', 'question', 'error', 'attention', 'done']
 /** A reason not known is one to look at. */
 const reasonRank = (reason: string) => REASONS.indexOf(REASONS.includes(reason) ? reason : 'attention')
@@ -219,6 +258,8 @@ export interface ItemLine {
   began: number | null
   /** The server's clock when it said so, for problemText. */
   now: string
+  /** The same as other servers say it, where that is one line here: what is done to the line is done to all of them. */
+  others?: ItemLine[]
 }
 
 export interface SessionLine {
@@ -241,6 +282,17 @@ export interface MutedLine {
   key: string
   server: ServerRef
   item: MutedAttention
+  others?: MutedLine[]
+}
+
+/** A line as each server says it. */
+export const sayings = <T extends { others?: T[] }>(line: T): T[] => [line, ...(line.others ?? [])]
+
+/** What a line is about and where: its subject, then its servers, each once; what there is not is left out. */
+export function whereText(line: ItemLine | MutedLine, showServer = true): string[] {
+  const { kind, subject } = line.item
+  const servers = showServer && !isShared(kind) ? [line, ...(line.others ?? [])].map((l) => l.server.name).join(', ') : ''
+  return [...new Set([subject, servers])].filter(Boolean)
 }
 
 /** A moment a server wrote; null for none and for Go's zero time, which is a real date in year 1. */
@@ -262,6 +314,29 @@ const refOf = ({ id, name }: ServerRef): ServerRef => ({ id, name })
 const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 const newestFirst = (a: { began: number | null }, b: { began: number | null }) => (b.began ?? 0) - (a.began ?? 0)
 const byOrder = (a: ItemLine, b: ItemLine) => rankOf(a.item.kind) - rankOf(b.item.kind) || newestFirst(a, b) || byKey(a, b)
+
+/** Where a line leads. What is the whole cluster's opens on whatever server is picked. */
+export function linePath({ item, server }: ItemLine): string {
+  return problemPath(item, isShared(item.kind) ? '' : server.id)
+}
+
+/** Lines of which several servers say one thing, made one, where the first of them stands. */
+function once<T extends ItemLine | MutedLine>(lines: T[], isOne: (kind: string) => boolean): T[] {
+  const first = new Map<string, T[]>()
+  const kept = lines.flatMap((line) => {
+    const { kind, subject } = line.item
+    const thing = `${kind}/${subject}`
+    const others = isOne(kind) ? first.get(thing) : undefined
+    if (others) {
+      others.push(line)
+      return []
+    }
+    const own: T[] = []
+    first.set(thing, own)
+    return [{ line, own }]
+  })
+  return kept.map(({ line, own }) => (own.length > 0 ? { ...line, others: own } : line))
+}
 
 const readyLoad = (server: AttentionServer): Ready | null => (server.load?.phase === 'ready' ? server.load : null)
 
@@ -306,12 +381,12 @@ function offlineLine(server: AttentionServer): ItemLine | null {
 
 /** Every server's problems, worst first; of one sort, the newest first. */
 export function fleetProblems(servers: AttentionServer[]): ItemLine[] {
-  return servers
+  const lines = servers
     .flatMap((server) => {
       const offline = server.silent?.dismissed ? null : offlineLine(server)
       return [...(offline ? [offline] : []), ...itemLines(server, 'problems')]
     })
-    .sort(byOrder)
+  return once(lines.sort(byOrder), isShared)
 }
 
 export interface FleetSessions {
@@ -360,7 +435,10 @@ export function fleetSuggestions(servers: AttentionServer[]): SuggestionGroup[] 
   return [...groups.values()].sort((a, b) => rankOf(a.kind) - rankOf(b.kind))
 }
 
-/** What was put aside, and what is hidden for good, on every server. */
+/**
+ * What was put aside, and what is hidden for good, on every server. A
+ * recommendation is one line, as it was when it was put aside.
+ */
 export function fleetAside(servers: AttentionServer[]): { dismissed: ItemLine[]; muted: MutedLine[] } {
   const dismissed = servers.flatMap((server) => {
     const offline = server.silent?.dismissed ? offlineLine(server) : null
@@ -368,7 +446,70 @@ export function fleetAside(servers: AttentionServer[]): { dismissed: ItemLine[];
   })
   const muted = servers.flatMap((server) => (readyLoad(server)?.report.muted ?? [])
     .map((item) => ({ key: `${server.id}/${item.kind}/${item.subject}`, server: refOf(server), item })))
-  return { dismissed: dismissed.sort(byOrder), muted }
+  const isOne = (kind: string) => isShared(kind) || RECOMMENDED.has(kind)
+  return { dismissed: once(dismissed.sort(byOrder), isOne), muted: once(muted, isOne) }
+}
+
+// ------------------------------------------------------------ server by server --
+
+export type ServerState =
+  | { kind: 'joining' }
+  /** Neither the leader nor this page hears from it. aside: the operator knows. */
+  | { kind: 'offline'; since: number | null; aside: boolean }
+  | { kind: 'asking' }
+  | { kind: 'old' }
+  /** The leader hears it, and it has not answered this page. */
+  | { kind: 'failed'; why: string }
+  /** missing: what it could not read. last: when it answered last, once it no longer does. */
+  | { kind: 'answered'; problems: number; missing: string[]; last: number | null }
+
+/** How a server is, as far as it is known. */
+export function serverState(server: AttentionServer): ServerState {
+  const { load, silent } = server
+  if (server.joining) return { kind: 'joining' }
+  if (silent && isOff(server)) return { kind: 'offline', since: moment(silent.since), aside: silent.dismissed }
+  if (!load || load.phase === 'loading') return { kind: 'asking' }
+  if (load.phase === 'old') return { kind: 'old' }
+  if (load.phase === 'error') return { kind: 'failed', why: load.why ?? '' }
+  return {
+    kind: 'answered',
+    problems: load.report.problems.length,
+    // The updates are not in for the first minutes of every panel start.
+    missing: load.report.unread.filter((source) => source !== 'updates'),
+    last: load.refreshError ? load.at : null,
+  }
+}
+
+export interface ServerText {
+  /** The state its mark is drawn for (NodeStatusMark); '' while there is nothing to tell apart. */
+  mark: 'online' | 'suspect' | 'offline' | ''
+  text: string
+  /** Since when, or what is not known; '' where the text says it all. */
+  detail: string
+  /** All is well: nothing to point out. */
+  usual?: boolean
+}
+
+/** A server's state in words; ago puts a moment of this browser's clock into some. */
+export function serverText(state: ServerState, ago: (at: number) => string, t: TFunction): ServerText {
+  switch (state.kind) {
+    case 'joining': return { mark: '', text: t('home.server.joining'), detail: '' }
+    case 'offline':
+      return {
+        mark: state.aside ? '' : 'offline',
+        text: t('home.server.offline'),
+        detail: state.since === null ? t('home.server.neverHeard') : t('home.server.lastHeard', { ago: ago(state.since) }),
+      }
+    case 'asking': return { mark: '', text: t('home.server.asking'), detail: '' }
+    case 'old': return { mark: '', text: t('home.server.old'), detail: '' }
+    case 'failed': return { mark: 'suspect', text: t('home.server.noAnswer'), detail: state.why }
+    case 'answered': {
+      if (state.last !== null) return { mark: 'suspect', text: t('home.server.noAnswer'), detail: t('home.server.lastAnswer', { ago: ago(state.last) }) }
+      const detail = state.missing.length > 0 ? t('home.server.missing', { sources: sourcesText(state.missing, t) }) : ''
+      if (state.problems > 0) return { mark: 'suspect', text: t('home.server.problems', { count: state.problems }), detail }
+      return detail ? { mark: 'suspect', text: t('home.server.partly'), detail } : { mark: 'online', text: t('home.server.well'), detail: '', usual: true }
+    }
+  }
 }
 
 // --------------------------------------------------------------- the headline --
@@ -412,8 +553,12 @@ function coverageText({ total, checked, waiting, old }: Coverage, t: TFunction):
 export interface HeadlineState {
   problems: number
   coverage: Coverage
-  /** The list of servers. noLeader: the panel answered that it has no leader to ask. One server has no list to wait for: ready. */
-  list: 'loading' | 'ready' | 'failed' | 'noLeader'
+  /**
+   * The list of servers. noLeader: the panel answered that it has no leader
+   * to ask. notStarted: it is a member, and its cluster did not start. One
+   * server has no list to wait for: ready.
+   */
+  list: 'loading' | 'ready' | 'failed' | 'noLeader' | 'notStarted'
 }
 
 /**
@@ -426,11 +571,18 @@ export interface HeadlineState {
 export function headline({ problems, coverage: of, list }: HeadlineState, t: TFunction): { title: string; note: string } {
   const checked = coverageText(of, t)
   const sessions = sessionsUnreadText(of.sessionsUnread, of.total, t)
-  const note = [checked, sessions].filter(Boolean).join(' · ')
+  const together = (...notes: string[]) => notes.filter(Boolean).join(' · ')
+  const note = together(checked, sessions)
   const checking = t('home.headline.checking')
   if (list === 'noLeader') return { title: t('home.headline.noLeader'), note }
-  // Counted before any server has answered: from what they said last, or from the leader's word on one.
-  if (problems > 0) return { title: t('home.headline.problems', { count: problems }), note: note || (of.waiting ? checking : '') }
+  if (list === 'notStarted') return { title: t('home.headline.notStarted'), note: together(t('home.headline.othersUnchecked'), note) }
+  if (problems > 0) {
+    const title = t('home.headline.problems', { count: problems })
+    // They are the attached server's alone.
+    if (list === 'failed') return { title, note: together(t('home.headline.noList'), note) }
+    // Counted before any server has answered: from what they said last, or from the leader's word on one.
+    return { title, note: note || (of.waiting ? checking : '') }
+  }
   if (list === 'failed') return { title: t('home.headline.noList'), note: '' }
   if (list === 'loading' || of.waiting) return { title: checking, note }
   return { title: checked || t('home.headline.clear'), note: sessions }

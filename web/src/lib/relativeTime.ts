@@ -36,6 +36,11 @@ export function relativeSince(value: string, lang: string, now = Date.now()): st
   return ''
 }
 
+/** relativeSince for a moment of this browser's clock; '' where none is known. */
+export function agoText(at: number | null, lang: string, now: number): string {
+  return at === null ? '' : relativeSince(new Date(at).toISOString(), lang, now)
+}
+
 /** Days between two moments by the calendar of this browser, not by 24 hours. */
 function daysApart(a: Date, b: Date): number {
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()

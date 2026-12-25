@@ -161,6 +161,21 @@ describe('putting an item aside', () => {
   })
 })
 
+// Home turns daily backups on for every server that has none, whichever server
+// the panel is on.
+describe('turning daily backups on', () => {
+  it('is told to the server named, and to the one picked when none is', async () => {
+    const { api, calls } = await freshApi(ok({ message: 'saved' }))
+    const daily = { enabled: true, interval_hours: 24, retention: 7 }
+    await api.updateBackupSchedule(daily, 'node-c')
+    await api.updateBackupSchedule(daily)
+    expect(calls).toEqual([
+      { method: 'PUT', url: '/system/backup/schedule?node=node-c', body: daily },
+      { method: 'PUT', url: '/system/backup/schedule?node=node-b', body: daily },
+    ])
+  })
+})
+
 describe('the alert connection', () => {
   it('is the attached manager\'s to answer, whatever server is picked', async () => {
     const { api, calls } = await freshApi(ok({ connected: false, managers: 3, sender: 'alpha-node' }))

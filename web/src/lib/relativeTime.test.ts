@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { formatWhen, formatWhenShort, relativeSince } from './relativeTime'
+import { agoText, formatWhen, formatWhenShort, relativeSince } from './relativeTime'
+
+// Since when the leader hears nothing from a server is by the leader's clock,
+// which nothing on the page tells from this browser's.
+describe('agoText', () => {
+  const now = Date.parse('2026-12-24T13:00:00Z')
+  it('says how long ago a moment was, never that it is to come, and nothing of one not known', () => {
+    expect(agoText(now - 12 * 60_000, 'ko', now)).toBe('12분 전')
+    expect(agoText(now + 5 * 60_000, 'ko', now)).toBe('0초 전')
+    expect(agoText(null, 'ko', now)).toBe('')
+  })
+})
 
 describe('relativeSince', () => {
   const now = Date.parse('2026-09-17T12:00:00Z')

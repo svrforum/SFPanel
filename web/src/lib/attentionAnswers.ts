@@ -13,12 +13,14 @@ interface Entry {
   moment: number
   /** Items put aside whose server has not answered yet: whatever it still lists, they are off the page. */
   leaving: readonly string[]
+  /** Items seen to from here, by the time from which an answer that still lists them is believed. */
+  seen: Readonly<Record<string, number>>
 }
 
 /** By server id. */
 export type Answers = Readonly<Record<string, Entry>>
 
-const NEW: Entry = { load: { phase: 'loading' }, moment: 0, leaving: [] }
+const NEW: Entry = { load: { phase: 'loading' }, moment: 0, leaving: [], seen: {} }
 
 const change = (answers: Answers, server: string, to: Partial<Entry>): Answers => ({ ...answers, [server]: { ...(answers[server] ?? NEW), ...to } })
 
@@ -55,10 +57,10 @@ export function answered(answers: Answers, server: string, moment: number, repor
 }
 
 /** A refresh that fails keeps what was last seen, and says so; a first ask that fails is an error, never nothing to say. */
-export function failed(answers: Answers, server: string, moment: number, error: string): Answers {
+export function failed(answers: Answers, server: string, moment: number, error: string, why?: string): Answers {
   const was = answers[server] ?? NEW
   if (moment < was.moment) return answers
-  return change(answers, server, { load: was.load.phase === 'ready' ? { ...was.load, refreshError: error } : { phase: 'error', error } })
+  return change(answers, server, { load: was.load.phase === 'ready' ? { ...was.load, refreshError: error } : { phase: 'error', error, why } })
 }
 
 /** An item was put aside here: it is off the page before the server has said a word. */
@@ -71,18 +73,32 @@ export function settled(answers: Answers, server: string, item: string): Answers
   return change(answers, server, { leaving: (answers[server] ?? NEW).leaving.filter((id) => id !== item) })
 }
 
+/** How long a server keeps an answer ready: one that came sooner after a change may be from before it. */
+const KEPT_MS = 10_000
+
+/** What an item asked for was done from here, at a time of this browser's clock: the item is over, and an answer kept from before that does not bring it back. */
+export function seenTo(answers: Answers, server: string, item: string, at: number): Answers {
+  return change(answers, server, { seen: { ...(answers[server] ?? NEW).seen, [item]: at + KEPT_MS } })
+}
+
 /** What to draw of a server. */
 export function loadOf(answers: Answers, server: string): AttentionLoad | undefined {
   const entry = answers[server]
-  if (entry?.load.phase !== 'ready' || entry.leaving.length === 0) return entry?.load
-  const { report } = entry.load
+  if (entry?.load.phase !== 'ready') return entry?.load
+  const { report, at } = entry.load
+  const isOver = (item: AttentionItem) => at < (entry.seen[item.id] ?? 0)
   const goes = (item: AttentionItem) => entry.leaving.includes(item.id)
-  const gone = [...report.problems, ...report.suggestions].filter(goes)
-  if (gone.length === 0) return entry.load
-  const stays = (item: AttentionItem) => !goes(item)
+  const listed = [...report.problems, ...report.suggestions]
+  if (!listed.some((item) => isOver(item) || goes(item))) return entry.load
+  const stays = (item: AttentionItem) => !isOver(item) && !goes(item)
   return {
     ...entry.load,
-    report: { ...report, problems: report.problems.filter(stays), suggestions: report.suggestions.filter(stays), dismissed: [...report.dismissed, ...gone] },
+    report: {
+      ...report,
+      problems: report.problems.filter(stays),
+      suggestions: report.suggestions.filter(stays),
+      dismissed: [...report.dismissed, ...listed.filter(goes)],
+    },
   }
 }
 

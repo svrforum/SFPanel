@@ -44,6 +44,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
         error: <OctagonXIcon className="size-4" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
+      // The library's own grey for the second line is made for a slip of the
+      // page's colour, and on ours it was as dark, or as light, as the slip.
+      toastOptions={{ classNames: { description: "text-inherit!" } }}
       style={
         {
           // A dark slip on a light screen and a light one on a dark screen: a
