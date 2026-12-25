@@ -158,7 +158,7 @@ test('a cluster of one server offers no group task', async ({ page }) => {
   await page.goto('/packages')
   // The list names the server: by then a link would be drawn.
   await expect(page.getByRole('button', { name: 'Choose a server: node-a' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Check for updates' })).toBeVisible()
   await expect(page.getByRole('link', { name: /on several servers/i })).toHaveCount(0)
   await page.getByRole('searchbox', { name: 'Search packages' }).fill('nginx')
   await page.getByRole('button', { name: 'Search', exact: true }).click()

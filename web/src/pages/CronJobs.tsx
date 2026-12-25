@@ -213,14 +213,8 @@ export default function CronJobs() {
   return (
     <div className="space-y-6">
       <h2 className="sr-only">{t('layout.nav.cron')}</h2>
-      <PageActions
-        main={(
-          <Button size="sm" onClick={openCreateDialog}>
-            <Plus />
-            {t('cron.newJob')}
-          </Button>
-        )}
-      />
+      {/* The empty state has the same button. */}
+      {tasks.length > 0 && <PageActions main={<Button size="sm" onClick={openCreateDialog}><Plus />{t('cron.newJob')}</Button>} />}
       <StaleListNote resource={{ loading, error: error !== null, message: error ?? '', updatedAt, retry: () => { void fetchJobs() } }} />
 
       {/* Load error / loading skeleton (first load only) */}

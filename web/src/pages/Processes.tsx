@@ -1,9 +1,11 @@
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { useServerScope } from '@/hooks/useServerScope'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import {
-  RefreshCw,
-  Skull,
+  MoreHorizontal,
+  OctagonX,
   Loader2,
   Cpu,
   MemoryStick,
@@ -19,14 +21,15 @@ import {
 import { toast } from 'sonner'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { api } from '@/lib/api'
-import { formatBytes } from '@/lib/utils'
-import { usageFill } from '@/lib/usage'
+import { cn, formatBytes } from '@/lib/utils'
+import { usageFill, usageText } from '@/lib/usage'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
-import { StatusPill, type StatusPillTone } from '@/components/StatusPill'
+import { StatusPill } from '@/components/StatusPill'
 import type { Metrics, ProcessInfo } from '@/types/api'
 import { clampNice, nicesAsListed, reniceStart, reniceToSend, statusLabelKey } from './processes/processView'
 import {
@@ -52,17 +55,18 @@ type ViewMode = 'list' | 'tree'
 // many lines as its width needs, and a fixed 68px row let the next card cover
 // the wrapped lines.
 const ROW_HEIGHT = 44
-const CARD_HEIGHT = 120
+const CARD_HEIGHT = 76
 
 // A process plus its computed tree depth (for flattened-DFS tree rendering).
 type TreeRow = { proc: ProcessInfo; depth: number }
 
-// Threshold text color for per-process cpu/mem percent cells.
-const usageTone = (pct: number) =>
-  pct > 50 ? 'text-destructive font-bold' : pct > 20 ? 'text-warning' : ''
+/** What a state means, for the few that mean something; asleep is what most programs are. */
+const TOLD_STATES = new Set(['zombie', 'stop', 'blocked'])
+const TERMINAL_UNIT = /^sfpanel-ai-\d+\.service$/
 
 export default function Processes() {
   const { t } = useTranslation()
+  const { href } = useServerScope()
   const isMobile = useIsMobile()
   const [allProcesses, setAllProcesses] = useState<ProcessInfo[]>([])
   const [loading, setLoading] = useState(true)
@@ -78,6 +82,13 @@ export default function Processes() {
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [sysMetrics, setSysMetrics] = useState<Metrics | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  // Names of the containers the list only knows by id, asked for once there is one.
+  const [containers, setContainers] = useState<Record<string, string>>({})
+  const anyContainer = allProcesses.some((p) => p.container)
+  useEffect(() => {
+    if (!anyContainer) return
+    api.getContainers().then((list) => setContainers(Object.fromEntries((list ?? []).map((c) => [c.Id, (c.Names?.[0] ?? '').replace(/^\//, '')]))), () => {})
+  }, [anyContainer])
 
   // Real-time metrics via WebSocket
   const onMetrics = useCallback((data: Metrics) => {
@@ -202,7 +213,7 @@ export default function Processes() {
     setKilling(true)
     try {
       await api.killProcess(killTarget.pid, signal)
-      toast.success(t('processes.killSuccess', { pid: killTarget.pid, signal }))
+      toast.success(signal === 'TERM' ? t('processes.askedToEnd') : signal === 'KILL' ? t('processes.forcedToEnd') : signal === 'STOP' ? t('processes.pausedNow') : t('processes.resumedNow'))
       setKillTarget(null)
       await fetchProcesses()
     } catch (err: unknown) {
@@ -241,31 +252,21 @@ export default function Processes() {
     }
   }
 
-  const statusTone = (status: string): StatusPillTone => {
-    switch (status) {
-      case 'running': return 'success'
-      case 'zombie': return 'destructive'
-      default: return 'secondary'
-    }
+  const stateBadge = (proc: ProcessInfo) => {
+    const key = TOLD_STATES.has(proc.status) ? statusLabelKey(proc.status) : null
+    return key && <StatusPill tone={proc.status === 'zombie' ? 'destructive' : 'warning'} className="shrink-0">{t(key)}</StatusPill>
   }
 
-  const statusLabel = (s: string) => {
-    const key = statusLabelKey(s)
-    return key ? t(key) : s || '—'
+  /** What it belongs to, in words and as a link; nothing for the rest. */
+  const ownerOf = (proc: ProcessInfo): { text: string; to?: string } | null => {
+    if (proc.container) return { text: t('processes.inContainer', { name: containers[proc.container] || proc.container.slice(0, 12) }), to: href(`/docker/containers?container=${proc.container}`) }
+    if (!proc.service) return null
+    if (TERMINAL_UNIT.test(proc.service)) return { text: t('processes.inTerminal'), to: href('/terminal') }
+    return { text: t('processes.inService', { name: proc.service.replace(/\.service$/, '') }), to: href(`/services?service=${encodeURIComponent(proc.service)}`) }
   }
-
-  const niceBadge = (nice: number) => {
-    const base = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-caption font-mono'
-    const tone =
-      nice < 0 ? 'bg-warning/10 text-warning'
-        : nice > 0 ? 'bg-secondary text-muted-foreground'
-          : 'bg-primary/10 text-primary'
-    return (
-      <span className={`${base} ${tone}`} title={t('processes.nice')}>
-        <Gauge className="h-3 w-3" />
-        {nice}
-      </span>
-    )
+  const ownerLine = (proc: ProcessInfo) => {
+    const owner = ownerOf(proc)
+    return owner && (owner.to ? <Link to={owner.to} className="rounded-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{owner.text}</Link> : owner.text)
   }
 
   // A VM's QEMU process, one the Proxmox node cannot lose, or the tmux server
@@ -280,28 +281,16 @@ export default function Processes() {
     )
   }
 
-  const rowActions = (proc: ProcessInfo, visibility: string) => (
-    <div className={`inline-flex items-center justify-end gap-0.5 ${visibility}`}>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        title={t('processes.renice')}
-        aria-label={t('processes.renice')}
-        onClick={() => openRenice(proc)}
-      >
-        <Gauge className="h-4 w-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="text-destructive hover:text-destructive/80"
-        title={t('processes.kill')}
-        aria-label={t('processes.kill')}
-        onClick={() => setKillTarget(proc)}
-      >
-        <Skull className="h-4 w-4" />
-      </Button>
-    </div>
+  const rowActions = (proc: ProcessInfo) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('docker.containers.moreFor', { name: proc.name })} title={t('common.moreActions')}><MoreHorizontal /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => openRenice(proc)}><Gauge />{t('processes.reniceMenu')}</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={() => setKillTarget(proc)}><OctagonX />{t('processes.endMenu')}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 
   // Shared desktop table row; `depth` indents the name cell in tree mode.
@@ -312,7 +301,6 @@ export default function Processes() {
       ref={isMobile ? undefined : measureRow}
       className="group"
     >
-      <TableCell className="font-mono text-caption w-20">{proc.pid}</TableCell>
       <TableCell>
         <div className="flex items-start gap-1" style={{ paddingLeft: depth * 16 }}>
           {depth > 0 && (
@@ -322,7 +310,9 @@ export default function Processes() {
             <span className="inline-flex items-center gap-1.5">
               <span className="block max-w-[400px] truncate font-medium" title={proc.name}>{proc.name}</span>
               {guardBadge(proc)}
+              {stateBadge(proc)}
             </span>
+            {ownerOf(proc) && <p className="text-caption">{ownerLine(proc)}</p>}
             {proc.command !== proc.name && (
               <p className="text-caption text-muted-foreground truncate max-w-[400px]" title={proc.command}>
                 {proc.command}
@@ -332,73 +322,26 @@ export default function Processes() {
         </div>
       </TableCell>
       <TableCell className="text-caption">{proc.user}</TableCell>
-      <TableCell className="text-right font-mono text-caption w-20">
-        <span className={usageTone(proc.cpu)}>
-          {proc.cpu.toFixed(1)}
-        </span>
-      </TableCell>
-      <TableCell className="text-right font-mono text-caption w-20">
-        <span className={usageTone(proc.memory)}>
-          {proc.memory.toFixed(1)}
-        </span>
-      </TableCell>
-      <TableCell className="text-right font-mono text-caption w-24 text-muted-foreground">
-        {formatBytes(proc.rss)}
-      </TableCell>
-      <TableCell className="w-16">{niceBadge(proc.nice)}</TableCell>
-      <TableCell className="w-24">
-        <StatusPill tone={statusTone(proc.status)}>
-          {statusLabel(proc.status)}
-        </StatusPill>
-      </TableCell>
-      <TableCell className="text-right w-24">
-        {rowActions(proc, 'opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity')}
-      </TableCell>
+      <TableCell className="w-20 text-right text-body tabular-nums"><span className={usageText(proc.cpu)}>{proc.cpu.toFixed(1)}%</span></TableCell>
+      <TableCell className="w-28 text-right text-body tabular-nums" title={`${proc.memory.toFixed(1)}%`}><span className={usageText(proc.memory)}>{formatBytes(proc.rss)}</span></TableCell>
+      <TableCell className="w-20 text-right font-mono text-caption text-muted-foreground">{proc.pid}</TableCell>
+      <TableCell className="w-14 text-right">{rowActions(proc)}</TableCell>
     </TableRow>
   )
 
-  // Shared mobile card; `depth` indents in tree mode.
-  const renderMobileCard = (proc: ProcessInfo, depth = 0) => (
-    <div
-      className="bg-card rounded-xl p-3 flex items-center justify-between"
-      style={{ marginLeft: depth * 14 }}
-    >
+  // A phone's row: the name, the number it is sorted by, and what it is.
+  const renderMobileCard = (proc: ProcessInfo) => (
+    <div className="flex items-center gap-2 rounded-xl bg-card py-2.5 pl-4 pr-1">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          {depth > 0 && <CornerDownRight className="h-3 w-3 shrink-0 text-muted-foreground/50" />}
-          <p className="text-body font-medium truncate" title={proc.command}>{proc.name}</p>
+          <p className="min-w-0 flex-1 truncate text-body font-semibold" title={proc.command}>{proc.name}</p>
           {guardBadge(proc)}
+          {stateBadge(proc)}
+          <span className={cn('shrink-0 text-body font-semibold tabular-nums', usageText(sortField === 'memory' ? proc.memory : proc.cpu))}>{sortField === 'memory' ? formatBytes(proc.rss) : `${proc.cpu.toFixed(1)}%`}</span>
         </div>
-        {proc.command !== proc.name && (
-          <p className="text-caption text-muted-foreground truncate" title={proc.command}>
-            {proc.command}
-          </p>
-        )}
-        <div className="flex items-center gap-2 mt-1 text-caption text-muted-foreground min-w-0">
-          <StatusPill tone={statusTone(proc.status)}>
-            {statusLabel(proc.status)}
-          </StatusPill>
-          <span className="truncate">{proc.user}</span>
-        </div>
-        <div className="flex items-center gap-3 mt-1 text-caption text-muted-foreground flex-wrap">
-          <span className="font-mono">PID {proc.pid}</span>
-          <span className="flex items-center gap-1">
-            <Cpu className="h-3 w-3" />
-            <span className={usageTone(proc.cpu)}>
-              {proc.cpu.toFixed(1)}%
-            </span>
-          </span>
-          <span className="flex items-center gap-1">
-            <MemoryStick className="h-3 w-3" />
-            <span className={usageTone(proc.memory)}>
-              {proc.memory.toFixed(1)}%
-            </span>
-            <span className="text-muted-foreground">({formatBytes(proc.rss)})</span>
-          </span>
-          {niceBadge(proc.nice)}
-        </div>
+        <p className="truncate text-caption text-muted-foreground" title={proc.command}>{ownerLine(proc) ?? proc.command}</p>
       </div>
-      {rowActions(proc, 'ml-2')}
+      {rowActions(proc)}
     </div>
   )
 
@@ -407,8 +350,8 @@ export default function Processes() {
       <h2 className="sr-only">{t('layout.nav.processes')}</h2>
 
       {/* Resource summary cards */}
-      {sysMetrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-4">
+      {!sysMetrics ? <div className="h-16 sm:h-20" aria-hidden="true" /> : (
+        <div className="grid grid-cols-3 gap-2 md:gap-4">
           {[
             {
               key: 'cpu',
@@ -446,22 +389,22 @@ export default function Processes() {
           ].map((card) => (
             <div key={card.key} className="bg-card rounded-2xl p-3 md:p-4">
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl ${card.iconWrap}`}>
+                <div className={`hidden p-2 rounded-xl sm:block ${card.iconWrap}`}>
                   <card.icon className={`h-4 w-4 ${card.iconColor}`} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-body font-medium">{card.label}</span>
-                    <span className="text-body font-bold">{card.value}</span>
+                  <div className="sm:mb-1 sm:flex sm:items-center sm:justify-between">
+                    <span className="block text-caption text-muted-foreground sm:text-body sm:font-medium sm:text-foreground">{card.label}</span>
+                    <span className={cn('block text-body font-bold tabular-nums', usageText(card.percent))}>{card.value}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+                  <div className="hidden h-1.5 rounded-full bg-secondary overflow-hidden sm:block">
                     <div
                       className="h-full rounded-full transition-[width,background-color] duration-500 ease-standard"
                       style={{ width: `${card.percent}%`, backgroundColor: card.barColor }}
                     />
                   </div>
                   {card.sub && (
-                    <p className="text-caption text-muted-foreground mt-1">{card.sub}</p>
+                    <p className="mt-1 hidden text-caption text-muted-foreground sm:block">{card.sub}</p>
                   )}
                 </div>
               </div>
@@ -475,7 +418,7 @@ export default function Processes() {
       {/* Search and controls */}
       <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
         <SearchField className="flex-1" label={t('processes.searchPlaceholder')} value={searchQuery} onChange={setSearchQuery} />
-        <div role="group" aria-label={t('processes.viewMode')} className="inline-flex items-center rounded-xl bg-secondary/50 p-0.5">
+        <div role="group" aria-label={t('processes.viewMode')} className="hidden items-center rounded-xl bg-secondary/50 p-0.5 md:inline-flex">
           <Button
             variant="ghost"
             size="sm"
@@ -497,16 +440,12 @@ export default function Processes() {
             {t('processes.viewTree')}
           </Button>
         </div>
-        <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={readAgain} disabled={loading}>
-          <RefreshCw className={loading ? 'animate-spin' : ''} />
-          {t('common.refresh')}
-        </Button>
       </div>
 
       {/* Sort buttons: each sorts one way only (CPU and memory highest first,
           PID and name ascending), so they carry no up/down arrow. */}
       <div role="group" aria-labelledby="process-sort-label" className="flex items-center gap-2 flex-wrap">
-        <span id="process-sort-label" className="text-caption text-muted-foreground">{t('processes.sortBy')}:</span>
+        <span id="process-sort-label" className="sr-only sm:not-sr-only sm:text-caption sm:text-muted-foreground">{t('processes.sortBy')}</span>
         {(['cpu', 'memory', 'pid', 'name'] as SortField[]).map((field) => (
           <Button
             key={field}
@@ -514,7 +453,7 @@ export default function Processes() {
             size="sm"
             aria-pressed={sortField === field}
             onClick={() => setSortField(field)}
-            className="h-7 text-caption"
+            className={cn('h-7 text-caption', (field === 'pid' || field === 'name') && 'hidden sm:inline-flex')}
           >
             {t(`processes.sort_${field}`)}
           </Button>
@@ -563,7 +502,7 @@ export default function Processes() {
                       className="absolute left-0 right-0 px-0.5 pb-2"
                       style={{ transform: `translateY(${virtualRow.start}px)` }}
                     >
-                      {renderMobileCard(row.proc, row.depth)}
+                      {renderMobileCard(row.proc)}
                     </div>
                   )
                 })}
@@ -585,15 +524,12 @@ export default function Processes() {
               <table data-slot="table" className="w-full caption-bottom text-sm">
                 <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
                   <TableRow>
-                    <TableHead className="w-20">PID</TableHead>
                     <TableHead>{t('processes.name')}</TableHead>
                     <TableHead>{t('processes.user')}</TableHead>
-                    <TableHead className="w-20 text-right">CPU %</TableHead>
-                    <TableHead className="w-20 text-right">MEM %</TableHead>
-                    <TableHead className="w-24 text-right">{t('processes.rss')}</TableHead>
-                    <TableHead className="w-16">{t('processes.nice')}</TableHead>
-                    <TableHead className="w-24">{t('processes.status')}</TableHead>
-                    <TableHead className="text-right w-24">{t('common.actions')}</TableHead>
+                    <TableHead className="w-20 text-right">CPU</TableHead>
+                    <TableHead className="w-28 text-right">{t('processes.sort_memory')}</TableHead>
+                    <TableHead className="w-20 text-right">PID</TableHead>
+                    <TableHead className="w-14"><span className="sr-only">{t('common.actions')}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -611,87 +547,35 @@ export default function Processes() {
         </>
       )}
 
-      {/* Kill confirmation dialog */}
       <Dialog open={!!killTarget} onOpenChange={(open) => !open && setKillTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('processes.killTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('processes.killConfirm', { name: killTarget?.name, pid: killTarget?.pid })}
-            </DialogDescription>
+            <DialogTitle>{t('processes.endTitle', { name: killTarget?.name })}</DialogTitle>
+            <DialogDescription>{killGuarded ? `PID ${killTarget?.pid}` : t('processes.endDesc')}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-sm">
-            {killGuarded ? (
-              <p className="flex items-start gap-2 rounded-xl bg-warning/10 p-3 text-warning">
-                <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0" />
-                {killTarget?.vmid
-                  ? t('processes.isGuest', { vmid: killTarget.vmid })
-                  : killTarget?.holds_sessions
-                    ? t('processes.holdsSessions')
-                    : t('processes.protected', { name: killTarget?.name })}
-              </p>
-            ) : (
-              <p className="text-muted-foreground">{t('processes.killDescription')}</p>
-            )}
-
-            {/* Job control: pause / resume (non-destructive) */}
-            <div className="space-y-1.5">
-              <span className="text-caption font-medium text-muted-foreground uppercase tracking-wide">
-                {t('processes.signalJobControl')}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => handleKill('STOP')}
-                  disabled={killing || killGuarded}
-                >
-                  {killing ? <Loader2 className="animate-spin h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                  {t('processes.signal_stop')}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => handleKill('CONT')}
-                  disabled={killing}
-                >
-                  {killing ? <Loader2 className="animate-spin h-4 w-4" /> : <Play className="h-4 w-4" />}
-                  {t('processes.signal_cont')}
-                </Button>
-              </div>
+          {killGuarded ? (
+            <p className="flex items-start gap-2 rounded-xl bg-warning/10 p-3 text-body text-warning">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              {killTarget?.vmid
+                ? t('processes.isGuest', { vmid: killTarget.vmid })
+                : killTarget?.holds_sessions
+                  ? t('processes.holdsSessions')
+                  : t('processes.protected', { name: killTarget?.name })}
+            </p>
+          ) : killTarget && (killTarget.container || (killTarget.service && !TERMINAL_UNIT.test(killTarget.service))) && (
+            <div className="space-y-2 rounded-xl bg-secondary/50 p-3 text-body">
+              <p>{killTarget.container ? t('processes.runsInContainer') : t('processes.runsInService')}</p>
+              <Button asChild variant="outline" size="sm"><Link to={ownerOf(killTarget)?.to ?? '/'}>{ownerOf(killTarget)?.text}</Link></Button>
             </div>
-
-            {/* Destructive: terminate */}
-            <div className="space-y-1.5">
-              <span className="text-caption font-medium text-destructive uppercase tracking-wide">
-                {t('processes.signalDestructive')}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => handleKill('TERM')}
-                  disabled={killing || killGuarded}
-                >
-                  {killing ? <Loader2 className="animate-spin h-4 w-4" /> : null}
-                  {t('processes.signal_term')}
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="flex-1"
-                  onClick={() => handleKill('KILL')}
-                  disabled={killing || killGuarded}
-                >
-                  {killing ? <Loader2 className="animate-spin h-4 w-4" /> : null}
-                  {t('processes.signal_kill')}
-                </Button>
-              </div>
-            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" disabled={killing || killGuarded} onClick={() => void handleKill('STOP')}><Pause />{t('processes.signal_stop')}</Button>
+            <Button variant="ghost" size="sm" disabled={killing} onClick={() => void handleKill('CONT')}><Play />{t('processes.signal_cont')}</Button>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setKillTarget(null)}>
-              {t('common.cancel')}
-            </Button>
+            <Button variant="outline" disabled={killing} onClick={() => setKillTarget(null)}>{t('common.cancel')}</Button>
+            <Button variant="outline" disabled={killing || killGuarded} onClick={() => void handleKill('KILL')}>{t('processes.forceEnd')}</Button>
+            <Button variant="destructive" loading={killing} disabled={killing || killGuarded} onClick={() => void handleKill('TERM')}>{t('processes.end')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -202,6 +202,30 @@ func ClassifyCgroup(info platform.Info, path string) ProcessGuard {
 	return ProcessGuard{}
 }
 
+// A container's own scope (systemd's cgroup driver), or its directory under
+// /docker (cgroupfs).
+var containerCgroup = regexp.MustCompile(`^(?:docker-)?([0-9a-f]{64})(?:\.scope)?$`)
+
+// CgroupOwner names what a process belongs to: the Docker container it runs
+// in, by its id, or else the system service. Both are "" for the rest; what
+// runs under a user's own systemd is that user's and not a service of the host.
+func CgroupOwner(path string) (service, container string) {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	for _, p := range parts {
+		if m := containerCgroup.FindStringSubmatch(p); m != nil {
+			return "", m[1]
+		}
+	}
+	if len(parts) >= 2 && parts[0] == "system.slice" {
+		for _, p := range parts[1:] {
+			if strings.HasSuffix(p, ".service") {
+				return p, ""
+			}
+		}
+	}
+	return "", ""
+}
+
 // procRoot is where the proc file system is read from.
 var procRoot = "/proc"
 

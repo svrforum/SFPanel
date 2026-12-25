@@ -162,7 +162,7 @@ test('a repository that refuses apt is a warning beside the update list', async 
       warnings: [REFUSED],
     },
   })
-  await page.getByRole('button', { name: 'Check again' }).click()
+  await page.getByRole('button', { name: 'Check for updates' }).click()
   await expect(page.getByRole('region', { name: '1 update' })).toBeVisible()
   await expect(page.getByText('Node → Updates → Repositories', { exact: false })).toBeVisible()
   await expect(page.getByText('Failed to check updates')).toHaveCount(0)

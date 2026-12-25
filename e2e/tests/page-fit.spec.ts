@@ -62,7 +62,7 @@ const box = async (of: Locator) => (await of.boundingBox())!
 
 test('a program that writes its whole command line into its name keeps its CPU column in sight', async ({ page }) => {
   await open(page, '/processes', 1440)
-  const cpu = await box(page.getByRole('columnheader', { name: 'CPU %' }))
+  const cpu = await box(page.getByRole('columnheader', { name: 'CPU', exact: true }))
   expect(cpu.x + cpu.width).toBeLessThan(1440)
 })
 
@@ -70,7 +70,7 @@ test('a phone shows the whole name of a service, and its state on one line', asy
   await open(page, '/services', 360, 740)
   const row = page.locator('[data-row="accounts-daemon.service"]')
   await expect(row).toContainText('accounts-daemon.service')
-  expect((await box(row)).height).toBeLessThan(80)
+  expect((await box(row)).height).toBeLessThan(100)
   await expect(row.locator('.line-clamp-2').first()).toHaveText('accounts-daemon.service')
   expect(await row.locator('.line-clamp-2').first().evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
 })

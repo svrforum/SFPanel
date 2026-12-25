@@ -144,7 +144,7 @@ export function SystemUpdatesCard({ tx }: { tx: AptTransactions }) {
           {list.length > 0 && (selected.size > 0
             ? <Button loading={upgrading} disabled={busy || checking} onClick={() => void upgrade([...selected])}>{t('packages.updateSome', { count: selected.size })}</Button>
             : <Button loading={upgrading} disabled={busy || checking} onClick={() => void upgrade()}>{t('packages.updateAll')}</Button>)}
-          <Button variant="outline" loading={checking} disabled={checking || busy} onClick={() => void check()}>{!checking && <RefreshCw />}{t('packages.checkAgain')}</Button>
+          <Button variant="outline" loading={checking} disabled={checking || busy} onClick={() => void check()}>{!checking && <RefreshCw />}{updates === null ? t('packages.checkNow') : t('packages.checkAgain')}</Button>
           {fleet && <Button asChild variant="ghost"><Link to={fleet('builtin/package-update')}><ListChecks />{t('cluster.tasks.fleet.updateOnMany')}</Link></Button>}
         </div>
         {list.length > 0 && (

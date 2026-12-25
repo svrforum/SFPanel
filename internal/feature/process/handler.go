@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,7 +27,7 @@ type ProcessInfo struct {
 	PID     int32   `json:"pid"`
 	PPID    int32   `json:"ppid"`
 	Name    string  `json:"name"`
-	CPU     float64 `json:"cpu"`
+	CPU     float64 `json:"cpu"` // percent of the whole server, as its CPU card counts
 	Memory  float64 `json:"memory"`
 	RSS     uint64  `json:"rss"`  // resident set size in bytes (absolute, not %)
 	Nice    int32   `json:"nice"` // -20..19, the value renice takes
@@ -40,6 +41,10 @@ type ProcessInfo struct {
 	Protected bool `json:"protected,omitempty"`
 	// HoldsSessions is the tmux server of an account's terminal sessions.
 	HoldsSessions bool `json:"holds_sessions,omitempty"`
+	// Service or Container (its id) is what the process belongs to, so that it
+	// can be ended where it would not be started again at once.
+	Service   string `json:"service,omitempty"`
+	Container string `json:"container,omitempty"`
 }
 
 // processCgroup is how the guard and the list read a process's cgroup.
@@ -486,7 +491,9 @@ func collectProcesses(prev cpuSnapshot) ([]ProcessInfo, cpuSnapshot, error) {
 			cpuSeconds = t.User + t.System
 			times[p.Pid] = cpuSeconds
 		}
-		cpuPct := cpuRate(prev, now, p.Pid, cpuSeconds)
+		// Of all cores: the row of a program that kept one of four busy said
+		// 100 under a card that said 25.
+		cpuPct := cpuRate(prev, now, p.Pid, cpuSeconds) / float64(runtime.NumCPU())
 
 		status, _ := p.Status()
 		cmdline, _ := p.Cmdline()
@@ -528,8 +535,10 @@ func collectProcesses(prev cpuSnapshot) ([]ProcessInfo, cpuSnapshot, error) {
 		// The same cgroup reading the kill guard makes, so the page can say
 		// "VM 100" before anyone reaches for TERM.
 		var guard sysguard.ProcessGuard
+		var service, container string
 		if cg, err := processCgroup(int(p.Pid)); err == nil {
 			guard = sysguard.ClassifyCgroup(host, cg)
+			service, container = sysguard.CgroupOwner(cg)
 		}
 
 		infos = append(infos, ProcessInfo{
@@ -547,6 +556,8 @@ func collectProcesses(prev cpuSnapshot) ([]ProcessInfo, cpuSnapshot, error) {
 			VMID:          guard.VMID,
 			Protected:     guard.Protected,
 			HoldsSessions: guard.IsSessionServer(name),
+			Service:       service,
+			Container:     container,
 		})
 	}
 

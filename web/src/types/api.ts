@@ -926,6 +926,10 @@ export interface ProcessInfo {
   protected?: boolean
   // The tmux server every terminal session of an account hangs off.
   holds_sessions?: boolean
+  // What it belongs to: a system service, or a container by its id. Absent
+  // for the rest, and from older servers.
+  service?: string
+  container?: string
 }
 
 // System Tuning
