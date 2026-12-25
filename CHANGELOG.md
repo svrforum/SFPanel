@@ -6,6 +6,43 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.111.0] – 2026-12-26
+
+### Changed — Docker
+
+- **The stacks page says what is wrong first.** One tile a stack, as on the running board: what is down, its services, and its ports as links. Stacks started outside the panel are there too. Search finds a port by its number.
+- **New images are looked for once, for every stack**, on the page where the update is done. A stack that has one says so and opens on its update.
+- An open stack has what it is opened for on top (check, stop, or start) and the rest behind ⋯. Its services stand with the broken one first, and why.
+- **A deploy or an update is called done only when its containers stay up for ten seconds.** One that died right after was reported as a success. The message names what stopped and opens its log.
+- "Save and deploy" takes a changed .env along, instead of refusing until it was saved by hand.
+- **A container that needs attention stands above everything, with the reason and Start beside it**, and opens on its log. The page is one list at every width instead of a table and a set of cards.
+- One clean-up instead of four. It says how many of each there are, and what goes with them, before it is pressed.
+- Images and volumes are listed largest first. An app installed from the store leads to its stack, whose own delete keeps the data unless told otherwise.
+
+### Changed — logs
+
+- **A search and "Errors only" go through the whole log**, and the file rotated away before it. They covered the last 5,000 lines at most and called last night's error "no results".
+- On a phone a line shows its message, wrapped, with the time and the service above it. The message used to begin past the right edge.
+- The view follows new lines while you stand at its end, and leaves you where you are when you do not. "Show earlier lines" stands at the top of the log.
+- The panel's own requests no longer fill the system log and the journal. They are in the panel's own log, whose columns work again.
+
+### Changed — files
+
+- Opens in the folder this server was left in. One row of controls above the list, two lines a file on a phone, and the number of dotfiles said where the list ends.
+- **A file found by a search opens there**, with what else was found still behind it.
+- Ctrl+S saves and stays. A save can be taken back for ten seconds.
+
+### Fixed
+
+- A configuration file that is a link (`/etc/resolv.conf`, `sites-enabled`) opens and downloads.
+- A new file called Dockerfile is not made as Dockerfile.txt.
+- A file search from `/` spent its time in `/proc`, and then said there was no such file. It also listed protected files that their folder does not show.
+- The app store offered to install an app whose folder already held a stack, which could only fail, and its advanced form said that privileged containers were refused when they are not.
+- The log of a stopped container was headed "disconnected" in red.
+- "Download the log" saves the log, not the lines on screen.
+
+---
+
 ## [0.110.1] – 2026-12-25
 
 ### Fixed
