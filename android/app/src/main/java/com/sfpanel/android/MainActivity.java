@@ -72,8 +72,8 @@ public final class MainActivity extends Activity {
     private ServerStore.Server current;
     private boolean connecting, pageFailed;
     private int generation;
-    private String startPath = "/dashboard";
-    private boolean awaitingLogin;
+    private String startPath = StartPage.HOME;
+    private StartPage.SignIn signIn = new StartPage.SignIn();
     private ValueCallback<Uri[]> fileCallback;
     private PanelDownloads downloads;
     private SessionVault sessions;
@@ -272,14 +272,13 @@ public final class MainActivity extends Activity {
         Button options = compactButton("⚙", this::showOptions);
         options.setTextSize(20 * readingScale()); options.setContentDescription(getString(R.string.options));
         homeHeader.addView(options, new LinearLayout.LayoutParams(-2, -2));
-        body.addView(heading(R.string.saved_servers, 18));
+        // With no server saved the form is the screen: there is one thing to do.
+        java.util.List<ServerStore.Server> servers = store.list();
+        body.addView(heading(servers.isEmpty() ? R.string.connect_title : R.string.saved_servers, 18));
 
         // The servers lead: one card, a row each, hairlines between them.
-        java.util.List<ServerStore.Server> servers = store.list();
         LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(-1, -2); listParams.topMargin = dp(8);
-        if (servers.isEmpty()) {
-            body.addView(text(getString(R.string.no_servers), 14, MUTED, false), listParams);
-        } else {
+        if (!servers.isEmpty()) {
             LinearLayout list = column(); list.setBackground(surface(SURFACE, 16)); body.addView(list, listParams);
             for (ServerStore.Server server : servers) {
                 if (list.getChildCount() > 0) {
@@ -291,27 +290,29 @@ public final class MainActivity extends Activity {
         }
 
         LinearLayout card = column(); card.setPadding(dp(20), dp(16), dp(20), dp(20)); card.setBackground(surface(SURFACE, 16));
-        nameInput = field(card, R.string.server_name, R.string.server_name_hint, false);
         addressInput = field(card, R.string.server_address, R.string.server_address_hint, true);
         card.addView(text(getString(R.string.address_help), 14, MUTED, false));
+        nameInput = field(card, R.string.server_name, R.string.server_name_hint, false);
         connectButton = button(getString(R.string.connect), true, () -> {
             try {
-                String address = ServerAddress.normalize(addressInput.getText().toString());
+                String address = ServerAddress.fromInput(addressInput.getText().toString());
                 String name = nameInput.getText().toString().trim();
                 requestConnect(new ServerStore.Server(name.isEmpty() ? Uri.parse(address).getHost() : name, address));
             } catch (IllegalArgumentException e) { addressInput.setError(getString(R.string.invalid_address)); addressInput.requestFocus(); }
         });
         card.addView(connectButton);
-        // The one thing to do on this screen, shaped like it.
-        Button addServer = button(getString(R.string.add_server), true,
-                () -> card.setVisibility(card.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-        addServer.setMinHeight(dp(48)); addServer.setMinimumHeight(dp(48));
-        addServer.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf((ACCENT & 0x00ffffff) | 0x22000000), surface(ACCENT, 12), null));
-        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-1, -2); addParams.topMargin = dp(16);
-        body.addView(addServer, addParams);
-        // One primary on the screen at a time: the form is what the button opens.
-        card.setVisibility(View.GONE);
+        if (!servers.isEmpty()) {
+            // The one thing to do on this screen, shaped like it.
+            Button addServer = button(getString(R.string.add_server), true,
+                    () -> card.setVisibility(card.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+            addServer.setMinHeight(dp(48)); addServer.setMinimumHeight(dp(48));
+            addServer.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf((ACCENT & 0x00ffffff) | 0x22000000), surface(ACCENT, 12), null));
+            LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-1, -2); addParams.topMargin = dp(16);
+            body.addView(addServer, addParams);
+            // One primary on the screen at a time: the form is what the button opens.
+            card.setVisibility(View.GONE);
+        }
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2); cardParams.topMargin = dp(12);
         body.addView(card, cardParams);
 
@@ -385,53 +386,70 @@ public final class MainActivity extends Activity {
         if (connecting) return;
         if (server.address().startsWith("http://")) {
             new AlertDialog.Builder(this).setTitle(R.string.http_title).setMessage(getString(R.string.http_message, server.address()))
-                    .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.continue_action, (d, w) -> connect(server)).show();
-        } else connect(server);
+                    .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.continue_action, (d, w) -> connect(server, null)).show();
+        } else connect(server, null);
     }
 
-    private void connect(ServerStore.Server server) {
+    /** was: the server's entry under its old address, which goes once the new one is reached; null for none. */
+    private void connect(ServerStore.Server server, ServerStore.Server was) {
         if (connecting) return;
         connecting = true; connectButton.setEnabled(false); status.setText(R.string.connecting);
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(addressInput.getWindowToken(), 0);
         int request = ++generation;
         worker.execute(() -> {
             HealthCheck.Answer answer = HealthCheck.ask(server.address(), certificates.pin(server.address()));
-            int error = answer.error;
+            int reason = answer.error;
             java.security.cert.X509Certificate inspected = null;
-            if (error == R.string.certificate_failed) {
-                try { inspected = PrivateTls.inspect(server.address()); } catch (Exception ignored) { }
+            if (reason == R.string.certificate_failed) {
+                try { inspected = PrivateTls.inspect(server.address()); }
+                // No certificate came at all: what listens there does not speak TLS.
+                catch (javax.net.ssl.SSLException | java.io.EOFException e) { reason = R.string.no_tls; }
+                catch (java.io.IOException e) { reason = R.string.connection_failed; }
+                catch (Exception ignored) { }
             }
+            int error = reason;
             java.security.cert.X509Certificate candidate = inspected;
             runOnUiThread(() -> {
                 if (isDestroyed() || request != generation) return;
                 connecting = false; connectButton.setEnabled(true);
-                if (error == R.string.certificate_failed && candidate != null) { confirmCertificate(server, candidate, request); return; }
+                if (error == R.string.certificate_failed && candidate != null) { confirmCertificate(server, was, candidate, request); return; }
+                if (error == R.string.panel_is_https) { offerHttps(server); return; }
                 if (error != 0) { status.setText(error); status.setTextColor(0xffc20d1c); return; }
                 webInput = PanelVersion.webInput(answer.version);
+                if (was != null) { store.remove(was); sessions.remove(was.address()); }
                 store.save(server); openPanel(server);
             });
         });
     }
 
-    private void confirmCertificate(ServerStore.Server server, java.security.cert.X509Certificate cert, int request) {
+    private void offerHttps(ServerStore.Server server) {
+        status.setText("");
+        ServerStore.Server secure = new ServerStore.Server(server.name(), "https" + server.address().substring("http".length()));
+        new AlertDialog.Builder(this).setTitle(R.string.panel_is_https).setMessage(secure.address())
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.connect_https, (d, w) -> connect(secure, server)).show();
+    }
+
+    private void confirmCertificate(ServerStore.Server server, ServerStore.Server was, java.security.cert.X509Certificate cert, int request) {
         try {
             String pin = PrivateTls.fingerprint(cert);
-            String details = getString(R.string.certificate_prompt, server.address(), cert.getSubjectX500Principal().getName(),
-                    cert.getIssuerX500Principal().getName(), cert.getNotAfter().toString(), pin.replaceAll("(..)(?!$)", "$1:"));
+            boolean changed = certificates.pin(server.address()) != null;
+            String details = getString(R.string.certificate_prompt, changed ? getString(R.string.certificate_renewed) + "\n\n" : "",
+                    pin.replaceAll("(..)(?!$)", "$1:"), server.address(), cert.getSubjectX500Principal().getName(),
+                    cert.getIssuerX500Principal().getName(), cert.getNotAfter().toString());
             TextView content = text(details, 15, INK, false); content.setTextIsSelectable(true); content.setPadding(dp(20), dp(12), dp(20), dp(12));
             ScrollView scroll = new ScrollView(this); scroll.addView(content);
-            new AlertDialog.Builder(this).setTitle(certificates.pin(server.address()) == null ? R.string.private_certificate : R.string.certificate_changed)
+            new AlertDialog.Builder(this).setTitle(changed ? R.string.certificate_changed : R.string.first_connection)
                     .setView(scroll).setNegativeButton(R.string.cancel, (d, w) -> status.setText(R.string.certificate_failed))
                     .setPositiveButton(R.string.trust_certificate, (d, w) -> {
                         if (request != generation || isDestroyed()) return;
-                        certificates.save(server.address(), pin); connect(server);
+                        certificates.save(server.address(), pin); connect(server, was);
                     }).show();
         } catch (Exception e) { status.setText(R.string.certificate_failed); }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private void openPanel(ServerStore.Server server) {
-        closeWeb(); current = server; panelNav = null; bridgeJson = null; addressPath = null; setRoot();
+        closeWeb(); current = server; panelNav = null; bridgeJson = null; addressPath = null; signIn = new StartPage.SignIn(); setRoot();
         // The toolbar and its progress strip travel together: one wrapper is one
         // thing for the keyboard to push off the screen.
         panelChrome = column(); root.addView(panelChrome); applyChrome();
@@ -476,12 +494,12 @@ public final class MainActivity extends Activity {
             @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
                 updateTerminalBar(url);
                 readBridge();
-                String path = Uri.parse(url).getPath();
-                if ("/login".equals(path) || "/setup".equals(path)) awaitingLogin = true;
-                else if (awaitingLogin && "/dashboard".equals(path)) {
-                    awaitingLogin = false;
-                    view.post(() -> navigate(startPath));
-                }
+                // The panel goes on from here by itself in the same turn, and each
+                // of its moves is told: where it stands is known a moment later.
+                if (signIn.ends(Uri.parse(url).getPath())) view.postDelayed(() -> {
+                    String next = web == view ? StartPage.afterSignIn(startPath, addressPath) : null;
+                    if (next != null) navigate(next);
+                }, 100);
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) showPageError(R.string.connection_failed);
@@ -1030,10 +1048,12 @@ public final class MainActivity extends Activity {
                                     if (web != null) web.getSettings().setTextZoom(Math.round(sizes[index] * getResources().getConfiguration().fontScale)); else showHome();
                                 }).setNegativeButton(R.string.close, null).show();
             } else if (which == 1) {
+                java.util.List<String> pages = java.util.Arrays.asList(StartPage.HOME, StartPage.TERMINAL, StartPage.DASHBOARD);
                 new AlertDialog.Builder(this).setTitle(R.string.start_page)
-                        .setItems(new String[]{getString(R.string.terminal), getString(R.string.dashboard)}, (dialog, index) -> {
-                            startPath = new String[]{"/terminal", "/dashboard"}[index]; prefs.edit().putString("startPath", startPath).apply();
-                        }).show();
+                        .setSingleChoiceItems(new String[]{getString(R.string.panel_home), getString(R.string.terminal), getString(R.string.dashboard)},
+                                pages.indexOf(startPath), (dialog, index) -> {
+                                    startPath = pages.get(index); prefs.edit().putString("startPath", startPath).apply(); dialog.dismiss();
+                                }).setNegativeButton(R.string.close, null).show();
             } else if (which == 2) new AlertDialog.Builder(this).setTitle(R.string.privacy).setMessage(R.string.privacy_help).setPositiveButton(R.string.close, null).show();
             else if (which == 4) updates.check(true);
             else if (which == 5) new AlertDialog.Builder(this).setTitle(R.string.auto_updates)
@@ -1087,9 +1107,7 @@ public final class MainActivity extends Activity {
         if (web == null) { out.putString("draftName", nameInput.getText().toString()); out.putString("draftAddress", addressInput.getText().toString()); }
     }
     @Override protected void onResume() {
-        super.onResume(); if (updates != null) updates.resumeInstall(); startPath = prefs.getString("startPath", "/dashboard");
-        // A start page saved before v0.76.0 can still be /ai; open the terminal without the redirect hop.
-        if ("/ai".equals(startPath)) startPath = "/terminal";
+        super.onResume(); if (updates != null) updates.resumeInstall(); startPath = StartPage.of(prefs.getString("startPath", null));
         if (web != null) { web.onResume(); evaluate("window.dispatchEvent(new Event('online'));return true;", null); }
     }
     @Override protected void onPause() { if (web != null) web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }

@@ -6,7 +6,37 @@ import java.util.Locale;
 
 /** Only a server origin is accepted: the SPA uses absolute /api and /ws paths. */
 public final class ServerAddress {
+    /** Where a panel listens unless its owner has said otherwise. */
+    private static final int PANEL_PORT = 3628;
+
     private ServerAddress() {}
+
+    /**
+     * What somebody typed or copied out of a browser. The page behind the
+     * address is dropped, and a machine of the house, an IPv4 address, a name
+     * without a dot or one in .local, is asked at the panel's own port when no
+     * port and no scheme were given. A name on the internet is not: that one is
+     * a proxy, on 443. Anything else is normalize's to refuse.
+     */
+    public static String fromInput(String input) {
+        if (input == null) throw new IllegalArgumentException();
+        String value = input.trim();
+        boolean bare = !value.contains("://");
+        int host = bare ? 0 : value.indexOf("://") + 3;
+        int page = value.indexOf('/', host);
+        if (page >= 0) value = value.substring(0, page);
+        String origin = normalize(value);
+        try {
+            URI uri = new URI(origin);
+            return bare && uri.getPort() == -1 && !value.matches(".*:\\d+") && isLocal(uri.getHost()) ? origin + ":" + PANEL_PORT : origin;
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid server address", e);
+        }
+    }
+
+    private static boolean isLocal(String host) {
+        return host.matches("\\d{1,3}(\\.\\d{1,3}){3}") || host.endsWith(".local") || (!host.contains(".") && !host.startsWith("["));
+    }
 
     public static String normalize(String input) {
         if (input == null || input.trim().isEmpty()) throw new IllegalArgumentException();

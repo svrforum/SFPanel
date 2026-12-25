@@ -27,7 +27,13 @@ final class HealthCheck {
             connection.setReadTimeout(8000);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("Accept", "application/json");
-            if (connection.getResponseCode() != 200) return new Answer(R.string.not_sfpanel, null);
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                String said = "";
+                try (InputStream in = connection.getErrorStream()) { if (in != null) said = new String(readBounded(in, 16384), StandardCharsets.UTF_8); }
+                catch (java.io.IOException ignored) { }
+                return new Answer(refusal(server, code, connection.getHeaderField("Location"), said), null);
+            }
             try (InputStream in = connection.getInputStream()) {
                 byte[] bytes = readBounded(in, 16384);
                 JSONObject body = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
@@ -43,6 +49,17 @@ final class HealthCheck {
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    /**
+     * Why an answer that is not 200 is none of a panel that can be used, as a
+     * string resource. A panel on HTTPS that is asked over HTTP says so in
+     * words, Go's own, or sends the asker on to its https address.
+     */
+    static int refusal(String server, int code, String location, String said) {
+        if (server.startsWith("http://") && ((code / 100 == 3 && location != null && location.startsWith("https://"))
+                || (code == 400 && said.contains("HTTP request to an HTTPS server")))) return R.string.panel_is_https;
+        return code == 503 ? R.string.panel_not_ready : R.string.not_sfpanel;
     }
 
     static byte[] readBounded(InputStream in, int limit) throws java.io.IOException {
