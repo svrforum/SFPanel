@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { cronFormErrors, type CronFormErrors } from '@/pages/cron/cronForm'
+import { hasBarePercent } from '@/pages/cron/cronSchedule'
 
 const PRESETS: { labelKey: string; value: string }[] = [
   { labelKey: 'cron.presetEveryMinute', value: '* * * * *' },
@@ -36,7 +37,7 @@ export function CronJobDialog({
   job: CronJob | null
   onOpenChange: (open: boolean) => void
   onSaved: () => Promise<void> | void
-  /** Natural-language preview for known schedules (owned by the page's SCHEDULE_KEYS). */
+  /** The schedule in words, null where there are none (cronSchedule.ts). */
   describeSchedule: (schedule: string) => string | null
 }) {
   const { t } = useTranslation()
@@ -147,6 +148,7 @@ export function CronJobDialog({
             {errors.command && (
               <p id="cron-command-error" className="text-caption text-destructive">{t(errors.command)}</p>
             )}
+            {hasBarePercent(formCommand) && <p className="text-caption text-warning">{t('cron.percentHint')}</p>}
           </div>
 
           {formSchedule && describeSchedule(formSchedule) && (

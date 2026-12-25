@@ -180,6 +180,51 @@ func (h *Handler) ListServices(c echo.Context) error {
 	})
 }
 
+// settleAfter is how long a unit gets before its state is read after an action:
+// systemctl start answers as soon as the process is made, and one that ends at
+// once was reported as started.
+var settleAfter = 1500 * time.Millisecond
+
+// Settled is what became of a unit after it was started, restarted or stopped.
+type Settled struct {
+	Message     string `json:"message"`
+	ActiveState string `json:"active_state,omitempty"`
+	SubState    string `json:"sub_state,omitempty"`
+	// TriggeredBy are the sockets, timers and paths that are still active and
+	// start a stopped unit again.
+	TriggeredBy []string `json:"triggered_by,omitempty"`
+}
+
+func (h *Handler) settled(c echo.Context, name, message string) Settled {
+	ctx := c.Request().Context()
+	select {
+	case <-ctx.Done():
+	case <-time.After(settleAfter):
+	}
+	out := Settled{Message: message}
+	shown, err := h.Cmd.RunCtx(ctx, "systemctl", "show", "-p", "ActiveState,SubState,TriggeredBy", "--", name)
+	if err != nil {
+		return out
+	}
+	var triggers []string
+	for _, line := range strings.Split(shown, "\n") {
+		switch key, value, _ := strings.Cut(strings.TrimSpace(line), "="); key {
+		case "ActiveState":
+			out.ActiveState = value
+		case "SubState":
+			out.SubState = value
+		case "TriggeredBy":
+			triggers = strings.Fields(value)
+		}
+	}
+	for _, t := range triggers {
+		if state, _ := h.Cmd.RunCtx(ctx, "systemctl", "is-active", "--", t); strings.TrimSpace(state) == "active" {
+			out.TriggeredBy = append(out.TriggeredBy, t)
+		}
+	}
+	return out
+}
+
 // StartService starts a systemd service.
 // POST /system/services/:name/start
 func (h *Handler) StartService(c echo.Context) error {
@@ -194,7 +239,7 @@ func (h *Handler) StartService(c echo.Context) error {
 	}
 
 	h.invalidateServiceCache()
-	return response.OK(c, map[string]string{"message": fmt.Sprintf("Service %s started", name)})
+	return response.OK(c, h.settled(c, name, "Service "+name+" started"))
 }
 
 // StopService stops a systemd service.
@@ -214,7 +259,7 @@ func (h *Handler) StopService(c echo.Context) error {
 	}
 
 	h.invalidateServiceCache()
-	return response.OK(c, map[string]string{"message": fmt.Sprintf("Service %s stopped", name)})
+	return response.OK(c, h.settled(c, name, "Service "+name+" stopped"))
 }
 
 // RestartService restarts a systemd service.
@@ -234,7 +279,7 @@ func (h *Handler) RestartService(c echo.Context) error {
 	}
 
 	h.invalidateServiceCache()
-	return response.OK(c, map[string]string{"message": fmt.Sprintf("Service %s restarted", name)})
+	return response.OK(c, h.settled(c, name, "Service "+name+" restarted"))
 }
 
 // EnableService enables a systemd service to start at boot.

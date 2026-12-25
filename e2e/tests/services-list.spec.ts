@@ -14,6 +14,8 @@ const services = [
   unit('cron.service', 'active', 'running', 'enabled'),
   unit('zfs-mount.service', 'failed', 'failed', 'enabled'),
   unit('backup.service', 'active', 'exited', 'static'),
+  // Named by another unit and not on this server.
+  { ...unit('firewalld.service', 'inactive', 'dead', 'unknown'), load_state: 'not-found' },
 ]
 
 async function open(page: Page, listing: () => { status: number; json: unknown }) {
@@ -41,32 +43,46 @@ async function open(page: Page, listing: () => { status: number; json: unknown }
 
 const listed = { status: 200, json: { success: true, data: { services, total: services.length } } }
 
-test('puts a failed unit first and words each state as the filters do', async ({ page }) => {
-  await open(page, () => listed)
-  const rows = page.getByRole('row').filter({ has: page.getByRole('cell') })
-  await expect(rows.first()).toContainText('zfs-mount.service')
-  await expect(rows.nth(1)).toContainText('apache2.service')
+const rowOf = (page: Page, name: string) => page.getByRole('list', { name: 'Services' }).getByRole('listitem').filter({ hasText: name })
 
-  const failed = page.getByRole('row', { name: /zfs-mount/ })
-  await expect(failed.getByText('Failed', { exact: true })).toHaveAttribute('title', 'failed')
-  await expect(failed.getByText('Enabled', { exact: true })).toHaveAttribute('title', 'enabled')
-  await expect(page.getByRole('row', { name: /apache2/ }).getByText('Stopped', { exact: true })).toHaveAttribute('title', 'dead')
-  await expect(page.getByRole('row', { name: /backup/ }).getByText('Exited', { exact: true })).toBeVisible()
+test('says what failed, puts it first with its log beside it, and leaves out what is not here', async ({ page }) => {
+  await open(page, () => listed)
+  await expect(page.getByText('1 service has failed')).toBeVisible()
+  const rows = page.getByRole('list', { name: 'Services' }).getByRole('listitem')
+  await expect(rows).toHaveCount(4)
+  await expect(rows.nth(0)).toContainText('zfs-mount.service')
+  await expect(rows.nth(1)).toContainText('cron.service')
+
+  await expect(rowOf(page, 'zfs-mount').getByText('Failed', { exact: true })).toHaveAttribute('title', 'failed')
+  await expect(rowOf(page, 'zfs-mount')).toContainText('At boot: starts')
+  await expect(rowOf(page, 'apache2').getByText('Stopped', { exact: true })).toHaveAttribute('title', 'dead')
+  await expect(rowOf(page, 'backup').getByText('Finished', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^View the log of/ })).toHaveCount(1)
 
   // Each filter says how many units choosing it would show.
   await expect(page.getByRole('button', { name: 'Failed 1' })).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.getByRole('button', { name: 'All 4' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Stopped 1' }).click()
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('apache2.service')
 })
 
+// systemctl start answers before a program that ends at once has ended.
+test('a service that starts and stops at once is not called started', async ({ page }) => {
+  await open(page, () => listed)
+  await page.route('**/api/v1/system/services/apache2.service/start', (route) => route.fulfill({ json: { success: true, data: { message: 'x', active_state: 'failed', sub_state: 'failed' } } }))
+  await page.getByRole('button', { name: 'Actions for apache2.service' }).click()
+  await page.getByRole('menuitem', { name: 'Start', exact: true }).click()
+  await expect(page.getByText('It started and stopped at once')).toBeVisible()
+  await expect(page.getByText('Service started')).toHaveCount(0)
+})
+
 test('a search that finds nothing offers to clear itself', async ({ page }) => {
   await open(page, () => listed)
   await page.getByRole('searchbox', { name: 'Search services' }).fill('nothing-like-this')
-  await expect(page.getByRole('table').getByText('No service matches this search or filter.')).toBeVisible()
+  await expect(page.getByText('No service matches this search or filter.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Look in Containers' })).toHaveAttribute('href', '/docker/containers?search=nothing-like-this')
   await page.getByRole('button', { name: 'Clear search and filter' }).click()
-  await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()
+  await expect(rowOf(page, 'cron.service')).toBeVisible()
 })
 
 test('a list read that fails keeps the list under a note, without a toast', async ({ page }) => {
@@ -74,7 +90,7 @@ test('a list read that fails keeps the list under a note, without a toast', asyn
   await open(page, () => down
     ? { status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR', message: 'systemctl timed out' } } }
     : listed)
-  await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()
+  await expect(rowOf(page, 'cron.service')).toBeVisible()
 
   down = true
   await page.clock.runFor(16_000)
@@ -82,7 +98,7 @@ test('a list read that fails keeps the list under a note, without a toast', asyn
   await expect(note).toContainText('systemctl timed out')
   // Sixteen seconds old: nothing to say yet of its age.
   await expect(note).not.toContainText('ago')
-  await expect(page.getByRole('row', { name: /cron\.service/ })).toBeVisible()
+  await expect(rowOf(page, 'cron.service')).toBeVisible()
   await expect(page.getByText('Action failed')).toHaveCount(0)
 
   // Past three minutes it says how old the list is, too.

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
@@ -8,15 +8,17 @@ import { cn } from '@/lib/utils'
  * one where the list has the room: its own room, not the window's, so half a
  * desktop reads as a phone does.
  */
-export function RowList({ children, label }: { children: ReactNode; label?: string }) {
+export function RowList({ children, label, ref }: { children: ReactNode; label?: string; ref?: Ref<HTMLUListElement> }) {
   return (
-    <ul aria-label={label} className="@container divide-y divide-border overflow-hidden rounded-2xl bg-card">
+    <ul ref={ref} aria-label={label} className="@container divide-y divide-border overflow-hidden rounded-2xl bg-card">
       {children}
     </ul>
   )
 }
 
 interface RowProps {
+  /** What useListMotion follows the row by. */
+  id?: string | number
   title: ReactNode
   /** What the row says of it: the second line. */
   meta?: ReactNode
@@ -32,7 +34,7 @@ interface RowProps {
   tone?: 'danger' | 'muted'
 }
 
-export function Row({ title, meta, value, lead, actions, to, onClick, tone }: RowProps) {
+export function Row({ id, title, meta, value, lead, actions, to, onClick, tone }: RowProps) {
   const area = cn(
     'flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left',
     actions ? 'pr-2' : 'pr-4',
@@ -60,7 +62,7 @@ export function Row({ title, meta, value, lead, actions, to, onClick, tone }: Ro
     </>
   )
   return (
-    <li className="flex">
+    <li data-row={id} className="flex">
       {to ? <Link to={to} className={area}>{words}</Link>
         : onClick ? <button type="button" onClick={onClick} className={area}>{words}</button>
           : <div className={area}>{words}</div>}

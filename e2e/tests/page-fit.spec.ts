@@ -66,12 +66,13 @@ test('a program that writes its whole command line into its name keeps its CPU c
   expect(cpu.x + cpu.width).toBeLessThan(1440)
 })
 
-test('a phone shows the whole name of a service, and its badges on one line each', async ({ page }) => {
+test('a phone shows the whole name of a service, and its state on one line', async ({ page }) => {
   await open(page, '/services', 360, 740)
-  const name = page.locator('[data-row="accounts-daemon.service"] p').first()
-  await expect(name).toHaveText('accounts-daemon.service')
-  expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-  expect((await box(page.locator('div[data-row]').getByText('실행 중', { exact: true }))).height).toBeLessThan(30)
+  const row = page.locator('[data-row="accounts-daemon.service"]')
+  await expect(row).toContainText('accounts-daemon.service')
+  expect((await box(row)).height).toBeLessThan(80)
+  await expect(row.locator('.line-clamp-2').first()).toHaveText('accounts-daemon.service')
+  expect(await row.locator('.line-clamp-2').first().evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
 })
 
 for (const width of [360, 820]) {

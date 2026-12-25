@@ -297,7 +297,14 @@ func (h *Handler) RunJob(c echo.Context) error {
 	}
 
 	shell, env := crontabEnv(lines[:id])
-	out, runErr := h.Cmd.RunWithEnv(env, shell, "-c", job.Command)
+	command, stdin := asCron(job.Command)
+	var out string
+	var runErr error
+	if stdin == "" {
+		out, runErr = h.Cmd.RunWithEnv(env, shell, "-c", command)
+	} else {
+		out, runErr = h.Cmd.RunWithInput(stdin, "env", append(append([]string{}, env...), shell, "-c", command)...)
+	}
 	resp := map[string]interface{}{
 		"output":  response.SanitizeOutput(out),
 		"success": runErr == nil,

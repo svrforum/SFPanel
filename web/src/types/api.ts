@@ -286,6 +286,22 @@ export interface CronJob {
   type: 'job' | 'env' | 'comment'
 }
 
+export interface CronRuns {
+  /** False where the server keeps no record of cron's runs. */
+  readable: boolean
+  runs: { command: string; at: string }[]
+  timers: {
+    unit: string
+    service: string
+    description: string
+    last?: string
+    next?: string
+    /** "" before the first run. */
+    result: '' | 'success' | 'failed' | 'running'
+    exit_code?: number
+  }[]
+}
+
 // Disk Management
 export interface BlockDevice {
   name: string
@@ -773,6 +789,15 @@ export interface ServiceInfo {
   // How this host treats the action: 'refuse' is never done through the panel,
   // 'confirm' needs the unit's name typed. Absent for an ordinary unit.
   protection?: Partial<Record<ServiceAction, 'refuse' | 'confirm'>>
+}
+
+/** What became of a unit a moment after it was started, restarted or stopped. The states are absent from an older server. */
+export interface ServiceSettled {
+  message: string
+  active_state?: string
+  sub_state?: string
+  /** Still active, and starts it again. */
+  triggered_by?: string[]
 }
 
 export interface ServiceDeps {

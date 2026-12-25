@@ -658,6 +658,7 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	cron.DELETE("/:id", cronHandler.DeleteJob)
 	cron.POST("/:id/run", cronHandler.RunJob)
 	cron.GET("/logs", cronHandler.GetLogs)
+	cron.GET("/runs", cronHandler.GetRuns)
 
 	// Log viewer routes
 	logsHandler := &featureLogs.Handler{DB: database, Cmd: cmd}

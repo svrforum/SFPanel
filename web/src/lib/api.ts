@@ -26,6 +26,7 @@ import type {
   SwapInfo,
   ServiceInfo,
   ServiceDeps,
+  ServiceSettled,
   DashboardOverview,
   NetworkStatus,
   UpdateCheckResult,
@@ -1845,6 +1846,10 @@ class ApiClient {
       { method: 'POST', timeout: LONG_OP_TIMEOUT }
     )
   }
+  /** When cron last started each command, and the timers made on the server. 404 from an older one. */
+  getCronRuns() {
+    return this.request<import('@/types/api').CronRuns>('/cron/runs')
+  }
   getCronLogs() {
     return this.request<{ source: string; content: string }>('/cron/logs')
   }
@@ -2699,15 +2704,15 @@ class ApiClient {
   }
 
   startService(name: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/start`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
+    return this.request<ServiceSettled>(`/system/services/${name}/start`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   stopService(name: string, confirm?: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/stop${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
+    return this.request<ServiceSettled>(`/system/services/${name}/stop${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   restartService(name: string, confirm?: string) {
-    return this.request<{ message: string }>(`/system/services/${name}/restart${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
+    return this.request<ServiceSettled>(`/system/services/${name}/restart${confirmQuery(confirm)}`, { method: 'POST', timeout: LONG_OP_TIMEOUT })
   }
 
   enableService(name: string) {

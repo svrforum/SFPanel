@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bootLabelKey, matchesFilter, sortServices, stateLabelKey } from './serviceState'
+import { bootLabelKey, isHere, matchesFilter, sortServices, stateLabelKey } from './serviceState'
 
 const svc = (name: string, active_state: string, sub_state: string) => ({ name, active_state, sub_state })
 
@@ -12,8 +12,8 @@ describe('sortServices', () => {
   ]
 
   // 231 units by name buried the two that failed somewhere in the middle.
-  it('puts failed units first under All, each part by name', () => {
-    expect(sortServices(list, 'all').map((s) => s.name)).toEqual(['c.service', 'z.service', 'A.service', 'b.service'])
+  it('puts failed units first under All, then what runs, each part by name', () => {
+    expect(sortServices(list, 'all').map((s) => s.name)).toEqual(['c.service', 'z.service', 'b.service', 'A.service'])
   })
 
   it('sorts by name alone under any other filter', () => {
@@ -32,6 +32,8 @@ describe('matchesFilter', () => {
     expect(matchesFilter(svc('a', 'active', 'exited'), 'running')).toBe(false)
     expect(matchesFilter(svc('a', 'failed', 'failed'), 'failed')).toBe(true)
     expect(matchesFilter(svc('a', 'inactive', 'dead'), 'inactive')).toBe(true)
+    // Between two tries systemd calls it activating, and it counted as no failure.
+    expect(matchesFilter(svc('a', 'activating', 'auto-restart'), 'failed')).toBe(true)
     expect(matchesFilter(svc('a', 'activating', 'start'), 'inactive')).toBe(false)
     expect(matchesFilter(svc('a', 'activating', 'start'), 'all')).toBe(true)
   })
@@ -65,7 +67,7 @@ describe('bootLabelKey', () => {
   it('words the unit-file states list-unit-files reports', () => {
     expect(bootLabelKey('enabled')).toBe('services.bootState.enabled')
     expect(bootLabelKey('disabled')).toBe('services.bootState.disabled')
-    expect(bootLabelKey('static')).toBe('services.bootState.static')
+    expect(bootLabelKey('static')).toBe('services.bootState.whenNeeded')
     expect(bootLabelKey('masked')).toBe('services.bootState.masked')
     expect(bootLabelKey('masked-runtime')).toBe('services.bootState.masked')
     expect(bootLabelKey('unknown')).toBe('services.bootState.unknown')
@@ -74,4 +76,10 @@ describe('bootLabelKey', () => {
   it('has no key for a word it does not know', () => {
     expect(bootLabelKey('something-new')).toBeNull()
   })
+})
+
+it('leaves out a unit that is only named by others', () => {
+  expect(isHere({ load_state: 'not-found', active_state: 'inactive' })).toBe(false)
+  expect(isHere({ load_state: 'not-found', active_state: 'active' })).toBe(true)
+  expect(isHere({ load_state: 'loaded', active_state: 'inactive' })).toBe(true)
 })

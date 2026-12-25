@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useFleetRunHref } from '@/hooks/useServerLinks'
 import {
-  RefreshCw,
   Play,
   Square,
   RotateCw,
@@ -18,22 +17,17 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import type { ServiceAction, ServiceInfo } from '@/types/api'
+import type { ServiceAction, ServiceInfo, ServiceSettled } from '@/types/api'
+import { cn } from '@/lib/utils'
+import { useServerScope } from '@/hooks/useServerScope'
 import { Button } from '@/components/ui/button'
+import { Row, RowList } from '@/components/RowList'
 import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { StatusPill, type StatusPillTone } from '@/components/StatusPill'
 import { ServiceDetailDialog } from '@/pages/services/components/ServiceDetailDialog'
-import { bootLabelKey, matchesFilter, sortServices, stateLabelKey, type ServiceFilter } from '@/pages/services/serviceState'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { bootLabelKey, isFailing, isHere, matchesFilter, sortServices, stateLabelKey, type ServiceFilter } from '@/pages/services/serviceState'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,22 +45,9 @@ const isServiceAction = (a: Action): a is ServiceAction => a === 'stop' || a ===
 
 const activeStateTone = (activeState: string, subState: string): StatusPillTone => {
   if (activeState === 'active' && subState === 'running') return 'success'
-  if (activeState === 'failed') return 'destructive'
+  if (activeState === 'failed' || subState === 'auto-restart') return 'destructive'
   if (activeState === 'activating' || activeState === 'deactivating') return 'warning'
   return 'muted'
-}
-
-const enabledTone = (enabled: string): StatusPillTone => {
-  switch (enabled) {
-    case 'enabled':
-      return 'success'
-    case 'static':
-      return 'primary'
-    case 'masked':
-      return 'destructive'
-    default:
-      return 'muted'
-  }
 }
 
 export default function Services() {
@@ -91,13 +72,14 @@ export default function Services() {
   const [typedTarget, setTypedTarget] = useState<{ name: string; action: ServiceAction } | null>(null)
   const confirm = useConfirm()
   const fleet = useFleetRunHref()
+  const { href } = useServerScope()
 
   // A failed poll keeps the list it has, under a note that stays until a poll
   // answers: a toast every 15 seconds said "action failed" for a list read.
   const fetchServices = useCallback(async () => {
     try {
       const data = await api.listServices()
-      setAllServices(data.services || [])
+      setAllServices((data.services || []).filter(isHere))
       setError(null)
       setUpdatedAt(Date.now())
     } catch (err: unknown) {
@@ -148,6 +130,17 @@ export default function Services() {
     }
   }
 
+  // systemctl answers before a program that ends at once has ended, and a
+  // stopped one can be started again by its socket: the state a moment later
+  // is what is told.
+  const settled = (name: string, r: ServiceSettled, done: string) => {
+    if (r?.triggered_by?.length && r.active_state === 'inactive') {
+      toast.warning(t('services.stoppedButTriggered', { units: r.triggered_by.join(', ') }))
+    } else if (r?.active_state && isFailing({ active_state: r.active_state, sub_state: r.sub_state ?? '' })) {
+      toast.error(t('services.startedAndStopped'), { action: { label: t('services.viewLogs'), onClick: () => setLogService(name) } })
+    } else toast.success(done)
+  }
+
   // typed is the unit's name as the operator typed it, for a unit the server
   // holds until it is (SERVICE_CONFIRM_REQUIRED).
   const runAction = async (name: string, action: Action, typed?: string) => {
@@ -155,16 +148,13 @@ export default function Services() {
     try {
       switch (action) {
         case 'start':
-          await api.startService(name)
-          toast.success(t('services.startSuccess'))
+          settled(name, await api.startService(name), t('services.startSuccess'))
           break
         case 'stop':
-          await api.stopService(name, typed)
-          toast.success(t('services.stopSuccess'))
+          settled(name, await api.stopService(name, typed), t('services.stopSuccess'))
           break
         case 'restart':
-          await api.restartService(name, typed)
-          toast.success(t('services.restartSuccess'))
+          settled(name, await api.restartService(name, typed), t('services.restartSuccess'))
           break
         case 'enable':
           await api.enableService(name)
@@ -229,7 +219,7 @@ export default function Services() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           aria-label={t('services.actionsFor', { unit: svc.name })}
           disabled={actionLoading?.startsWith(svc.name + ':') || false}
         >
@@ -294,13 +284,9 @@ export default function Services() {
       </StatusPill>
     )
   }
-  const bootBadge = (svc: ServiceInfo) => {
+  const bootText = (svc: ServiceInfo) => {
     const key = bootLabelKey(svc.enabled)
-    return (
-      <StatusPill tone={enabledTone(svc.enabled)}>
-        <span title={svc.enabled}>{key ? t(key) : svc.enabled}</span>
-      </StatusPill>
-    )
+    return key ? t(key) : svc.enabled
   }
 
   const emptyText = narrowed ? (
@@ -309,6 +295,12 @@ export default function Services() {
       <Button variant="outline" size="sm" onClick={clearFilters}>
         {t('services.clearFilters')}
       </Button>
+      {searchQuery && (
+        <p className="text-caption">
+          {t('services.notHere')}{' '}
+          <Link to={href(`/docker/containers?search=${encodeURIComponent(searchQuery)}`)} className="font-semibold text-primary hover:underline">{t('services.lookInContainers')}</Link>
+        </p>
+      )}
     </div>
   ) : t('services.noServices')
 
@@ -320,29 +312,18 @@ export default function Services() {
   ]
 
   // Rows are seen to move when the list is sorted, filtered or changed.
-  const order = filtered.map((svc) => svc.name).join('\n')
-  const cardsRef = useListMotion<HTMLDivElement>(order)
-  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+  const rowsRef = useListMotion<HTMLUListElement>(filtered.map((svc) => svc.name).join('\n'))
+  const failing = allServices.filter(isFailing).length
 
   return (
     <div className="space-y-4">
       <h2 className="sr-only">{t('layout.nav.services')}</h2>
       <StaleListNote resource={{ loading, error: error !== null, message: error ?? '', updatedAt, retry: readAgain }} />
 
-      {/* Search and controls */}
-      <div className="flex items-center gap-3">
-        <SearchField
-          className="flex-1"
-          label={t('services.searchLabel')}
-          placeholder={t('services.search')}
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
-        <Button variant="outline" size="sm" onClick={readAgain} disabled={loading}>
-          <RefreshCw className={loading ? 'animate-spin' : ''} />
-          {t('common.refresh')}
-        </Button>
-      </div>
+      {allServices.length > 0 && (
+        <p className={cn('px-1 text-body font-semibold', failing > 0 && 'text-destructive')}>{failing > 0 ? t('services.failedCount', { count: failing }) : t('services.noneFailed')}</p>
+      )}
+      <SearchField label={t('services.searchLabel')} placeholder={t('services.search')} value={searchQuery} onChange={setSearchQuery} />
 
       {/* Filter buttons, each with what choosing it would show */}
       <div className="flex flex-wrap items-center gap-2">
@@ -355,15 +336,10 @@ export default function Services() {
             onClick={() => setFilter(f.key)}
             className="h-7 text-caption"
           >
-            {t(f.labelKey)}{' '}
-            <span className="tabular-nums">{searched.filter((s) => matchesFilter(s, f.key)).length}</span>
+            {t(f.labelKey)}
+            {f.key !== 'all' && <> <span className={cn('tabular-nums', f.key === 'failed' && searched.some(isFailing) && 'text-destructive')}>{searched.filter((s) => matchesFilter(s, f.key)).length}</span></>}
           </Button>
         ))}
-        {narrowed && (
-          <span className="text-caption text-muted-foreground ml-2">
-            {filtered.length} / {allServices.length}
-          </span>
-        )}
       </div>
 
       {/* Load error / loading skeleton (first load only) */}
@@ -376,106 +352,23 @@ export default function Services() {
         />
       )}
 
-      {/* Mobile card view */}
-      <div ref={cardsRef} className="md:hidden space-y-2">
-        {filtered.length === 0 && !loading && !error && (
-          <EmptyState>{emptyText}</EmptyState>
-        )}
-        {filtered.map((svc) => (
-          <div key={svc.name} data-row={svc.name} className="bg-card rounded-2xl p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <p className="text-body font-medium break-all">{svc.name}</p>
-                {svc.description && (
-                  <p className="text-caption text-muted-foreground mt-0.5 break-words">{svc.description}</p>
-                )}
-              </div>
-              {renderActionsMenu(svc)}
-            </div>
-            {/* The state and what changes it: beside the name, four buttons
-                left it "accounts-…". */}
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
-                {stateBadge(svc)}
-                {bootBadge(svc)}
-              </div>
-              <div className="ml-auto flex shrink-0 items-center">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('services.start')}
-                  aria-label={t('services.startUnit', { unit: svc.name })}
-                  disabled={svc.active_state === 'active' || !!actionLoading?.startsWith(svc.name + ':')}
-                  onClick={() => handleAction(svc, 'start')}
-                >
-                  <Play className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('services.stop')}
-                  aria-label={t('services.stopUnit', { unit: svc.name })}
-                  disabled={svc.active_state === 'inactive' || !!actionLoading?.startsWith(svc.name + ':')}
-                  onClick={() => handleAction(svc, 'stop')}
-                >
-                  <Square className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('services.restart')}
-                  aria-label={t('services.restartUnit', { unit: svc.name })}
-                  disabled={!!actionLoading?.startsWith(svc.name + ':')}
-                  onClick={() => handleAction(svc, 'restart')}
-                >
-                  <RotateCw className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Services table (desktop) */}
-      <div className={`bg-card rounded-2xl overflow-hidden ${(error || loading) && allServices.length === 0 ? 'hidden' : 'hidden md:block'}`}>
-        <Table className="table-fixed">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[30%]">{t('services.name')}</TableHead>
-              <TableHead>{t('services.description')}</TableHead>
-              <TableHead className="w-36">{t('services.status')}</TableHead>
-              <TableHead className="w-44">{t('services.boot')}</TableHead>
-              <TableHead className="text-right w-14">{t('services.actions')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody ref={rowsRef}>
-            {filtered.length === 0 && !loading && !error && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                  {emptyText}
-                </TableCell>
-              </TableRow>
-            )}
-            {filtered.map((svc) => (
-              <TableRow key={svc.name} data-row={svc.name}>
-                <TableCell>
-                  <span className="font-medium text-body truncate block" title={svc.name}>{svc.name}</span>
-                </TableCell>
-                <TableCell>
-                  <span className="text-body text-muted-foreground truncate block" title={svc.description}>
-                    {svc.description}
-                  </span>
-                </TableCell>
-                <TableCell>{stateBadge(svc)}</TableCell>
-                <TableCell>{bootBadge(svc)}</TableCell>
-                <TableCell className="text-right">
-                  {renderActionsMenu(svc)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      {allServices.length > 0 && (filtered.length === 0 ? <EmptyState>{emptyText}</EmptyState> : (
+        <RowList ref={rowsRef} label={t('layout.nav.services')}>
+          {filtered.map((svc) => (
+            <Row
+              key={svc.name}
+              id={svc.name}
+              title={svc.name}
+              value={stateBadge(svc)}
+              meta={<>{svc.description !== svc.name && <>{svc.description} · </>}<span title={svc.enabled}>{t('services.bootLine', { state: bootText(svc) })}</span></>}
+              actions={<>
+                {isFailing(svc) && <Button variant="ghost" size="sm" aria-label={t('services.logsOf', { unit: svc.name })} onClick={() => setLogService(svc.name)}>{t('services.viewLogs')}</Button>}
+                {renderActionsMenu(svc)}
+              </>}
+            />
+          ))}
+        </RowList>
+      ))}
 
       {/* Log / unit / dependency dialog */}
       <ServiceDetailDialog serviceName={logService} onClose={closeLog} />

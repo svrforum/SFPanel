@@ -61,7 +61,7 @@ test('a cron job is deleted by the line the page showed', async ({ page }) => {
     : undefined)
   await page.routeWebSocket(/\/ws\//, () => {})
   await page.goto('/cron')
-  await page.getByRole('row', { name: /old-report/ }).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete: old-report' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect.poll(() => sent).toContain('DELETE /cron/1?expected_raw=0 2 * * * old-report')
 })

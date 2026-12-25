@@ -7931,6 +7931,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | GET | `/api/v1/appstore/status` | 앱스토어 카탈로그 동기화 상태 |
 | POST | `/api/v1/cron/:id/run` | cron 작업 즉시 실행 |
 | GET | `/api/v1/cron/logs` | cron 실행 로그 |
+| GET | `/api/v1/cron/runs` | O | cron이 root 명령을 마지막으로 시작한 때(`runs`, 최근 8일)와 이 서버에서 만든 systemd 타이머(`timers`: 파일이 `/etc/systemd/system`에 있는 것, 마지막·다음 실행과 결과). `readable: false`면 실행 기록이 없는 서버다. cron은 시작만 기록하므로 성공 여부는 답하지 않는다 (v0.113.0+) |
 | GET | `/api/v1/docker/events/recent` | 최근 컨테이너 이벤트(observability). 꺼져 있으면 빈 배열 |
 | GET | `/api/v1/system/services/:name/cat` | systemd 유닛 파일 원문 |
 | GET | `/api/v1/terminal/info` | 터미널 세션이 쓸 셸·홈·사용자 정보 |

@@ -13,24 +13,18 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import type { CronJob } from '@/types/api'
+import { formatWhen } from '@/lib/relativeTime'
+import { cn } from '@/lib/utils'
+import type { CronJob, CronRuns } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useConfirm } from '@/components/ConfirmDialog'
-import { GuideAccordion } from '@/components/GuideAccordion'
 import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
 import { PageActions } from '@/components/PageActions'
-import { StatusPill } from '@/components/StatusPill'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Row, RowList } from '@/components/RowList'
+import { describeCron } from '@/pages/cron/cronSchedule'
+import { ServiceDetailDialog } from '@/pages/services/components/ServiceDetailDialog'
 import { CronJobDialog } from '@/pages/cron/components/CronJobDialog'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import {
   Dialog,
   DialogContent,
@@ -43,44 +37,23 @@ import { EmptyState } from '@/components/EmptyState'
 import { useListMotion } from '@/hooks/useListMotion'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 
-const SCHEDULE_KEYS: Record<string, string> = {
-  '* * * * *': 'cron.scheduleDesc.everyMinute',
-  '*/5 * * * *': 'cron.scheduleDesc.every5Minutes',
-  '*/15 * * * *': 'cron.scheduleDesc.every15Minutes',
-  '*/30 * * * *': 'cron.scheduleDesc.every30Minutes',
-  '0 * * * *': 'cron.scheduleDesc.everyHour',
-  '0 */2 * * *': 'cron.scheduleDesc.every2Hours',
-  '0 */6 * * *': 'cron.scheduleDesc.every6Hours',
-  '0 */12 * * *': 'cron.scheduleDesc.every12Hours',
-  '0 0 * * *': 'cron.scheduleDesc.dailyMidnight',
-  '0 0 * * 0': 'cron.scheduleDesc.weeklySunday',
-  '0 0 * * 1': 'cron.scheduleDesc.weeklyMonday',
-  '0 0 1 * *': 'cron.scheduleDesc.monthlyFirst',
-  '0 0 1 1 *': 'cron.scheduleDesc.yearlyJan1',
-  '@reboot': 'cron.scheduleDesc.atReboot',
-  '@daily': 'cron.scheduleDesc.daily',
-  '@hourly': 'cron.scheduleDesc.hourly',
-  '@weekly': 'cron.scheduleDesc.weekly',
-  '@monthly': 'cron.scheduleDesc.monthly',
-  '@yearly': 'cron.scheduleDesc.yearly',
-  '@annually': 'cron.scheduleDesc.yearly',
-}
-
+/**
+ * Root's scheduled tasks: when each runs in words, when it last did, and the
+ * timers somebody made on the server, which are no less a nightly job.
+ */
 export default function CronJobs() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const confirm = useConfirm()
-
-  const describeSchedule = (schedule: string): string | null => {
-    const key = SCHEDULE_KEYS[schedule]
-    return key ? t(key) : null
-  }
+  const describeSchedule = (schedule: string) => describeCron(schedule, t, i18n.language)
 
   const [jobs, setJobs] = useState<CronJob[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [actionLoading, setActionLoading] = useState<number | null>(null)
-  const [showAllTypes, setShowAllTypes] = useState(false)
+  // Null from a server that does not say: then nothing is said of the runs.
+  const [runs, setRuns] = useState<CronRuns | null>(null)
+  const [logOf, setLogOf] = useState<string | null>(null)
 
   // Run-now output dialog
   const [runJob, setRunJob] = useState<CronJob | null>(null)
@@ -115,7 +88,6 @@ export default function CronJobs() {
 
   const fetchJobs = useCallback(async () => {
     try {
-      setLoading(true)
       const data = await api.getCronJobs()
       setJobs(data || [])
       setError(null)
@@ -125,13 +97,18 @@ export default function CronJobs() {
     } finally {
       setLoading(false)
     }
+    // After the list, which does not wait for it.
+    api.getCronRuns().then((r) => setRuns(Array.isArray(r?.runs) ? r : null), () => setRuns(null))
   }, [t])
 
   // A crontab changes by hand, and seldom: once a minute, and when the page
   // comes back into view.
   useVisibleInterval(fetchJobs, 60_000)
 
-  const filteredJobs = showAllTypes ? jobs : jobs.filter((j) => j.type === 'job')
+  // Settings and comments stand in the crontab untouched.
+  const tasks = jobs.filter((j) => j.type === 'job')
+  const lastRun = new Map((runs?.runs ?? []).map((r) => [r.command, r.at]))
+  const when = (at: string) => formatWhen(at, i18n.language)
 
   const openCreateDialog = () => {
     setEditingJob(null)
@@ -150,7 +127,7 @@ export default function CronJobs() {
       title: t('cron.runNowTitle'),
       description: (
         <>
-          <span className="block">{t('cron.runNowDesc')}</span>
+          <span className="block">{t('cron.runNowDesc')} {t('cron.runNowLimit')}</span>
           <code className="block mt-2 font-mono text-caption break-all">{job.command}</code>
         </>
       ),
@@ -230,10 +207,8 @@ export default function CronJobs() {
     </label>
   )
 
-  // Rows are seen to move when the list is sorted, filtered or changed.
-  const order = filteredJobs.map((job) => job.id).join('\n')
-  const cardsRef = useListMotion<HTMLDivElement>(order)
-  const rowsRef = useListMotion<HTMLTableSectionElement>(order)
+  // Rows are seen to move when the list changes.
+  const rowsRef = useListMotion<HTMLUListElement>(tasks.map((job) => job.id).join('\n'))
 
   return (
     <div className="space-y-6">
@@ -245,247 +220,72 @@ export default function CronJobs() {
             {t('cron.newJob')}
           </Button>
         )}
-        menu={(
-          <DropdownMenuItem onSelect={() => { void openLogs() }}>
-            <ScrollText />
-            {t('cron.logs')}
-          </DropdownMenuItem>
-        )}
       />
       <StaleListNote resource={{ loading, error: error !== null, message: error ?? '', updatedAt, retry: () => { void fetchJobs() } }} />
 
-      {/* Guide */}
-      <GuideAccordion
-        title={t('cron.guideTitle')}
-        steps={[
-          { num: '1', title: t('cron.guideTitle'), desc: t('cron.guideWhat') },
-          { num: '2', title: 'root', desc: t('cron.guideWho') },
-          { num: '3', title: t('cron.guideSchedule'), desc: t('cron.guideHow') },
-        ]}
-        facts={[
-          { label: t('cron.guideFile'), value: '/var/spool/cron/crontabs/root' },
-          { label: t('cron.guideLog'), value: '/var/log/syslog' },
-        ]}
-      >
-        <div className="rounded-lg bg-secondary/30 px-3 py-2.5 space-y-1.5">
-          <p className="text-caption font-semibold text-foreground">{t('cron.guideSchedule')}: <code className="font-mono bg-muted px-1 py-0.5 rounded text-caption">{t('cron.guideScheduleDesc')}</code></p>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <span className="text-caption text-muted-foreground">
-              <code className="font-mono bg-muted px-1 py-0.5 rounded text-caption">0 3 * * *</code> — {t('cron.guideExampleDaily')}
-            </span>
-            <span className="text-caption text-muted-foreground">
-              <code className="font-mono bg-muted px-1 py-0.5 rounded text-caption">0 0 * * 1</code> — {t('cron.guideExampleWeekly')}
-            </span>
-          </div>
-        </div>
-      </GuideAccordion>
-
-      <label className="flex w-fit items-center gap-2 text-body text-muted-foreground cursor-pointer">
-        <input
-          type="checkbox"
-          checked={showAllTypes}
-          onChange={(e) => setShowAllTypes(e.target.checked)}
-          className="h-4 w-4 rounded border-gray-300"
-        />
-        {t('cron.showAll')}
-      </label>
-
       {/* Load error / loading skeleton (first load only) */}
-      {updatedAt === null && (
-        <ListLoadState
-          loading={loading}
-          error={error}
-          errorTitle={t('cron.loadError')}
-          onRetry={fetchJobs}
-        />
-      )}
-
-      {/* Mobile card view */}
-      <div ref={cardsRef} className={`md:hidden space-y-2 ${updatedAt === null ? 'hidden' : ''}`}>
-        {filteredJobs.length === 0 && (
-          <EmptyState action={jobs.length === 0 ? <Button size="sm" onClick={openCreateDialog}><Plus />{t('cron.newJob')}</Button> : undefined}>
-            {t('cron.empty')}
-          </EmptyState>
-        )}
-        {filteredJobs.map((job) => (
-          <div key={job.id} data-row={job.id} className="bg-card rounded-2xl p-4">
-            {job.type === 'job' ? (
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <code className={`text-body font-mono break-all ${job.enabled ? '' : 'text-muted-foreground'}`}>{job.command}</code>
-                    <div className="flex items-center gap-2 mt-1.5">
-                      <code className="text-caption font-mono bg-muted px-1.5 py-0.5 rounded">
-                        {job.schedule}
-                      </code>
-                      {describeSchedule(job.schedule) && (
-                        <span className="text-caption text-muted-foreground">
-                          {describeSchedule(job.schedule)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {enabledToggle(job)}
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      title={t('cron.runNow')}
-                      aria-label={t('cron.runJob', { command: job.command })}
-                      disabled={actionLoading === job.id}
-                      onClick={() => handleRunNow(job)}
-                    >
-                      <Zap className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      title={t('common.edit')}
-                      aria-label={t('cron.editJob', { command: job.command })}
-                      disabled={actionLoading === job.id}
-                      onClick={() => openEditDialog(job)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      title={t('common.delete')}
-                      aria-label={t('cron.deleteJob', { command: job.command })}
-                      disabled={actionLoading === job.id}
-                      onClick={() => handleDelete(job)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : job.type === 'comment' ? (
-              <span className="text-muted-foreground text-body italic">{job.raw}</span>
-            ) : (
-              <div className="flex items-center gap-2 min-w-0">
-                <StatusPill tone="secondary">{t('cron.typeEnv')}</StatusPill>
-                <code className="text-body font-mono break-all">{job.raw}</code>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Desktop table */}
-      <div className={`bg-card rounded-2xl overflow-hidden ${updatedAt === null ? 'hidden' : 'hidden md:block'}`}>
-        <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[110px]">{t('common.status')}</TableHead>
-                <TableHead className="w-[200px]">{t('cron.schedule')}</TableHead>
-                <TableHead>{t('cron.command')}</TableHead>
-                {showAllTypes && <TableHead className="w-[80px]">{t('cron.type')}</TableHead>}
-                <TableHead className="text-right w-[120px]">{t('common.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody ref={rowsRef}>
-              {filteredJobs.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={showAllTypes ? 5 : 4}
-                    className="text-center text-muted-foreground py-8"
-                  >
-                    {t('cron.empty')}
-                  </TableCell>
-                </TableRow>
-              )}
-              {filteredJobs.map((job) => (
-                <TableRow key={job.id} data-row={job.id}>
-                  <TableCell>
-                    {job.type === 'job' ? (
-                      enabledToggle(job)
-                    ) : (
-                      <span className="text-muted-foreground text-caption">--</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {job.type === 'job' ? (
-                      <div className="space-y-1">
-                        <code className="text-caption font-mono bg-muted px-1.5 py-0.5 rounded">
-                          {job.schedule}
-                        </code>
-                        {describeSchedule(job.schedule) && (
-                          <p className="text-caption text-muted-foreground">
-                            {describeSchedule(job.schedule)}
-                          </p>
+      {updatedAt === null ? (
+        <ListLoadState loading={loading} error={error} errorTitle={t('cron.loadError')} onRetry={fetchJobs} />
+      ) : (
+        <>
+          {runs && !runs.readable && tasks.length > 0 && <p className="px-1 text-body text-muted-foreground">{t('cron.noRecord')}</p>}
+          {tasks.length === 0 ? (
+            <EmptyState action={<Button size="sm" onClick={openCreateDialog}><Plus />{t('cron.newJob')}</Button>}>{t('cron.empty')}</EmptyState>
+          ) : (
+            <div className="space-y-2">
+              <ul ref={rowsRef} aria-label={t('layout.nav.cron')} className="divide-y divide-border overflow-hidden rounded-2xl bg-card">
+                {tasks.map((job) => {
+                  const words = describeSchedule(job.schedule)
+                  const last = lastRun.get(job.command)
+                  return (
+                    <li key={job.id} data-row={job.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3">
+                      <div className={cn('min-w-0 flex-1 basis-60', !job.enabled && 'opacity-60')}>
+                        <p className="text-body font-semibold">
+                          {words ?? <span className="font-mono">{job.schedule}</span>}
+                          {words && <span className="ml-2 font-mono text-caption font-normal text-muted-foreground">{job.schedule}</span>}
+                        </p>
+                        <code className="mt-0.5 block font-mono text-caption break-all">{job.command}</code>
+                        {runs?.readable && job.enabled && (
+                          <p className="mt-0.5 text-caption text-muted-foreground">{last ? t('cron.lastRun', { when: when(last) }) : t('cron.neverRun')}</p>
                         )}
                       </div>
-                    ) : (
-                      <span className="text-muted-foreground text-caption">--</span>
-                    )}
-                  </TableCell>
-                  {/* TableCell is nowrap, so break-all alone never wrapped a long
-                      command and it pushed the row's buttons out of view. Below
-                      lg the column is too narrow to wrap usefully; it scrolls. */}
-                  <TableCell className="lg:whitespace-normal">
-                    {job.type === 'comment' ? (
-                      <span className="text-muted-foreground text-caption italic">{job.raw}</span>
-                    ) : job.type === 'env' ? (
-                      <code className="text-caption font-mono">{job.raw}</code>
-                    ) : (
-                      <code className={`text-caption font-mono break-all ${job.enabled ? '' : 'text-muted-foreground'}`}>{job.command}</code>
-                    )}
-                  </TableCell>
-                  {showAllTypes && (
-                    <TableCell>
-                      {job.type === 'job' && (
-                        <StatusPill tone="primary">{t('cron.typeJob')}</StatusPill>
-                      )}
-                      {job.type === 'env' && (
-                        <StatusPill tone="secondary">{t('cron.typeEnv')}</StatusPill>
-                      )}
-                      {job.type === 'comment' && (
-                        <StatusPill tone="secondary">{t('cron.typeComment')}</StatusPill>
-                      )}
-                    </TableCell>
-                  )}
-                  <TableCell className="text-right">
-                    {job.type === 'job' && (
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          title={t('cron.runNow')}
-                          aria-label={t('cron.runJob', { command: job.command })}
-                          disabled={actionLoading === job.id}
-                          onClick={() => handleRunNow(job)}
-                        >
-                          <Zap className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          title={t('common.edit')}
-                          aria-label={t('cron.editJob', { command: job.command })}
-                          disabled={actionLoading === job.id}
-                          onClick={() => openEditDialog(job)}
-                        >
-                          <Pencil />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          title={t('common.delete')}
-                          aria-label={t('cron.deleteJob', { command: job.command })}
-                          disabled={actionLoading === job.id}
-                          onClick={() => handleDelete(job)}
-                        >
-                          <Trash2 />
-                        </Button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {enabledToggle(job)}
+                        <Button variant="ghost" size="icon-sm" title={t('cron.runNow')} aria-label={t('cron.runJob', { command: job.command })} disabled={actionLoading === job.id} onClick={() => void handleRunNow(job)}><Zap /></Button>
+                        <Button variant="ghost" size="icon-sm" title={t('common.edit')} aria-label={t('cron.editJob', { command: job.command })} disabled={actionLoading === job.id} onClick={() => openEditDialog(job)}><Pencil /></Button>
+                        <Button variant="ghost" size="icon-sm" className="text-destructive" title={t('common.delete')} aria-label={t('cron.deleteJob', { command: job.command })} disabled={actionLoading === job.id} onClick={() => void handleDelete(job)}><Trash2 /></Button>
                       </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="px-1 text-caption text-muted-foreground">
+                {t('cron.startsOnly')}{' '}
+                <button type="button" onClick={() => void openLogs()} className="inline-flex min-h-6 items-center rounded-sm font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{t('cron.logsTitle')}</button>
+              </p>
+            </div>
+          )}
+
+          {runs && runs.timers.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="px-1 text-body font-semibold">{t('cron.timers')}</h3>
+              <RowList label={t('cron.timers')}>
+                {runs.timers.map((timer) => (
+                  <Row
+                    key={timer.unit}
+                    title={timer.description || timer.unit}
+                    tone={timer.result === 'failed' ? 'danger' : undefined}
+                    value={timer.result === 'failed' ? t('cron.timerFailed', { code: timer.exit_code ?? 0 }) : timer.result === 'success' ? t('cron.timerSucceeded') : timer.result === 'running' ? t('cron.timerRunning') : undefined}
+                    meta={[timer.last ? t('cron.lastRun', { when: when(timer.last) }) : t('cron.timerNever'), timer.next && t('cron.nextRun', { when: when(timer.next) })].filter(Boolean).join(' · ')}
+                    actions={timer.service && <Button variant="ghost" size="sm" aria-label={t('cron.timerLog', { name: timer.description || timer.unit })} onClick={() => setLogOf(timer.service)}>{t('cron.logs')}</Button>}
+                  />
+                ))}
+              </RowList>
+            </section>
+          )}
+        </>
+      )}
+      <ServiceDetailDialog serviceName={logOf} onClose={() => setLogOf(null)} />
 
       {/* Create/Edit dialog */}
       <CronJobDialog
@@ -540,7 +340,7 @@ export default function CronJobs() {
           </DialogHeader>
           <div className="bg-zinc-950 text-zinc-100 rounded-xl p-4 max-h-dialog-body overflow-auto">
             <pre className="text-caption font-mono whitespace-pre-wrap break-words">
-              {logsLoading ? t('common.loading') : (logsContent || t('cron.noLogs'))}
+              {logsLoading ? t('common.loading') : (logsContent.split('\n').filter((l) => !l.includes('pam_unix(cron:session)')).join('\n') || t('cron.noLogs'))}
             </pre>
           </div>
           <DialogFooter>
