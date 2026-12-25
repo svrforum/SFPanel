@@ -1,51 +1,13 @@
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpRight } from 'lucide-react'
+import { PortChips } from '@/components/docker/PortChips'
 import { StatusPill } from '@/components/StatusPill'
 import { cn } from '@/lib/utils'
-import { containerProblem, stackInPart, type PortChip, type RunningContainer, type RunningGuest, type RunningStack } from '@/lib/running'
+import { containerProblem, stackInPart, type RunningContainer, type RunningGuest, type RunningStack } from '@/lib/running'
 import { NodeLink } from './NodeLink'
 import { containerTarget, nodeSectionId, stackTarget, type Scope } from './targets'
 import type { GuestServer } from './useRunningBoard'
 import { containerWord, exitText, guestMeta, guestWord, serviceNote, stackWord } from './words'
-
-const chipBase = 'inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-caption'
-
-/**
- * The published ports. A link opens the service in a new tab; a port bound to
- * loopback, a UDP port and one that does not speak HTTP are words only.
- */
-export function PortChips({ ports, className }: { ports: PortChip[]; className?: string }) {
-  const { t } = useTranslation()
-  if (ports.length === 0) return null
-  return (
-    <ul aria-label={t('running.port.list')} className={cn('flex flex-wrap gap-1.5', className)}>
-      {ports.map((p) => {
-        const label = p.proto === 'tcp' ? String(p.port) : `${p.port}/${p.proto}`
-        return (
-          <li key={`${p.port}/${p.proto}`}>
-            {p.href ? (
-              <a
-                href={p.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(chipBase, 'bg-[color-mix(in_srgb,var(--primary)_10%,var(--card))] font-semibold text-primary hover:bg-[color-mix(in_srgb,var(--primary)_15%,var(--card))] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
-              >
-                {label}
-                <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                <span className="sr-only"> ({t('running.port.newTab')})</span>
-              </a>
-            ) : (
-              <span className={cn(chipBase, 'bg-secondary text-muted-foreground')}>
-                {p.internal ? t('running.port.internal', { port: label }) : label}
-              </span>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
 
 // The whole tile answers a click through its name's link, stretched over the
 // tile; the port chips sit above that layer as links of their own.
@@ -53,17 +15,30 @@ const tileClass = 'relative flex min-w-0 flex-col gap-1.5 rounded-xl border bord
 const tileAttention = 'border-destructive/40 bg-destructive/5'
 const nameLink = 'min-w-0 break-words text-body font-semibold outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring'
 
-export function StackTile({ stack, scope, nodeId }: { stack: RunningStack; scope: Scope; nodeId: string }) {
+export function StackTile({ stack, scope, nodeId, newImages = 0, note }: {
+  stack: RunningStack
+  scope: Scope
+  nodeId: string
+  /** How many of its images have a newer one: the tile then opens the stack on its update. */
+  newImages?: number
+  /** A line of its own under the name. */
+  note?: string
+}) {
   const { t, i18n } = useTranslation()
   const problems = stack.containers.filter((c) => containerProblem(c) !== null)
   const attention = stackInPart(stack) || problems.length > 0
   const word = stackWord(stack, attention, t)
+  const opens = stackTarget(scope, stack)
   return (
     <li className={cn(tileClass, attention && tileAttention)}>
       <div className="flex items-start justify-between gap-2">
-        <NodeLink target={stackTarget(scope, stack)} nodeId={nodeId} className={nameLink}>{stack.name}</NodeLink>
-        <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>
+        <NodeLink target={newImages > 0 ? { ...opens, to: `${opens.to}?update=1` } : opens} nodeId={nodeId} className={nameLink}>{stack.name}</NodeLink>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <StatusPill tone={word.tone}>{word.text}</StatusPill>
+          {newImages > 0 && <StatusPill tone="primary">{t('docker.stacks.newImages', { count: newImages })}</StatusPill>}
+        </div>
       </div>
+      {note && <p className="text-caption text-muted-foreground">{note}</p>}
       <p className="break-words text-caption text-muted-foreground">
         {stack.services.length === 0 ? t('running.stack.noContainers') : stack.services.map((s, i) => {
           // A stack that is down says so in its pill: its services do not each

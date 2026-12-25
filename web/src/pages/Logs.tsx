@@ -1,24 +1,26 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useDeferredValue, useEffect, useRef, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
-import { formatBytes, downloadBlob } from '@/lib/utils'
+import { cn, downloadBlob } from '@/lib/utils'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { FileText, RefreshCw, Radio, ArrowDown, Trash2, Eye, Search, ChevronLeft, ChevronRight, X, Download, Plus } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, ChevronRight, Download, FileText, Plus, Radio, RefreshCw, Trash2, WrapText } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { hasParsedView } from '@/lib/logParsers'
 import { pickLogSource } from '@/lib/logSources'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { useServerScope } from '@/hooks/useServerScope'
-import { GuideAccordion } from '@/components/GuideAccordion'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { PageActions } from '@/components/PageActions'
+import { SearchField } from '@/components/SearchField'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ListLoadState } from '@/components/ListLoadState'
 import { LiveLogSocket } from '@/components/logviewer/LiveLogSocket'
-import { LogSearchBar } from '@/components/logviewer/LogSearchBar'
 import { LogTable } from '@/components/logviewer/LogTable'
 import { useLogViewer } from '@/components/logviewer/useLogViewer'
-import { appendLogLines, joinLive, LINE_COUNT_OPTIONS, type LineCount } from '@/components/logviewer/logViewUtils'
+import { appendLogLines, getLogLevel, joinLive, LINE_STEPS } from '@/components/logviewer/logViewUtils'
 
 interface LogSource {
   id: string
@@ -37,6 +39,7 @@ interface LogResponse {
   source: string
   lines: string[]
   total_lines: number
+  searched?: boolean
 }
 
 export default function Logs() {
@@ -55,8 +58,7 @@ export default function Logs() {
   const [selectedSource, setSelectedSource] = useState<string | null>(null)
   const [logLines, setLogLines] = useState<string[]>([])
   const [isLive, setIsLive] = useState(false)
-  const [autoScroll, setAutoScroll] = useState(true)
-  const [lineCount, setLineCount] = useState<LineCount>(500)
+  const [lineCount, setLineCount] = useState(LINE_STEPS[0])
   const [logLoading, setLogLoading] = useState(false)
   const [totalLines, setTotalLines] = useState(0)
   // A failed read: the empty viewer would read as "no log entries".
@@ -76,8 +78,33 @@ export default function Logs() {
   // Live WebSocket state (connection itself lives in <LiveLogSocket />)
   const [wsConnected, setWsConnected] = useState(false)
 
-  // Shared viewer machinery: parsing, virtual scroll, search, Ctrl+F
-  const viewer = useLogViewer({ sourceId: selectedSource, lines: logLines, viewMode, autoScroll })
+  // What is looked for, in the whole log and by the server. The text is asked
+  // for once the typing rests.
+  const [searchText, setSearchText] = useState('')
+  const [findText, setFindText] = useState('')
+  const [errorsOnly, setErrorsOnly] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setFindText(searchText.trim()), 400)
+    return () => clearTimeout(id)
+  }, [searchText])
+  const finding = findText !== '' || errorsOnly
+  // A server from before the search answered its last lines: they were searched here.
+  const [partly, setPartly] = useState(false)
+
+  const isMobile = useIsMobile()
+  const viewer = useLogViewer({ sourceId: selectedSource, lines: logLines, viewMode, stacked: isMobile, highlight: useDeferredValue(findText) })
+
+  // Ctrl+F is the page's own search: the browser's sees only the lines drawn.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        e.preventDefault()
+        document.querySelector<HTMLInputElement>('#log-search input')?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Fetch log sources on mount
   useEffect(() => {
@@ -116,7 +143,8 @@ export default function Logs() {
     if (selectedSource) {
       loadLog(selectedSource, lineCount)
     }
-  }, [selectedSource, lineCount])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSource, lineCount, findText, errorsOnly])
 
   // The server names its own sources in English; one added by hand keeps the
   // name it was given.
@@ -134,13 +162,17 @@ export default function Logs() {
     setLogLoading(true)
     setLogError(null)
     try {
-      const data: LogResponse = await api.readLog(source, lines)
+      const data: LogResponse = await api.readLog(source, lines, finding ? { text: findText, errors: errorsOnly } : undefined)
       // Live lines are handed over a frame after they came. One that came before
       // this answer and is in it too was put behind it, there twice.
       if (live) await new Promise((done) => { requestAnimationFrame(done); setTimeout(done, 100) })
       if (asked !== readAsked.current) return
-      setLogLines(joinLive(data.lines, liveMeanwhile.current ?? []))
-      setTotalLines(data.total_lines)
+      const older = finding && !data.searched
+      const text = findText.toLowerCase()
+      const found = older ? data.lines.filter((l) => l.toLowerCase().includes(text) && (!errorsOnly || getLogLevel(l) === 'error')) : data.lines
+      setPartly(older)
+      setLogLines(joinLive(found, liveMeanwhile.current ?? []))
+      setTotalLines(older ? found.length : data.total_lines)
     } catch (err: unknown) {
       if (asked !== readAsked.current) return
       setLogError(err instanceof Error ? err.message : String(err))
@@ -186,11 +218,12 @@ export default function Logs() {
     }
   }
 
-  // Stop the live tail when switching sources
+  // The live tail is one source's, and has every line of it: it ends with the
+  // source and with a search.
   useEffect(() => {
     setIsLive(false)
     setWsConnected(false)
-  }, [selectedSource])
+  }, [selectedSource, finding])
 
   // The address says which source is open. Replaced, not pushed, and only
   // `source`: every other parameter stays as it was.
@@ -216,17 +249,13 @@ export default function Logs() {
     const source = sources.find((s) => s.id === sourceId)
     if (source && !source.exists) return
     setSelectedSource(sourceId)
+    setLineCount(LINE_STEPS[0])
     setSourceParam(sourceId)
     setViewMode(hasParsedView(sourceId) ? 'parsed' : 'raw')
   }
 
   function handleRefresh() {
     if (selectedSource) loadLog(selectedSource, lineCount)
-  }
-
-  function handleClear() {
-    setLogLines([])
-    setTotalLines(0)
   }
 
   // Said under the field, not in a toast after the press.
@@ -292,29 +321,51 @@ export default function Logs() {
 
   const selectedSourceData = sources.find((s) => s.id === selectedSource)
 
-  // Download logs
-  const handleDownload = useCallback(() => {
-    if (logLines.length === 0) return
-    const blob = new Blob([logLines.join('\n')], { type: 'text/plain' })
-    downloadBlob(blob, `${selectedSourceData?.name || 'log'}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.log`)
-  }, [logLines, selectedSourceData])
+  // The whole file where the log is one; what is shown where it is a part of
+  // one, the journal's, or what was found.
+  const wholeFile = selectedSourceData && !selectedSourceData.journal && selectedSourceData.id !== 'firewall' && !finding
+  const handleDownload = async () => {
+    if (!selectedSourceData) return
+    const name = `${selectedSourceData.id}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.log`
+    if (!wholeFile) {
+      downloadBlob(new Blob([logLines.join('\n')], { type: 'text/plain' }), name)
+      return
+    }
+    try {
+      downloadBlob(await api.downloadFile(selectedSourceData.path), name)
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : t('logs.loadLogFailed'))
+    }
+  }
+
+  const earlier = LINE_STEPS.find((n) => n > lineCount)
+  const canGoBack = earlier !== undefined && totalLines > logLines.length || (earlier !== undefined && !!selectedSourceData?.journal && logLines.length >= lineCount)
+
+  // Records kept elsewhere. Each is the server's own, so in a cluster it opens on the one shown.
+  const otherRecords = [
+    { to: '/docker/containers', label: t('docker.sidebar.containers') },
+    { to: '/services', label: t('layout.nav.services') },
+    { to: '/cron', label: t('layout.nav.cron') },
+    { to: '/settings?tab=audit', label: t('settings.tabAuditLog') },
+  ]
 
   return (
-    <div className="space-y-6">
-      {/* How it works */}
-      <GuideAccordion
-        title={t('logs.guideTitle')}
-        steps={[
-          { num: '1', title: t('logs.guideStep1Title'), desc: t('logs.guideStep1Desc') },
-          { num: '2', title: t('logs.guideStep2Title'), desc: t('logs.guideStep2Desc') },
-          { num: '3', title: t('logs.guideStep3Title'), desc: t('logs.guideStep3Desc') },
-        ]}
-        facts={[
-          { label: t('logs.guideStreaming'), value: 'WebSocket (tail -F)' },
-          { label: t('logs.guideSearch'), value: 'Ctrl+F' },
-          { label: t('logs.guideParsed'), value: 'Firewall, Auth, Fail2ban, SFPanel' },
-        ]}
-      />
+    <div className="space-y-4">
+      <PageActions menu={(
+        <>
+          <DropdownMenuItem disabled={!selectedSource || finding} onSelect={handleToggleLive}><Radio />{isLive ? t('logs.liveStop') : t('logs.live')}</DropdownMenuItem>
+          <DropdownMenuItem disabled={!selectedSource || logLoading} onSelect={handleRefresh}><RefreshCw />{t('logs.refresh')}</DropdownMenuItem>
+          {hasParsedView(selectedSource) && (
+            <DropdownMenuItem onSelect={() => setViewMode(viewMode === 'raw' ? 'parsed' : 'raw')}><WrapText />{viewMode === 'raw' ? t('logs.showParsed') : t('logs.showRaw')}</DropdownMenuItem>
+          )}
+          <DropdownMenuItem disabled={logLines.length === 0} onSelect={() => void handleDownload()}><Download />{wholeFile ? t('logs.download') : t('logs.saveShown')}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => openAddDialog(true)}><Plus />{t('logs.addSource')}</DropdownMenuItem>
+          {selectedSourceData?.custom && (
+            <DropdownMenuItem variant="destructive" onSelect={() => void handleDeleteSource(selectedSourceData)}><Trash2 />{t('logs.deleteSource')}</DropdownMenuItem>
+          )}
+        </>
+      )} />
 
       {/* Live tail connection (mounted only while live mode is on) */}
       {isLive && selectedSource && (
@@ -325,124 +376,53 @@ export default function Logs() {
         />
       )}
 
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Left sidebar: log sources */}
-        <div className={`w-full md:w-72 shrink-0 space-y-2 ${selectedSource ? 'hidden md:block' : ''}`}>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-              {t('logs.sources')}
-            </h2>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => openAddDialog(true)}
-              title={t('logs.addSource')}
-              aria-label={t('logs.addSource')}
-              className="h-6 w-6"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-          {sourcesLoading ? (
+      <div className="flex flex-col gap-6 lg:flex-row">
+        {/* The logs, at the left where there is the room and in a menu where there is not. */}
+        <div className="hidden w-60 shrink-0 lg:block">
+          <h2 className="mb-1 px-3 text-caption font-semibold text-muted-foreground">{t('logs.sources')}</h2>
+          {sourcesLoading && sources.length === 0 ? (
             <div className="space-y-2">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-20 bg-secondary animate-pulse rounded-xl" />
-              ))}
+              {[1, 2, 3].map((i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-secondary" />)}
             </div>
           ) : sourcesError && sources.length === 0 ? (
-            <ListLoadState
-              loading={false}
-              error={sourcesError}
-              errorTitle={t('logs.loadSourcesFailed')}
-              onRetry={loadSources}
-            />
+            <ListLoadState loading={false} error={sourcesError} errorTitle={t('logs.loadSourcesFailed')} onRetry={loadSources} />
           ) : sources.length === 0 ? (
-            <div className="bg-card rounded-2xl py-6 text-center text-body text-muted-foreground">
-              {t('logs.noSources')}
-            </div>
+            <p className="px-3 py-2 text-body text-muted-foreground">{t('logs.noSources')}</p>
           ) : (
-            sources.map((source) => (
-              <div key={source.id} className="relative group">
-                <button
-                  onClick={() => handleSourceSelect(source.id)}
-                  disabled={!source.exists}
-                  className={`w-full text-left rounded-xl p-3 transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-                    selectedSource === source.id
-                      ? 'bg-primary/10 ring-1 ring-primary/20'
-                      : source.exists
-                        ? 'bg-card hover:card-shadow-hover'
-                        : 'bg-secondary/50 opacity-50 cursor-not-allowed'
-                  }`}
-                >
-                  <div className={`flex items-start gap-2 ${source.custom && source.custom_id ? 'pr-8' : ''}`}>
-                    <FileText className={`h-4 w-4 mt-0.5 shrink-0 ${
-                      selectedSource === source.id
-                        ? 'text-primary'
-                        : source.exists
-                          ? 'text-muted-foreground'
-                          : 'text-muted-foreground/50'
-                    }`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-body font-medium truncate">{sourceName(source)}</p>
-                      <p className="text-caption text-muted-foreground truncate mt-0.5" title={source.path}>
-                        {source.path}
-                      </p>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        {source.journal ? (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-                            {t('logs.journal')}
-                          </span>
-                        ) : source.exists ? (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-secondary text-muted-foreground">
-                            {formatBytes(source.size)}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-secondary/50 text-muted-foreground">
-                            {t('logs.notFound')}
-                          </span>
-                        )}
-                        {source.custom && (
-                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-caption font-medium bg-primary/10 text-primary">
-                            {t('logs.customSource')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </button>
-                {/* 28px, and the source's text stops short of it (pr-8): a
-                    20px box sat on top of the source's own button. */}
-                {source.custom && source.custom_id && (
+            <ul>
+              {sources.map((source) => (
+                <li key={source.id}>
                   <button
-                    onClick={(e) => { e.stopPropagation(); handleDeleteSource(source) }}
-                    className="absolute top-1.5 right-1.5 h-7 w-7 rounded-md flex items-center justify-center opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity bg-destructive/10 hover:bg-destructive/20 text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
-                    title={t('logs.deleteSource')}
-                    aria-label={t('logs.deleteSource')}
+                    type="button"
+                    onClick={() => handleSourceSelect(source.id)}
+                    disabled={!source.exists}
+                    aria-current={selectedSource === source.id ? 'true' : undefined}
+                    title={source.path}
+                    className={cn(
+                      'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-body font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      selectedSource === source.id ? 'bg-primary/10 text-primary' : source.exists ? 'hover:bg-secondary' : 'text-muted-foreground opacity-60',
+                    )}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <span className="min-w-0 truncate">{sourceName(source)}</span>
+                    {(source.journal || !source.exists) && <span className="shrink-0 text-caption font-normal text-muted-foreground">{source.exists ? t('logs.journal') : t('logs.notFound')}</span>}
                   </button>
-                )}
-              </div>
-            ))
+                </li>
+              ))}
+            </ul>
           )}
 
-          {/* Records kept elsewhere: shown whatever became of the list above.
-              Named by its heading, so a screen reader says the name once.
-              Each is the server's own, so in a cluster it opens on the one shown. */}
+          {/* Shown whatever became of the list above. Named by its heading, so
+              a screen reader says the name once. */}
           <nav aria-labelledby="log-other-records" className="pt-4">
-            <h2 id="log-other-records" className="mb-1 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            <h2 id="log-other-records" className="mb-1 px-3 text-caption font-semibold text-muted-foreground">
               {t('logs.otherRecords')}
             </h2>
             <ul>
-              {[
-                { to: '/services', label: t('layout.nav.services') },
-                { to: '/cron', label: t('layout.nav.cron') },
-                { to: '/settings?tab=audit', label: t('settings.tabAuditLog') },
-              ].map((link) => (
+              {otherRecords.map((link) => (
                 <li key={link.to}>
                   <Link
                     to={href(link.to)}
-                    className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-body font-medium text-foreground hover:bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-body font-medium text-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {link.label}
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -453,212 +433,71 @@ export default function Logs() {
           </nav>
         </div>
 
-        {/* Main log content area — hidden on mobile when no source selected */}
-        <div className={`flex-1 min-w-0 flex flex-col ${!selectedSource ? 'hidden md:flex' : ''}`}>
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            {/* Back button (mobile only) */}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="md:hidden"
-              onClick={() => { setSelectedSource(null); setSourceParam(null) }}
-              aria-label={t('common.back')}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-
-            {/* Line count selector */}
-            <div role="group" aria-labelledby="log-lines-label" className="flex items-center gap-1 mr-2 overflow-x-auto no-scrollbar">
-              <span id="log-lines-label" className="text-caption text-muted-foreground mr-1 shrink-0">{t('logs.lines')}:</span>
-              {LINE_COUNT_OPTIONS.map((count) => (
-                <Button
-                  key={count}
-                  variant="outline"
-                  size="xs"
-                  className="shrink-0"
-                  aria-pressed={lineCount === count}
-                  onClick={() => setLineCount(count)}
-                >
-                  {count.toLocaleString()}
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="min-w-0 flex-1 justify-between md:max-w-60 lg:hidden">
+                  <span className="truncate">{selectedSourceData ? sourceName(selectedSourceData) : t('logs.selectSource')}</span>
+                  <ChevronDown />
                 </Button>
-              ))}
-            </div>
-
-            {/* Raw / Parsed toggle */}
-            {hasParsedView(selectedSource) && (
-              <div role="group" aria-label={t('logs.viewMode')} className="flex items-center bg-secondary/50 rounded-xl p-0.5">
-                <button
-                  type="button"
-                  aria-pressed={viewMode === 'raw'}
-                  onClick={() => setViewMode('raw')}
-                  className={`px-3 py-1 rounded-lg text-caption font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-                    viewMode === 'raw'
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {t('logs.viewRaw')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={viewMode === 'parsed'}
-                  onClick={() => setViewMode('parsed')}
-                  className={`px-3 py-1 rounded-lg text-caption font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-                    viewMode === 'parsed'
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {t('logs.viewParsed')}
-                </button>
-              </div>
-            )}
-
-            <div className="flex-1" />
-
-            {/* Live toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleToggleLive}
-              disabled={!selectedSource}
-              aria-pressed={isLive}
-            >
-              <Radio className={`h-3.5 w-3.5 ${isLive ? 'animate-pulse' : ''}`} />
-              <span className="sr-only sm:not-sr-only">{t('logs.live')}</span>
-              {isLive && wsConnected && (
-                <span className="ml-1 h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-              )}
-            </Button>
-
-            {/* Auto-scroll toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-             
-              onClick={() => setAutoScroll(!autoScroll)}
-              aria-pressed={autoScroll}
-              title={t('logs.autoScroll')}
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-              <span className="sr-only sm:not-sr-only">{t('logs.autoScroll')}</span>
-            </Button>
-
-            {/* Refresh */}
-            <Button
-              variant="outline"
-              size="icon-sm"
-             
-              onClick={handleRefresh}
-              disabled={!selectedSource || logLoading}
-              title={t('logs.refresh')}
-              aria-label={t('logs.refresh')}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${logLoading ? 'animate-spin' : ''}`} />
-            </Button>
-
-            {/* Search toggle */}
-            <Button
-              ref={viewer.setSearchToggleEl}
-              variant="outline"
-              size="icon-sm"
-             
-              aria-pressed={viewer.searchOpen}
-              onClick={viewer.toggleSearch}
-              title={t('logs.search')}
-              aria-label={t('logs.search')}
-            >
-              <Search className="h-3.5 w-3.5" />
-            </Button>
-
-            {/* Download */}
-            <Button
-              variant="outline"
-              size="icon-sm"
-             
-              onClick={handleDownload}
-              disabled={logLines.length === 0}
-              title={t('logs.download')}
-              aria-label={t('logs.download')}
-            >
-              <Download className="h-3.5 w-3.5" />
-            </Button>
-
-            {/* Clear */}
-            <Button
-              variant="outline"
-              size="icon-sm"
-             
-              onClick={handleClear}
-              title={t('logs.clear')}
-              aria-label={t('logs.clear')}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          {/* Search bar */}
-          <LogSearchBar viewer={viewer} className="mb-3" />
-
-          {/* Log info bar: each item keeps its words on one line (a phone
-              broke "lines shown" mid-word); the path gives way first. */}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-1.5 bg-secondary/50 border border-b-0 rounded-t-xl text-caption text-muted-foreground">
-            <div className="flex min-w-0 items-center gap-3">
-              {selectedSourceData ? (
-                <>
-                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                    <Eye className="h-3 w-3" />
-                    {sourceName(selectedSourceData)}
-                  </span>
-                  <span className="min-w-0 truncate" title={selectedSourceData.path}>{selectedSourceData.path}</span>
-                </>
-              ) : (
-                <span>{t('logs.selectSource')}</span>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
-              {totalLines > 0 && totalLines !== logLines.length && (
-                <span>{t('logs.totalLines', { count: totalLines, total: totalLines.toLocaleString() })}</span>
-              )}
-              <span>{logLines.length.toLocaleString()} {t('logs.linesShown')}</span>
-              {isLive && (
-                <span className="flex items-center gap-1">
-                  <span className={`h-1.5 w-1.5 rounded-full ${wsConnected ? 'bg-green-500' : 'bg-red-500'}`} />
-                  {wsConnected ? t('logs.connected') : t('logs.connecting')}
-                </span>
-              )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
+                {sources.map((source) => (
+                  <DropdownMenuItem key={source.id} disabled={!source.exists} onSelect={() => handleSourceSelect(source.id)}>
+                    <span className="min-w-0 flex-1 truncate">{sourceName(source)}</span>
+                    {selectedSource === source.id && <Check />}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                {otherRecords.map((link) => (
+                  <DropdownMenuItem key={link.to} asChild><Link to={href(link.to)}><span className="flex-1">{link.label}</span><ChevronRight /></Link></DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button variant="outline" className="shrink-0" aria-pressed={errorsOnly} disabled={!selectedSource} onClick={() => setErrorsOnly((on) => !on)}>{t('logs.errorsOnly')}</Button>
+            <div id="log-search" className="min-w-0 basis-full md:flex-1 md:basis-0">
+              <SearchField label={t('logs.searchAll')} placeholder={t('logs.searchAll')} maxLength={200} value={searchText} onChange={setSearchText} />
             </div>
           </div>
 
-          {/* Log content — virtualized */}
+          {(finding || isLive) && (
+            <p role="status" className="text-caption text-muted-foreground">
+              {isLive ? (wsConnected ? t('logs.liveOn') : t('logs.connecting'))
+                : logLoading ? t('logs.searching')
+                : partly ? t('logs.foundPartly', { count: totalLines })
+                : totalLines > logLines.length ? t('logs.foundLast', { count: totalLines, total: totalLines.toLocaleString(), shown: logLines.length.toLocaleString() })
+                : t('logs.found', { count: totalLines, total: totalLines.toLocaleString() })}
+            </p>
+          )}
+
+          {sourcesError && sources.length === 0 && (
+            <div className="lg:hidden"><ListLoadState loading={false} error={sourcesError} errorTitle={t('logs.loadSourcesFailed')} onRetry={loadSources} /></div>
+          )}
           {selectedSource && logError ? (
-            <div className="rounded-b-xl border p-3">
-              <ListLoadState
-                loading={false}
-                error={logError}
-                errorTitle={t('logs.loadLogFailed')}
-                onRetry={handleRefresh}
-              />
-            </div>
-          ) : (
-            <LogTable
-              viewer={viewer}
-              label={selectedSourceData ? sourceName(selectedSourceData) : t('layout.nav.logs')}
-              lines={logLines}
-              loading={logLoading}
-              loadingText={t('logs.loading')}
-              emptyText={t('logs.empty')}
-              className="flex-1 max-h-[calc(var(--app-h,100dvh)-20rem)] overflow-x-auto"
-              placeholder={
-                !selectedSource ? (
-                  <div className="text-center space-y-2">
-                    <FileText className="h-12 w-12 mx-auto text-gray-500" />
-                    <p>{t('logs.selectSourcePrompt')}</p>
+            <ListLoadState loading={false} error={logError} errorTitle={t('logs.loadLogFailed')} onRetry={handleRefresh} />
+          ) : selectedSource ? (
+            <div className="relative">
+              <LogTable
+                viewer={viewer}
+                label={selectedSourceData ? sourceName(selectedSourceData) : t('layout.nav.logs')}
+                lines={logLines}
+                loading={logLoading}
+                loadingText={t('logs.loading')}
+                emptyText={errorsOnly && !findText ? t('logs.noErrors') : finding ? t('logs.notInLog') : t('logs.empty')}
+                className="h-[calc(var(--app-h,100dvh)-20.5rem)] md:h-[calc(var(--app-h,100dvh)-14.5rem)] lg:h-[calc(var(--app-h,100dvh)-12.5rem)]"
+                header={canGoBack && (
+                  <div className="sticky left-0 w-fit p-2">
+                    <Button variant="outline" size="sm" loading={logLoading} onClick={() => setLineCount(earlier!)}>{t('logs.earlier')}</Button>
                   </div>
-                ) : undefined
-              }
-            />
+                )}
+              />
+              {!viewer.atEnd && logLines.length > 0 && (
+                <Button size="sm" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={viewer.toEnd}><ArrowDown />{t('logs.toEnd')}</Button>
+              )}
+            </div>
+          ) : !sourcesLoading && !sourcesError && (
+            <div className="flex flex-col items-center gap-2 py-16 text-center text-body text-muted-foreground"><FileText className="size-10" /><p>{t('logs.noSources')}</p></div>
           )}
         </div>
       </div>

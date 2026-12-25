@@ -1,18 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { Search, RotateCcw, Package, Info, ChevronDown, ChevronUp, X, AlertCircle, Star, ArrowDownUp, CheckCircle2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Search, RotateCcw, Package, X, AlertCircle, Star, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { appStoreIconUrl } from '@/lib/appstore'
-import { PageActions } from '@/components/PageActions'
 import { Button } from '@/components/ui/button'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import AppStoreDetailModal from '@/pages/AppStoreDetail'
-import type { LayoutOutletContext } from '@/components/Layout'
 import type { AppStoreCategory, AppStoreApp } from '@/types/api'
 import { LoadingBlock } from '@/components/LoadingBlock'
 import { SearchField } from '@/components/SearchField'
+
+const chip = (on: boolean) => `shrink-0 min-h-9 rounded-full px-3 text-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+  on ? 'bg-primary text-primary-foreground' : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
+}`
 
 export default function AppStore() {
   const { t, i18n } = useTranslation()
@@ -26,19 +27,11 @@ export default function AppStore() {
   const [loadError, setLoadError] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState('')
   const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState<'featured' | 'name' | 'category'>('featured')
   const [installedOnly, setInstalledOnly] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [stale, setStale] = useState(false)
-  const [showGuide, setShowGuide] = useState(false)
   const [failedIcons, setFailedIcons] = useState<Set<string>>(new Set())
   const [updates, setUpdates] = useState<Record<string, boolean>>({})
-
-  // The folder installs go in (server.stacks_path), from the overview Layout
-  // already fetched for this node. An older node sends none, and the guide
-  // then names the setting.
-  const sharedOverview = useOutletContext<LayoutOutletContext | undefined>()?.overview
-  const stacksPath = sharedOverview?.node === api.currentNode ? sharedOverview.data?.stacks_path : undefined
 
   // The URL (/appstore/:appId) is the source of truth for which detail is open.
   const selectedAppId = appId ?? null
@@ -134,12 +127,7 @@ export default function AppStore() {
       return app.name.toLowerCase().includes(q) || desc.toLowerCase().includes(q)
     })
     .sort((a, b) => {
-      if (sortBy === 'name') return a.name.localeCompare(b.name)
-      if (sortBy === 'category') {
-        const cat = (a.category || '').localeCompare(b.category || '')
-        return cat !== 0 ? cat : a.name.localeCompare(b.name)
-      }
-      // featured (default): featured first, then alphabetical by name
+      // featured first, then alphabetical by name
       if (!!a.featured !== !!b.featured) return a.featured ? -1 : 1
       return a.name.localeCompare(b.name)
     })
@@ -149,132 +137,34 @@ export default function AppStore() {
       {stale && (
         <div className="flex items-center gap-2 rounded-xl bg-warning/10 px-3 py-2 text-body text-warning ring-1 ring-warning/20">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{t('appStore.staleCatalog')}</span>
+          <span className="min-w-0 flex-1">{t('appStore.staleCatalog')}</span>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => { void handleRefresh() }} disabled={refreshing}>
+            <RotateCcw />
+            {refreshing ? t('appStore.refreshing') : t('appStore.refresh')}
+          </Button>
         </div>
       )}
       <h2 className="sr-only">{t('layout.nav.appstore')}</h2>
-      <PageActions
-        menu={(
-          <DropdownMenuItem onSelect={() => { void handleRefresh() }} disabled={refreshing}>
-            <RotateCcw />
-            {refreshing ? t('appStore.refreshing') : t('appStore.refresh')}
-          </DropdownMenuItem>
-        )}
+
+      <SearchField
+        className="sm:max-w-xs"
+        label={t('appStore.search')}
+        placeholder={t('appStore.searchPlaceholder')}
+        value={search}
+        onChange={setSearch}
       />
 
-      {/* How it works */}
-      <div className="bg-card rounded-2xl overflow-hidden">
-        <button
-          aria-expanded={showGuide}
-          onClick={() => setShowGuide(!showGuide)}
-          className="w-full flex items-center gap-2.5 px-4 py-3 text-left hover:bg-secondary/30 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
-        >
-          <Info className="h-4 w-4 text-primary shrink-0" />
-          <span className="text-body font-medium flex-1">{t('appStore.guideTitle')}</span>
-          {showGuide ? (
-            <ChevronUp className="h-4 w-4 text-muted-foreground" />
-          ) : (
-            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-          )}
-        </button>
-        {showGuide && (
-          <div className="px-4 pb-4 space-y-3 animate-in slide-in-from-top-1 duration-200">
-            <div className="h-px bg-border" />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                { num: '1', title: t('appStore.guideStep1Title'), desc: t('appStore.guideStep1Desc') },
-                { num: '2', title: t('appStore.guideStep2Title'), desc: t('appStore.guideStep2Desc') },
-                { num: '3', title: t('appStore.guideStep3Title'), desc: t('appStore.guideStep3Desc') },
-              ].map((step) => (
-                <div key={step.num} className="flex gap-3">
-                  <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-primary/10 text-primary text-caption font-bold shrink-0 mt-0.5">
-                    {step.num}
-                  </span>
-                  <div>
-                    <p className="text-caption font-semibold">{step.title}</p>
-                    <p className="text-caption text-muted-foreground mt-0.5 leading-relaxed">{step.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-              <span className="text-caption text-muted-foreground">
-                <span className="font-medium text-foreground">{t('appStore.guidePath')}</span>{' '}
-                {stacksPath ? `${stacksPath.replace(/\/+$/, '')}/<app-id>/` : t('appStore.guidePathValue')}
-              </span>
-              <span className="text-caption text-muted-foreground">
-                <span className="font-medium text-foreground">{t('appStore.guideFiles')}</span> docker-compose.yml, .env
-              </span>
-              <span className="text-caption text-muted-foreground">
-                <span className="font-medium text-foreground">{t('appStore.guideManage')}</span> Docker Stacks
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Shared search + sort/filter controls */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          aria-pressed={installedOnly}
-          onClick={() => setInstalledOnly((v) => !v)}
-          className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-            installedOnly
-              ? 'bg-success/10 text-success ring-1 ring-success'
-              : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
-          }`}
-        >
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          {t('appStore.installedOnly')}
-        </button>
-        <div className="relative inline-flex items-center">
-          <ArrowDownUp className="absolute left-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <select
-            className="appearance-none h-9 pl-8 pr-8 rounded-xl bg-secondary/50 border-0 text-base md:text-body text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'featured' | 'name' | 'category')}
-            aria-label={t('appStore.sortBy')}
-          >
-            <option value="featured">{t('appStore.sortFeatured')}</option>
-            <option value="name">{t('appStore.sortName')}</option>
-            <option value="category">{t('appStore.sortCategory')}</option>
-          </select>
-          <ChevronDown className="absolute right-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-        </div>
-        <SearchField
-          className="w-full sm:w-64"
-          label={t('appStore.search')}
-          placeholder={t('appStore.searchPlaceholder')}
-          value={search}
-          onChange={setSearch}
-        />
-      </div>
-
-      {/* Category filter: one scrolling row on a phone, where wrapping took
-          five lines before the first app. */}
+      {/* One scrolling row on a phone, where wrapping took five lines before
+          the first app. */}
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
-        <button
-          aria-pressed={selectedCategory === ''}
-          onClick={() => handleCategoryClick('')}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-            selectedCategory === ''
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
-          }`}
-        >
+        <button type="button" aria-pressed={installedOnly} onClick={() => setInstalledOnly((v) => !v)} className={chip(installedOnly)}>
+          {t('appStore.installed')}
+        </button>
+        <button type="button" aria-pressed={selectedCategory === ''} onClick={() => handleCategoryClick('')} className={chip(selectedCategory === '')}>
           {t('appStore.all')}
         </button>
         {categories.map((cat) => (
-          <button
-            key={cat.id}
-            aria-pressed={selectedCategory === cat.id}
-            onClick={() => handleCategoryClick(cat.id)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-              selectedCategory === cat.id
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-secondary/50 text-muted-foreground hover:bg-secondary'
-            }`}
-          >
+          <button key={cat.id} type="button" aria-pressed={selectedCategory === cat.id} onClick={() => handleCategoryClick(cat.id)} className={chip(selectedCategory === cat.id)}>
             {cat.name[lang] || cat.name['en']}
           </button>
         ))}
@@ -349,16 +239,15 @@ export default function AppStore() {
                         <Link to={`/appstore/${app.id}`} className="outline-none after:absolute after:inset-0 after:rounded-2xl">{app.name}</Link>
                       </h3>
                       {app.featured && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-caption font-medium bg-warning/10 text-warning shrink-0">
-                          <Star className="h-2.5 w-2.5 fill-current" />
-                          {t('appStore.featured')}
+                        <span role="img" title={t('appStore.featured')} aria-label={t('appStore.featured')} className="shrink-0 text-warning">
+                          <Star className="size-3.5 fill-current" aria-hidden="true" />
                         </span>
                       )}
                     </div>
                     {app.installed && updates[app.id] && (
                       <button
                         type="button"
-                        onClick={() => navigate(`/docker/stacks/${app.id}`)}
+                        onClick={() => navigate(`/docker/stacks/${app.id}?update=1`)}
                         className="relative z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                       >
                         {t('appStore.updateAvailable')}
@@ -367,6 +256,10 @@ export default function AppStore() {
                     {app.installed ? (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-success/10 text-success shrink-0">
                         {t('appStore.installed')}
+                      </span>
+                    ) : app.stack_exists ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-secondary text-muted-foreground shrink-0">
+                        {t('appStore.stackExists')}
                       </span>
                     ) : (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0">

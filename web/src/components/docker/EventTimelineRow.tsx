@@ -1,3 +1,5 @@
+import { formatWhenShort } from '@/lib/relativeTime'
+import { formatDate } from '@/lib/utils'
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, X, Play, Square, Check, Zap, RotateCw, Skull } from 'lucide-react'
@@ -22,7 +24,7 @@ const iconMap = {
 } as const satisfies Record<ContainerEvent['event_type'], ComponentType<{ className?: string }>>
 
 export function EventTimelineRow({ event }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   // Docker's own event names, worded for the panel's language.
   const label = {
     oom: t('docker.containers.eventType.oom'),
@@ -34,8 +36,8 @@ export function EventTimelineRow({ event }: Props) {
     unhealthy: t('docker.containers.eventType.unhealthy'),
     kill: t('docker.containers.eventType.kill'),
   }[event.event_type] ?? event.event_type
-  const date = new Date(event.ts)
-  const time = date.toLocaleTimeString()
+  // With its day unless that is today: last week's exit looked like this morning's.
+  const time = formatWhenShort(event.ts, i18n.language)
   const IconComponent = iconMap[event.event_type]
   const color = colorFor(event.event_type)
   const summary = summarize(event)
@@ -45,7 +47,7 @@ export function EventTimelineRow({ event }: Props) {
       <IconComponent className={`h-3.5 w-3.5 mt-0.5 ${color}`} />
       <div className="flex-1 text-caption">
         <div className="flex items-center gap-2">
-          <span className="text-muted-foreground tabular-nums">{time}</span>
+          <span className="text-muted-foreground tabular-nums" title={formatDate(event.ts)}>{time}</span>
           <span className="font-medium">{label}</span>
           {event.exit_code !== null && (
             <span className="text-muted-foreground">{t('docker.containers.exitCode', { code: event.exit_code })}</span>

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { moreAction } from './helpers'
 
 // Reported on the forum: on the Docker pages a long container name ran on over
 // the image and status columns and the row buttons over the date; one long
@@ -63,19 +64,29 @@ async function open(page: Page, path: string, width: number) {
   await page.goto(path)
 }
 
-// A container's name in the table; the full name is its title.
-const nameCell = (page: Page, n: number, project = 'media') =>
-  page.locator('table').getByTitle(`${project}-service-number-${n}-with-a-long-name`, { exact: true })
+// A container's own line, by its name.
+const named = (page: Page, n: number, project = 'media') =>
+  page.getByRole('button', { name: `${project}-service-number-${n}-with-a-long-name`, exact: true })
+const line = (page: Page, n: number) => page.locator('main li').filter({ has: named(page, n) })
+const stackRow = (page: Page, name: string) => page.locator('main').getByRole('button', { name: new RegExp(`^${name} \\d`) })
 
-// The table row holding that container.
-const row = (page: Page, n: number) => page.locator('table tbody tr')
-  .filter({ has: page.getByTitle(`media-service-number-${n}-with-a-long-name`, { exact: true }) })
+// What of a line stands outside it, or over another part of it.
+function spilling(page: Page) {
+  return page.evaluate(() => [...document.querySelectorAll('main li')].flatMap((li) => {
+    const card = li.getBoundingClientRect()
+    const parts = [...li.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+    const out = [...li.querySelectorAll('button, a')].some((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && (r.left < card.left - 1 || r.right > card.right + 1)
+    })
+    const over = parts.some((p, i) => parts.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1))
+    return out || over ? [(li as HTMLElement).innerText.trim().slice(0, 40)] : []
+  }))
+}
 
 // Table cells whose content paints outside their column. A clipped cell
-// (ellipsis) stays inside it. scrollWidth only sees text running off the
-// right; the row buttons are right-aligned and spill off the left, over the
-// date, so each element's box is checked as well.
-function spilling(page: Page) {
+// (ellipsis) stays inside it.
+function spillingCells(page: Page) {
   return page.evaluate(() => [...document.querySelectorAll('table tbody td')]
     .filter((td) => {
       if (getComputedStyle(td).overflow !== 'visible') return false
@@ -90,51 +101,63 @@ function spilling(page: Page) {
 
 test('stacks start collapsed, open on demand, and stay open after a reload', async ({ page }) => {
   await open(page, '/docker/containers', 1280)
-  await expect(page.locator('table').getByText('media', { exact: true })).toBeVisible()
-  await expect(nameCell(page, 7)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Expand all' }).click()
-  await expect(nameCell(page, 7)).toBeVisible()
+  await expect(stackRow(page, 'media')).toBeVisible()
+  await expect(named(page, 7)).toHaveCount(0)
+  await moreAction(page, 'Expand all')
+  await expect(named(page, 7)).toBeVisible()
   await page.reload()
-  await expect(nameCell(page, 7)).toBeVisible()
+  await expect(named(page, 7)).toBeVisible()
 })
 
-// Collapsing by default must not hide a container that needs attention.
-test('a stack with an unhealthy container starts open', async ({ page }) => {
-  await open(page, '/docker/containers', 1280)
-  await expect(nameCell(page, 9, 'alerts')).toBeVisible()
-  await expect(nameCell(page, 7)).toHaveCount(0)
+// Collapsing by default must not hide a container that needs attention: it
+// stands above the stacks, with the reason, and its name opens its log.
+test('what needs attention stands first, says why, and opens on its log', async ({ page }) => {
+  await open(page, '/docker/containers', 390)
+  const first = page.locator('main li').first()
+  await expect(first).toContainText('alerts-service-number-9')
+  await expect(first).toContainText('Failing its health check.')
+  await expect(first.getByRole('button', { name: 'Restart', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Needs attention 1' })).toBeVisible()
+  await named(page, 9, 'alerts').click()
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Logs' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('dialog')).toContainText('Failing its health check.')
 })
 
-test('a search shows what it found inside a collapsed stack', async ({ page }) => {
+test('a search shows what it found inside a collapsed stack, by name or by port', async ({ page }) => {
   await open(page, '/docker/containers', 1280)
-  await page.getByPlaceholder('Search containers…').fill('jellyfin')
-  await expect(nameCell(page, 8)).toBeVisible()
+  const search = page.getByRole('searchbox', { name: 'Search name, image or port' })
+  await search.fill('jellyfin')
+  await expect(named(page, 8)).toBeVisible()
+  await search.fill(String(containers[2].Ports[0].PublicPort))
+  await expect(named(page, 7)).toBeVisible()
+  await search.fill('65001')
+  await expect(page.getByText('No containers match your search')).toBeVisible()
 })
 
 test('a stack can still be closed during a search', async ({ page }) => {
   await open(page, '/docker/containers', 1280)
-  await page.getByPlaceholder('Search containers…').fill('service-number')
-  await expect(nameCell(page, 7)).toBeVisible()
-  await page.locator('table').getByText('media', { exact: true }).click()
-  await expect(nameCell(page, 7)).toHaveCount(0)
-  await expect(nameCell(page, 1, 'monitoring')).toBeVisible()
+  await page.getByRole('searchbox').fill('service-number')
+  await expect(named(page, 7)).toBeVisible()
+  await stackRow(page, 'media').click()
+  await expect(named(page, 7)).toHaveCount(0)
+  await expect(named(page, 1, 'monitoring')).toBeVisible()
 })
 
-for (const width of [1440, 1100]) {
-  test(`at ${width}px long names stay in their columns and every row button is on screen`, async ({ page }) => {
+for (const width of [1440, 1100, 820, 360]) {
+  test(`at ${width}px a container's line keeps to itself and its buttons are on screen`, async ({ page }) => {
     await open(page, '/docker/containers', width)
-    await page.getByRole('button', { name: 'Expand all' }).click()
-    await expect(nameCell(page, 7)).toBeVisible()
+    await moreAction(page, 'Expand all')
+    await expect(named(page, 7)).toBeVisible()
     expect(await spilling(page)).toEqual([])
-    const del = await row(page, 7).getByRole('button', { name: 'Delete' }).boundingBox()
-    expect(del!.x + del!.width).toBeLessThanOrEqual(width)
+    const more = await line(page, 7).getByRole('button', { name: /^More actions/ }).boundingBox()
+    expect(more!.x + more!.width).toBeLessThanOrEqual(width)
   })
 }
 
 test('a long image name leaves the other columns and the delete button in view', async ({ page }) => {
   await open(page, '/docker/images', 1100)
   await expect(page.locator('table').getByTitle('grafana/grafana:11.2.0', { exact: true })).toBeVisible()
-  expect(await spilling(page)).toEqual([])
+  expect(await spillingCells(page)).toEqual([])
   const del = await page.locator('table tbody tr').filter({ has: page.getByTitle(longImage, { exact: true }) }).getByRole('button', { name: 'Delete' }).boundingBox()
   const card = await page.locator('table').locator('..').boundingBox()
   expect(del!.x + del!.width).toBeLessThanOrEqual(card!.x + card!.width)
@@ -144,22 +167,22 @@ test('a long image name leaves the other columns and the delete button in view',
 // button sat past the card's right edge, with no sign of them.
 test('a long volume name leaves the delete button in view', async ({ page }) => {
   await open(page, '/docker/volumes', 1280)
-  await expect(page.locator('table').getByText(longVolume, { exact: true })).toBeVisible()
-  const del = await page.locator('table tbody tr').filter({ hasText: longVolume }).getByRole('button', { name: 'Delete' }).boundingBox()
+  await expect(page.locator('table').getByTitle(longVolume, { exact: true })).toBeVisible()
+  const del = await page.locator('table tbody tr').filter({ has: page.getByTitle(longVolume, { exact: true }) }).getByRole('button', { name: 'Delete' }).boundingBox()
   const card = await page.locator('table').locator('..').boundingBox()
   expect(del!.x + del!.width).toBeLessThanOrEqual(card!.x + card!.width)
 })
 
 // A touch screen raises every icon button to a 44px target (index.css), so
-// the row buttons need a wider column there.
+// the line's buttons take more of it there.
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true })
 
-  test('the larger row buttons still fit their column', async ({ page }) => {
+  test('the larger buttons still fit the line', async ({ page }) => {
     await open(page, '/docker/containers', 1100)
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
-    await page.getByRole('button', { name: 'Expand all' }).click()
-    await expect(nameCell(page, 7)).toBeVisible()
+    await moreAction(page, 'Expand all')
+    await expect(named(page, 7)).toBeVisible()
     expect(await spilling(page)).toEqual([])
   })
 })

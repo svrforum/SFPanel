@@ -4,9 +4,8 @@
 
 import type { LogEntry } from '@/lib/logParsers'
 
-export type LineCount = 100 | 500 | 1000 | 5000
-
-export const LINE_COUNT_OPTIONS: LineCount[] = [100, 500, 1000, 5000]
+/** How far back a log is read: at first, and with each "earlier lines". The server gives 5,000 at most. */
+export const LINE_STEPS = [500, 2000, 5000]
 
 export const ROW_HEIGHT = 20
 
@@ -71,11 +70,13 @@ export function highlightText(text: string, query: string) {
 }
 
 // Pre-compiled regexes for log level detection (avoid re-creating per call)
-const RE_ERROR = /\b(ERROR|FATAL|CRITICAL|PANIC|EMERG)\b/
+// The server's rule for "errors only" (internal/feature/logs/search.go), held
+// to the same cases: a line that search finds is a line this draws red.
+const RE_ERROR = /\b(ERROR|FAILED|FAILURE|FATAL|PANIC|CRITICAL|EMERG|SEGFAULT|OUT OF MEMORY)\b/
 const RE_WARN = /\b(WARN|WARNING)\b/
 const RE_INFO = /\b(INFO|NOTICE)\b/
 const RE_DEBUG = /\b(DEBUG|TRACE)\b/
-const RE_EMPTY_ERROR = /"error":""/g
+const RE_EMPTY_ERROR = /"error":(""|null)/g
 
 export type LogLevel = 'error' | 'warn' | 'info' | 'debug'
 

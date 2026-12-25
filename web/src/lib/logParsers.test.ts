@@ -4,6 +4,7 @@ import {
   hasParsedView,
   parseFirewallLine,
   parseLogLines,
+  entryWords,
   type AuthLogEntry,
   type Fail2banLogEntry,
   type FirewallLogEntry,
@@ -300,65 +301,45 @@ describe('fail2ban parser', () => {
 })
 
 describe('sfpanel.log parser', () => {
-  it('parses the Echo JSON access-log format', () => {
-    const entry = parseSFPanel(
-      '{"time":"2026-02-27T20:43:56.123+09:00","remote_ip":"10.0.0.5","method":"GET","uri":"/api/v1/logs","status":200,"latency_human":"1.2ms"}'
-    )
-    expect(entry).toMatchObject({
-      logType: 'request',
-      method: 'GET',
-      uri: '/api/v1/logs',
-      status: 200,
-      latency: '1.2ms',
-      remoteIP: '10.0.0.5',
-    })
-  })
+  // As internal/api/middleware/request_logger.go writes it. The parser read the
+  // access log of the framework before it, and its tests did too, so the
+  // structured view was the raw one for months.
+  const request = '{"time":"2026-12-24T19:48:43.123456789+09:00","level":"INFO","msg":"request","method":"GET","path":"/api/v1/logs/read","status":200,"duration_ms":12,"ip":"192.0.2.5"}'
 
-  // Query strings can carry tokens (the WS/SSE endpoints take ?token=), so the
-  // parser drops them before the URI reaches the viewer.
-  it('strips the query string from the request URI', () => {
-    const entry = parseSFPanel(
-      '{"time":"t","method":"GET","uri":"/api/v1/terminal/ws?token=SECRET&node=n1","status":101}'
-    )
-    expect(entry.uri).toBe('/api/v1/terminal/ws')
-    expect(entry.uri).not.toContain('SECRET')
+  it('reads a request', () => {
+    expect(parseSFPanel(request)).toMatchObject({ request: true, method: 'GET', status: 200, latency: '12 ms', remoteIP: '192.0.2.5', message: '/api/v1/logs/read' })
   })
-
-  it('defaults the optional JSON fields', () => {
-    const entry = parseSFPanel('{"time":"t","method":"GET","uri":"/x"}')
-    expect(entry).toMatchObject({ status: 0, latency: '-', remoteIP: '-' })
+  it('reads anything else as its message and the rest of its fields', () => {
+    expect(parseSFPanel('{"time":"2026-12-24T19:48:43Z","level":"WARN","msg":"proxy failed","component":"cluster","error":"","tries":3}'))
+      .toMatchObject({ request: false, level: 'WARN', message: 'proxy failed component=cluster tries=3' })
   })
-
-  it('falls through to a raw entry when the JSON lacks the access-log fields', () => {
-    expect(sfpanelParser.parse('{"time":"t"}')).toEqual({ parsed: false, rawLine: '{"time":"t"}' })
+  it('leaves what is no such line as it is', () => {
+    for (const line of ['{"time":"t"}', '{not json', 'plain']) expect(sfpanelParser.parse(line)).toEqual({ parsed: false, rawLine: line })
   })
-
-  it('falls through to a raw entry when the line only looks like JSON', () => {
-    expect(sfpanelParser.parse('{not json')).toEqual({ parsed: false, rawLine: '{not json' })
+  it('tells an entry in two lines', () => {
+    expect(entryWords(getParser('sfpanel'), parseSFPanel(request))).toEqual({ meta: '12-24 19:48:43 · 200 · GET · 12 ms · 192.0.2.5', message: '/api/v1/logs/read' })
+    expect(entryWords(getParser('sfpanel'), { parsed: false, rawLine: 'x' })).toEqual({ meta: '', message: 'x' })
   })
+})
 
-  it('parses the Go log format as a startup line', () => {
-    const entry = parseSFPanel('2026/02/27 21:53:11 starting server')
-    expect(entry).toMatchObject({ logType: 'startup', timestamp: '2026/02/27 21:53:11', message: 'starting server' })
-  })
-
-  it('parses the Echo startup banner', () => {
-    const line = '⇨ http server started on [::]:3628'
-    const entry = parseSFPanel(line)
-    expect(entry).toMatchObject({ logType: 'startup', timestamp: '', message: line })
-  })
-
-  it('blanks the request-only columns for startup lines', () => {
-    const entry = parseSFPanel('2026/02/27 21:53:11 starting server')
-    for (const key of ['method', 'status', 'latency', 'remoteIP']) {
-      const column = sfpanelParser.columns.find((c) => c.key === key)!
-      expect(column.render(entry)).toEqual({ text: '' })
+describe('system log parser', () => {
+  const read = (line: string) => parseLogLines('syslog', [line])[0]
+  it('takes the prefix apart, with a zone written either way', () => {
+    for (const zone of ['+09:00', '+0900']) {
+      expect(read(`2026-12-24T19:48:43.123456${zone} host sshd[12]: Connection closed`)).toMatchObject({ parsed: true, service: 'sshd', message: 'Connection closed' })
     }
+    expect(read('Dec 24 19:48:43 host kernel: vmbr0: port 2 entered forwarding state')).toMatchObject({ service: 'kernel', message: 'vmbr0: port 2 entered forwarding state' })
+  })
+  it('says what a JSON message says', () => {
+    expect(read('Dec 24 19:48:43 host app[1]: {"time":"t","level":"ERROR","msg":"disk full","path":"/data","error":""}')).toMatchObject({ message: 'disk full path=/data' })
+  })
+  it('leaves a line without the prefix as it is', () => {
+    expect(read('garbage')).toEqual({ parsed: false, rawLine: 'garbage' })
   })
 })
 
 describe('parser registry', () => {
-  it.each(['auth', 'firewall', 'fail2ban', 'sfpanel'])('exposes a parser for %s', (id) => {
+  it.each(['syslog', 'kern', 'auth', 'firewall', 'fail2ban', 'sfpanel'])('exposes a parser for %s', (id) => {
     expect(hasParsedView(id)).toBe(true)
     expect(getParser(id)).not.toBeNull()
   })
@@ -394,7 +375,7 @@ describe('parser registry', () => {
     expect(entries.map((e) => e.parsed)).toEqual([true, false])
   })
 
-  it.each(['auth', 'firewall', 'fail2ban', 'sfpanel'])('%s columns satisfy the viewer contract', (id) => {
+  it.each(['syslog', 'kern', 'auth', 'firewall', 'fail2ban', 'sfpanel'])('%s columns satisfy the viewer contract', (id) => {
     const { columns } = getParser(id)!
     // The viewer lays columns out with a fixed width each, except for at most
     // one free-width column that gets the ellipsis + highlight treatment.

@@ -126,18 +126,18 @@ test('a detail that fails to load says so and offers a retry', async ({ page }) 
   await expect(dialog.getByText('Could not load the app details')).toHaveCount(0)
 })
 
-// The guide named /opt/stacks, the default, whatever server.stacks_path said.
-// It reads the folder off the overview the page already has; a node too old to
+// The folder was named /opt/stacks, the default, whatever server.stacks_path said.
+// The install form reads the folder off the overview the page already has; a node too old to
 // send it leaves the setting named.
 for (const [node, overview, path] of [
-  ['a node that sends the folder', { version: 'review', stacks_path: '/srv/stacks' }, 'Storage path /srv/stacks/<app-id>/'],
-  ['an older node', { version: 'review' }, 'Storage path <app-id>/ in the server.stacks_path folder (/opt/stacks by default)'],
+  ['a node that sends the folder', { version: 'review', stacks_path: '/srv/stacks' }, 'Installs to /srv/stacks/example'],
+  ['an older node', { version: 'review' }, 'Installs to the example folder in the server.stacks_path folder (/opt/stacks by default).'],
 ] as const) {
-  test(`the guide names the folder installs go in: ${node}`, async ({ page }) => {
+  test(`the install form names the folder installs go in: ${node}`, async ({ page }) => {
     await mock(page, { app: app('example'), compose: 'services: {}\n', readme: '', installed: false })
     await page.route('**/api/v1/system/overview**', route => route.fulfill({ json: { success: true, data: overview } }))
-    await page.goto('/appstore')
-    await page.getByRole('button', { name: 'How does the App Store work?' }).click()
+    await page.goto('/appstore/example')
+    await page.getByRole('dialog').getByRole('button', { name: 'Install', exact: true }).click()
     await expect(page.getByText(path, { exact: true })).toBeVisible()
   })
 }
@@ -193,3 +193,15 @@ test('an install watched to its end in the dialog leaves no chip behind', async 
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('[data-output-tray]')).toHaveCount(0)
 })
+
+// Its ports, logs, update and delete are the stack page's. The store had a
+// second way to remove it, which took the data unless told otherwise.
+for (const state of [{ installed: true }, { installed: false, stack_exists: true }]) {
+  test(`an app whose stack is there leads to it: ${JSON.stringify(state)}`, async ({ page }) => {
+    await mock(page, { app: app('example'), compose: 'services: {}\n', readme: '', ...state } as never)
+    await page.goto('/appstore/example')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('link', { name: 'Open stack', exact: true })).toHaveAttribute('href', '/docker/stacks/example')
+    await expect(dialog.getByRole('button', { name: /^(Install|Uninstall)/ })).toHaveCount(0)
+  })
+}

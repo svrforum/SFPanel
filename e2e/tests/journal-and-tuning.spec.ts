@@ -47,10 +47,10 @@ async function open(page: Page, path: string) {
 test('a source read from the journal says so in place of a file size', async ({ page }) => {
   await open(page, '/logs')
   const kern = page.getByRole('button', { name: /Kernel Log/ })
-  await expect(kern).toContainText('journalctl _TRANSPORT=kernel')
+  await expect(kern).toHaveAttribute('title', 'journalctl _TRANSPORT=kernel')
   await expect(kern).toContainText('Journal')
   await expect(kern).toBeEnabled()
-  await expect(page.getByRole('button', { name: /Package Manager/ })).toContainText('2.0 KB')
+  await expect(page.getByRole('button', { name: /Package Manager/ })).not.toContainText('Journal')
   await expect(page.getByRole('button', { name: /Fail2ban/ })).toBeDisabled()
   await expect(page.getByText(/tap100i0\) entered forwarding state/)).toBeVisible()
 })

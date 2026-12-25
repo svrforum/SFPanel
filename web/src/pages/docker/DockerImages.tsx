@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { appendOutputTask, finishOutputTask, startOutputTask } from '@/components/OutputDialog'
 import { Trans, useTranslation } from 'react-i18next'
-import { Trash2, RefreshCw, Download, Sparkles, Check, Loader2, AlertCircle } from 'lucide-react'
+import { Trash2, RefreshCw, Download, Sparkles, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { ResourceFilters } from '@/pages/docker/components/ResourceFilters'
 import { useDockerResource } from '@/hooks/useDockerResource'
+import DockerPrune from '@/components/docker/DockerPrune'
+import { PageActions } from '@/components/PageActions'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import ResourceStatus from '@/components/ResourceStatus'
 import { api } from '@/lib/api'
 import { formatBytes, formatDate, formatDay } from '@/lib/utils'
-import { useConfirm } from '@/components/ConfirmDialog'
 import DockerHubSearch from '@/components/docker/DockerHubSearch'
 import { UsagePill } from '@/pages/docker/components/UsagePill'
-import type { DockerImage, ImageUpdateStatus } from '@/types/api'
+import type { DockerImage } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -42,18 +44,14 @@ const loadImages = () => api.getImages()
 
 export default function DockerImages() {
   const { t } = useTranslation()
-  const confirm = useConfirm()
   const { data: images, loading, error, refresh: fetchImages, updatedAt } = useDockerResource(loadImages, 15000)
   const [query, setQuery] = useState('')
   const [usage, setUsage] = useState('all')
-  const [sort, setSort] = useState('name')
   const [pullDialogOpen, setPullDialogOpen] = useState(false)
-  const [pullImage, setPullImage] = useState('nginx:latest')
+  const [pullImage, setPullImage] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<DockerImage | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
-  const [pruning, setPruning] = useState(false)
-  const [updateResults, setUpdateResults] = useState<ImageUpdateStatus[]>([])
-  const [checkingUpdates, setCheckingUpdates] = useState(false)
+  const [pruneOpen, setPruneOpen] = useState(false)
 
   // A pull can take minutes. It runs as the shell's one long task, so the
   // dialog closes at once and the pull can be set aside like an install.
@@ -63,7 +61,7 @@ export default function DockerImages() {
     const task = startOutputTask(t('docker.images.pullTitle', { name: image }))
     if (task === 0) return
     setPullDialogOpen(false)
-    setPullImage('nginx:latest')
+    setPullImage('')
     // Docker reports a layer's progress many times a second. The log keeps
     // one line per step a layer reaches, not one per report.
     const reached = new Map<string, string>()
@@ -105,58 +103,12 @@ export default function DockerImages() {
   }
 
   const getRepoTag = (image: DockerImage): string => {
-    if (image.RepoTags && image.RepoTags.length > 0) {
-      return image.RepoTags.join(' · ')
-    }
-    return '<none>:<none>'
+    const tags = (image.RepoTags ?? []).filter((tag) => tag !== '<none>:<none>')
+    return tags.length > 0 ? tags.join(' · ') : t('docker.images.untagged')
   }
 
-  const handleCheckUpdates = async () => {
-    setCheckingUpdates(true)
-    try {
-      const results = await api.checkImageUpdates()
-      setUpdateResults(results)
-      const updateCount = results.filter(r => r.has_update).length
-      const unchecked = results.filter(r => r.error).length
-      if (unchecked > 0) toast.warning(t('docker.images.updatesUnchecked', { count: unchecked }))
-      if (updateCount > 0) {
-        toast.info(t('docker.images.updatesFound', { count: updateCount }))
-      } else if (unchecked === 0) {
-        toast.success(t('docker.images.upToDate'))
-      }
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.images.updateCheckFailed'))
-    } finally {
-      setCheckingUpdates(false)
-    }
-  }
-
-  const getUpdateStatus = (imageName: string) => {
-    return updateResults.find(r => r.image === imageName)
-  }
-
-  const handlePrune = async () => {
-    const ok = await confirm({
-      title: t('docker.prune.title'),
-      description: t('docker.prune.imagesConfirm'),
-      confirmLabel: t('docker.prune.confirm'),
-      danger: true,
-    })
-    if (!ok) return
-    setPruning(true)
-    try {
-      const r = await api.pruneImages()
-      toast.success(r.deleted > 0 ? t('docker.prune.deleted', { count: r.deleted }) : t('docker.prune.success'))
-      fetchImages()
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.prune.failed'))
-    } finally {
-      setPruning(false)
-    }
-  }
-
-  // In-use images first; single sorted list keeps mobile and desktop in sync.
-  const sortedImages = images.filter(item => [...(item.RepoTags || []), item.Id, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => sort === 'size' ? (b.Size ?? 0) - (a.Size ?? 0) : (a.RepoTags || []).join(' ').localeCompare((b.RepoTags || []).join(' ')))
+  // The largest first: a disk that fills up is what this list is opened for. One sorted list keeps mobile and desktop in sync.
+  const sortedImages = images.filter(item => [...(item.RepoTags || []), item.Id, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => (b.Size ?? 0) - (a.Size ?? 0) || (a.RepoTags || []).join(' ').localeCompare((b.RepoTags || []).join(' ')))
 
   // Rows are seen to move when the list is sorted, filtered or changed.
   const order = sortedImages.map((img) => img.Id).join('\n')
@@ -165,35 +117,15 @@ export default function DockerImages() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary shrink-0">
-          {t('docker.images.count', { count: images.length })}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" className="shrink-0" onClick={() => setPullDialogOpen(true)}>
-            <Download />
-            {t('docker.images.pullImage')}
-          </Button>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={handlePrune} disabled={pruning}>
-            <Sparkles className={pruning ? 'animate-spin' : ''} />
-            {t('docker.sidebar.prune')}
-          </Button>
-          <Button variant="outline" size="sm" className="shrink-0"
-            onClick={handleCheckUpdates} disabled={checkingUpdates}>
-            {checkingUpdates ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            {t('docker.images.checkUpdates')}
-          </Button>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={fetchImages} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
+      <PageActions
+        main={<Button size="sm" onClick={() => setPullDialogOpen(true)}><Download />{t('docker.images.pullImage')}</Button>}
+        menu={<DropdownMenuItem onSelect={() => setPruneOpen(true)}><Sparkles />{t('docker.prune.open')}</DropdownMenuItem>}
+      />
+      <DockerPrune open={pruneOpen} onOpenChange={setPruneOpen} only="images" />
 
-        </div>
-      </div>
-
-      <ResourceFilters of="images" query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedImages.length} />
+      <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} count={sortedImages.length} />
       {sortedImages.length === 0 && images.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
-      <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchImages }} />
+      {!error && <ResourceStatus resource={{ loading, error: false, updatedAt, retry: fetchImages }} />}
       {/* Load error / loading skeleton (first load only) */}
       {error ? (
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
@@ -235,11 +167,6 @@ export default function DockerImages() {
                 </div>
                 <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                   <UsagePill inUse={img.in_use} usedBy={img.used_by} />
-                  {getUpdateStatus(img.RepoTags?.[0] || '')?.has_update && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary">
-                      <button className="min-h-11 underline" onClick={() => { setPullImage(img.RepoTags?.[0] || ''); setPullDialogOpen(true) }}>{t('docker.images.updateAvailable')} · {t('docker.images.pull')}</button>
-                    </span>
-                  )}
                 </div>
               </div>
               <Button
@@ -283,7 +210,6 @@ export default function DockerImages() {
             <TableRow key={img.Id} data-row={img.Id}>
               <TableCell className="font-medium font-mono text-sm overflow-hidden">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  {img.in_use && <Check className="h-3.5 w-3.5 text-success shrink-0" />}
                   <span className="truncate" title={getRepoTag(img)}>{getRepoTag(img)}</span>
                 </div>
               </TableCell>
@@ -293,11 +219,6 @@ export default function DockerImages() {
               <TableCell className="overflow-hidden">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <UsagePill inUse={img.in_use} usedBy={img.used_by} />
-                  {getUpdateStatus(img.RepoTags?.[0] || '')?.has_update && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary">
-                      <button className="min-h-11 underline" onClick={() => { setPullImage(img.RepoTags?.[0] || ''); setPullDialogOpen(true) }}>{t('docker.images.updateAvailable')} · {t('docker.images.pull')}</button>
-                    </span>
-                  )}
                 </div>
               </TableCell>
               <TableCell className="text-muted-foreground truncate">{formatBytes(img.Size)}</TableCell>
@@ -333,7 +254,6 @@ export default function DockerImages() {
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="pull-image">{t('docker.images.imageReference')}</Label>
-            <p className="text-sm text-muted-foreground">{t('docker.improvements.pullHint')}</p>
             <DockerHubSearch
               id="pull-image"
               value={pullImage}

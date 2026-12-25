@@ -148,17 +148,14 @@ test('what a page can do stands at the end of its head, behind one menu', async 
   await page.goto('/docker/stacks')
   const head = page.getByRole('main').locator('header').first()
   const more = head.getByRole('button', { name: 'More actions' })
-  await expect(more).toHaveCount(1)
-  await more.click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Clean up all'])
-  await page.keyboard.press('Escape')
+  await expect(head.getByRole('button', { name: 'New Stack' })).toBeVisible()
+  await expect(more).toHaveCount(0)
 
-  // The page beside it has another: the menu follows the page.
-  await page.getByRole('navigation', { name: 'Docker' }).getByRole('link', { name: 'App Store' }).click()
-  await expect(page.getByRole('heading', { level: 2, name: 'App Store' })).toBeAttached()
+  // The page beside it has a menu: what stands there follows the page.
+  await page.getByRole('navigation', { name: 'Docker' }).getByRole('link', { name: 'Containers' }).click()
   await expect(more).toHaveCount(1)
   await more.click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Refresh'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Batch', 'Create Container', 'Clean up…'])
   await page.keyboard.press('Escape')
 
   await page.goto('/cron')
@@ -167,8 +164,8 @@ test('what a page can do stands at the end of its head, behind one menu', async 
   await expect(page.getByRole('menuitem')).toHaveText(['Logs'])
   await page.keyboard.press('Escape')
 
-  await page.goto('/logs')
-  await expect(page.getByRole('heading', { level: 1, name: 'Logs' })).toBeVisible()
+  await page.goto('/agents')
+  await expect(head.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(head.getByRole('button')).toHaveCount(0)
 })
 

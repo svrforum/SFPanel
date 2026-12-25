@@ -57,6 +57,8 @@ export interface RunningContainer {
   exitCode: number | null
   exitedAgo: Age | null
   ports: PortChip[]
+  /** Every port of it, on the server and inside: what a search by number looks in. */
+  portNumbers: number[]
 }
 
 export interface ServiceEntry {
@@ -199,7 +201,8 @@ export function portURL(host: string, port: number, tls: boolean): string {
   return `${scheme}://${host}${isDefault ? '' : `:${port}`}/`
 }
 
-function runningContainer(c: Container, project: string | null, host: string | null): RunningContainer {
+/** A container as the tiles and the lists read it. */
+export function runningContainer(c: Container, project: string | null, host: string | null): RunningContainer {
   const name = (c.Names?.[0] ?? c.Id.slice(0, 12)).replace(/^\//, '')
   return {
     id: c.Id,
@@ -216,6 +219,7 @@ function runningContainer(c: Container, project: string | null, host: string | n
     exitCode: exitCode(c.Status),
     exitedAgo: exitedAgo(c.Status),
     ports: portChips(c.Ports ?? [], host),
+    portNumbers: [...new Set((c.Ports ?? []).flatMap((p) => [p.PublicPort, p.PrivatePort]).filter(Boolean))],
   }
 }
 
@@ -360,14 +364,19 @@ export function nodeContents(projects: ComposeProjectWithStatus[], containers: C
   }
 }
 
-/** Tiles whose stack, service or container name holds the query. */
+/** Whether a query of digits begins one of its ports: 80 finds 80 and 8080. */
+export function matchesPort(c: Pick<RunningContainer, 'portNumbers'>, query: string): boolean {
+  return /^\d+$/.test(query) && c.portNumbers.some((port) => String(port).startsWith(query))
+}
+
+/** Tiles whose stack, service or container name holds the query, or whose port begins with it. */
 export function filterContents(contents: NodeContents, query: string): NodeContents {
   const q = query.trim().toLowerCase()
   if (!q) return contents
   const has = (s: string) => s.toLowerCase().includes(q)
   return {
-    stacks: contents.stacks.filter((s) => has(s.name) || s.containers.some((c) => has(c.name) || has(c.service))),
-    standalone: contents.standalone.filter((c) => has(c.name)),
+    stacks: contents.stacks.filter((s) => has(s.name) || s.containers.some((c) => has(c.name) || has(c.service) || matchesPort(c, q))),
+    standalone: contents.standalone.filter((c) => has(c.name) || matchesPort(c, q)),
   }
 }
 

@@ -1,7 +1,7 @@
 import { appendOutputTask, discardOutputTask, finishOutputTask, outputTaskRunning, startOutputTask } from '@/components/OutputDialog'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import {
   Eye,
   EyeOff,
@@ -11,10 +11,9 @@ import {
   Globe,
   Code2,
   Download,
-  Check,
   ChevronDown,
   ChevronUp,
-  Trash2,
+  Layers,
   AlertCircle,
   RotateCcw,
 } from 'lucide-react'
@@ -23,6 +22,8 @@ import { copyText, formatDay } from '@/lib/utils'
 import { usePrompt } from '@/components/PromptDialog'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { api } from '@/lib/api'
+import { useServerScope } from '@/hooks/useServerScope'
+import type { LayoutOutletContext } from '@/components/Layout'
 import { appAccessUrl } from '@/lib/appAccess'
 import { riskLines } from '@/lib/composeRisk'
 import { appStoreIconUrl } from '@/lib/appstore'
@@ -74,6 +75,12 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
   const prompt = usePrompt()
   const confirm = useConfirm()
   const navigate = useNavigate()
+  const { href } = useServerScope()
+  // The folder installs go in (server.stacks_path), from the overview the shell
+  // already fetched for this server. An older one sends none, and the setting
+  // is named instead.
+  const overview = useOutletContext<LayoutOutletContext | undefined>()?.overview
+  const stacksPath = overview?.node === api.currentNode ? overview.data?.stacks_path : undefined
   const lang = i18n.language.startsWith('ko') ? 'ko' : 'en'
 
   const [detail, setDetail] = useState<AppStoreAppDetail | null>(null)
@@ -95,8 +102,6 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
   const [customEnv, setCustomEnv] = useState('')
   const [advancedTab, setAdvancedTab] = useState<'compose' | 'env'>('compose')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-  const [uninstalling, setUninstalling] = useState(false)
-  const [keepData, setKeepData] = useState(false)
   // The install in flight, if any. Its lines are kept here as well as in the
   // progress panel: when the dialog goes while it runs, they become the shared
   // output task (components/OutputDialog), which the shell keeps a chip for.
@@ -134,32 +139,6 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
   const accessUrl = detail && installPort
     ? appAccessUrl(detail.app, window.location.hostname, installPort)
     : ''
-
-  const handleUninstall = async () => {
-    if (!detail) return
-    const ok = await confirm({
-      title: t('appStore.uninstallTitle', { name: detail.app.name }),
-      description: keepData
-        ? t('appStore.uninstallConfirmKeep', { name: detail.app.name })
-        : t('appStore.uninstallConfirm', { name: detail.app.name }),
-      confirmLabel: t('appStore.uninstall'),
-      danger: true,
-    })
-    if (!ok) return
-    setUninstalling(true)
-    try {
-      await api.uninstallApp(detail.app.id, keepData)
-      toast.success(t('appStore.uninstallSuccess', { name: detail.app.name }))
-      setKeepData(false)
-      onInstalled()
-      loadDetail()
-    } catch (err) {
-      // The server's reason is the part that says what to do next.
-      toast.error(err instanceof Error && err.message ? err.message : t('appStore.uninstallFailed'))
-    } finally {
-      setUninstalling(false)
-    }
-  }
 
   const loadDetail = useCallback(async () => {
     if (!appId) return
@@ -501,31 +480,11 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 mt-4">
-                  {detail.installed ? (
-                    <>
-                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-body font-medium bg-success/10 text-success">
-                        <Check className="h-4 w-4" />
-                        {t('appStore.installed')}
-                      </span>
-                      <label className="flex items-center gap-2 text-body text-muted-foreground mb-2 cursor-pointer">
-                        <input type="checkbox" checked={keepData} onChange={(e) => setKeepData(e.target.checked)} />
-                        {t('appStore.keepData')}
-                      </label>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                        onClick={handleUninstall}
-                        disabled={uninstalling}
-                      >
-                        {uninstalling ? (
-                          <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4 mr-1.5" />
-                        )}
-                        {t('appStore.uninstall')}
-                      </Button>
-                    </>
+                  {/* Its ports, logs, update and delete are the stack's page's. */}
+                  {detail.installed || detail.stack_exists ? (
+                    <Button asChild size="sm" className="px-5">
+                      <Link to={href(`/docker/stacks/${detail.app.id}`)}><Layers />{t('running.attention.openStack')}</Link>
+                    </Button>
                   ) : (
                     <Button
                       className="px-5"
@@ -609,6 +568,9 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
             {showInstallForm && !detail.installed && (
               <div className="bg-secondary/20 rounded-xl p-5 animate-in slide-in-from-top-2 duration-200">
                 <h3 className="text-body font-semibold mb-4">{t('appStore.installTitle', { name: detail.app.name })}</h3>
+                <p className="-mt-3 mb-4 text-caption text-muted-foreground wrap-anywhere">
+                  {stacksPath ? t('appStore.installsTo', { path: `${stacksPath.replace(/\/+$/, '')}/${detail.app.id}` }) : t('appStore.installsToUnknown', { name: detail.app.id })}
+                </p>
 
                 {/* Mode tabs */}
                 <div className="flex gap-1 p-1 bg-secondary/40 rounded-xl mb-4">
@@ -771,11 +733,7 @@ export default function AppStoreDetailModal({ appId, open, onClose, onInstalled 
                         namespaces, bind mounts into system paths, docker.sock)
                         but a broken file can still brick the stack. */}
                     <div className="mb-3 rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-caption text-yellow-900 dark:text-yellow-100">
-                      <Trans
-                        i18nKey="appStore.advancedWarning"
-                        defaults="⚠️ Advanced mode runs arbitrary Docker Compose YAML on the host with root privileges. Dangerous patterns (privileged containers, host namespaces, bind mounts into <code>/etc</code>, <code>/root</code>, <code>/var/lib/sfpanel</code>, the Docker socket, etc.) are rejected server-side. Review your file before installing."
-                        components={{ code: <code /> }}
-                      />
+                      {t('appStore.advancedWarning')}
                     </div>
                     {/* Sub-tabs */}
                     <div className="flex gap-1 mb-3">

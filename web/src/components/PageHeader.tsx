@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { SubNavTabs, type SubNavItem } from '@/components/SubNavTabs'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { usePageActionsSlot } from '@/hooks/usePageActionsSlot'
 
 interface PageHeaderProps {
@@ -12,6 +13,7 @@ interface PageHeaderProps {
   tabs?: SubNavItem[]
   /** The strip's name among the page's navigations. */
   tabsLabel?: string
+  className?: string
 }
 
 /**
@@ -21,10 +23,10 @@ interface PageHeaderProps {
  * draws it, so a page has no head of its own to write and no line in it to
  * say what the page is for.
  */
-export function PageHeader({ title, back, tabs = [], tabsLabel }: PageHeaderProps) {
+export function PageHeader({ title, back, tabs = [], tabsLabel, className }: PageHeaderProps) {
   const { setSlot } = usePageActionsSlot()
   return (
-    <header className="space-y-4">
+    <header className={cn('space-y-4', className)}>
       <div className="flex min-h-11 items-center gap-2 md:pointer-fine:min-h-9">
         {back && (
           <Button asChild variant="ghost" size="icon-sm" className="-ml-2">

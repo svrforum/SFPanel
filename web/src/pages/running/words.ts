@@ -18,6 +18,18 @@ export function exitText(c: RunningContainer, t: TFunction, lang: string): strin
   return code ? t('running.exitedCodeOnly', { code }) : t('running.state.exited')
 }
 
+/** Why a container needs looking at, or nothing for one that does not. */
+export function problemText(c: RunningContainer, t: TFunction, lang: string): string | null {
+  switch (containerProblem(c)?.kind) {
+    case 'exited': return exitText(c, t, lang)
+    case 'startFailed': return t('running.attention.startFailedSelf')
+    case 'restarting': return t('running.attention.restartingSelf')
+    case 'unhealthy': return t('running.attention.unhealthySelf')
+    case 'dead': return t('running.attention.deadSelf')
+    default: return null
+  }
+}
+
 /** A container's state in one word, and the tone it is drawn in. */
 export function containerWord(c: RunningContainer, t: TFunction): { text: string; tone: StatusPillTone } {
   const problem = containerProblem(c) !== null
@@ -31,7 +43,7 @@ export function containerWord(c: RunningContainer, t: TFunction): { text: string
     case 'restarting':
       return { text: t('running.state.restarting'), tone: 'warning' }
     case 'crashed':
-      return { text: t('running.state.exited'), tone: problem ? 'destructive' : 'muted' }
+      return problem ? { text: t('running.state.crashed'), tone: 'destructive' } : { text: t('running.state.exited'), tone: 'muted' }
     default: {
       const words: Record<string, string> = {
         exited: t('running.state.exited'),

@@ -1,4 +1,6 @@
 import i18next from 'i18next'
+import { containerNeedsAttention, exitCode } from '@/lib/containerState'
+import type { ComposeService } from '@/types/api'
 
 export type StackStreamEvent = { phase: string; line: string }
 
@@ -25,6 +27,34 @@ export async function runStackStream(
   // A connection lost on the way (another server's relay, a restart) ends the
   // stream like a deploy that is done. Only the server's last word says it is.
   if (!complete) throw new Error(i18next.t('docker.streamCut'))
+}
+
+export interface ServiceDown {
+  name: string
+  containerId: string
+  /** The code it ended with, where it ended. */
+  code: number | null
+}
+
+/**
+ * The services that did not stay up: ended with a code other than 0, starting
+ * over again, or never started. One whose job ended with 0 did what it is for,
+ * and a health check that fails takes longer than anyone waits here: that is
+ * the alert's to say.
+ */
+export function servicesDown(services: ComposeService[] | null): ServiceDown[] {
+  return (services ?? [])
+    .filter((s) => s.state !== 'running' && containerNeedsAttention(s.state, s.status, s.stop_requested, s.start_failed, s.dismissed))
+    .map((s) => ({ name: s.name, containerId: s.container_id, code: exitCode(s.status) }))
+}
+
+/** The command worked, and what it started did not stay up. */
+export class ServicesDownError extends Error {
+  readonly down: ServiceDown[]
+  constructor(down: ServiceDown[]) {
+    super(down.map((s) => s.name).join(', '))
+    this.down = down
+  }
 }
 
 /** Runs op on every item in turn, going on past a failure; returns the items that failed. */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { runStackStream, runEach, type StackStreamEvent } from './stackStream'
+import { runStackStream, runEach, type StackStreamEvent, servicesDown } from './stackStream'
 
 // A stream that answers the way the server does: every event, then a normal end.
 const stream = (events: StackStreamEvent[]) =>
@@ -59,5 +59,22 @@ describe('runEach', () => {
 
   it('returns nothing when every item succeeded', async () => {
     expect(await runEach(['a', 'b'], async () => {})).toEqual([])
+  })
+})
+
+describe('servicesDown', () => {
+  const svc = (name: string, state: string, status: string, over = {}) => ({ name, container_id: `${name}-id`, image: '', state, status, ports: '', ...over })
+  it('names what ended with a code or starts over, and nothing else', () => {
+    expect(servicesDown([
+      svc('web', 'running', 'Up 8 seconds'),
+      svc('slow', 'running', 'Up 8 seconds (unhealthy)'),
+      svc('job', 'exited', 'Exited (0) 3 seconds ago'),
+      svc('db', 'exited', 'Exited (1) 3 seconds ago'),
+      svc('loop', 'restarting', 'Restarting (1) 1 second ago'),
+      svc('off', 'exited', 'Exited (137) 1 hour ago', { stop_requested: true }),
+    ])).toEqual([
+      { name: 'db', containerId: 'db-id', code: 1 },
+      { name: 'loop', containerId: 'loop-id', code: null },
+    ])
   })
 })

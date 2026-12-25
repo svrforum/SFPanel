@@ -46,7 +46,7 @@ export interface LogParser<T extends ParsedLogEntry> {
 // --- Syslog prefix ---
 
 // Matches both traditional "Feb 27 20:43:56" and ISO 8601 "2026-02-27T20:43:56.123+09:00"
-const SYSLOG_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(\S+)\s+(.*)/
+const SYSLOG_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:?\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(\S+)\s+(.*)/
 
 // Shorten ISO 8601 timestamp: "2026-02-27T20:43:56.123+09:00" → "02-27 20:43:56"
 function shortTimestamp(ts: string): string {
@@ -60,6 +60,52 @@ function shortTimestamp(ts: string): string {
 // --- auth.log parser ---
 
 const SERVICE_RE = /^(\S+?)(?:\[(\d+)\])?:\s+(.*)/
+
+/** What a JSON line says: its message, then the rest of it as key=value. */
+function jsonText(fields: Record<string, unknown>, told: string[]): string {
+  const rest = Object.entries(fields)
+    .filter(([key, value]) => !told.includes(key) && value !== '' && value !== null)
+    .map(([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`)
+  return [fields.msg, ...rest].filter(Boolean).join(' ')
+}
+
+function jsonLine(text: string): Record<string, unknown> | null {
+  if (!text.startsWith('{')) return null
+  try {
+    return JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+// --- syslog and kern.log parser ---
+
+export interface SyslogEntry extends ParsedLogEntry {
+  service: string
+  message: string
+}
+
+/** The prefix every line starts with, taken apart: without it the message began past the edge of a phone. The host's name goes, it is this server's. */
+function parseSyslogLine(line: string): SyslogEntry | RawLogEntry {
+  const m = SYSLOG_RE.exec(line)
+  if (!m) return { parsed: false, rawLine: line }
+  const from = SERVICE_RE.exec(m[3])
+  const text = from ? from[3] : m[3]
+  const json = jsonLine(text)
+  return {
+    parsed: true,
+    timestamp: m[1],
+    rawLine: line,
+    service: from ? from[1] : '',
+    message: json && typeof json.msg === 'string' ? jsonText(json, ['msg', 'time', 'level']) : text,
+  }
+}
+
+const syslogColumns: ColumnDef<SyslogEntry>[] = [
+  { key: 'timestamp', i18nKey: 'logs.col.timestamp', width: '140px', render: (e) => ({ text: shortTimestamp(e.timestamp) }) },
+  { key: 'service', i18nKey: 'logs.col.service', width: '140px', render: (e) => ({ text: e.service }) },
+  { key: 'details', i18nKey: 'logs.col.details', flex: true, render: (e) => ({ text: e.message }) },
+]
 
 // Strip "(uid=N)" suffix from usernames: "root(uid=0)" → "root"
 function cleanUser(raw: string | null): string | null {
@@ -374,16 +420,15 @@ const firewallColumns: ColumnDef<FirewallLogEntry>[] = [
 export type SFPanelLogType = 'request' | 'startup' | 'other'
 
 export interface SFPanelLogEntry extends ParsedLogEntry {
-  logType: SFPanelLogType
+  /** A request the panel answered; anything else it wrote has a level instead. */
+  request: boolean
+  level: string
   method: string
-  uri: string
   status: number
   latency: string
   remoteIP: string
   message: string
 }
-
-const GO_LOG_RE = /^(\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}:\d{2})\s+(.*)/
 
 function statusColor(status: number): string {
   if (status >= 500) return '#f04452'
@@ -403,117 +448,44 @@ function methodColor(method: string): string {
   }
 }
 
+const SFPANEL_LEVEL_COLORS: Record<string, string> = { WARN: '#f59e0b', ERROR: '#f04452' }
+
+// The panel's own lines are slog's: {"time":…,"level":…,"msg":…}, and
+// "request" with method, path, status, duration_ms and ip.
 function parseSFPanelLine(line: string): SFPanelLogEntry | RawLogEntry {
-  // Try Echo JSON format first
-  if (line.startsWith('{')) {
-    try {
-      const obj = JSON.parse(line)
-      if (obj.time && obj.method && obj.uri) {
-        // Strip query params (may contain tokens)
-        let uri = obj.uri as string
-        const qIdx = uri.indexOf('?')
-        if (qIdx !== -1) uri = uri.substring(0, qIdx)
-
-        return {
-          parsed: true,
-          timestamp: obj.time,
-          rawLine: line,
-          logType: 'request',
-          method: obj.method,
-          uri,
-          status: obj.status ?? 0,
-          latency: obj.latency_human ?? '-',
-          remoteIP: obj.remote_ip ?? '-',
-          message: '',
-        }
-      }
-    } catch {
-      // Not valid JSON, fall through
-    }
+  const json = jsonLine(line)
+  if (!json || typeof json.time !== 'string' || typeof json.msg !== 'string') return { parsed: false, rawLine: line }
+  const request = json.msg === 'request' && typeof json.path === 'string'
+  return {
+    parsed: true,
+    timestamp: json.time,
+    rawLine: line,
+    request,
+    level: typeof json.level === 'string' ? json.level : '',
+    method: request ? String(json.method ?? '') : '',
+    status: request ? Number(json.status) || 0 : 0,
+    latency: request && json.duration_ms !== undefined ? `${json.duration_ms} ms` : '',
+    remoteIP: request ? String(json.ip ?? '') : '',
+    message: request
+      ? [json.path, jsonText({ ...json, msg: '' }, ['time', 'level', 'msg', 'method', 'path', 'status', 'duration_ms', 'ip'])].filter(Boolean).join(' ')
+      : jsonText(json, ['time', 'level', 'msg']),
   }
-
-  // Try Go log format: "2026/02/27 21:53:11 message"
-  const goMatch = GO_LOG_RE.exec(line)
-  if (goMatch) {
-    return {
-      parsed: true,
-      timestamp: goMatch[1],
-      rawLine: line,
-      logType: 'startup',
-      method: '',
-      uri: '',
-      status: 0,
-      latency: '',
-      remoteIP: '',
-      message: goMatch[2],
-    }
-  }
-
-  // Echo startup banner
-  if (line.startsWith('\u21e8')) {
-    return {
-      parsed: true,
-      timestamp: '',
-      rawLine: line,
-      logType: 'startup',
-      method: '',
-      uri: '',
-      status: 0,
-      latency: '',
-      remoteIP: '',
-      message: line,
-    }
-  }
-
-  return { parsed: false, rawLine: line }
 }
 
 const sfpanelColumns: ColumnDef<SFPanelLogEntry>[] = [
-  {
-    key: 'timestamp',
-    i18nKey: 'logs.col.timestamp',
-    width: '140px',
-    render: (e) => ({ text: shortTimestamp(e.timestamp) }),
-  },
-  {
-    key: 'method',
-    i18nKey: 'logs.col.method',
-    width: '70px',
-    render: (e) => {
-      if (e.logType !== 'request') return { text: '' }
-      return { text: e.method, color: methodColor(e.method), pill: true }
-    },
-  },
+  { key: 'timestamp', i18nKey: 'logs.col.timestamp', width: '140px', render: (e) => ({ text: shortTimestamp(e.timestamp) }) },
   {
     key: 'status',
     i18nKey: 'logs.col.status',
-    width: '60px',
-    render: (e) => {
-      if (e.logType !== 'request') return { text: '' }
-      return { text: String(e.status), color: statusColor(e.status), pill: true }
-    },
+    width: '80px',
+    render: (e) => (e.request
+      ? { text: String(e.status), color: statusColor(e.status), pill: true }
+      : { text: e.level, color: SFPANEL_LEVEL_COLORS[e.level] ?? '#6b7280', pill: true }),
   },
-  {
-    key: 'latency',
-    i18nKey: 'logs.col.latency',
-    width: '100px',
-    render: (e) => ({ text: e.logType === 'request' ? e.latency : '' }),
-  },
-  {
-    key: 'remoteIP',
-    i18nKey: 'logs.col.sourceIP',
-    width: '120px',
-    render: (e) => ({ text: e.logType === 'request' ? e.remoteIP : '' }),
-  },
-  {
-    key: 'details',
-    i18nKey: 'logs.col.details',
-    flex: true,
-    render: (e) => {
-      if (e.logType === 'request') return { text: e.uri }
-      return { text: e.message }
-    },
-  },
+  { key: 'method', i18nKey: 'logs.col.method', width: '80px', render: (e) => (e.request ? { text: e.method, color: methodColor(e.method), pill: true } : { text: '' }) },
+  { key: 'latency', i18nKey: 'logs.col.latency', width: '90px', render: (e) => ({ text: e.latency }) },
+  { key: 'remoteIP', i18nKey: 'logs.col.sourceIP', width: '130px', render: (e) => ({ text: e.remoteIP }) },
+  { key: 'details', i18nKey: 'logs.col.details', flex: true, render: (e) => ({ text: e.message }) },
 ]
 
 // --- fail2ban.log parser ---
@@ -644,6 +616,8 @@ const fail2banColumns: ColumnDef<Fail2banLogEntry>[] = [
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LOG_PARSERS: Record<string, LogParser<any>> = {
+  'syslog': { parse: parseSyslogLine, columns: syslogColumns },
+  'kern': { parse: parseSyslogLine, columns: syslogColumns },
   'auth': { parse: parseAuthLine, columns: authColumns },
   'firewall': { parse: parseFirewallLine, columns: firewallColumns },
   'fail2ban': { parse: parseFail2banLine, columns: fail2banColumns },
@@ -663,6 +637,16 @@ export function hasParsedView(sourceId: string | null): boolean {
 
 export function getParser(sourceId: string): LogParser<ParsedLogEntry> | null {
   return Object.hasOwn(LOG_PARSERS, sourceId) ? LOG_PARSERS[sourceId] : null
+}
+
+/** An entry as two lines tell it: when, who and what kind on one, the message on the other. */
+export function entryWords(parser: LogParser<ParsedLogEntry> | null, entry: LogEntry): { meta: string; message: string } {
+  if (!parser || !entry.parsed) return { meta: '', message: entry.rawLine }
+  const cells = parser.columns.map((c) => ({ flex: !!c.flex, text: c.render(entry).text }))
+  return {
+    meta: cells.filter((c) => !c.flex && c.text && c.text !== '-').map((c) => c.text).join(' · '),
+    message: cells.find((c) => c.flex)?.text || entry.rawLine,
+  }
 }
 
 export function parseLogLines(sourceId: string, lines: string[]): LogEntry[] {

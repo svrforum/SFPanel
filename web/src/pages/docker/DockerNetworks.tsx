@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { Trash2, RefreshCw, Plus, Sparkles, Check, Info, AlertCircle } from 'lucide-react'
+import { Trash2, RefreshCw, Plus, Sparkles, Info, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { ResourceFilters } from '@/pages/docker/components/ResourceFilters'
 import { useDockerResource } from '@/hooks/useDockerResource'
+import DockerPrune from '@/components/docker/DockerPrune'
+import { PageActions } from '@/components/PageActions'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import ResourceStatus from '@/components/ResourceStatus'
 import { api } from '@/lib/api'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -48,14 +51,13 @@ export default function DockerNetworks() {
   const { data: networks, loading, error, refresh: fetchNetworks, updatedAt } = useDockerResource(loadNetworks, 15000)
   const [query, setQuery] = useState('')
   const [usage, setUsage] = useState('all')
-  const [sort, setSort] = useState('name')
   const [createOpen, setCreateOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [newDriver, setNewDriver] = useState('bridge')
   const [creating, setCreating] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<DockerNetwork | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
-  const [pruning, setPruning] = useState(false)
+  const [pruneOpen, setPruneOpen] = useState(false)
   const [inspectTarget, setInspectTarget] = useState<NetworkInspectDetail | null>(null)
   const [availableContainers, setAvailableContainers] = useState<Container[]>([])
   const [connectContainer, setConnectContainer] = useState('')
@@ -129,27 +131,7 @@ export default function DockerNetworks() {
     return PREDEFINED_NETWORKS.includes(name.toLowerCase())
   }
 
-  const handlePrune = async () => {
-    const ok = await confirm({
-      title: t('docker.prune.title'),
-      description: t('docker.prune.networksConfirm'),
-      confirmLabel: t('docker.prune.confirm'),
-      danger: true,
-    })
-    if (!ok) return
-    setPruning(true)
-    try {
-      const r = await api.pruneNetworks()
-      toast.success(r.deleted > 0 ? t('docker.prune.deleted', { count: r.deleted }) : t('docker.prune.success'))
-      fetchNetworks()
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.prune.failed'))
-    } finally {
-      setPruning(false)
-    }
-  }
-
-  // In-use networks first; single sorted list keeps mobile and desktop in sync.
+  // One sorted list keeps mobile and desktop in sync.
   const sortedNetworks = networks.filter(item => [item.Name, item.Driver, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => a.Name.localeCompare(b.Name))
 
   // Rows are seen to move when the list is sorted, filtered or changed.
@@ -159,29 +141,15 @@ export default function DockerNetworks() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('docker.networks.count', { count: networks.length })}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handlePrune} disabled={pruning}>
-            <Sparkles className={pruning ? 'animate-spin' : ''} />
-            {t('docker.sidebar.prune')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={fetchNetworks} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus />
-            {t('docker.networks.createNetwork')}
-          </Button>
-        </div>
-      </div>
+      <PageActions
+        main={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.networks.createNetwork')}</Button>}
+        menu={<DropdownMenuItem onSelect={() => setPruneOpen(true)}><Sparkles />{t('docker.prune.open')}</DropdownMenuItem>}
+      />
+      <DockerPrune open={pruneOpen} onOpenChange={setPruneOpen} only="networks" />
 
-      <ResourceFilters of="networks" sizeSort={false} query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedNetworks.length} />
+      <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} count={sortedNetworks.length} />
       {sortedNetworks.length === 0 && networks.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
-      <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchNetworks }} />
+      {!error && <ResourceStatus resource={{ loading, error: false, updatedAt, retry: fetchNetworks }} />}
       {/* Load error / loading skeleton (first load only) */}
       {error ? (
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
@@ -276,7 +244,6 @@ export default function DockerNetworks() {
             <TableRow key={n.Id} data-row={n.Id}>
               <TableCell className="font-medium">
                 <div className="flex items-center gap-1.5">
-                  {n.in_use && <Check className="h-3.5 w-3.5 text-success shrink-0" />}
                   {n.Name}
                 </div>
               </TableCell>

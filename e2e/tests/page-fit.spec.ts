@@ -185,7 +185,12 @@ test('the buttons of a stack are in sight on a tablet', async ({ page }) => {
     await page.route('**/api/v1/docker/containers', (route) => route.fulfill({ json: { success: true, data: [
       { Id: 'a'.repeat(64), Names: ['/shop-web-1'], Image: 'nginx', State: 'running', Status: 'Up 1 hour', Ports: [], Labels: { 'com.docker.compose.project': 'shop' }, Created: 1 },
     ] } }))
+    await page.route('**/api/v1/docker/compose', (route) => route.fulfill({ json: { success: true, data: [] } }))
     await page.goto('/docker/containers')
+    // Opened once: it is still open at the next width.
+    const stack = page.getByRole('main').getByRole('button', { name: /^shop \d/ })
+    await expect(stack).toBeVisible()
+    if (await stack.getAttribute('aria-expanded') === 'false') await stack.click()
     const restart = page.getByRole('main').getByRole('button', { name: /재시작/ }).filter({ visible: true }).first()
     await expect(restart).toBeVisible()
     const { x, width: w } = await box(restart)

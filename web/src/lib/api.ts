@@ -1794,10 +1794,13 @@ class ApiClient {
     return this.request<Array<{ id: string; name: string; path: string; size: number; exists: boolean; custom: boolean; custom_id?: number; journal?: boolean }>>('/logs/sources')
   }
 
-  readLog(source: string, lines: number = 100) {
-    return this.request<{ source: string; lines: string[]; total_lines: number }>(
-      `/logs/read?source=${encodeURIComponent(source)}&lines=${lines}`,
-    )
+  /** The last lines of a log, or with `find` the last of the lines that match it, out of the whole log. */
+  readLog(source: string, lines: number = 100, find?: { text: string; errors: boolean }) {
+    const query = new URLSearchParams({ source, lines: String(lines) })
+    if (find?.text) query.set('q', find.text)
+    if (find?.errors) query.set('errors', '1')
+    // `searched` is missing from a server older than 0.112, which answers the last lines whatever is asked.
+    return this.request<{ source: string; lines: string[]; total_lines: number; searched?: boolean }>(`/logs/read?${query}`)
   }
 
   addCustomLogSource(name: string, path: string) {
@@ -2752,14 +2755,6 @@ class ApiClient {
 
   getAppStoreStatus() {
     return this.request<import('@/types/api').AppStoreStatus>('/appstore/status')
-  }
-
-  uninstallApp(id: string, keepData = false) {
-    const q = keepData ? '?keep_data=true' : ''
-    return this.request<{ message: string }>(`/appstore/apps/${id}${q}`, {
-      method: 'DELETE',
-      timeout: LONG_OP_TIMEOUT,
-    })
   }
 
   /**

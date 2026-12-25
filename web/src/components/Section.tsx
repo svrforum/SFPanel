@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Outlet, useLocation, useOutletContext } from 'react-router-dom'
+import { Outlet, useLocation, useMatch, useOutletContext } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { PageActionsSlotContext } from '@/hooks/usePageActionsSlot'
 import { useServerScope } from '@/hooks/useServerScope'
@@ -22,6 +22,8 @@ export default function Section() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const actions = useMemo(() => ({ slot, setSlot }), [slot])
   const head = pageHead(pathname, clusterEnabled)
+  // On a phone an open stack is the page: its name and the way back are the head.
+  const stackOpen = useMatch('/docker/stacks/:name') !== null
 
   return (
     <PageActionsSlotContext.Provider value={actions}>
@@ -32,6 +34,7 @@ export default function Section() {
             back={head.back && { to: href(head.back.to), label: t(head.back.labelKey) }}
             tabs={head.tabs}
             tabsLabel={t(head.titleKey)}
+            className={stackOpen ? 'max-md:hidden' : undefined}
           />
         )}
         <Outlet context={context} />

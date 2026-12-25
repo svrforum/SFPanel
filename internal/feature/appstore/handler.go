@@ -83,6 +83,9 @@ type AppStoreMeta struct {
 type appStoreAppListItem struct {
 	AppStoreMeta
 	Installed bool `json:"installed"`
+	// StackExists: not installed from here, but the folder an install would
+	// make holds a stack already, so an install could only fail.
+	StackExists bool `json:"stack_exists,omitempty"`
 }
 
 type portStatus struct {
@@ -98,6 +101,7 @@ type appStoreAppDetail struct {
 	ReadmeBaseURL string       `json:"readme_base_url,omitempty"`
 	Installed     bool         `json:"installed"`
 	InstalledAt   string       `json:"installed_at,omitempty"`
+	StackExists   bool         `json:"stack_exists,omitempty"`
 	PortStatus    []portStatus `json:"port_status,omitempty"`
 	// KeptData is set when an earlier uninstall left this app's volumes: a
 	// database in them still has the password it was made with.
@@ -531,6 +535,7 @@ func (h *Handler) ListApps(c echo.Context) error {
 		result = append(result, appStoreAppListItem{
 			AppStoreMeta: app,
 			Installed:    installed[app.ID],
+			StackExists:  !installed[app.ID] && h.stackExists(app.ID),
 		})
 	}
 
@@ -539,6 +544,17 @@ func (h *Handler) ListApps(c echo.Context) error {
 	}
 
 	return response.OK(c, result)
+}
+
+// stackExists reports whether the app's folder holds a compose file already,
+// one made on the stacks page or by hand.
+func (h *Handler) stackExists(appID string) bool {
+	for _, name := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
+		if _, err := os.Stat(filepath.Join(h.ComposePath, appID, name)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // installedSet returns a set of app IDs currently installed. Replaces the
@@ -688,6 +704,7 @@ func (h *Handler) GetApp(c echo.Context) error {
 		ReadmeBaseURL: readmeResult.baseURL,
 		Installed:     installed,
 		InstalledAt:   installedAt,
+		StackExists:   !installed && h.stackExists(id),
 		PortStatus:    ports,
 	}
 

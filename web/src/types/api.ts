@@ -992,6 +992,8 @@ export interface AppStoreMeta {
 
 export interface AppStoreApp extends AppStoreMeta {
   installed: boolean
+  /** Not installed from here, but its folder holds a stack already: an install could only fail. */
+  stack_exists?: boolean
 }
 
 export interface PortStatus {
@@ -1007,6 +1009,8 @@ export interface AppStoreAppDetail {
   readme_base_url?: string
   installed: boolean
   installed_at?: string
+  /** As on AppStoreApp. */
+  stack_exists?: boolean
   port_status?: PortStatus[]
   /** Volumes an earlier uninstall kept: a database in them has the password it was made with. */
   kept_data?: boolean

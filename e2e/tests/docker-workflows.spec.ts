@@ -1,5 +1,8 @@
-import { test, expect, type BrowserContext } from '@playwright/test'
+import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { moreAction } from './helpers'
+
+// An action behind the open stack's dots, once they are open.
+const stackAction = (page: Page, name: string) => page.getByRole('menuitem',{name,exact:true})
 
 async function fixture(context: BrowserContext) {
  await context.addInitScript(()=>{sessionStorage.setItem('token','docker-fixture'); localStorage.setItem('sfpanel_language','en')})
@@ -30,7 +33,7 @@ async function fixture(context: BrowserContext) {
   else if(p.endsWith('/rollback')) data={has_rollback:false};
   else if(p==='/docker/containers') data=cs;
   else if(p.includes('/stats/batch')||p.endsWith('/metrics')||p.endsWith('/events')) data=[];
-  else if(p==='/docker/images') data=state.pruned?[]:[{Id:'sha256:1234567890abcdef',RepoTags:['nginx:latest','nginx:stable'],Size:100000000,Created:1750000000,in_use:true,used_by:['unhealthy-api']}];
+  else if(p==='/docker/images') data=state.pruned?[]:[{Id:'sha256:1234567890abcdef',RepoTags:['nginx:latest','nginx:stable'],Size:100000000,Created:1750000000,in_use:true,used_by:['unhealthy-api']},{Id:'sha256:fedcba0987654321',RepoTags:null,Size:900000000,Created:1750000000,in_use:false,used_by:[]}];
   else if(p==='/docker/volumes') data=[{Name:'database-data',Driver:'local',Mountpoint:'/var/lib/docker/volumes/database-data/_data',CreatedAt:'2026-09-01T00:00:00Z',in_use:true,used_by:['unhealthy-api'],size_bytes:900000000}];
   else if(p==='/docker/networks') data=[{Id:'network-id',Name:'alpha_default',Driver:'bridge',Scope:'local',in_use:true,used_by:['unhealthy-api']}];
   else if(p.includes('/docker/prune/')) {state.pruned=true;data={deleted:1,space_reclaimed:1000}}
@@ -80,21 +83,23 @@ test('the compose editor has the editor features: find opens', async ({ page, co
 test('stop preserves containers; teardown requires a separate confirmation', async ({ page, context }) => {
  const state = await fixture(context)
  await page.goto('/docker/stacks/alpha')
- await page.getByRole('button',{name:'Stop',exact:true}).last().click()
+ await page.getByRole('button',{name:'Stop',exact:true}).click()
  // Stopping asks first, as it does on the containers screen.
  await expect(page.getByRole('dialog')).toContainText('Stop stack alpha')
  expect(state.requests.some(r => r.path.endsWith('/alpha/stop'))).toBe(false)
  await page.getByRole('dialog').getByRole('button',{name:'Stop stack',exact:true}).click()
  await expect.poll(() => state.requests.some(r => r.path.endsWith('/alpha/stop'))).toBe(true)
  expect(state.requests.some(r => r.path.endsWith('/down'))).toBe(false)
- await page.getByRole('button',{name:'Remove containers (Down)',exact:true}).click()
+ await page.getByRole('button',{name:'More actions for alpha',exact:true}).click()
+ await stackAction(page,'Remove containers (Down)').click()
  await expect(page.getByRole('alertdialog').or(page.getByRole('dialog')).last()).toContainText('Volumes and Compose files are preserved')
  expect(state.requests.some(r => r.path.endsWith('/down'))).toBe(false)
 })
 
 test('a stack opens a terminal in its folder', async ({ page, context }) => {
   await fixture(context); await page.goto('/docker/stacks/alpha')
-  await expect(page.getByRole('link', { name: 'Open a terminal here' })).toHaveAttribute('href', '/terminal?dir=%2Fopt%2Fstacks%2Falpha')
+  await page.getByRole('button',{name:'More actions for alpha',exact:true}).click()
+  await expect(stackAction(page, 'Open a terminal here')).toHaveAttribute('href', '/terminal?dir=%2Fopt%2Fstacks%2Falpha')
 })
 
 for (const width of [390, 1440]) {
@@ -106,7 +111,7 @@ for (const width of [390, 1440]) {
    await expect(page.getByRole('navigation', {name:'Docker'}).getByRole('link',{name:'Containers'})).toBeVisible()
    if(menu === 'containers') {
     await expect(page.locator('main').getByText('Unhealthy',{exact:true}).filter({visible:true}).first()).toBeVisible()
-    await page.getByRole('button',{name:/Batch/}).click()
+    await moreAction(page,'Batch')
     await expect(page.getByRole('checkbox').first()).toBeVisible()
    }
    if(menu === 'images') {
@@ -115,7 +120,7 @@ for (const width of [390, 1440]) {
    }
    if(['images','volumes','networks'].includes(menu)) {
     await expect(page.locator('main').getByRole('link',{name:'unhealthy-api'}).filter({visible:true}).first()).toBeVisible()
-    await page.getByRole('searchbox',{name:menu === 'images' ? 'Search names, tags or containers' : 'Search names or containers'}).fill('no-match')
+    await page.getByRole('searchbox',{name:'Search name or container'}).fill('no-match')
     await expect(page.getByText('No resources match these filters.')).toBeVisible()
    }
    expect(await page.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
@@ -127,9 +132,12 @@ test('global cleanup refreshes the active list and shows per-resource results', 
  const state = await fixture(context)
  await page.goto('/docker/images')
  await expect(page.locator('main').getByText(/nginx:latest/).filter({visible:true}).first()).toBeVisible()
- await moreAction(page,'Clean up all')
- await page.getByRole('dialog').getByRole('button',{name:/Prune/}).click()
- await page.getByRole('dialog').last().getByRole('button',{name:'Prune Selected',exact:true}).click()
+ await moreAction(page,'Clean up…')
+ const dialog = page.getByRole('dialog')
+ // It says how many there are and has this page's line ticked, and only that.
+ await expect(dialog.getByRole('checkbox',{name:/1 untagged image/})).toBeChecked()
+ await expect(dialog.getByRole('checkbox',{checked:true})).toHaveCount(1)
+ await dialog.getByRole('button',{name:'Clean up',exact:true}).click()
  await expect.poll(() => state.pruned).toBe(true)
  await expect(page.getByRole('dialog')).toContainText('Images: 1')
  await expect(page.locator('main').getByText(/nginx:latest/)).toHaveCount(0)
@@ -160,7 +168,8 @@ test('mobile shell sends control keys, resizes, and reconnects explicitly', asyn
   ws.onMessage(message => messages.push(String(message)))
  })
  await page.goto('/docker/containers')
- await page.getByRole('button',{name:'Terminal',exact:true}).filter({visible:true}).first().click()
+ await page.getByRole('button',{name:'More actions for unhealthy-api',exact:true}).click()
+ await page.getByRole('menuitem',{name:'Shell',exact:true}).click()
  await expect(page.getByRole('button',{name:'Ctrl+C',exact:true})).toBeEnabled()
  await page.getByRole('button',{name:'Ctrl+C',exact:true}).click()
  await expect.poll(()=>messages.includes('\x03')).toBe(true)
@@ -179,14 +188,13 @@ test('mobile shell sends control keys, resizes, and reconnects explicitly', asyn
 })
 
 // The first stack list loads in the background, as every later one does, and
-// it used to leave the list loading for good: Refresh stayed disabled and a
-// server without stacks never said so.
-test('the first stack list finishes loading: an empty one says so and Refresh works', async ({page,context}) => {
+// it used to leave the list loading for good: a server without stacks never
+// said so.
+test('the first stack list finishes loading: an empty one says so', async ({page,context}) => {
  await fixture(context)
- await page.route('**/api/v1/docker/compose', route=>route.fulfill({json:{success:true,data:[]}}))
+ await page.route('**/api/v1/docker/{compose,containers}', route=>route.fulfill({json:{success:true,data:[]}}))
  await page.goto('/docker/stacks')
- await expect(page.getByText('No stacks found').filter({visible:true})).toBeVisible()
- await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled()
+ await expect(page.getByText(/^No stacks yet/)).toBeVisible()
 })
 
 test('failed refresh retains the last successful resource list', async ({page,context}) => {
@@ -194,7 +202,8 @@ test('failed refresh retains the last successful resource list', async ({page,co
  await page.goto('/docker/images')
  await expect(page.getByText(/nginx:stable/).filter({visible:true})).toBeVisible()
  await page.route('**/api/v1/docker/images', route=>route.fulfill({status:503,json:{success:false,error:{message:'Docker unavailable'}}}))
- await page.getByRole('button',{name:'Refresh',exact:true}).click()
+ // What a clean-up elsewhere on the page says when it is done.
+ await page.evaluate(() => window.dispatchEvent(new Event('docker-resources-changed')))
  await expect(page.getByText(/nginx:stable/).filter({visible:true})).toBeVisible()
  await expect(page.getByText(/Docker unavailable/).first()).toBeVisible()
  await expect(page.getByRole('button',{name:'Retry',exact:true}).first()).toBeVisible()
@@ -219,7 +228,7 @@ for (const width of [390, 1440]) {
   const badges = page.locator('main').getByTitle(status).filter({visible:true})
 
   await page.goto('/docker/containers')
-  await expect(page.getByRole('button',{name:/^Needs attention/})).toHaveText('Needs attention1')
+  await expect(page.getByRole('heading',{name:'Needs attention 1',exact:true})).toBeVisible()
   // The one that failed first, and the stack at rest left closed.
   await expect(badges).toHaveCount(2)
   await expect(badges.nth(0)).toHaveClass(/text-destructive/)
@@ -227,14 +236,16 @@ for (const width of [390, 1440]) {
   await page.getByText('was-stopped',{exact:true}).filter({visible:true}).click()
   await expect(page.getByRole('dialog').getByTitle(status)).toHaveClass(/text-muted-foreground/)
   await page.keyboard.press('Escape')
-  await page.getByRole('button',{name:/^Needs attention/}).click()
-  await expect(badges).toHaveCount(1)
-  await expect(page.getByText('has-failed',{exact:true}).filter({visible:true})).toBeVisible()
+  // It is not among the stopped, whose number leaves it out as the dashboard's does.
+  await page.getByRole('button',{name:/^Stopped 2$/}).click()
+  await expect(page.getByText('was-stopped',{exact:true}).filter({visible:true})).toBeVisible()
+  await expect(page.getByText('has-failed',{exact:true})).toHaveCount(0)
 
   await page.goto('/docker/stacks/alpha')
   await expect(badges).toHaveCount(2)
-  await expect(badges.nth(0)).toHaveClass(/text-muted-foreground/)
-  await expect(badges.nth(1)).toHaveClass(/text-destructive/)
+  await expect(badges.nth(0)).toHaveClass(/text-destructive/)
+  await expect(badges.nth(0)).toHaveText('Crashed')
+  await expect(badges.nth(1)).toHaveClass(/text-muted-foreground/)
  })
 }
 
@@ -257,12 +268,10 @@ for (const width of [390, 1440]) {
   const waiting = page.getByText('Created',{exact:true}).and(page.getByTitle('Created')).filter({visible:true})
 
   await page.goto('/docker/containers')
-  await expect(page.getByRole('button',{name:/^Needs attention/})).toHaveText('Needs attention2')
+  await expect(page.getByRole('heading',{name:'Needs attention 2',exact:true})).toBeVisible()
   await expect(failed).toHaveCount(2)
   for (const badge of await failed.all()) {
    await expect(badge).toHaveClass(/text-destructive/)
-   // The table cuts what is wider than its column, and these are its longest words.
-   expect(await badge.evaluate((el) => (el.closest('td')?.getBoundingClientRect().right ?? Infinity) - el.getBoundingClientRect().right)).toBeGreaterThanOrEqual(0)
   }
   await expect(waiting).toHaveClass(/text-muted-foreground/)
   await page.getByText('port-taken',{exact:true}).filter({visible:true}).click()
@@ -296,7 +305,8 @@ test('a stack deploy is set aside, followed from another page, and read when it 
  await page.getByRole('navigation',{name:'Main menu'}).getByRole('link',{name:'Logs'}).click()
  await expect(page).toHaveURL(/\/logs/)
  state.releaseUp?.()
- await expect(chip).toContainText('Operation completed')
+ // Done only once the containers have stayed up for ten seconds.
+ await expect(chip).toContainText('Operation completed',{timeout:20_000})
  await chip.click()
  await expect(dialog.locator('pre span.text-success')).toHaveText('✅ Deployed')
 })
@@ -307,7 +317,7 @@ test('deployment previews unchanged configuration, then validates before saving 
  await page.getByRole('tab',{name:'Editor',exact:true}).click()
  await expect(page.locator('.view-lines')).toContainText('beta:')
  await page.getByRole('button',{name:'Deploy',exact:true}).click()
- await expect(page.getByRole('dialog')).toContainText('No changes')
+ await expect(page.getByRole('dialog')).toContainText('The compose file is unchanged')
  expect(state.requests.some(r=>r.method === 'PUT')).toBe(false)
  await page.getByRole('dialog').getByRole('button',{name:'Save and deploy',exact:true}).click()
  await expect.poll(()=>state.requests.some(r=>r.path.endsWith('/up-stream'))).toBe(true)
@@ -396,3 +406,73 @@ for (const [name, tail, says] of [
   await expect(page.getByText(/pulled successfully/)).toHaveCount(0)
  })
 }
+
+// Compose is done once the containers were started. One that died a second
+// later was reported as an update that worked.
+test('an update whose service does not stay up is no success, and its log is one press away', async ({page,context}) => {
+ await fixture(context)
+ let updated = false
+ await page.route('**/docker/compose/alpha/check-updates', route=>route.fulfill({json:{success:true,data:{project:'alpha',has_updates:true,images:[{image:'nginx:latest',current_id:'a',has_update:true}]}}}))
+ await page.route('**/docker/compose/alpha/update-stream', route=>{ updated = true; return route.fulfill({contentType:'text/event-stream',body:'data: {"phase":"complete","line":"Update completed successfully"}\n\n'}) })
+ await page.route('**/docker/compose/alpha/services', route=>route.fulfill({json:{success:true,data:[
+  {name:'web',container_id:'bad-api',image:'nginx:latest',state:'running',status:'Up 1 hour',ports:''},
+  {name:'db',container_id:'stopped-worker',image:'postgres:17',state:updated?'exited':'running',status:updated?'Exited (1) 2 seconds ago':'Up 1 hour',ports:''},
+ ]}}))
+ // From its tile: the question is asked on arrival, once.
+ await page.goto('/docker/stacks/alpha?update=1')
+ await expect(page).toHaveURL(/\/docker\/stacks\/alpha$/)
+ await page.getByRole('button',{name:'Update',exact:true}).click()
+ const dialog = page.getByRole('dialog')
+ await expect(dialog).toContainText('Operation failed',{timeout:20_000})
+ await expect(dialog.locator('pre')).toContainText('❌ db · exit code 1')
+ await expect(dialog.locator('pre')).not.toContainText('✅')
+ await dialog.getByRole('button',{name:'Close',exact:true}).last().click()
+ const toast = page.locator('[data-sonner-toast]').filter({hasText:'Updated, but these stopped: db'})
+ await toast.getByRole('button',{name:'Logs',exact:true}).click()
+ await expect(page).toHaveURL(/\/docker\/containers\?container=stopped-worker&tab=logs/)
+})
+
+// Two of the editor's buttons opened the same sheet, and "Save and deploy"
+// refused to save .env.
+test('save and deploy takes .env along, saved before anything reads it', async ({page,context}) => {
+ const state = await fixture(context)
+ await page.goto('/docker/stacks/beta')
+ await page.getByRole('tab',{name:'Editor',exact:true}).click()
+ await page.getByRole('button',{name:'.env',exact:true}).click()
+ await expect(page.locator('.view-lines')).toContainText('EXAMPLE')
+ await page.locator('.monaco-editor').click()
+ await page.keyboard.press('Control+a')
+ await page.keyboard.insertText('EXAMPLE=false')
+ await page.getByRole('button',{name:'Deploy',exact:true}).click()
+ const sheet = page.getByRole('dialog')
+ await expect(sheet).toContainText('.env is saved too · 1 line changed')
+ await sheet.getByRole('button',{name:'Save and deploy',exact:true}).click()
+ await expect.poll(()=>state.requests.some(r=>r.path.endsWith('/up-stream'))).toBe(true)
+ const at = (test: (r: {path:string;method:string}) => boolean) => state.requests.findIndex(test)
+ const env = at(r=>r.method==='PUT' && r.path.endsWith('/env'))
+ expect(env).toBeGreaterThan(-1)
+ expect(state.requests[env].body).toContain('EXAMPLE=false')
+ expect(at(r=>r.path.endsWith('/validate'))).toBeGreaterThan(env)
+})
+
+test('the stacks page says what is wrong first, on which port a service is, and which stacks have a new image', async ({page,context}) => {
+ await fixture(context)
+ const row = (stack: string, extra: object) => ({Id:stack+'-id',Names:[`/${stack}-app-1`],Image:stack+':1',State:'running',Status:'Up 1 hour',Ports:[],Created:1750000000,Labels:{'com.docker.compose.project':stack},...extra})
+ await page.route('**/api/v1/docker/containers', route=>route.fulfill({json:{success:true,data:[
+  row('alpha',{Ports:[{IP:'0.0.0.0',PrivatePort:80,PublicPort:8096,Type:'tcp'}]}), row('beta',{State:'exited',Status:'Exited (1) 1 hour ago'}), row('elsewhere',{}),
+ ]}}))
+ await page.route('**/api/v1/docker/images/updates', route=>route.fulfill({json:{success:true,data:[{image:'elsewhere:1',current_id:'',has_update:true},{image:'alpha:1',current_id:'',has_update:true}]}}))
+ await page.goto('/docker/stacks')
+ const tiles = page.locator('main li').filter({has:page.getByRole('link',{name:/^(alpha|beta|elsewhere)$/})})
+ await expect(tiles).toHaveCount(3)
+ await expect(tiles.nth(0)).toContainText('beta')
+ await expect(tiles.filter({hasText:'elsewhere'})).toContainText('Started outside the panel')
+ await expect(page.getByRole('link',{name:/^8096/})).toHaveAttribute('href','http://localhost:8096/')
+ await page.getByRole('button',{name:'Check for New Images',exact:true}).click()
+ await expect(tiles.nth(1)).toContainText('1 new')
+ await expect(page.getByRole('link',{name:'alpha',exact:true})).toHaveAttribute('href','/docker/stacks/alpha?update=1')
+ // Not offered where the panel cannot update.
+ await expect(tiles.filter({hasText:'elsewhere'})).not.toContainText('new')
+ await page.getByRole('searchbox').fill('8096')
+ await expect(tiles).toHaveCount(1)
+})

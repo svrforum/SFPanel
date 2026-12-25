@@ -6,7 +6,8 @@ export function ContainerStateBadge({ state, status = '', stopRequested, startFa
   const unhealthy = /unhealthy/i.test(status)
   const starting = /health:\s*starting/i.test(status)
   const attention = containerNeedsAttention(state, status, stopRequested, startFailed, dismissed)
-  const label = unhealthy ? 'unhealthy' : starting ? 'starting' : state.toLowerCase()
+  // An exit nobody asked for has a word of its own: "exited" alone reads as a job that is done.
+  const label = unhealthy ? 'unhealthy' : starting ? 'starting' : attention && state === 'exited' ? 'crashed' : state.toLowerCase()
   const color = attention ? 'bg-destructive/10 text-destructive' : starting || state === 'paused' ? 'bg-warning/10 text-warning' : state === 'running' ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'
   // The longest of them does not fit its column in the container table, which cuts what is too long.
   const shape = startFailed ? 'rounded-2xl whitespace-normal text-center' : 'rounded-full'

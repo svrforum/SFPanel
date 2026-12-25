@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, CheckCircle2, Eye, FileCode, FileText, Loader2, Save, XCircle } from 'lucide-react'
+import { ArrowUp, CheckCircle2, FileCode, FileText, Loader2, Save, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { isRiskyRefusal, riskLines } from '@/lib/composeRisk'
@@ -29,7 +29,6 @@ export function StackEditorPanel({
   onTabChange,
   deploying,
   onDeploy,
-  onOpenDiff,
   onEnvSaved,
   onYamlSaved,
 }: {
@@ -44,7 +43,6 @@ export function StackEditorPanel({
   /** True while the page-level deploy flow (save + up-stream) is running. */
   deploying: boolean
   onDeploy: () => void
-  onOpenDiff: () => void
   /** Fired after a successful .env save so the caller can refresh has_env. */
   onEnvSaved: () => void
   onYamlSaved: (yaml: string) => void
@@ -178,16 +176,6 @@ export function StackEditorPanel({
             </Button>
             <Button
               variant="outline"
-              onClick={onOpenDiff}
-              disabled={!yaml.trim()}
-             
-              title={!yaml.trim() ? t('compose.diff.yamlRequired', 'Enter YAML first') : t('compose.diff.title', 'Preview changes')}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {t('compose.diff.title', 'Preview changes')}
-            </Button>
-            <Button
-              variant="outline"
               onClick={handleSaveYaml}
               disabled={saving || deploying || !yaml.trim()}
              
@@ -211,13 +199,13 @@ export function StackEditorPanel({
             <ComposeEditor value={env} onChange={onEnvChange} language="ini" />
           </div>
           <div className="flex justify-end gap-2">
-            <Button
-              onClick={handleSaveEnv}
-              disabled={envSaving}
-             
-            >
+            <Button variant="outline" onClick={handleSaveEnv} disabled={envSaving || deploying}>
               <Save className="h-3.5 w-3.5" />
               {envSaving ? t('common.saving') : t('common.save')}
+            </Button>
+            <Button onClick={onDeploy} disabled={envSaving || deploying || !yaml.trim()}>
+              <ArrowUp className="h-3.5 w-3.5" />
+              {deploying ? t('common.saving') : t('docker.stacks.deploy')}
             </Button>
           </div>
         </>

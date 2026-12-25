@@ -253,12 +253,14 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 ### Docker > DockerStacks
 - **파일**: `web/src/pages/docker/DockerStacks.tsx`
 - **기능**: Docker Compose 스택 관리 (목록 + 상세를 하나의 컴포넌트에서 처리)
-  - 스택 목록 테이블: 이름, 상태 아이콘 (running/partial/stopped), 서비스 수, 실행 중 서비스 수
-  - URL 파라미터 `name`으로 스택 선택 시 상세 보기
-  - 스택 상세 머리의 `여기서 터미널 열기` → 프로젝트 경로로 `/terminal?dir=<경로>`(클러스터에서는 지금 서버를 단다, `useServerScope().href`)
-  - 스택 상세: 서비스 목록 테이블 (이름, 이미지, 상태 배지, 포트), 서비스별 시작/중지/재시작
+  - 스택을 고르지 않으면 실행 현황과 같은 타일(StackGrid → `StackTile`): 문제 있는 것 → 새 이미지가 있는 것 → 실행 중 → 멈춘 것 순, 서비스와 포트 칩. 패널 폴더 밖에서 시작한 스택도 나오고 그 컨테이너로 이어진다. 이름·서비스·컨테이너·포트 번호로 찾는다
+  - `새 이미지 확인`은 모든 스택을 한 번에 묻고(`api.checkImageUpdates`), 새 이미지가 있는 타일은 `?update=1`로 열려 바로 확인한다
+  - URL 파라미터 `name`으로 스택 선택 시 상세 보기. 폰에서는 스택 이름과 뒤로 가기가 머리를 대신한다(Section)
+  - 배포·업데이트는 끝난 뒤 10초 동안 서비스를 지켜보고, 멈추거나 재시작을 반복하는 것이 있으면 실패로 알린다(`useStackProgress`, `servicesDown`)
+  - 스택 상세 ⋯의 `여기서 터미널 열기` → 프로젝트 경로로 `/terminal?dir=<경로>`(클러스터에서는 지금 서버를 단다, `useServerScope().href`)
+  - 스택 상세: 서비스 목록(StackServices → `ContainerLine`) — 문제 있는 것이 이유와 함께 먼저, 로그·재시작이 앞에, 시작/중지·셸·상세정보·헬스체크는 ⋯에
   - YAML 편집 (ComposeEditor, Monaco Editor)
-  - .env 파일 편집 (ComposeEditor)
+  - .env 파일 편집 (ComposeEditor). `저장 후 배포`는 바뀐 .env를 먼저 저장하고 검증·배포한다
   - 서비스별 로그 보기 (ContainerLogs) / 셸 접속 (ContainerShell) 다이얼로그
   - 스택 생성/삭제 다이얼로그
   - 스택 Up/Down/Restart 액션
@@ -273,9 +275,11 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 ### Docker > DockerContainers
 - **파일**: `web/src/pages/docker/DockerContainers.tsx`
 - **기능**: 컨테이너 목록 및 관리
-  - 요약 카드 3개 (전체/실행 중/중지됨) - 클릭 시 필터링
-  - 검색 (이름/이미지 기준)
-  - 컨테이너 테이블: 이름, 이미지, 상태 배지, 리소스(CPU/MEM 실시간 + **스파크라인** ContainerSparkline), 포트, 생성일
+  - 맨 위에 `확인할 것`: 손봐야 할 컨테이너가 스택과 상관없이 이유와 함께 모이고, 로그와 시작/재시작이 한 번에 눌린다. 그 이름을 누르면 로그가 열린다
+  - 필터 3개(전체/실행 중/중지됨 — 확인할 것은 중지됨에 세지 않는다)와 검색(이름·이미지·스택·포트 번호)
+  - 폭과 상관없는 한 목록(`ContainerLine`, 넓으면 열로 맞춤): 이름, 상태 배지, 이미지, 리소스(CPU/MEM 실시간 + **스파크라인** ContainerSparkline), 포트 칩(새 탭으로 열림)
+  - 스택 줄에는 `스택 열기`만 있다. 스택을 멈추고 시작하는 것은 스택 화면이 한다
+  - 화면 ⋯: 일괄 작업, 모두 펼치기, 컨테이너 생성, 정리…
   - **(v0.23.0) 독립형 컨테이너 생성 폼**(CreateContainerDialog): compose 없이 이미지(미존재 시 pull)/이름/발행 포트(host/container/proto)/환경변수/볼륨 바인드(읽기전용)/재시작 정책/네트워크/명령어/자동 시작을 입력하는 검증된 폼 (`api.createContainer(spec)`, `CreateContainerSpec`/`PortBindingSpec` 타입)
   - 컨테이너별 액션: 상세정보(Inspect), 터미널(Shell), 시작/중지/재시작, 삭제
   - 상세정보 다이얼로그: Inspect(자원 사용량, 일반정보, 포트, 볼륨, 네트워크, 환경변수) / **관측성(History)** / Logs / Shell 탭
@@ -291,7 +295,7 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 ### Docker > DockerImages
 - **파일**: `web/src/pages/docker/DockerImages.tsx`
 - **기능**: Docker 이미지 목록 관리
-  - 이미지 수 표시
+  - 큰 것부터. 화면 ⋯의 `정리…`는 볼륨·네트워크·컨테이너와 같은 대화상자(DockerPrune)로, 종류마다 몇 개가 지워지는지 먼저 보인다
   - 이미지 테이블: RepoTag, ID(짧은), 크기, 생성일, 사용 상태(in_use/used_by)
   - 이미지 풀 다이얼로그
   - 이미지 삭제 확인 다이얼로그
@@ -301,7 +305,7 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 ### Docker > DockerVolumes
 - **파일**: `web/src/pages/docker/DockerVolumes.tsx`
 - **기능**: Docker 볼륨 관리
-  - 볼륨 수 표시
+  - 큰 것부터. 이름 없는 볼륨은 앞 12자로 부른다
   - 볼륨 테이블: 이름, 드라이버, 마운트포인트, 생성일, 사용 상태(in_use/used_by)
   - 볼륨 생성 다이얼로그
   - 볼륨 삭제 확인 다이얼로그
@@ -311,7 +315,6 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 ### Docker > DockerNetworks
 - **파일**: `web/src/pages/docker/DockerNetworks.tsx`
 - **기능**: Docker 네트워크 관리
-  - 네트워크 수 표시
   - 네트워크 테이블: 이름, ID(짧은), 드라이버, 범위, 사용 상태(in_use/used_by)
   - 기본 네트워크(bridge/host/none) 삭제 방지
   - 네트워크 생성 다이얼로그 (이름 + 드라이버 선택: bridge/overlay/host)
@@ -326,7 +329,7 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
   - 앱 검색 (이름, 설명 기반)
   - 앱 그리드 (3열) — 앱 이름, 설명, 포트, 설치 상태 표시
   - 설치 다이얼로그: 동적 환경변수 폼 (앱별 env 설정), generate 타입은 자동 생성된 비밀번호 표시
-  - 설치된 앱은 "설치됨" 상태 필 표시 + Stacks 바로가기 링크
+  - 설치된 앱과, 스토어 밖에서 같은 폴더에 만든 스택이 있는 앱(`stack_exists`)은 `스택 열기`로 이어진다. 지우는 것은 스택 화면이 한다
   - 캐시 갱신 버튼
 - **사용 API**: `api.getAppStoreCategories()`, `api.getAppStoreApps()`, `api.getAppStoreApp(id)`, `api.getInstalledApps()`, `api.refreshAppStore()`. 설치는 래퍼 없이 직접 `fetch`(SSE 스트림). 고급 모드는 `window.prompt`로 비밀번호 재입력 후 `{advanced,compose,env_raw,password}` 전송
 - **사용 컴포넌트**: Dialog, Button, Input, Label (shadcn/ui)
@@ -394,26 +397,20 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 ### Logs
 - **파일**: `web/src/pages/Logs.tsx`
 - **기능**: 시스템/앱 로그 뷰어
-  - 좌측 사이드바: 로그 소스 목록 (이름, 경로, 크기, 존재 여부, 커스텀 여부)
-  - **주소의 소스 (`?source=<id>`)**: 처음 목록을 받을 때 `pickLogSource`(`web/src/lib/logSources.ts`)가 고른다 — 요청한 소스가 이 서버에 있으면 그것, 없거나 모르는 id면 첫 번째로 존재하는 소스(존재하지 않는 소스는 읽지 않는다). 화면의 소스가 바뀌면(선택·모바일 뒤로·선택된 커스텀 소스 삭제) `source`만 `replace`로 고치고 다른 질의값은 남긴다. 로그가 열린 채 `source` 없는 `/logs`로 오면(메뉴의 로그 링크) 화면의 소스를 `replace`로 다시 적고, 로그가 열려 있는 동안 주소에 다른 `?source=`가 와도 따라가지 않는다
-  - **다른 기록** 링크 (소스 목록 아래, 목록이 비거나 실패해도 보임): 서비스(`/services`), 예약 작업(`/cron`), 감사 로그(`/settings?tab=audit`). 클러스터에서는 지금 서버를 단다(`useServerScope().href`) — 그 서버의 기록이다
+  - 로그 목록은 넓은 화면에서 왼쪽 한 줄씩, 그 밖에는 열린 로그 이름의 메뉴
+  - **주소의 소스 (`?source=<id>`)**: 처음 목록을 받을 때 `pickLogSource`(`web/src/lib/logSources.ts`)가 고른다 — 요청한 소스가 이 서버에 있으면 그것, 없거나 모르는 id면 첫 번째로 존재하는 소스(존재하지 않는 소스는 읽지 않는다). 화면의 소스가 바뀌면(선택·선택된 커스텀 소스 삭제) `source`만 `replace`로 고치고 다른 질의값은 남긴다. 로그가 열린 채 `source` 없는 `/logs`로 오면(메뉴의 로그 링크) 화면의 소스를 `replace`로 다시 적고, 로그가 열려 있는 동안 주소에 다른 `?source=`가 와도 따라가지 않는다
+  - **다른 기록** 링크 (소스 목록 아래, 목록이 비거나 실패해도 보임): 컨테이너(`/docker/containers`), 서비스(`/services`), 예약 작업(`/cron`), 감사 로그(`/settings?tab=audit`). 클러스터에서는 지금 서버를 단다(`useServerScope().href`) — 그 서버의 기록이다
   - 커스텀 로그 소스 추가/삭제 기능 (다이얼로그)
-  - 줄 수 선택: 100 / 500 / 1000 / 5000
-  - 실시간 스트리밍 모드 (WebSocket 직접 관리, useWebSocket 훅 미사용)
-  - 자동 스크롤 토글
-  - 로그 검색: Ctrl+F, 매치 하이라이팅, 이전/다음 매치 네비게이션
-  - **구조화된 로그 파싱 (logParsers)**: auth.log, ufw.log, sfpanel.log에 대해 구조화된 컬럼 뷰 제공. 원시/파싱 뷰 토글.
-  - 로그 레벨별 색상 구분 (error/warn/info/debug - 좌측 테두리 + 텍스트 색상)
-  - 줄 번호 표시
-  - 로그 다운로드 (Blob -> 링크 클릭)
-  - 로그 지우기
-  - 연결 상태 표시 (실시간 모드)
-- **사용 API**: `api.getLogSources()`, `api.readLog(source, lines)`, `api.getToken()`, `api.addCustomLogSource()`, `api.deleteCustomLogSource()`
+  - 검색과 `오류만`은 서버가 로그 전체에서 찾는다(`api.readLog(source, lines, { text, errors })`, 0.112부터). 모르는 서버면 받은 마지막 줄에서 찾고 그렇게 적는다. Ctrl+F는 이 검색으로 간다
+  - 처음 500줄, 맨 위의 `이전 줄 더 보기`로 2,000 → 5,000줄. 읽던 자리는 그대로다
+  - 끝에 서 있는 동안만 새 줄을 따라가고, 아니면 `최신 출력`이 뜬다
+  - 화면 ⋯: 실시간(WebSocket 직접 관리, 검색 중에는 꺼짐), 새로고침, 원본으로 보기, 다운로드(파일 그대로인 로그는 전체, 아니면 보이는 줄), 소스 추가/삭제
+  - **구조화된 로그 파싱 (logParsers)**: syslog, kern, auth, firewall, fail2ban, sfpanel. 폰에서는 열 대신 두 줄(`entryWords`): 언제·무엇이, 그 아래 메시지 전체
+  - 오류·경고 줄의 색은 서버의 `오류만`과 같은 규칙(`internal/feature/logs/testdata/error_lines.json`)
+- **사용 API**: `api.getLogSources()`, `api.readLog()`, `api.getToken()`, `api.addCustomLogSource()`, `api.deleteCustomLogSource()`
 - **WebSocket**: 직접 관리 (`/ws/logs?source={source}&token={token}`)
 - **사용 컴포넌트**: Button, Input, Dialog (shadcn/ui)
 - **사용 유틸리티**: `hasParsedView()`, `getParser()`, `parseLogLines()` (`web/src/lib/logParsers.ts`)
-- **로컬 함수**: formatFileSize(), highlightText()
-- **로컬 인터페이스**: LogSource, LogResponse
 
 ### Processes
 - **파일**: `web/src/pages/Processes.tsx`

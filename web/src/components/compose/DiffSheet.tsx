@@ -23,11 +23,13 @@ interface Props {
   onOpenChange: (open: boolean) => void
   projectName: string
   proposedYaml: string
+  /** How many lines of .env are saved along with it. */
+  envChanged?: number
   onApply: () => void
   allowUnchanged?: boolean
 }
 
-export function DiffSheet({ open, onOpenChange, projectName, proposedYaml, onApply, allowUnchanged = false }: Props) {
+export function DiffSheet({ open, onOpenChange, projectName, proposedYaml, envChanged = 0, onApply, allowUnchanged = false }: Props) {
   const { t } = useTranslation()
   const [data, setData] = useState<DiffResult | null>(null)
   const [deployedYaml, setDeployedYaml] = useState<string>('')
@@ -83,6 +85,7 @@ export function DiffSheet({ open, onOpenChange, projectName, proposedYaml, onApp
         </SheetHeader>
 
         <div className="flex-1 overflow-auto px-4 py-2 space-y-3">
+          {envChanged > 0 && <p className="rounded-xl bg-secondary/60 px-3 py-2 text-body">{t('compose.diff.envToo', { count: envChanged })}</p>}
           {loading && (
             <>
               <Skeleton className="h-12 w-full" />
@@ -100,7 +103,7 @@ export function DiffSheet({ open, onOpenChange, projectName, proposedYaml, onApp
 
           {data && isEmpty && !loading && (
             <div className="text-center py-12 text-muted-foreground text-body">
-              🟢 {t('compose.diff.noChanges', 'No changes')}
+              {allowUnchanged ? t('compose.diff.fileUnchanged') : t('compose.diff.noChanges', 'No changes')}
             </div>
           )}
 

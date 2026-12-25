@@ -40,6 +40,7 @@ async function open(page: Page, path: string) {
     if (p === '/auth/setup-status') data = { setup_required: false }
     else if (p === '/auth/ws-ticket') data = { ticket: 'fixture-ticket' }
     else if (p === '/cluster/status') data = { enabled: false }
+    else if (p === '/docker/containers') data = []
     else if (p === '/docker/compose') data = state.deleted ? [] : [stack]
     else if (p === '/docker/compose/alpha') data = { project: stack, yaml: 'services:\n  alpha:\n    image: alpha:latest\n' }
     else if (p.endsWith('/services') || p === '/logs/sources' || p.startsWith('/docker/')) data = p.endsWith('/env') ? { content: 'EXAMPLE=true' } : p.endsWith('/rollback') ? { has_rollback: false } : []
@@ -127,7 +128,7 @@ test('a stack edit holds it off on every page, says so, and is still there', asy
   await expect(notice(page)).toBeVisible()
 
   await menu(page, 'Docker').click()
-  await page.getByRole('button', { name: /^alpha/ }).first().click()
+  await page.getByRole('link', { name: 'alpha', exact: true }).click()
   await page.getByRole('tab', { name: 'Editor', exact: true }).click()
   await expect(page.locator('.view-lines')).toContainText('HALF-DONE')
 
@@ -202,7 +203,7 @@ test('a page whose part went with the old version does not cost the edit on anot
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
   expect(await samePage(page)).toBe(true)
   await menu(page, 'Docker').click()
-  await page.getByRole('button', { name: /^alpha/ }).first().click()
+  await page.getByRole('link', { name: 'alpha', exact: true }).click()
   await page.getByRole('tab', { name: 'Editor', exact: true }).click()
   await expect(page.locator('.view-lines')).toContainText('HALF-DONE')
 })
@@ -221,7 +222,7 @@ test('a stack edit outlives the renewal of the session', async ({ page }) => {
   await menu(page, 'Logs').click()
   await expect(page).toHaveURL(/\/logs/)
   await menu(page, 'Docker').click()
-  await page.getByRole('button', { name: /^alpha/ }).first().click()
+  await page.getByRole('link', { name: 'alpha', exact: true }).click()
   await page.getByRole('tab', { name: 'Editor', exact: true }).click()
   await expect(page.locator('.view-lines')).toContainText('HALF-DONE')
   let asked = ''
@@ -236,7 +237,8 @@ test('a stack edit outlives the renewal of the session', async ({ page }) => {
 test('a stack that is deleted takes its unsaved edit with it', async ({ page }) => {
   const state = await open(page, '/docker/stacks/alpha')
   await writeInStack(page, 'services: HALF-DONE')
-  await page.getByRole('button', { name: 'Delete', exact: true }).first().click()
+  await page.getByRole('button', { name: 'More actions for alpha', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete stack', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete stack', exact: true }).click()
   await expect.poll(() => state.deleted).toBe(true)
   await expect(page).toHaveURL(/\/docker\/stacks$/)
@@ -246,7 +248,7 @@ test('a stack that is deleted takes its unsaved edit with it', async ({ page }) 
   // One of the same name, made since: what is on its disk is what opens.
   state.deleted = false
   await comeBack(page)
-  await page.getByRole('button', { name: /^alpha/ }).first().click()
+  await page.getByRole('link', { name: 'alpha', exact: true }).click()
   await page.getByRole('tab', { name: 'Editor', exact: true }).click()
   await expect(page.locator('.view-lines')).toContainText('alpha:latest')
 })

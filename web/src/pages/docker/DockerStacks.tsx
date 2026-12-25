@@ -1,30 +1,37 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import {
   Plus, Play, Square, RotateCw, RefreshCw,
-  Trash2, Terminal, ScrollText, FileCode, Loader2,
+  Trash2, ScrollText, FileCode, Loader2, MoreHorizontal, PackageMinus,
   CheckCircle2, XCircle, Download, Undo2, Search, ChevronLeft,
-  HeartPulse, Info, ArrowRightLeft, Monitor, AlertCircle, SquareTerminal,
+  ArrowRightLeft, AlertCircle, SquareTerminal,
 } from 'lucide-react'
 import { HealthcheckComposerDialog } from '@/components/compose/HealthcheckComposerDialog'
 import { MigrateStackDialog } from '@/pages/docker/components/MigrateStackDialog'
+import { StackGrid } from '@/pages/docker/components/StackGrid'
+import { StackServices } from '@/pages/docker/components/StackServices'
 import { useStackProgress } from '@/pages/docker/useStackProgress'
+import { ServicesDownError } from '@/pages/docker/stackStream'
 import { toast } from 'sonner'
+import { PageActions } from '@/components/PageActions'
 import ResourceStatus from '@/components/ResourceStatus'
 import { SearchField } from '@/components/SearchField'
+import { StatusPill } from '@/components/StatusPill'
+import { usePortHost } from '@/hooks/usePortHost'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useServerScope } from '@/hooks/useServerScope'
 import { terminalDirHref } from '@/lib/serverLinks'
-import { ContainerStateBadge } from '@/components/docker/ContainerStateBadge'
 import { api } from '@/lib/api'
 import { createDrafts } from '@/lib/pageHold'
-import { cn } from '@/lib/utils'
+import { nodeContents } from '@/lib/running'
 import { isRiskyRefusal, riskLines } from '@/lib/composeRisk'
-import { matchesStackFilter, stackCounts, stackTally, type StackFilter } from '@/pages/docker/stackList'
+import { changedLines, stackNeedsLook, stackTally } from '@/pages/docker/stackList'
+import { stackWord } from '@/pages/running/words'
 import { useConfirm } from '@/components/ConfirmDialog'
-import type { ComposeProjectWithStatus, ComposeService, StackUpdateCheck, RollbackInfo } from '@/types/api'
+import type { ComposeProjectWithStatus, ComposeService, Container, ImageUpdateStatus, StackUpdateCheck, RollbackInfo } from '@/types/api'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Dialog,
@@ -34,14 +41,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import ComposeLogs from '@/components/compose/ComposeLogs'
 import ContainerLogs from '@/components/docker/ContainerLogs'
 import ContainerShell from '@/components/docker/ContainerShell'
@@ -80,72 +79,6 @@ function ListErrorBanner({ message, onRetry }: { message: string; onRetry: () =>
   )
 }
 
-// Seven-button action strip for a compose service — shared between the desktop
-// table row and the mobile card, which used to carry two copies of it.
-function ServiceActions({
-  svc,
-  actionLoading,
-  onAction,
-  onHealthcheck,
-  onInspect,
-  onLogs,
-  onShell,
-  className,
-}: {
-  svc: ComposeService
-  actionLoading: string | null
-  onAction: (action: 'restart' | 'stop' | 'start', service: string) => void
-  onHealthcheck: (svc: ComposeService) => void
-  onInspect: (svc: ComposeService) => void
-  onLogs: (svc: ComposeService) => void
-  onShell: (svc: ComposeService) => void
-  className?: string
-}) {
-  const { t } = useTranslation()
-  const busy = actionLoading === svc.name
-  return (
-    <div className={cn('flex flex-wrap items-center gap-1', className)}>
-      {svc.state === 'running' ? (
-        <Button variant="ghost" size="icon" title={t('docker.stacks.stopService')} aria-label={t('docker.stacks.stopService')}
-          disabled={busy}
-          onClick={() => onAction('stop', svc.name)}>
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3.5 w-3.5" />}
-        </Button>
-      ) : (
-        <Button variant="ghost" size="icon" title={t('docker.stacks.startService')} aria-label={t('docker.stacks.startService')}
-          disabled={busy}
-          onClick={() => onAction('start', svc.name)}>
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-        </Button>
-      )}
-      <Button variant="ghost" size="icon" title={t('docker.stacks.restartService')} aria-label={t('docker.stacks.restartService')}
-        disabled={busy}
-        onClick={() => onAction('restart', svc.name)}>
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
-      </Button>
-      <Button variant="ghost" size="icon" title={t('compose.healthcheck.title', 'Healthcheck')} aria-label={t('compose.healthcheck.title', 'Healthcheck')}
-        onClick={() => onHealthcheck(svc)}>
-        <HeartPulse className={`h-3.5 w-3.5 ${svc.has_healthcheck ? 'text-success' : ''}`} />
-      </Button>
-      <Button variant="ghost" size="icon" title={t('docker.containers.inspect')} aria-label={t('docker.containers.inspect')}
-        disabled={!svc.container_id}
-        onClick={() => onInspect(svc)}>
-        <Info className="h-3.5 w-3.5" />
-      </Button>
-      <Button variant="ghost" size="icon" title={t('docker.stacks.viewLogs')} aria-label={t('docker.stacks.viewLogs')}
-        onClick={() => onLogs(svc)}>
-        <ScrollText className="h-3.5 w-3.5" />
-      </Button>
-      {svc.container_id && svc.state === 'running' && (
-        <Button variant="ghost" size="icon" title={t('docker.stacks.openShell')} aria-label={t('docker.stacks.openShell')}
-          onClick={() => onShell(svc)}>
-          <Terminal className="h-3.5 w-3.5" />
-        </Button>
-      )}
-    </div>
-  )
-}
-
 /**
  * Everything that carries the compose editor arrives when it is opened.
  *
@@ -174,6 +107,7 @@ const stackDraftKey = (name: string) => `${api.currentNode ?? 'local'}:${name}`
 export default function DockerStacks() {
   const { t } = useTranslation()
   const confirm = useConfirm()
+  const host = usePortHost()
   const { name: selectedName } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -183,6 +117,7 @@ export default function DockerStacks() {
 
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [projects, setProjects] = useState<ComposeProjectWithStatus[]>([])
+  const [containers, setContainers] = useState<Container[]>([])
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
   const [services, setServices] = useState<ComposeService[]>([])
@@ -202,18 +137,6 @@ export default function DockerStacks() {
     api.getClusterStatus()
       .then((s) => setClusterNodeCount(s.enabled ? (s.node_count ?? 0) : 0))
       .catch(() => setClusterNodeCount(0))
-  }, [])
-
-  // The remote node the page is on, named in the header chip.
-  const [currentNodeName, setCurrentNodeName] = useState<string | null>(null)
-  useEffect(() => {
-    const nid = api.currentNode
-    if (!nid) { setCurrentNodeName(null); return }
-    // local: node names are the same from any node — resolve locally instead of
-    // proxying this lookup to the remote node we're trying to name.
-    api.getClusterNodes()
-      .then((d) => setCurrentNodeName(d.nodes.find((n) => n.id === nid)?.name ?? null))
-      .catch(() => setCurrentNodeName(null))
   }, [])
 
   const openMigrate = (project: string) => {
@@ -236,7 +159,6 @@ export default function DockerStacks() {
   const [editorAttempt, setEditorAttempt] = useState(0)
   const [servicesError, setServicesError] = useState<string | null>(null)
   const [stackSearch, setStackSearch] = useState('')
-  const [stackFilter, setStackFilter] = useState<StackFilter>('all')
   const [loadedDraftKey, setLoadedDraftKey] = useState('')
   const draftKey = stackDraftKey(selectedName ?? '')
   const editorDirty = editYaml !== diskYaml || editEnv !== diskEnv
@@ -257,6 +179,9 @@ export default function DockerStacks() {
   const [deleteVolumes, setDeleteVolumes] = useState(false)
 
   // Image update check
+  // Which images have a newer one, for every stack at once; null until asked.
+  const [allUpdates, setAllUpdates] = useState<ImageUpdateStatus[] | null>(null)
+  const [checkingAll, setCheckingAll] = useState(false)
   const [updateCheck, setUpdateCheck] = useState<StackUpdateCheck | null>(null)
   const [checkingUpdates, setCheckingUpdates] = useState(false)
   const [rollingBack, setRollingBack] = useState(false)
@@ -283,13 +208,17 @@ export default function DockerStacks() {
   const [inspectService, setInspectService] = useState<ComposeService | null>(null)
 
   const selectedProject = projects.find(p => p.name === selectedName)
+  const contents = useMemo(() => nodeContents(projects, containers, host), [projects, containers, host])
+  const selectedStack = contents.stacks.find((s) => s.managed && s.name === selectedName)
 
   const fetchProjects = useCallback(async (showLoading = true) => {
     try {
       if (showLoading) setLoading(true)
       setListError(null)
-      const data = await api.getComposeProjects()
+      // Both at once: the tiles say what runs in a stack and on which port.
+      const [data, all] = await Promise.all([api.getComposeProjects(), api.getContainers()])
       setProjects(data || [])
+      setContainers(all || [])
       setUpdatedAt(Date.now())
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('docker.compose.fetchFailed')
@@ -388,12 +317,31 @@ export default function DockerStacks() {
     if (selectedName) void fetchServices(selectedName)
   }, 15000)
 
+  // Started, or updated, and not staying up: the toast names what is down and
+  // opens its log, here or, from another page, on the containers page.
+  const showStreamError = (err: unknown, updated: boolean, fallback: string) => {
+    if (!(err instanceof ServicesDownError)) {
+      toast.error(err instanceof Error ? err.message : fallback)
+      return
+    }
+    const names = err.message
+    const [first] = err.down
+    toast.error(updated ? t('docker.stacks.updatedButDown', { names }) : t('docker.stacks.startedButDown', { names }), {
+      // The log of the command stands over it, and its button waits until that is closed.
+      duration: 60_000,
+      action: first.containerId ? {
+        label: t('docker.containers.logs'),
+        onClick: () => navigate(href(`/docker/containers?container=${encodeURIComponent(first.containerId)}&tab=logs`)),
+      } : undefined,
+    })
+  }
+
   const handleUp = async (name: string) => {
     try {
-      await runProgressStream(t('docker.stacks.deploying'), (onEvent) => api.composeUpStream(name, onEvent))
+      await runProgressStream(t('docker.stacks.deploying'), name, (onEvent) => api.composeUpStream(name, onEvent))
       toast.success(t('docker.compose.upSuccess', { name }))
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.compose.upFailed'))
+      showStreamError(err, false, t('docker.compose.upFailed'))
     } finally {
       // Failed or not: a start that stopped halfway left some containers up.
       await Promise.all([
@@ -431,6 +379,7 @@ export default function DockerStacks() {
     setActionLoading(selectedName)
     try {
       await api.composeDown(selectedName)
+      toast.success(t('docker.stacks.teardownDone', { name: selectedName }))
       await Promise.all([fetchProjects(false), fetchServices(selectedName)])
     } catch (err) { toast.error(err instanceof Error ? err.message : String(err)) }
     finally { setActionLoading(null) }
@@ -461,10 +410,15 @@ export default function DockerStacks() {
 
   const handleDeploy = async () => {
     if (!selectedName || !editYaml.trim()) return
-    if (editEnv !== diskEnv) { toast.error(t('docker.improvements.saveEnvFirst')); setEditorTab('env'); return }
     const identity = latestSelectedRef.current
     setEditSaving(true)
     try {
+      // First: validating and deploying read the saved one.
+      if (editEnv !== diskEnv) {
+        await api.updateComposeEnv(selectedName, editEnv)
+        if (latestSelectedRef.current !== identity) { setEditSaving(false); return }
+        setDiskEnv(editEnv)
+      }
       const validation = await api.validateCompose(selectedName, editYaml)
       if (latestSelectedRef.current !== identity) { setEditSaving(false); return }
       if (!validation.valid) { toast.error(validation.message); setEditSaving(false); return }
@@ -511,10 +465,10 @@ export default function DockerStacks() {
 
     // Open progress modal and stream
     try {
-      await runProgressStream(t('docker.stacks.deploying'), (onEvent) => api.composeUpStream(selectedName, onEvent))
+      await runProgressStream(t('docker.stacks.deploying'), selectedName, (onEvent) => api.composeUpStream(selectedName, onEvent))
       toast.success(t('docker.stacks.deploySuccess'))
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.stacks.deployFailed'))
+      showStreamError(err, false, t('docker.stacks.deployFailed'))
     } finally {
       await Promise.all([fetchProjects(false), fetchServices(selectedName)])
     }
@@ -556,14 +510,48 @@ export default function DockerStacks() {
     }
   }
 
+  // The tile of a stack with a new image, and the app store, lead here with
+  // the question already asked.
+  const askedFor = searchParams.get('update') === '1' ? selectedName : undefined
+  useEffect(() => {
+    if (!askedFor) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('update')
+    setSearchParams(next, { replace: true })
+    void handleCheckUpdates()
+    // Once per arrival: the parameter goes with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedFor])
+
+  const handleCheckAll = async () => {
+    setCheckingAll(true)
+    try {
+      const results = await api.checkImageUpdates() ?? []
+      setAllUpdates(results)
+      // An image listed by its id has no name to ask a registry about: its
+      // stack counts it as new by itself.
+      const unchecked = results.filter((r) => r.error && !r.image.startsWith('sha256:')).length
+      if (unchecked > 0) toast.warning(t('docker.images.updatesUnchecked', { count: unchecked }))
+      const count = results.filter((r) => r.has_update).length
+      if (count > 0) toast.info(t('docker.images.updatesFound', { count }))
+      else if (unchecked === 0) toast.success(t('docker.images.upToDate'))
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : t('docker.images.updateCheckFailed'))
+    } finally {
+      setCheckingAll(false)
+    }
+  }
+
   const handleUpdate = async () => {
     if (!selectedName) return
     const identity = latestSelectedRef.current
     try {
-      await runProgressStream(t('docker.stacks.updating'), (onEvent) => api.updateStackStream(selectedName, onEvent))
+      await runProgressStream(t('docker.stacks.updating'), selectedName, (onEvent) => api.updateStackStream(selectedName, onEvent))
       toast.success(t('docker.stacks.updateSuccess'))
+      // What was found for it before is what it runs now.
+      setAllUpdates((found) => found && found.filter((u) => !selectedStack?.containers.some((c) => c.image === u.image)))
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.stacks.updateFailed'))
+      showStreamError(err, true, t('docker.stacks.updateFailed'))
     } finally {
       // An update that failed has still written its rollback point (the server
       // records it before it pulls) and may have recreated some services: the
@@ -611,9 +599,6 @@ export default function DockerStacks() {
     }
   }
 
-  const overviewCounts = stackCounts(projects)
-  const overviewNotRunning = projects.filter((p) => p.real_status !== 'running')
-
   const handleServiceAction = async (action: 'restart' | 'stop' | 'start', service: string) => {
     if (!selectedName) return
     setActionLoading(service)
@@ -630,309 +615,121 @@ export default function DockerStacks() {
     }
   }
 
+  // Nothing is offered to a stack whose state is not known yet: a running one
+  // showed Start until the list answered, and for good when it failed.
+  const known = selectedStack && selectedProject?.real_status !== 'unknown' ? selectedStack : undefined
+  const idle = known?.running === 0
+  const wrong = known !== undefined && stackNeedsLook(known)
+  const word = known && stackWord(known, wrong, t)
+  const busy = actionLoading === selectedName
+  const visible = projects.filter((p) => p.name.toLowerCase().includes(stackSearch.trim().toLowerCase()))
+
+  const rollbackIcon = rollingBack ? <Loader2 className="animate-spin" /> : <Undo2 />
+  const checkIcon = checkingUpdates ? <Loader2 className="animate-spin" /> : <Search />
+
   return (
-    <div className="flex flex-col md:flex-row gap-4 h-full">
-      {/* Stack list (left panel) — hidden on mobile when a stack is selected. */}
-      <div className={`md:w-[220px] shrink-0 space-y-2 ${selectedName ? 'hidden md:block' : ''}`}>
-        <div className="flex items-center justify-between">
-          <span className="text-heading font-semibold">{t('docker.stacks.title')}</span>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="icon" aria-label={t('common.refresh')} onClick={() => fetchProjects()} disabled={loading}>
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label={t('docker.compose.createTitle')} onClick={() => setCreateOpen(true)}>
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+    <div className="flex h-full flex-col gap-4 md:flex-row">
+      <PageActions main={(
+        <Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.compose.createTitle')}</Button>
+      )} />
 
-        <ResourceStatus resource={{ loading, error: !!listError, updatedAt, retry: () => { void fetchProjects(false) } }} />
-        <SearchField label={t('docker.improvements.searchStacks')} value={stackSearch} onChange={setStackSearch} />
-        <select className="h-9 w-full rounded-xl bg-secondary/50 px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-body" aria-label={t('common.status')} value={stackFilter} onChange={e => setStackFilter(e.target.value as StackFilter)}>
-          <option value="all">{t('docker.improvements.all')}</option><option value="running">{t('docker.stacks.running')}</option><option value="partial">{t('docker.stacks.partial')}</option><option value="stopped">{t('docker.stacks.stopped')}</option>
-        </select>
-        {/* Load failure */}
-        {listError && !loading && (
-          <ListErrorBanner message={listError} onRetry={() => fetchProjects()} />
-        )}
-        {/* Desktop stack list */}
-        <div className="hidden md:block space-y-1">
-          {projects.length === 0 && !loading && !listError && (
-            <p className="text-body text-muted-foreground py-4 text-center">{t('docker.stacks.noStacks')}</p>
-          )}
-          {projects.filter(p => matchesStackFilter(p, stackSearch, stackFilter)).map(p => (
-            <div
-              key={p.name}
-              role="button"
-              tabIndex={0}
-              aria-current={selectedName === p.name ? 'true' : undefined}
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 ${
-                selectedName === p.name
-                  ? 'bg-primary/10 ring-1 ring-primary'
-                  : 'hover:bg-secondary/50'
-              }`}
-              onClick={() => navigate(`${basePath}/${p.name}`)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`${basePath}/${p.name}`) } }}
-            >
-              {statusIcon(p.real_status)}
-              <span className="text-body font-medium truncate min-w-0 flex-1">{p.name}</span>
-              <span className="text-caption text-muted-foreground shrink-0">
-                {stackTally(p)}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/* Mobile stack cards */}
-        <div className="md:hidden space-y-2">
-          {projects.length === 0 && !loading && !listError && (
-            <p className="text-body text-muted-foreground py-4 text-center">{t('docker.stacks.noStacks')}</p>
-          )}
-          {projects.filter(p => matchesStackFilter(p, stackSearch, stackFilter)).map(p => (
-            <div
-              key={p.name}
-              className={`bg-card rounded-2xl p-4 ${
-                selectedName === p.name ? 'ring-1 ring-primary/20' : ''
-              }`}
-            >
-              <div
-                role="button"
-                tabIndex={0}
-                className="flex items-center gap-2 cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
+      {/* The other stacks, beside the open one where there is the room. */}
+      {selectedName && (
+        <div className="hidden w-[220px] shrink-0 space-y-2 md:block">
+          <SearchField label={t('docker.stacks.search')} value={stackSearch} onChange={setStackSearch} />
+          <ResourceStatus resource={{ loading, error: false, updatedAt, retry: () => { void fetchProjects(false) } }} />
+          {listError && !loading && <ListErrorBanner message={listError} onRetry={() => fetchProjects()} />}
+          <div className="space-y-1">
+            {visible.map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                aria-current={selectedName === p.name ? 'true' : undefined}
+                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-ring ${
+                  selectedName === p.name ? 'bg-primary/10 ring-1 ring-primary' : 'hover:bg-secondary/50'
+                }`}
                 onClick={() => navigate(`${basePath}/${p.name}`)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`${basePath}/${p.name}`) } }}
               >
                 {statusIcon(p.real_status)}
-                <span className="text-body font-medium truncate min-w-0 flex-1">{p.name}</span>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium shrink-0 ${
-                  p.real_status === 'running' ? 'bg-success/10 text-success' :
-                  p.real_status === 'partial' ? 'bg-warning/10 text-warning' :
-                  'bg-secondary text-muted-foreground'
-                }`}>
-                  {stackTally(p)}
-                </span>
-              </div>
-              <div className="flex items-center gap-1 mt-2 pt-2 border-t border-border/50">
-                {p.real_status !== 'running' && (
-                  <Button
-                    size="sm" variant="ghost"
-                    className="h-7 px-2 text-caption text-success"
-                    disabled={actionLoading === p.name}
-                    onClick={() => handleUp(p.name)}
-                  >
-                    {actionLoading === p.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
-                    {t('docker.compose.up')}
-                  </Button>
-                )}
-                {(p.real_status === 'running' || p.real_status === 'partial') && (
-                  <>
-                    <Button
-                      size="sm" variant="ghost"
-                      className="h-7 px-2 text-caption text-destructive"
-                      disabled={actionLoading === p.name}
-                      onClick={() => handleDown(p.name)}
-                    >
-                      {actionLoading === p.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <Square className="h-3 w-3" />}
-                      {t('docker.improvements.stop')}
-                    </Button>
-                    <Button
-                      size="sm" variant="ghost"
-                      className="h-7 px-2 text-caption"
-                      disabled={actionLoading === p.name}
-                      onClick={() => handleUp(p.name)}
-                    >
-                      {actionLoading === p.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCw className="h-3 w-3" />}
-                      {t('docker.stacks.redeploy')}
-                    </Button>
-                  </>
-                )}
-                <div className="flex-1" />
-                <Button
-                  variant="ghost" size="icon"
-                  aria-label={t('common.delete')}
-                  onClick={() => setDeleteTarget(p)}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          ))}
+                <span className="min-w-0 flex-1 truncate text-body font-medium">{p.name}</span>
+                <span className="shrink-0 text-caption text-muted-foreground">{stackTally(p)}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Stack detail (right panel) */}
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         {!selectedName ? (
-          <section className="hidden md:block space-y-4 rounded-2xl bg-card p-5">
-            <h2 className="text-lg font-semibold">{t('docker.improvements.overview')}</h2>
-            <p className="text-sm text-muted-foreground">{t('docker.improvements.stackFlow')}</p>
-            <div className="grid grid-cols-4 gap-3">{([
-              ['all', t('docker.improvements.all')],
-              ['running', t('docker.stacks.running')],
-              ['partial', t('docker.stacks.partial')],
-              ['stopped', t('docker.stacks.stopped')],
-            ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={stackFilter === key} className={`rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${stackFilter === key ? 'bg-primary/10 ring-1 ring-primary' : 'bg-secondary/50'}`} onClick={() => setStackFilter(key)}><span className="block text-2xl font-semibold">{overviewCounts[key]}</span><span className="text-sm">{label}</span></button>)}</div>
-            {overviewNotRunning.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {overviewNotRunning.slice(0, 5).map((p) => (
-                  <Button key={p.name} variant="outline" onClick={() => navigate(`${basePath}/${encodeURIComponent(p.name)}`)}>
-                    {p.name} · {stackTally(p)}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </section>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <SearchField className="min-w-0 flex-1 sm:max-w-xs" label={t('docker.stacks.search')} placeholder={t('docker.stacks.search')} value={stackSearch} onChange={setStackSearch} />
+              <Button variant="outline" size="sm" className="shrink-0" disabled={checkingAll || !contents.stacks.length} onClick={() => void handleCheckAll()}>
+                {checkingAll ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                {t('docker.images.checkUpdates')}
+              </Button>
+            </div>
+            <ResourceStatus resource={{ loading, error: false, updatedAt, retry: () => { void fetchProjects(false) } }} />
+            {listError && !loading && <ListErrorBanner message={listError} onRetry={() => fetchProjects()} />}
+            {updatedAt !== null ? <StackGrid contents={contents} query={stackSearch} updates={allUpdates} />
+              : !listError && <LoadingBlock shape="rows" count={4} />}
+          </div>
         ) : (
           <div className="space-y-4">
-            {/* Stack header */}
             <div className="space-y-2">
-              <div className="flex items-center gap-3 flex-wrap">
-                <Button
-                  variant="ghost" size="icon"
-                  className="md:hidden"
-                  aria-label={t('docker.stacks.backToList')}
-                  onClick={() => navigate(basePath)}
-                >
-                  <ChevronLeft className="h-4 w-4" />
+              <div className="flex min-w-0 items-center gap-2">
+                <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" aria-label={t('docker.stacks.backToList')} title={t('docker.stacks.backToList')} onClick={() => navigate(basePath)}>
+                  <ChevronLeft />
                 </Button>
-                <h2 className="text-heading font-bold truncate min-w-0 max-w-full">{selectedName}</h2>
-                {currentNodeName && (
-                  <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-primary/10 text-primary shrink-0"
-                    title={t('docker.stacks.onNode', { node: currentNodeName })}
-                  >
-                    <Monitor className="h-3 w-3" />
-                    {currentNodeName}
-                  </span>
-                )}
-                {selectedProject && (
-                  <>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium shrink-0 ${
-                      selectedProject.real_status === 'running' ? 'bg-success/10 text-success' :
-                      selectedProject.real_status === 'partial' ? 'bg-warning/10 text-warning' :
-                      'bg-secondary text-muted-foreground'
-                    }`}>
-                      {t(`docker.stacks.${selectedProject.real_status}`)}
-                    </span>
-                    <span className="text-caption text-muted-foreground font-mono hidden sm:inline truncate min-w-0" title={selectedProject.path}>
-                      {selectedProject.path}
-                    </span>
-                  </>
-                )}
+                <h2 className="min-w-0 truncate text-heading font-bold" title={selectedName}>{selectedName}</h2>
+                {word && <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>}
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Button variant="outline" size="sm" disabled={!!actionLoading} onClick={handleTeardown}>{t('docker.improvements.teardown')}</Button>
-                {selectedProject?.real_status !== 'running' && (
-                  <Button
-                    size="sm"
-                   
-                    disabled={actionLoading === selectedName}
-                    onClick={() => handleUp(selectedName)}
-                  >
-                    {actionLoading === selectedName ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5" />
-                    )}
+              {/* The two things a stack is opened for, and the way back when an
+                  update broke it; the rest is one press further. */}
+              <div className="flex flex-wrap items-center gap-2">
+                {idle && (
+                  <Button size="sm" disabled={busy} onClick={() => handleUp(selectedName)}>
+                    {busy ? <Loader2 className="animate-spin" /> : <Play />}
                     {t('docker.compose.up')}
                   </Button>
                 )}
-                {selectedProject?.real_status === 'running' || selectedProject?.real_status === 'partial' ? (
-                  <Button
-                    variant="outline" size="sm"
-                    className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    disabled={actionLoading === selectedName}
-                    onClick={() => handleDown(selectedName)}
-                  >
-                    {actionLoading === selectedName ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Square className="h-3.5 w-3.5" />
-                    )}
+                {!idle && (
+                  <Button variant="outline" size="sm" disabled={checkingUpdates} onClick={handleCheckUpdates}>
+                    {checkIcon}{t('docker.stacks.checkUpdates')}
+                  </Button>
+                )}
+                {known && !idle && (
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => handleDown(selectedName)}>
+                    {busy ? <Loader2 className="animate-spin" /> : <Square />}
                     {t('docker.improvements.stop')}
                   </Button>
-                ) : null}
-                {selectedProject?.real_status === 'running' && (
-                  <Button
-                    variant="outline" size="sm"
-                    disabled={actionLoading === selectedName}
-                    onClick={() => handleUp(selectedName)}
-                  >
-                    {actionLoading === selectedName ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RotateCw className="h-3.5 w-3.5" />
+                )}
+                {wrong && rollbackInfo?.has_rollback && (
+                  <Button variant="outline" size="sm" disabled={rollingBack} onClick={handleRollback}>
+                    {rollbackIcon}{t('docker.stacks.rollback')}
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" aria-label={t('docker.containers.moreFor', { name: selectedName })} title={t('common.moreActions')}><MoreHorizontal /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {idle && <DropdownMenuItem disabled={checkingUpdates} onSelect={handleCheckUpdates}><Search />{t('docker.stacks.checkUpdates')}</DropdownMenuItem>}
+                    {known && !idle && <DropdownMenuItem disabled={busy} onSelect={() => handleUp(selectedName)}><RotateCw />{t('docker.stacks.redeploy')}</DropdownMenuItem>}
+                    {selectedProject && (
+                      <DropdownMenuItem asChild>
+                        <Link to={href(terminalDirHref(selectedProject.path))}><SquareTerminal />{t('terminal.openHere')}</Link>
+                      </DropdownMenuItem>
                     )}
-                    {t('docker.stacks.redeploy')}
-                  </Button>
-                )}
-                <Button
-                  variant="outline" size="sm"
-                  disabled={checkingUpdates}
-                  onClick={handleCheckUpdates}
-                >
-                  {checkingUpdates ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Search className="h-3.5 w-3.5" />
-                  )}
-                  {t('docker.stacks.checkUpdates')}
-                </Button>
-                {selectedProject && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={href(terminalDirHref(selectedProject.path))}>
-                      <SquareTerminal className="h-3.5 w-3.5" />
-                      {t('terminal.openHere')}
-                    </Link>
-                  </Button>
-                )}
-                {clusterNodeCount > 1 && (
-                  <Button
-                    variant="outline" size="sm"
-                    onClick={() => selectedName && openMigrate(selectedName)}
-                  >
-                    <ArrowRightLeft className="h-3.5 w-3.5" />
-                    {t('docker.migrate.action')}
-                  </Button>
-                )}
-                {rollbackInfo?.has_rollback && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline" size="sm"
-                      className="border-warning/30 text-warning hover:bg-warning/10 hover:text-warning"
-                      disabled={rollingBack}
-                      onClick={handleRollback}
-                      title={rollbackInfo.details?.map(e => {
-                        const prev = e.prev_image_id.substring(7, 19)
-                        const curr = e.curr_image_id ? e.curr_image_id.substring(7, 19) : '?'
-                        return `${e.service}: ${curr} → ${prev}`
-                      }).join('\n')}
-                    >
-                      {rollingBack ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Undo2 className="h-3.5 w-3.5" />
-                      )}
-                      {t('docker.stacks.rollback')}
-                    </Button>
-                    {rollbackInfo.details && rollbackInfo.details.length > 0 && (
-                      <span className="text-caption text-muted-foreground font-mono hidden md:inline">
-                        {rollbackInfo.details.map(e => {
-                          const prev = e.prev_image_id.substring(7, 19)
-                          const curr = e.curr_image_id ? e.curr_image_id.substring(7, 19) : '?'
-                          return `${curr} → ${prev}`
-                        }).join(', ')}
-                      </span>
+                    {!wrong && rollbackInfo?.has_rollback && (
+                      <DropdownMenuItem disabled={rollingBack} onSelect={handleRollback}><Undo2 />{t('docker.stacks.rollback')}</DropdownMenuItem>
                     )}
-                  </div>
-                )}
-                <Button
-                  variant="ghost" size="icon"
-                  aria-label={t('common.delete')}
-                  onClick={() => setDeleteTarget(selectedProject || null)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                    {clusterNodeCount > 1 && <DropdownMenuItem onSelect={() => openMigrate(selectedName)}><ArrowRightLeft />{t('docker.migrate.action')}</DropdownMenuItem>}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled={!!actionLoading} onSelect={handleTeardown}><PackageMinus />{t('docker.improvements.teardown')}</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" disabled={!selectedProject} onSelect={() => setDeleteTarget(selectedProject ?? null)}><Trash2 />{t('docker.compose.deleteAction')}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
 
@@ -1018,102 +815,24 @@ export default function DockerStacks() {
 
               <TabsContent value="services">
                 {servicesError && <ListErrorBanner message={servicesError} onRetry={() => selectedName && void fetchServices(selectedName)} />}
-                {/* Desktop table */}
-                <div className="hidden md:block bg-card rounded-2xl overflow-hidden">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="border-border/50">
-                        <TableHead className="text-caption">{t('common.name')}</TableHead>
-                        <TableHead className="text-caption">{t('docker.containers.image')}</TableHead>
-                        <TableHead className="text-caption">{t('common.status')}</TableHead>
-                        <TableHead className="text-caption">{t('docker.containers.ports')}</TableHead>
-                        <TableHead className="text-right text-caption">{t('common.actions')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {servicesLoading && (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">{t('common.loading')}</TableCell>
-                        </TableRow>
-                      )}
-                      {!servicesLoading && !servicesError && services.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                            {t('docker.stacks.noServices')}
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {services.map(svc => (
-                        <TableRow key={svc.name}>
-                          <TableCell className="font-medium text-body">
-                            {svc.container_id ? (
-                              <button onClick={() => setInspectService(svc)} title={t('docker.containers.inspect')}
-                                className="text-left hover:text-primary hover:underline max-w-full truncate rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0">{svc.name}</button>
-                            ) : svc.name}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground text-caption font-mono">{svc.image}</TableCell>
-                          <TableCell>{<ContainerStateBadge state={svc.state} status={svc.status} stopRequested={svc.stop_requested} startFailed={svc.start_failed} dismissed={svc.dismissed} />}</TableCell>
-                          <TableCell className="text-muted-foreground text-caption font-mono">{svc.ports || '-'}</TableCell>
-                          <TableCell className="text-right">
-                            <ServiceActions
-                              svc={svc}
-                              actionLoading={actionLoading}
-                              onAction={handleServiceAction}
-                              onHealthcheck={(svc) => void openHealthcheck(svc)}
-                              onInspect={setInspectService}
-                              onLogs={setLogService}
-                              onShell={setShellService}
-                              className="justify-end"
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-
-                {/* Mobile service cards */}
-                <div className="md:hidden space-y-2">
-                  {servicesLoading && (
-                    <LoadingBlock shape="rows" count={3} />
+                {servicesLoading && services.length === 0 ? <LoadingBlock shape="rows" count={3} />
+                  : !(servicesError && services.length === 0) && (
+                    <StackServices
+                      services={services}
+                      containers={containers}
+                      host={host}
+                      busy={actionLoading}
+                      onAction={handleServiceAction}
+                      onHealthcheck={(svc) => void openHealthcheck(svc)}
+                      onInspect={setInspectService}
+                      onLogs={setLogService}
+                      onShell={setShellService}
+                    />
                   )}
-                  {!servicesLoading && !servicesError && services.length === 0 && (
-                    <p className="text-center text-muted-foreground py-8 text-body">
-                      {t('docker.stacks.noServices')}
-                    </p>
-                  )}
-                  {services.map(svc => (
-                    <div key={svc.name} className="bg-card rounded-2xl p-4">
-                      <div className="flex items-center gap-2 mb-2 min-w-0">
-                        {svc.container_id ? (
-                          <button onClick={() => setInspectService(svc)} title={t('docker.containers.inspect')}
-                            className="text-body font-medium truncate min-w-0 flex-1 text-left hover:text-primary rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0">{svc.name}</button>
-                        ) : (
-                          <span className="text-body font-medium truncate min-w-0 flex-1">{svc.name}</span>
-                        )}
-                        {<ContainerStateBadge state={svc.state} status={svc.status} stopRequested={svc.stop_requested} startFailed={svc.start_failed} dismissed={svc.dismissed} />}
-                      </div>
-                      <div className="text-caption text-muted-foreground font-mono truncate mb-1" title={svc.image}>{svc.image}</div>
-                      {svc.ports && (
-                        <div className="text-caption text-muted-foreground font-mono truncate mb-2">{svc.ports}</div>
-                      )}
-                      <ServiceActions
-                        svc={svc}
-                        actionLoading={actionLoading}
-                        onAction={handleServiceAction}
-                        onHealthcheck={(svc) => void openHealthcheck(svc)}
-                        onInspect={setInspectService}
-                        onLogs={setLogService}
-                        onShell={setShellService}
-                        className="pt-2 border-t border-border/50"
-                      />
-                    </div>
-                  ))}
-                </div>
               </TabsContent>
 
               <TabsContent value="editor">
-                <p className="mb-3 text-sm text-muted-foreground" role="status">{t(editorDirty ? 'docker.improvements.unsaved' : 'docker.improvements.savedHint')}</p>
+                <p className="mb-3 text-sm text-muted-foreground empty:hidden" role="status">{editorDirty && t('docker.improvements.unsaved')}</p>
                 {editorDirty && <Button variant="outline" className="mb-3" onClick={async () => { if (await confirm({ title: t('docker.improvements.discard'), description: t('docker.improvements.discardConfirm'), confirmLabel: t('docker.improvements.discard'), danger: true })) { stackDrafts.drop(draftKey); setEditYaml(diskYaml); setEditEnv(diskEnv); setEditorAttempt(n => n + 1) } }}>{t('docker.improvements.discard')}</Button>}
                 {editorLoading ? <p>{t('common.loading')}</p> : editorError ? <ListErrorBanner message={editorError} onRetry={() => setEditorAttempt(n => n + 1)} /> : <>
                 {/* Only once the editor tab is the active one — a TabsContent
@@ -1132,7 +851,6 @@ export default function DockerStacks() {
                   onTabChange={setEditorTab}
                   deploying={editSaving}
                   onDeploy={() => setDiffOpen(true)}
-                  onOpenDiff={() => setDiffOpen(true)}
                   onEnvSaved={() => { if (latestSelectedRef.current === draftKey) setDiskEnv(editEnv); void fetchProjects(false) }}
                 />
                 </Suspense>
@@ -1144,6 +862,7 @@ export default function DockerStacks() {
                   <ComposeLogs
                     project={selectedName}
                     serviceNames={services.map(s => s.name)}
+                    running={!idle}
                   />
                 )}
               </TabsContent>
@@ -1229,7 +948,7 @@ export default function DockerStacks() {
           <DialogHeader>
             <DialogTitle className="truncate">{logService?.name} — {t('docker.stacks.logs')}</DialogTitle>
           </DialogHeader>
-          {logService?.container_id && <ContainerLogs containerId={logService.container_id} />}
+          {logService?.container_id && <ContainerLogs containerId={logService.container_id} running={services.find((s) => s.name === logService.name)?.state !== 'exited'} />}
         </DialogContent>
       </Dialog>
 
@@ -1263,6 +982,7 @@ export default function DockerStacks() {
           onOpenChange={setDiffOpen}
           projectName={selectedName}
           proposedYaml={editYaml}
+          envChanged={changedLines(diskEnv, editEnv)}
           onApply={() => {
             setDiffOpen(false)
             handleDeploy()

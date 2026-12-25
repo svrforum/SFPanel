@@ -21,7 +21,7 @@ async function open(page: Page, path: string, opts: { width?: number; hold?: (p:
     let data: unknown = {}
     if (p === '/auth/setup-status') data = { setup_required: false }
     else if (p === '/cluster/status') data = { enabled: false }
-    else if (p === '/docker/volumes' || p === '/docker/containers' || p === '/docker/images') data = []
+    else if (p === '/docker/volumes' || p === '/docker/containers' || p === '/docker/compose' || p === '/docker/images') data = []
     else if (p === '/network/tailscale/status') data = { installed: false }
     else if (p === '/logs/sources') data = [{ id: 'syslog', name: 'System Log', path: '/var/log/syslog', size: 64, exists: true, custom: false }]
     else if (p === '/logs/read') data = { lines: ['Dec 24 12:00:00 web-01 cron[1]: done'], total_lines: 1 }
@@ -80,7 +80,7 @@ test('a button that is working keeps its width and its name, with a spinner in p
 // but the backspace key.
 test('a search box is emptied in place and takes the next word at once', async ({ page }) => {
   await open(page, '/docker/containers', { width: 390 })
-  const search = page.getByRole('searchbox', { name: 'Search containers' })
+  const search = page.getByRole('searchbox', { name: 'Search name, image or port' })
   await expect(search).toHaveAttribute('enterkeyhint', 'search')
   const clear = page.getByRole('main').getByRole('button', { name: 'Clear search', exact: true })
   await expect(clear).toHaveCount(0)
@@ -116,7 +116,7 @@ test('a switch that is on is tinted; the filled look is left to the main button'
     }))]
   })
   const tints = new Set<string>()
-  for (const [path, atLeast] of [['/logs', 2], ['/services', 1], ['/processes', 2], ['/settings?tab=browser', 2]] as const) {
+  for (const [path, atLeast] of [['/docker/containers', 1], ['/services', 1], ['/processes', 2], ['/settings?tab=browser', 2]] as const) {
     await page.goto(path)
     await expect.poll(() => pressed.count(), path).toBeGreaterThanOrEqual(atLeast)
     // A colour still on its way is neither look: they are read once at rest.
@@ -150,7 +150,7 @@ for (const [name, width, height, gap] of [['upright', 390, 844, 12], ['held side
 test('the entries of a menu are a finger high on a phone, and a mouse high on a desk', async ({ page }) => {
   await open(page, '/docker/containers', { width: 390 })
   await page.getByRole('button', { name: 'More actions' }).click()
-  const entry = page.getByRole('menuitem', { name: 'Clean up all' })
+  const entry = page.getByRole('menuitem', { name: 'Clean up…' })
   // offsetHeight: the menu grows as it opens, and a box is measured mid-way.
   expect(await entry.evaluate((el: HTMLElement) => el.offsetHeight)).toBeGreaterThanOrEqual(44)
   await page.keyboard.press('Escape')

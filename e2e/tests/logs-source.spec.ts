@@ -115,15 +115,100 @@ test('a bare logs address takes back the source on screen', async ({ page }) => 
   expect(reads).toEqual(['firewall'])
 })
 
-test('on a phone, back to the list leaves no source in the address', async ({ page }) => {
+test('on a phone a menu says which log is open and opens another', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const reads = await fixture(page)
   await page.goto('/logs?source=firewall&keep=1')
   await expect.poll(() => reads).toEqual(['firewall'])
-  await page.getByRole('main').getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(page.getByRole('main').getByRole('button', { name: /System Log/ })).toBeVisible()
-  // Nothing is on screen, so the write-back above must not put a source back.
-  await expect(page).toHaveURL(/\/logs\?keep=1$/)
+  await page.getByRole('main').getByRole('button', { name: 'Firewall', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Fail2ban' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Containers', exact: true })).toHaveAttribute('href', '/docker/containers')
+  await page.getByRole('menuitem', { name: 'System Log', exact: true }).click()
+  await expect.poll(() => reads).toEqual(['firewall', 'syslog'])
+  await expect(page).toHaveURL(/\/logs\?source=syslog&keep=1$/)
+})
+
+// A log of `lines`, oldest first, read as the server reads it. `searches`: a
+// server that looks through the whole log, which one before 0.112 does not.
+async function log(page: Page, lines: string[], searches = true) {
+  await fixture(page)
+  const asked: string[] = []
+  await page.route('**/api/v1/logs/read**', (route) => {
+    const q = new URL(route.request().url()).searchParams
+    asked.push([...q].filter(([k]) => k !== 'source' && k !== 'node').map(([k, v]) => `${k}=${v}`).join('&'))
+    const text = (q.get('q') ?? '').toLowerCase()
+    const searched = searches && (q.has('q') || q.has('errors'))
+    const found = searched ? lines.filter((l) => l.toLowerCase().includes(text) && (!q.has('errors') || /failed|error/i.test(l))) : lines
+    return route.fulfill({ json: { success: true, data: { source: 'syslog', lines: found.slice(-Number(q.get('lines'))), total_lines: found.length, ...(searched ? { searched } : {}) } } })
+  })
+  return asked
+}
+const at = (n: number, text: string) => `2026-12-24T${String(Math.floor(n / 3600)).padStart(2, '0')}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}.000000+09:00 web-01 ${text}`
+const night = [at(0, 'backup[7]: rsync failed: no space left'), ...Array.from({ length: 6000 }, (_, i) => at(i + 1, `cron[1]: ordinary ${i}`))]
+
+// The page searched the lines it had loaded and called last night's error "no results".
+test('looks through the whole log, and finds the errors of it with one press', async ({ page }) => {
+  const asked = await log(page, night)
+  await page.goto('/logs?source=syslog')
+  const region = page.getByRole('region', { name: 'System Log' })
+  await expect(region.getByText('ordinary 5999', { exact: true })).toBeVisible()
+  await expect(region.getByText(/rsync failed/)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Errors only', exact: true }).click()
+  await expect(region.getByText('rsync failed: no space left')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '1 line found' })).toBeVisible()
+  expect(asked.at(-1)).toBe('lines=500&errors=1')
+  await page.getByRole('button', { name: 'Errors only', exact: true }).click()
+
+  const search = page.getByRole('searchbox', { name: 'Search the whole log…' })
+  await page.keyboard.press('Control+f')
+  await expect(search).toBeFocused()
+  await search.fill('ordinary 1')
+  await expect(page.getByRole('status').filter({ hasText: '1,111 lines found · the last 500 shown' })).toBeVisible()
+  await expect(region.locator('mark').first()).toHaveText('ordinary 1')
+  await search.fill('nothing like it')
+  await expect(region.getByText('Not in this log')).toBeVisible()
+})
+
+test('a server that cannot search the whole log says so, and its last lines are searched here', async ({ page }) => {
+  await log(page, night, false)
+  await page.goto('/logs?source=syslog')
+  await page.getByRole('searchbox', { name: 'Search the whole log…' }).fill('ordinary 5999')
+  await expect(page.getByText(/This server searches its last lines only · 1 line\./)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'System Log' }).locator('[data-line]')).toHaveCount(1)
+})
+
+test('goes further back from the top of the log, and stays where the reader is', async ({ page }) => {
+  const asked = await log(page, night)
+  await page.goto('/logs?source=syslog')
+  const region = page.getByRole('region', { name: 'System Log' })
+  await expect(region.getByText('ordinary 5999', { exact: true })).toBeVisible()
+  await region.evaluate((el) => { el.scrollTop = 0 })
+  await page.getByRole('button', { name: 'Show earlier lines' }).click()
+  await expect.poll(() => asked.at(-1)).toBe('lines=2000')
+  // The first line there was is still in view, with earlier ones above it.
+  await expect(region.getByText('ordinary 5500', { exact: true })).toBeInViewport()
+  await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(1000)
+  await page.getByRole('button', { name: 'Latest', exact: true }).click()
+  await expect(region.getByText('ordinary 5999', { exact: true })).toBeInViewport()
+})
+
+// The message is why the page is opened, and it was the part past the edge.
+test('on a phone a line shows its message, wrapped and without the prefix', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const message = 'Failed password for invalid user admin from 203.0.113.9 port 51234 ssh2, and more that takes a second line'
+  await log(page, [at(1, `sshd[12]: ${message}`)])
+  await page.goto('/logs?source=syslog')
+  const region = page.getByRole('region', { name: 'System Log' })
+  const line = region.getByText(message)
+  await expect(line).toBeInViewport({ ratio: 1 })
+  await expect(region.getByText('12-24 00:00:01 · sshd')).toBeVisible()
+  await expect(region.getByText('web-01')).toHaveCount(0)
+  expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  // Down to the bottom bar and not under it.
+  const bottom = await region.evaluate((el) => el.getBoundingClientRect().bottom)
+  const bar = (await page.getByRole('navigation').last().boundingBox())!
+  expect(bottom).toBeLessThanOrEqual(bar.y)
 })
 
 test('other records are a link away', async ({ page }) => {
@@ -131,6 +216,7 @@ test('other records are a link away', async ({ page }) => {
   await page.goto('/logs')
   // The sidebar has links by the same names: only these three count.
   const other = page.getByRole('navigation', { name: 'Other records' })
+  await expect(other.getByRole('link', { name: 'Containers', exact: true })).toHaveAttribute('href', '/docker/containers')
   await expect(other.getByRole('link', { name: 'Services', exact: true })).toHaveAttribute('href', '/services')
   await expect(other.getByRole('link', { name: 'Scheduled Tasks', exact: true })).toHaveAttribute('href', '/cron')
   await expect(other.getByRole('link', { name: 'Audit Log', exact: true })).toHaveAttribute('href', '/settings?tab=audit')

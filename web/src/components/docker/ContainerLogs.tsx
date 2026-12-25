@@ -12,10 +12,14 @@ import { Input } from '@/components/ui/input'
 
 interface ContainerLogsProps {
   containerId: string
+  /** Whether anything writes to it still: the log of what is stopped ends, and says it is the last one. */
+  running?: boolean
 }
 
-export default function ContainerLogs({ containerId }: ContainerLogsProps) {
+export default function ContainerLogs({ containerId, running = true }: ContainerLogsProps) {
   const { t } = useTranslation()
+  const runningRef = useRef(running)
+  useEffect(() => { runningRef.current = running }, [running])
   const terminalRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
@@ -178,7 +182,8 @@ export default function ContainerLogs({ containerId }: ContainerLogsProps) {
       ws.onclose = () => {
         if (disposed) return
         setConnected(false)
-        term.writeln(`\r\n\x1b[2m${t('terminal.disconnected')}\x1b[0m`)
+        // Docker ends the log of what does not run after its last line: that is no lost connection.
+        if (runningRef.current) term.writeln(`\r\n\x1b[2m${t('terminal.disconnected')}\x1b[0m`)
       }
     })().catch(() => { if (!disposed) { setConnected(false); term.writeln(t('terminal.wsError')) } })
 
@@ -205,16 +210,20 @@ export default function ContainerLogs({ containerId }: ContainerLogsProps) {
 
   return (
     <div className="dark bg-[#0a0a0a] rounded-2xl overflow-hidden">
-      {!connected && <Button variant="outline" className="m-2" onClick={() => setAttempt(n => n + 1)}>{t('docker.improvements.reconnect')}</Button>}
+      {!connected && running && <Button variant="outline" className="m-2" onClick={() => setAttempt(n => n + 1)}>{t('docker.improvements.reconnect')}</Button>}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-y-1 px-3 py-2 bg-[#111111] border-b border-white/[0.06]">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <Circle className={`h-2 w-2 fill-current ${connected ? 'text-success' : 'text-destructive'}`} />
-            <span className="text-[12px] text-white/70 font-medium">
-              {connected ? t('terminal.connected') : t('terminal.disconnected')}
-            </span>
-          </div>
+          {!running && !connected ? (
+            <span className="text-caption text-white/70 font-medium">{t('docker.containers.lastLog')}</span>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <Circle className={`h-2 w-2 fill-current ${connected ? 'text-success' : 'text-destructive'}`} />
+              <span className="text-caption text-white/70 font-medium">
+                {connected ? t('terminal.connected') : t('terminal.disconnected')}
+              </span>
+            </div>
+          )}
           {/* Log options */}
           <div className="flex flex-wrap items-center gap-1 ml-2 border-l border-white/[0.08] pl-2">
             <select

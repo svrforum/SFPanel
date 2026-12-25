@@ -1,25 +1,40 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileText, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { ColumnDef, ParsedLogEntry } from '@/lib/logParsers'
+import { entryWords, type ColumnDef, type ParsedLogEntry } from '@/lib/logParsers'
 import {
   highlightText,
   LOG_LEVEL_COLORS,
   LOG_LEVEL_TEXT_COLORS,
   ROW_HEIGHT,
+  type LogLevel,
 } from './logViewUtils'
 import type { LogViewer } from './useLogViewer'
 
 // A floor that gives way on a short screen, where 500px was nearly the whole
 // of it, and to the keyboard a search brings up.
-const FLOOR = 'min-h-[min(500px,calc(var(--app-h,100dvh)*0.6))]'
+const FLOOR = 'min-h-[min(300px,calc(var(--app-h,100dvh)*0.4))]'
+
+// An entry on a phone: when and who in small, the message under it, whole on
+// a tap. A line of columns had its message past the right edge.
+function StackedEntry({ meta, message, level, highlight }: { meta: string; message: string; level: LogLevel | null; highlight: string }) {
+  const [whole, setWhole] = useState(false)
+  return (
+    <button type="button" aria-expanded={whole} onClick={() => setWhole(!whole)} className="block w-full border-b border-white/5 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      {meta && <span className="block text-caption text-gray-400 wrap-anywhere">{meta}</span>}
+      <span className={cn('block text-caption whitespace-pre-wrap wrap-anywhere', !whole && 'line-clamp-4', level === 'error' || level === 'warn' ? LOG_LEVEL_TEXT_COLORS[level] : 'text-gray-200')}>
+        {highlight ? highlightText(message, highlight) : message}
+      </span>
+    </button>
+  )
+}
 
 /**
- * The virtualized log table of the Logs page: column-driven parsed rendering
- * (pills, level colors, search-match highlighting) plus the raw line view. The
- * scroll container carries the viewer's containerRef so search navigation and
- * tail-follow work.
+ * The virtualized log of the Logs page: column-driven parsed rendering (pills,
+ * level colors, the text searched for marked) plus the raw line view, and on a
+ * phone an entry of two lines and more. The scroll container carries the
+ * viewer's containerRef, which following the end needs.
  */
 export function LogTable({
   viewer,
@@ -28,7 +43,7 @@ export function LogTable({
   loading,
   loadingText,
   emptyText,
-  placeholder,
+  header,
   className,
 }: {
   viewer: LogViewer
@@ -38,8 +53,8 @@ export function LogTable({
   loading: boolean
   loadingText: string
   emptyText: string
-  /** Rendered centered instead of any table content (Logs' "select a source" state). */
-  placeholder?: ReactNode
+  /** Above the first line, and scrolled away with it. */
+  header?: ReactNode
   className?: string
 }) {
   const { t } = useTranslation()
@@ -49,15 +64,19 @@ export function LogTable({
     parsedEntries,
     activeParser,
     isParsedMode,
-    matchingSet,
-    matchingLines,
-    currentMatch,
-    searchQuery,
+    highlight,
+    stacked,
+    onScroll,
     logLevels,
   } = viewer
 
   const virtualItems = rowVirtualizer.getVirtualItems()
   const totalSize = rowVirtualizer.getTotalSize()
+  // A line that reports something is told by its colour in either view.
+  const levelText = (index: number) => {
+    const level = logLevels[index]
+    return level === 'error' || level === 'warn' ? LOG_LEVEL_TEXT_COLORS[level] : 'text-gray-300'
+  }
   const columns = (activeParser?.columns ?? []) as ColumnDef<ParsedLogEntry>[]
 
   return (
@@ -66,16 +85,13 @@ export function LogTable({
     // A focusable region, so the keyboard can scroll it too.
     <div
       ref={setContainerEl}
+      onScroll={onScroll}
       tabIndex={0}
       role="region"
       aria-label={label}
-      className={cn('dark overflow-auto rounded-b-xl border bg-terminal text-terminal-foreground font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', FLOOR, className)}
+      className={cn('dark overflow-auto rounded-2xl bg-terminal text-terminal-foreground font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', FLOOR, className)}
     >
-      {placeholder ? (
-        <div className={cn('flex items-center justify-center h-full text-gray-400', FLOOR)}>
-          {placeholder}
-        </div>
-      ) : loading && lines.length === 0 ? (
+      {loading && lines.length === 0 ? (
         <div className={cn('flex items-center justify-center h-full text-gray-400', FLOOR)}>
           <div className="text-center space-y-2">
             <RefreshCw className="h-8 w-8 mx-auto text-gray-500 animate-spin" />
@@ -89,7 +105,23 @@ export function LogTable({
             <p>{emptyText}</p>
           </div>
         </div>
+      ) : stacked ? (
+        <>
+          {header}
+          <div style={{ height: totalSize, position: 'relative' }}>
+            {virtualItems.map(({ index, key, start }) => {
+              const words = isParsedMode ? entryWords(activeParser, parsedEntries[index]) : { meta: '', message: lines[index] }
+              return (
+                <div key={key} ref={rowVirtualizer.measureElement} data-index={index} data-line={index} style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${start}px)` }}>
+                  <StackedEntry {...words} level={logLevels[index]} highlight={highlight} />
+                </div>
+              )
+            })}
+          </div>
+        </>
       ) : isParsedMode ? (
+        <>
+        {header}
         <table className="border-collapse" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: '3.5rem' }} />
@@ -123,8 +155,6 @@ export function LogTable({
             {virtualItems.map((virtualRow) => {
               const index = virtualRow.index
               const entry = parsedEntries[index]
-              const isMatch = matchingSet.has(index)
-              const isCurrentMatch = isMatch && matchingLines[currentMatch] === index
 
               if (!entry.parsed) {
                 return (
@@ -132,7 +162,7 @@ export function LogTable({
                     key={virtualRow.key}
                     data-line={index}
                     style={{ height: ROW_HEIGHT }}
-                    className={`hover:bg-white/5 ${isCurrentMatch ? 'bg-yellow-500/20' : isMatch ? 'bg-yellow-500/10' : ''}`}
+                    className={`hover:bg-white/5`}
                   >
                     <td
                       className="select-none text-right px-3 py-0 text-gray-400 border-r border-gray-700/50 align-top whitespace-nowrap"
@@ -145,7 +175,7 @@ export function LogTable({
                       className="px-3 py-0 whitespace-nowrap text-gray-400"
                       style={{ fontSize: '12px', lineHeight: '20px' }}
                     >
-                      {searchQuery && isMatch ? highlightText(entry.rawLine, searchQuery) : entry.rawLine}
+                      {highlight ? highlightText(entry.rawLine, highlight) : entry.rawLine}
                     </td>
                   </tr>
                 )
@@ -156,7 +186,7 @@ export function LogTable({
                   key={virtualRow.key}
                   data-line={index}
                   style={{ height: ROW_HEIGHT }}
-                  className={`hover:bg-white/5 ${isCurrentMatch ? 'bg-yellow-500/20' : isMatch ? 'bg-yellow-500/10' : ''}`}
+                  className={`hover:bg-white/5`}
                 >
                   <td
                     className="select-none text-right px-3 py-0 text-gray-400 border-r border-gray-700/50 align-top whitespace-nowrap"
@@ -186,8 +216,8 @@ export function LogTable({
                             {rendered.text}
                           </span>
                         ) : col.flex ? (
-                          <span className="text-gray-300">
-                            {searchQuery && isMatch ? highlightText(rendered.text, searchQuery) : rendered.text}
+                          <span className={levelText(index)}>
+                            {highlight ? highlightText(rendered.text, highlight) : rendered.text}
                           </span>
                         ) : (
                           <span>{rendered.text}</span>
@@ -204,21 +234,22 @@ export function LogTable({
             )}
           </tbody>
         </table>
+        </>
       ) : (
         /* Raw view — virtualized. A row is as wide as its line (at least the
            view), and the region scrolls sideways to its end: an ellipsis and
            a title left the rest of the line to a mouse hover alone. */
+        <>
+        {header}
         <div style={{ height: totalSize, position: 'relative' }}>
           <table className="w-full border-collapse" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
             <tbody>
               {virtualItems.map((virtualRow) => {
                 const index = virtualRow.index
                 const line = lines[index]
-                const isMatch = matchingSet.has(index)
-                const isCurrentMatch = isMatch && matchingLines[currentMatch] === index
                 const level = logLevels[index]
                 const levelBorder = level ? LOG_LEVEL_COLORS[level] : ''
-                const levelText = level ? LOG_LEVEL_TEXT_COLORS[level] : 'text-gray-200'
+                const lineText = level ? LOG_LEVEL_TEXT_COLORS[level] : 'text-gray-200'
                 return (
                   <tr
                     key={virtualRow.key}
@@ -231,7 +262,7 @@ export function LogTable({
                       minWidth: '100%',
                       display: 'flex',
                     }}
-                    className={`hover:bg-white/5 ${isCurrentMatch ? 'bg-yellow-500/20' : isMatch ? 'bg-yellow-500/10' : ''} ${levelBorder}`}
+                    className={`hover:bg-white/5 ${levelBorder}`}
                   >
                     <td
                       className="select-none text-right px-3 py-0 text-gray-400 border-r border-gray-700/50 whitespace-nowrap shrink-0"
@@ -240,10 +271,10 @@ export function LogTable({
                       {index + 1}
                     </td>
                     <td
-                      className={`px-3 py-0 whitespace-nowrap flex-1 ${levelText}`}
+                      className={`px-3 py-0 whitespace-nowrap flex-1 ${lineText}`}
                       style={{ fontSize: '12px', lineHeight: '20px' }}
                     >
-                      {searchQuery && isMatch ? highlightText(line, searchQuery) : line}
+                      {highlight ? highlightText(line, highlight) : line}
                     </td>
                   </tr>
                 )
@@ -251,6 +282,7 @@ export function LogTable({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   )

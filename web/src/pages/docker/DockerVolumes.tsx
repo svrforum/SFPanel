@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { Trash2, RefreshCw, Plus, Sparkles, Check, AlertCircle } from 'lucide-react'
+import { Trash2, RefreshCw, Plus, Sparkles, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { ResourceFilters } from '@/pages/docker/components/ResourceFilters'
 import { useDockerResource } from '@/hooks/useDockerResource'
+import DockerPrune from '@/components/docker/DockerPrune'
+import { PageActions } from '@/components/PageActions'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import ResourceStatus from '@/components/ResourceStatus'
 import { api } from '@/lib/api'
 import { formatDate, formatDay, formatBytes } from '@/lib/utils'
-import { useConfirm } from '@/components/ConfirmDialog'
 import { UsagePill } from '@/pages/docker/components/UsagePill'
 import type { DockerVolume } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -38,17 +40,15 @@ const loadVolumes = () => api.getVolumes()
 
 export default function DockerVolumes() {
   const { t } = useTranslation()
-  const confirm = useConfirm()
   const { data: volumes, loading, error, refresh: fetchVolumes, updatedAt } = useDockerResource(loadVolumes, 15000)
   const [query, setQuery] = useState('')
   const [usage, setUsage] = useState('all')
-  const [sort, setSort] = useState('name')
   const [createOpen, setCreateOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<DockerVolume | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
-  const [pruning, setPruning] = useState(false)
+  const [pruneOpen, setPruneOpen] = useState(false)
 
   const handleCreate = async () => {
     if (!newName.trim()) return
@@ -83,28 +83,11 @@ export default function DockerVolumes() {
     }
   }
 
-  const handlePrune = async () => {
-    const ok = await confirm({
-      title: t('docker.prune.title'),
-      description: t('docker.prune.volumesConfirm'),
-      confirmLabel: t('docker.prune.confirm'),
-      danger: true,
-    })
-    if (!ok) return
-    setPruning(true)
-    try {
-      const r = await api.pruneVolumes()
-      toast.success(r.deleted > 0 ? t('docker.prune.deleted', { count: r.deleted }) : t('docker.prune.success'))
-      fetchVolumes()
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('docker.prune.failed'))
-    } finally {
-      setPruning(false)
-    }
-  }
-
-  // In-use volumes first; single sorted list keeps mobile and desktop in sync.
-  const sortedVolumes = volumes.filter(item => [item.Name, item.Driver, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => sort === 'size' ? (b.size_bytes ?? 0) - (a.size_bytes ?? 0) : a.Name.localeCompare(b.Name))
+  // The largest first, as the images. One sorted list keeps mobile and desktop in sync.
+  const sortedVolumes = volumes.filter(item => [item.Name, item.Driver, ...(item.used_by || [])].join(' ').toLowerCase().includes(query.toLowerCase()) && (usage === 'all' || (usage === 'used' ? item.in_use : !item.in_use))).sort((a, b) => (b.size_bytes ?? 0) - (a.size_bytes ?? 0) || a.Name.localeCompare(b.Name))
+  // One Docker cannot measure never gets a size: once others have theirs it is not on its way.
+  const anyMeasured = volumes.some((v) => typeof v.size_bytes === 'number')
+  const nameOf = (v: DockerVolume) => (/^[0-9a-f]{64}$/.test(v.Name) ? t('docker.volumes.unnamed', { id: v.Name.slice(0, 12) }) : v.Name)
 
   // Rows are seen to move when the list is sorted, filtered or changed.
   const order = sortedVolumes.map((v) => v.Name).join('\n')
@@ -113,29 +96,15 @@ export default function DockerVolumes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-body font-semibold bg-primary/10 text-primary">
-          {t('docker.volumes.count', { count: volumes.length })}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handlePrune} disabled={pruning}>
-            <Sparkles className={pruning ? 'animate-spin' : ''} />
-            {t('docker.sidebar.prune')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={fetchVolumes} disabled={loading}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />
-            {t('common.refresh')}
-          </Button>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus />
-            {t('docker.volumes.createVolume')}
-          </Button>
-        </div>
-      </div>
+      <PageActions
+        main={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.volumes.createVolume')}</Button>}
+        menu={<DropdownMenuItem onSelect={() => setPruneOpen(true)}><Sparkles />{t('docker.prune.open')}</DropdownMenuItem>}
+      />
+      <DockerPrune open={pruneOpen} onOpenChange={setPruneOpen} only="volumes" />
 
-      <ResourceFilters of="volumes" query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} sort={sort} onSort={setSort} count={sortedVolumes.length} />
+      <ResourceFilters query={query} onQuery={setQuery} usage={usage} onUsage={setUsage} count={sortedVolumes.length} />
       {sortedVolumes.length === 0 && volumes.length > 0 && <EmptyState>{t('docker.improvements.noResults')}</EmptyState>}
-      <ResourceStatus resource={{ loading, error: !!error, updatedAt, retry: fetchVolumes }} />
+      {!error && <ResourceStatus resource={{ loading, error: false, updatedAt, retry: fetchVolumes }} />}
       {/* Load error / loading skeleton (first load only) */}
       {error ? (
         <div className="bg-destructive/10 text-destructive rounded-xl p-3 flex items-start gap-2">
@@ -170,7 +139,7 @@ export default function DockerVolumes() {
           <div key={v.Name} data-row={v.Name} className="bg-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-body font-medium font-mono break-all">{v.Name}</p>
+                <p className="text-body font-medium break-all" title={v.Name}>{nameOf(v)}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-caption text-muted-foreground">{v.Driver}</span>
                   {typeof v.size_bytes === 'number' && (
@@ -180,7 +149,7 @@ export default function DockerVolumes() {
                 </div>
                 <div className="mt-1.5">
                   <UsagePill inUse={v.in_use} usedBy={v.used_by} />
-                  <div className="flex flex-wrap gap-3 text-caption text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}<Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint.substring(0, v.Mountpoint.lastIndexOf('/')) || '/')}`}>{t('docker.improvements.openParent')}</Link></div>
+                  <div className="flex flex-wrap gap-3 text-caption text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}</div>
                 </div>
               </div>
               <Button
@@ -226,13 +195,12 @@ export default function DockerVolumes() {
             <TableRow key={v.Name} data-row={v.Name}>
               <TableCell className="font-medium font-mono text-sm overflow-hidden">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  {v.in_use && <Check className="h-3.5 w-3.5 text-success shrink-0" />}
-                  <span className="truncate" title={v.Name}>{v.Name}</span>
+                  <span className="truncate" title={v.Name}>{nameOf(v)}</span>
                 </div>
               </TableCell>
               <TableCell className="overflow-hidden">
                 <UsagePill inUse={v.in_use} usedBy={v.used_by} />
-                  <div className="flex flex-wrap gap-3 text-caption text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}<Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint.substring(0, v.Mountpoint.lastIndexOf('/')) || '/')}`}>{t('docker.improvements.openParent')}</Link></div>
+                  <div className="flex flex-wrap gap-3 text-caption text-primary">{v.Mountpoint && <Link className="inline-flex min-h-11 items-center underline" to={`/files?path=${encodeURIComponent(v.Mountpoint)}`}>{t('docker.improvements.browse')}</Link>}</div>
               </TableCell>
               <TableCell className="text-muted-foreground truncate">{v.Driver}</TableCell>
               <TableCell className="text-muted-foreground text-caption font-mono truncate" title={v.Mountpoint}>
@@ -242,7 +210,8 @@ export default function DockerVolumes() {
                 {typeof v.size_bytes === 'number' && v.size_bytes !== null ? (
                   formatBytes(v.size_bytes)
                 ) : (
-                  <span className="text-muted-foreground">{t('docker.volumes.measuring', 'Measuring…')}</span>
+                  anyMeasured ? <span className="text-muted-foreground" title={t('docker.volumes.unmeasured')}>—</span>
+                    : <span className="text-muted-foreground">{t('docker.volumes.measuring', 'Measuring…')}</span>
                 )}
               </TableCell>
               <TableCell className="text-muted-foreground truncate" title={formatDate(v.CreatedAt)}>{formatDay(v.CreatedAt)}</TableCell>

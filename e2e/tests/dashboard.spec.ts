@@ -42,6 +42,7 @@ async function fixture(page: Page, override?: (route: Route, url: URL) => Promis
     else if (path === '/filesystems') data = [filesystem('/', 40), filesystem('/data', 92)]
     else if (path === '/network/interfaces') data = [{ is_default: true, state: 'up', addresses: [{ family: 'ipv4', address: '192.0.2.10' }] }]
     else if (path === '/docker/containers') data = containers
+    else if (path === '/docker/compose') data = []
     else if (path === '/system/attention') data = attention([
       item('container_unhealthy', 'api-service', { container: 'unhealthy-id' }), item('disk_full', '/data', { percent: 92 }), item('backup_failed', ''),
     ])
@@ -90,7 +91,8 @@ test('desktop prioritizes problems and shortcuts, with actionable cards and cont
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/docker\/containers\?container=unhealthy-id$/)
   await expect(page.getByRole('dialog')).toContainText('api-service')
-  await expect(page.getByRole('dialog')).toContainText('api-container')
+  // Something is wrong with it, so its log is what opens.
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Logs' })).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).not.toBeVisible()
   await expect(page).toHaveURL(/\/docker\/containers$/)

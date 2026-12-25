@@ -59,7 +59,7 @@ async function mock(page: Page, opts: Opts) {
     else if (path === '/docker/compose') data = url.searchParams.get('node') === 'agent-1' ? [demo] : []
     else if (path === '/docker/compose/demo') data = { name: 'demo', yaml: 'services:\n  web:\n    image: nginx\n' }
     else if (path === '/docker/compose/demo/env') data = { content: '' }
-    else if (path === '/docker/compose/demo/services') data = []
+    else if (path === '/docker/compose/demo/services' || path === '/docker/containers') data = []
     else if (path === '/docker/compose/demo/migrate/preflight') data = opts.report
     await route.fulfill({ json: { success: true, data } })
   })
@@ -69,7 +69,8 @@ async function mock(page: Page, opts: Opts) {
 
 async function openDialog(page: Page) {
   await page.goto('/docker/stacks/demo?node=agent-1')
-  await page.getByRole('button', { name: 'Migrate to node' }).click()
+  await page.getByRole('button', { name: 'More actions for demo', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Migrate to node' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('From: agent-1')).toBeVisible()
   return dialog

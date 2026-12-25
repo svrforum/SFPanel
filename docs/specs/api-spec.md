@@ -1634,6 +1634,10 @@ Debian 12 이후(그리고 Proxmox VE)는 rsyslog를 설치하지 않아 syslog/
 |----------|------|------|--------|------|
 | `source` | string | 예 | - | 로그 소스 ID (위 테이블 참조) |
 | `lines` | number | 아니오 | `100` | 읽을 줄 수 (최대 5000) |
+| `q` | string | 아니오 | - | 이 글자가 든 줄만 (대소문자 무시, 200자까지). 정규식이 아님 |
+| `errors` | `1` | 아니오 | - | 오류를 알리는 줄만 |
+
+`q`나 `errors`를 주면 로그 전체와 바로 앞에 넘긴 파일(`<경로>.1`, 압축되지 않았을 때)을 훑어 마지막 `lines`줄을 돌려주고, `total_lines`는 찾은 줄 수, `searched`는 `true`입니다. 저널에서 읽는 로그는 `--grep`과 `-p err`로 찾습니다. 0.111 이전 서버는 두 값을 모르고 마지막 줄을 그대로 돌려주며 `searched`가 없습니다.
 
 **Response (200):**
 ```json
@@ -3368,13 +3372,16 @@ Fail2ban jail 중지 (비활성화).
           "generate": ""
         }
       ],
-      "installed": false
+      "installed": false,
+      "stack_exists": true
     }
   ]
 }
 ```
 
 ---
+
+`stack_exists`는 스토어로 설치하지 않았지만 설치할 폴더에 compose 파일이 이미 있을 때만 `true`로 나옵니다(상세 응답도 같음). 이때 설치는 실패할 수밖에 없습니다.
 
 ### GET /api/v1/appstore/apps/:id
 앱 상세 정보 + Compose YAML + README + 포트 상태 조회.

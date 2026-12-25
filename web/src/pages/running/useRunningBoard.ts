@@ -6,6 +6,7 @@ import {
   type AttentionItem, type BoardNode, type GuestHost, type RunningGuest, type Totals,
 } from '@/lib/running'
 import { noDocker } from '@/lib/containerState'
+import { browserHost } from '@/hooks/usePortHost'
 import type { ClusterNode, ClusterOverview, ClusterStatus, ComposeProjectWithStatus, Container, Metrics, PveGuest } from '@/types/api'
 
 /** How many nodes are asked at once: a large cluster is not asked all together. */
@@ -84,18 +85,6 @@ export interface BoardModel {
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
-
-/** The host name this browser reaches the panel by: the desktop app's server, or the page's own. */
-function browserHost(): string {
-  if (api.serverUrl) {
-    try {
-      return new URL(api.serverUrl).hostname
-    } catch {
-      // A malformed saved address: the page's own host is the better guess.
-    }
-  }
-  return window.location.hostname
-}
 
 /**
  * Asks each node for its stacks, containers and Proxmox guests, a few nodes at

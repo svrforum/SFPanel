@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import errorLines from '../../../../internal/feature/logs/testdata/error_lines.json'
 import {
   appendLogLines,
   getLogLevel,
@@ -78,6 +79,10 @@ describe('getLogLevel', () => {
   it.each(cases)('%s', (_name, line, want) => {
     expect(getLogLevel(line)).toBe(want)
   })
+})
+
+it('calls an error what the server finds as one', () => {
+  for (const { line, error } of errorLines) expect(getLogLevel(line) === 'error', line).toBe(error)
 })
 
 describe('log level color maps', () => {

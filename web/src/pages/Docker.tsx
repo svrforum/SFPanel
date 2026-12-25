@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Outlet, useMatch, useOutletContext } from 'react-router-dom'
-import { Trash2 } from 'lucide-react'
-import DockerPrune from '@/components/docker/DockerPrune'
+import { Outlet, useOutletContext } from 'react-router-dom'
 import { OutputDialog, useSSEOutput } from '@/components/OutputDialog'
-import { PageActions } from '@/components/PageActions'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { DockerStatusCard } from '@/pages/packages/components/DockerStatusCard'
 import { api } from '@/lib/api'
 import type { DockerStatus } from '@/types/api'
@@ -28,13 +23,9 @@ const openTab = () => document.querySelector<HTMLElement>('#main-content header 
  * status.
  */
 export default function Docker() {
-  const { t } = useTranslation()
-  const [pruneOpen, setPruneOpen] = useState(false)
   const output = useSSEOutput()
   const [docker, setDocker] = useState<DockerStatus | null>(null)
   const [reads, setReads] = useState(0)
-  // The app store has a menu of its own, and nothing of Docker's to clean up.
-  const store = useMatch('/appstore/*') !== null
 
   useEffect(() => {
     let current = true
@@ -50,24 +41,12 @@ export default function Docker() {
 
   return (
     <div className="space-y-4">
-      {!store && (
-        <PageActions
-          menu={(
-            <DropdownMenuItem onSelect={() => setPruneOpen(true)}>
-              <Trash2 />
-              {t('docker.improvements.globalPrune')}
-            </DropdownMenuItem>
-          )}
-        />
-      )}
-
       {docker?.installed === false && <DockerStatusCard output={output} onStatus={onStatus} />}
 
       <div key={reads}>
         <Outlet context={useOutletContext()} />
       </div>
 
-      <DockerPrune open={pruneOpen} onOpenChange={setPruneOpen} />
       <OutputDialog state={output.state} onClose={output.closeOutput} returnFocus={openTab} />
     </div>
   )

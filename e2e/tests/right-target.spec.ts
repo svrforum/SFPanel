@@ -1,4 +1,5 @@
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
+import { moreAction } from './helpers'
 
 // What is pressed has to act on what was on screen when it was pressed. A
 // delete dialog left open while the folder changed removed a file of the same
@@ -97,7 +98,7 @@ test('Live shows a line that is JSON, and each line once', async ({ page }) => {
   await page.goto('/logs?source=syslog')
   await expect(page.getByText('two', { exact: true })).toBeVisible()
   read = ['one', 'two', 'three']
-  await page.getByRole('button', { name: 'Live' }).click()
+  await moreAction(page, 'Live')
   await expect(page.getByText('three', { exact: true })).toHaveCount(1)
   await expect.poll(() => !!socket).toBe(true)
   socket!.send('{"level":"ERROR","line":42,"msg":"disk full"}')
