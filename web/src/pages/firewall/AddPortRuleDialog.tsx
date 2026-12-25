@@ -104,7 +104,7 @@ export function AddPortRuleDialog({ target, onClose, onAdded }: { target: PortRu
             <div className="space-y-1.5">
               <label htmlFor="port-rule-action" className="text-body font-medium">{t('firewall.rules.action')}</label>
               <Select value={ruleAction} onValueChange={setRuleAction}>
-                <SelectTrigger id="port-rule-action" className="rounded-xl">
+                <SelectTrigger id="port-rule-action" className="w-full rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

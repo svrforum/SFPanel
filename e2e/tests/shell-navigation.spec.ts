@@ -77,8 +77,8 @@ test('a new section takes focus to its view, but a first load and a tab inside o
   await expect(page.getByRole('tab', { name: 'Updates & Backups' })).toBeFocused()
 
   // Another section: focus moves off the menu to the view.
-  await page.getByRole('navigation').getByRole('link', { name: 'Cluster', exact: true }).click()
-  await expect(page).toHaveURL(/\/cluster/)
+  await page.getByRole('navigation').getByRole('link', { name: 'Files', exact: true }).click()
+  await expect(page).toHaveURL(/\/files/)
   await expect.poll(() => activeId(page)).toBe('main-content')
 })
 

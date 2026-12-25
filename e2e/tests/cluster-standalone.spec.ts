@@ -104,22 +104,22 @@ test('the redirect replaces the address', async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/)
 })
 
-test('a cluster node whose status answers late keeps its tab', async ({ page }) => {
+test('a cluster node whose status answers late keeps its page', async ({ page }) => {
   await mock(page, { status: { enabled: true }, delay: 1500, cached: true })
   const answered = statusAnswer(page)
   await page.goto('/cluster/nodes')
   await answered
   await expect(page).toHaveURL(/\/cluster\/nodes$/)
-  await expect(tab(page, 'Nodes')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1, name: 'Nodes' })).toBeVisible()
 })
 
-test('a cluster node whose status read fails keeps its tab', async ({ page }) => {
+test('a cluster node whose status read fails keeps its page', async ({ page }) => {
   await mock(page, { status: 500, cached: true })
   const answered = statusAnswer(page)
   await page.goto('/cluster/nodes')
   expect((await answered).status()).toBe(500)
   await expect(page).toHaveURL(/\/cluster\/nodes$/)
-  await expect(tab(page, 'Nodes')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1, name: 'Nodes' })).toBeVisible()
 })
 
 // `enabled: false` also comes from a member whose cluster failed to start. It

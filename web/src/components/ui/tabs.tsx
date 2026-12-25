@@ -72,7 +72,9 @@ function TabsTrigger({
       data-slot="tabs-trigger"
       className={cn(
         tabItem,
-        "relative flex-1 data-[state=active]:text-foreground disabled:pointer-events-none disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // Grows from the width of its words. From nothing (flex-1) only the browser's
+        // own floor held it that wide, and the Android app puts another in its place.
+        "relative grow basis-auto data-[state=active]:text-foreground disabled:pointer-events-none disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         // The line variant has no strip and no thumb: a rule under the open tab.
         "group-data-[variant=line]/tabs-list:rounded-none after:bg-foreground after:absolute after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-0 group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:right-0 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
         className

@@ -92,19 +92,62 @@ async function mock(page: Page, opts: Opts = {}) {
 
 const picker = (page: Page) => page.getByRole('button', { name: /Choose a server/ })
 
-test('the menu is one list: 16 entries in a cluster', async ({ page }) => {
+test('the menu is eight rows, and its two groups open in place', async ({ page }) => {
   await mock(page)
-  await page.goto('/cluster/nodes')
+  await page.goto('/files?node=m-1')
   const menu = page.getByRole('navigation', { name: 'Main menu' })
-  await expect(menu.getByRole('link')).toHaveCount(16)
-  expect(await menu.getByRole('link').evaluateAll((a) => a.map((l) => new URL((l as HTMLAnchorElement).href).pathname)))
-    .toEqual(['/home', '/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings'])
-  await expect(menu.getByText('All servers')).toBeVisible()
+  const paths = () => menu.getByRole('link').evaluateAll((a) => a.map((l) => new URL((l as HTMLAnchorElement).href).pathname))
+  await expect(menu.getByRole('link')).toHaveCount(6)
+  expect(await paths()).toEqual(['/home', '/terminal', '/docker', '/files', '/logs', '/settings'])
+  const [manage, fleet] = [menu.getByRole('button', { name: 'This server' }), menu.getByRole('button', { name: 'All servers' })]
+  await expect(manage).toHaveAttribute('aria-expanded', 'false')
+  await expect(fleet).toHaveAttribute('aria-expanded', 'false')
+  // A press opens it and goes nowhere.
+  await manage.click()
+  await expect(page).toHaveURL(/\/files\?node=m-1$/)
+  expect(await paths()).toEqual(['/home', '/terminal', '/docker', '/files', '/logs', '/dashboard', '/services', '/network', '/firewall', '/disk', '/settings'])
+  // As it was left, after a reload too.
+  await page.reload()
+  await expect(manage).toHaveAttribute('aria-expanded', 'true')
+  await expect(fleet).toHaveAttribute('aria-expanded', 'false')
 })
 
-// What stands under the server acts on that server. Home is about all of them.
+test('a group is open while one of its pages is, and closed over it carries the mark', async ({ page }) => {
+  await mock(page)
+  await page.goto('/cluster/tasks')
+  const menu = page.getByRole('navigation', { name: 'Main menu' })
+  const fleet = menu.getByRole('button', { name: 'All servers' })
+  await expect(fleet).toHaveAttribute('aria-expanded', 'true')
+  await expect(menu.getByRole('link', { name: 'Group Tasks' })).toHaveAttribute('aria-current', 'page')
+  await fleet.click()
+  await expect(menu.getByRole('link', { name: 'Group Tasks' })).toHaveCount(0)
+  await expect(fleet).toHaveAttribute('aria-current', 'true')
+  const pill = menu.locator('[data-nav-pill]')
+  await expect.poll(async () => Math.round((await pill.boundingBox())!.y - (await fleet.boundingBox())!.y)).toBe(0)
+})
+
+// A tablet starts with the menu folded, where a name was only a hover title.
+test('folded, every row has its name, and a group opens beside itself', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1100 })
+  await mock(page)
+  await page.goto('/files?node=m-1')
+  const menu = page.getByRole('navigation', { name: 'Main menu' })
+  for (const name of ['Home', 'Terminal', 'Docker', 'Files', 'Logs', 'This server', 'All servers', 'Settings']) {
+    const row = menu.getByText(name, { exact: true })
+    await expect(row).toBeVisible()
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), name).toBe(true)
+  }
+  expect((await menu.getByRole('link', { name: 'Files' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await menu.getByRole('button', { name: 'This server' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Dashboard', 'System', 'Network / VPN', 'Firewall', 'Disks'])
+  await page.getByRole('menuitem', { name: 'Firewall' }).click()
+  await expect(page).toHaveURL(/\/firewall\/rules\?node=m-1$/)
+  await expect(menu.getByRole('button', { name: 'This server' })).toHaveAttribute('aria-current', 'true')
+})
+
 test('Home stands above the server, whose name stays in sight in a low window', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 520 })
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await page.addInitScript(() => localStorage.setItem('sfpanel-menu-groups', '{"manage":true,"fleet":true}'))
   await mock(page)
   await page.goto('/home')
   const menu = page.getByRole('navigation', { name: 'Main menu' })

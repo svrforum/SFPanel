@@ -126,7 +126,7 @@ test.describe('on a desk', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 440, height: 956 }, isMobile: true, hasTouch: true })
 
-  test('one bar sits over the open tab, and a page of no tab has none', async ({ page }) => {
+  test('one bar sits over the open tab, and over More for a page of its drawer', async ({ page }) => {
     await mock(page)
     await page.goto('/home')
     const more = page.getByRole('button', { name: 'More' })
@@ -147,10 +147,11 @@ test.describe('on a phone', () => {
     await expect.poll(async () => centre(mark)).toBe(await centre(open))
     await expect(mark).toHaveCSS('opacity', '1')
 
-    // Cluster is reached from More: no tab is open, and no bar is drawn.
-    await page.goto('/cluster')
+    // Files is reached from More: no tab is open, and the bar is over More.
+    await page.goto('/files')
     await expect(more).toBeVisible()
     await expect(open).toHaveCount(0)
-    await expect(mark).toHaveCSS('opacity', '0')
+    await expect(more).toHaveAttribute('aria-current', 'true')
+    await expect.poll(async () => centre(mark)).toBe(await centre(more))
   })
 })

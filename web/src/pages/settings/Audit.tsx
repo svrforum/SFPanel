@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useServerScope } from '@/hooks/useServerScope'
 import { api } from '@/lib/api'
 import type { AuditLogEntry } from '@/types/api'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -19,6 +20,9 @@ const selectCls = 'h-8 rounded-lg border border-border bg-card px-2 text-base md
 
 export default function Audit() {
   const { t, i18n } = useTranslation()
+  const { nodes } = useServerScope()
+  // By name; one that has left the cluster has only its id left.
+  const serverOf = (id?: string) => (id ? nodes.find((n) => n.id === id)?.name ?? id : '-')
   const confirm = useConfirm()
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([])
   const [auditTotal, setAuditTotal] = useState(0)
@@ -188,7 +192,7 @@ export default function Audit() {
                         </span>
                       </TableCell>
                       <TableCell className="text-caption text-muted-foreground">{log.ip}</TableCell>
-                      <TableCell className="text-caption text-muted-foreground">{log.node_id || '-'}</TableCell>
+                      <TableCell className="text-caption text-muted-foreground">{serverOf(log.node_id)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -230,7 +234,7 @@ export default function Audit() {
                   </div>
                   <div className="flex justify-between text-caption">
                     <span className="text-muted-foreground">{t('settings.alerts.history.colNode')}</span>
-                    <span className="text-muted-foreground">{log.node_id || '-'}</span>
+                    <span className="text-muted-foreground">{serverOf(log.node_id)}</span>
                   </div>
                 </div>
               ))}

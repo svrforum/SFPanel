@@ -72,7 +72,7 @@ export function ScopeBar({ menuOpen }: { menuOpen: boolean }) {
     <div
       data-scope-bar
       // Kept for the notice, which a screen reader hears only from a region that was there before it.
-      className={cn('z-30 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8', saidByMenu && !missing && 'md:sr-only')}
+      className={cn('z-30 -mx-5 -mt-4 mb-2 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-background px-5 py-1.5 text-caption text-muted-foreground', saidByMenu && !missing ? 'md:sr-only' : 'md:sticky md:-top-8 md:-mx-8 md:-mt-8 md:mb-4 md:px-8')}
     >
       <div className={cn('flex min-w-0 max-w-full', saidByMenu && 'md:hidden')}>{scope}</div>
       {/* Always in place, empty until needed: a screen reader hears a notice

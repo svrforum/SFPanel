@@ -85,6 +85,7 @@ test('with nothing written, the new version comes with the next section and not 
   await page.waitForTimeout(700)
   expect(await samePage(page)).toBe(true)
   await expect(notice(page)).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('button', { name: 'This server' }).click()
   await menu(page, 'System').click()
   await expect.poll(() => samePage(page)).toBe(false)
   await expect(page).toHaveURL(/\/services$/)

@@ -4289,7 +4289,8 @@
       "persistDesc": "/etc/fstab 에 항목을 추가해요. 디스크가 없어도 부팅이 멈추지 않도록 nofail 이 함께 붙어요.",
       "forget": "재부팅 후에도 마운트하지 않기",
       "forgetDesc": "패널이 만든 /etc/fstab 항목을 제거해요. 직접 작성한 항목은 건드리지 않아요.",
-      "unresponsive": "서버 응답 없음"
+      "unresponsive": "서버 응답 없음",
+      "count": "파일시스템 {{count}}개"
     },
     "lvm": {
       "title": "LVM 관리",

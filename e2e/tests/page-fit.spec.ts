@@ -1,4 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // What a page holds has to fit the width it is given: on the panels these were
 // measured on, one long process name pushed CPU, memory and the kill button
@@ -32,7 +34,7 @@ const answers: Record<string, unknown> = {
     { source: '/dev/sda2', fstype: 'ext4', size: 501809635328, used: 326846283776, available: 149434339328, use_percent: 69, mount_point: '/' },
     { source: 'none', fstype: 'tmpfs', size: 1048576, used: 0, available: 1048576, use_percent: 0, mount_point: '/run/credentials/systemd-journald.service' },
   ],
-  '/files': [],
+  '/files': [{ name: 'notes.txt', path: '/notes.txt', size: 1, mode: '-rw-r--r--', mod_time: '2026-01-01T00:00:00Z', is_dir: false, owner: 'root', group: 'root' }],
   '/cron': [],
   '/firewall/status': { active: false, rules: [] },
   '/network/status': { dns: { servers: [], search: [] }, routes: [], bonds: [], interfaces: [{
@@ -130,4 +132,46 @@ test('an interface keeps its name beside its badges on a tablet', async ({ page 
   const name = page.getByText('enp2s0', { exact: true })
   await expect(name).toBeVisible()
   expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+})
+
+// The Android app adds a style of its own (panel.js), with a floor of 48px for
+// every button and tab. The pages fit in a browser and did not in the app: the
+// six tabs of settings stood on top of one another, and the boxes to tick in
+// the file list were empty squares as large as a button.
+test.describe('in the app', () => {
+  test.use({ hasTouch: true, isMobile: true })
+  const inApp = async (page: Page, path: string, width: number) => {
+    await open(page, path, width)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.evaluate(readFileSync(resolve(__dirname, '../../android/app/src/main/assets/panel.js'), 'utf8'))
+  }
+  for (const width of [360, 412]) {
+    test(`no word stands on another in a strip of tabs at ${width}px`, async ({ page }) => {
+      for (const path of ['/settings', '/disk/overview', '/packages', '/firewall/rules']) {
+        await inApp(page, path, width)
+        const strip = page.getByRole('main').locator('[data-tab-thumb]').locator('..').first()
+        await expect(strip).toBeVisible()
+        const over = await strip.evaluate((el) => {
+          const words = [...el.querySelectorAll<HTMLElement>('a,button')].map((tab) => {
+            const range = document.createRange()
+            range.selectNodeContents(tab)
+            const { left, right } = range.getBoundingClientRect()
+            return { text: tab.innerText, left, right }
+          })
+          return words.slice(1).filter((w, i) => w.left < words[i].right).map((w) => w.text)
+        })
+        expect(over, path).toEqual([])
+      }
+    })
+  }
+
+  test('a box to tick keeps its size, with room for a finger around it', async ({ page }) => {
+    await inApp(page, '/files', 390)
+    const tick = page.getByRole('main').getByRole('checkbox').first()
+    const { width, height } = await box(tick)
+    expect([Math.round(width), Math.round(height)]).toEqual([16, 16])
+    // 12px beside the box is still the box.
+    const { x, y } = await box(tick)
+    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('[role=checkbox]') !== null, [x + width + 10, y + height / 2] as const)).toBe(true)
+  })
 })

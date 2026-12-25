@@ -458,17 +458,17 @@ export default function Maintenance({ clusterEnabled }: MaintenanceProps) {
           <p className="text-caption text-muted-foreground uppercase tracking-wider mb-2">{t('settings.backupIncludes')}</p>
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
               <span className="text-caption text-foreground/80">sfpanel.db</span>
               <span className="text-caption text-muted-foreground">— {t('settings.backupItemDB')}</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
               <span className="text-caption text-foreground/80">config.yaml</span>
               <span className="text-caption text-muted-foreground">— {t('settings.backupItemConfig')}</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
               <span className="text-caption text-foreground/80">compose/*</span>
               <span className="text-caption text-muted-foreground">— {t('settings.backupItemCompose')}</span>
             </div>

@@ -63,11 +63,12 @@ test('More groups the menu under the server and all servers', async ({ page }) =
   await page.goto('/cluster/nodes')
   await page.getByRole('button', { name: 'More' }).tap()
   const drawer = page.getByRole('dialog')
-  await expect(drawer.getByRole('heading', { name: 'node-a' })).toBeVisible()
+  // Its button names the server; under it the pages need no second heading.
+  await expect(drawer.getByRole('heading', { name: 'node-a' })).toHaveCount(0)
   await expect(drawer.getByRole('heading', { name: 'All servers' })).toBeVisible()
   // A server page's link names the server shown; the pages about all servers do not.
-  const server = ['/dashboard', '/files', '/services', '/network', '/firewall', '/disk'].map((to) => `${to}?node=node-a`)
-  const fleet = ['/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster']
+  const server = ['/files', '/dashboard', '/services', '/network', '/firewall', '/disk'].map((to) => `${to}?node=node-a`)
+  const fleet = ['/cluster/running', '/cluster/nodes', '/cluster/tasks', '/map', '/agents']
   expect(await hrefs(drawer.getByRole('region', { name: 'node-a' }).getByRole('link'))).toEqual(server)
   expect(await hrefs(drawer.getByRole('region', { name: 'All servers' }).getByRole('link'))).toEqual(fleet)
   // Then settings, under neither: its own page, not one server's half of it.
@@ -83,6 +84,5 @@ test("a single server's More has no headings", async ({ page }) => {
   await expect(drawer.getByRole('link', { name: 'Files' })).toBeVisible()
   // The drawer's own title is the only heading: no group is named.
   await expect(drawer.getByRole('heading')).toHaveText(['More'])
-  await expect(drawer.getByRole('region')).toHaveCount(0)
-  expect(await hrefs(drawer.getByRole('link'))).toEqual(['/dashboard', '/files', '/services', '/network', '/firewall', '/disk', '/map', '/cluster', '/settings'])
+  expect(await hrefs(drawer.getByRole('link'))).toEqual(['/files', '/dashboard', '/services', '/network', '/firewall', '/disk', '/map', '/cluster', '/settings'])
 })

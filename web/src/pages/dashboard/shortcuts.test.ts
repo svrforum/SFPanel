@@ -13,7 +13,7 @@ const OLD = ['/running', '/docker', '/appstore', '/files', '/cron', '/logs', '/p
 describe('readShortcuts', () => {
   it('keeps every shortcut the old menu offered, in both modes', () => {
     for (const cluster of [true, false]) for (const to of OLD)
-      expect(readShortcuts(store({ [SHORTCUTS_KEY]: JSON.stringify([to]) }), cluster)).toEqual([to])
+      expect(readShortcuts(store({ [SHORTCUTS_KEY]: JSON.stringify([to]) }), cluster)).toEqual([cluster && to === '/cluster' ? '/cluster/nodes' : to])
   })
 
   it('drops unknown pages and duplicates, keeps order, caps at four', () => {

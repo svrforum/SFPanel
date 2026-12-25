@@ -207,7 +207,7 @@ export default function DiskFilesystems() {
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CountPill>{filesystems.length}</CountPill>
+        <CountPill>{t('disk.filesystems.count', { count: filesystems.length })}</CountPill>
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onClick={fetchFilesystems} loading={loading} />
           {overlayCount > 0 && (

@@ -4308,7 +4308,9 @@
       "persistDesc": "Adds an /etc/fstab entry, with nofail so a missing disk cannot stop the host from booting.",
       "forget": "Do not mount it after a reboot",
       "forgetDesc": "Removes the /etc/fstab entry the panel created. Entries you wrote yourself are left alone.",
-      "unresponsive": "server not responding"
+      "unresponsive": "server not responding",
+      "count_one": "{{count}} filesystem",
+      "count_other": "{{count}} filesystems"
     },
     "lvm": {
       "title": "LVM Management",

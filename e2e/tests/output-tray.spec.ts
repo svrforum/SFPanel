@@ -89,7 +89,9 @@ test('a second command is refused while one runs, and the first comes back into 
   await startAndSetAside(page)
 
   // The Packages page has its own install button for the same engine.
-  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'System' }).click()
+  const nav = page.getByRole('navigation', { name: 'Main menu' })
+  await nav.getByRole('button', { name: 'This server' }).click()
+  await nav.getByRole('link', { name: 'System' }).click()
   await page.getByRole('main').getByRole('link', { name: 'Packages' }).click()
   await page.getByRole('button', { name: 'Install Docker' }).click()
   const dialog = page.getByRole('dialog')

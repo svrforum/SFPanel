@@ -344,7 +344,7 @@ export function CreateContainerDialog({
             <div className="space-y-1.5">
               <Label htmlFor="create-restart" className="text-body">{t('docker.create.restartPolicy')}</Label>
               <Select value={restartPolicy} onValueChange={setRestartPolicy}>
-                <SelectTrigger id="create-restart" className="h-9 rounded-xl text-base md:text-body">
+                <SelectTrigger id="create-restart" className="h-9 w-full rounded-xl text-base md:text-body">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -358,7 +358,7 @@ export function CreateContainerDialog({
             <div className="space-y-1.5">
               <Label htmlFor="create-network" className="text-body">{t('docker.create.network')}</Label>
               <Select value={network || '__default__'} onValueChange={(v) => setNetwork(v === '__default__' ? '' : v)}>
-                <SelectTrigger id="create-network" className="h-9 rounded-xl text-base md:text-body">
+                <SelectTrigger id="create-network" className="h-9 w-full rounded-xl text-base md:text-body">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

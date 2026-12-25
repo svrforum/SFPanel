@@ -473,3 +473,21 @@ div:has(> [data-corner="foot"]:not(:empty)) > main {
     animation-iteration-count: infinite !important;
   }
 }
+
+/*
+ * The Android app gives every button and tab a floor of 48px each way (its
+ * panel.js), which is a finger's room for an icon alone and is kept for those.
+ * But a floor in px takes the place of the browser's own, which is the width
+ * of the words: a button that may shrink in a full row did, under its words,
+ * and the six tabs of settings stood on top of one another. Those have the
+ * browser's floor again. The attribute twice, to weigh more than the app's.
+ */
+[data-sfpanel-android][data-sfpanel-android] :is(button, [role="button"], [role="tab"]):not(.shrink-0) {
+  min-width: revert-layer;
+}
+
+/* And a box to tick became an empty square as large as a button, a switch a block, a slider a grey slab. */
+[data-sfpanel-android][data-sfpanel-android][data-sfpanel-android] :is([data-slot="checkbox"], [role="switch"], input[type="range"]) {
+  min-width: revert-layer;
+  min-height: revert-layer;
+}

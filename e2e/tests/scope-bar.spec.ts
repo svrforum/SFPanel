@@ -80,15 +80,35 @@ async function mock(page: Page, opts: MockOptions = {}) {
 
 const bar = (page: Page) => page.locator('[data-scope-bar]')
 
-test('a server page names its server; one other than the attached is marked', async ({ page }) => {
+// Beside the folded menu, which has no room for a name; the open one says all
+// of it (the test after next).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('sfpanel-sidebar-collapsed')) localStorage.setItem('sfpanel-sidebar-collapsed', 'true') })
+})
+
+test('a server page names its server', async ({ page }) => {
   await mock(page)
   await page.goto('/services?node=agent-1')
-  await expect(bar(page)).toContainText('Server agent-1 · Agent (group web)')
-  await expect(bar(page).locator('[data-remote="true"]')).toBeVisible()
-  await page.goto('/services?node=m-1')
-  await expect(bar(page)).toContainText('Server m-1 · Manager')
-  await expect(bar(page).locator('[data-remote="false"]')).toBeVisible()
-  await expect(bar(page).locator('[data-remote="true"]')).toHaveCount(0)
+  await expect(bar(page).getByRole('button')).toHaveText('Server agent-1')
+})
+
+test('beside the open menu only settings keep the line: its head and its open group say the rest', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sfpanel-sidebar-collapsed', 'false'))
+  await mock(page)
+  for (const path of ['/services?node=agent-1', '/cluster/running']) {
+    await page.goto(path)
+    const heading = page.getByRole('main').getByRole('heading', { level: 1 })
+    await expect(heading).toBeVisible()
+    await expect(bar(page).getByText(/^(Server|All servers)/)).toBeHidden()
+    // Nothing is kept free for it: the page starts where its padding ends.
+    expect((await heading.boundingBox())!.y).toBeLessThan(48)
+  }
+  await page.goto('/settings?tab=system&node=agent-1')
+  await expect(bar(page)).toContainText('Saved on agent-1 only')
+  // One the cluster does not have is said at every width.
+  await page.goto('/services?node=gone')
+  await expect(bar(page).getByRole('status')).toContainText('Server not found')
+  await expect(bar(page).getByRole('status')).toBeInViewport()
 })
 
 test('the server in the line opens the picker, and a pick stays on the page', async ({ page }) => {
@@ -97,20 +117,21 @@ test('the server in the line opens the picker, and a pick stays on the page', as
   await bar(page).getByRole('button', { name: /^Server m-1/ }).click()
   await page.getByRole('dialog', { name: 'Choose a server' }).getByRole('button', { name: /^agent-1/ }).click()
   await expect(page).toHaveURL(/\/services\?node=agent-1$/)
-  await expect(bar(page)).toContainText('Server agent-1 · Agent (group web)')
+  await expect(bar(page)).toContainText('Server agent-1')
   await expect.poll(() => requests.some((r) => r.startsWith('/system/services') && r.includes('node=agent-1'))).toBe(true)
 })
 
-test('an all-servers page counts them', async ({ page }) => {
+test('an all-servers page says how many do not answer, and leads to them', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/running')
-  await expect(bar(page)).toHaveText(/All servers · 3 of 4 online/)
+  await expect(bar(page)).toHaveText(/All servers · 1 offline/)
+  await expect(bar(page).getByRole('link')).toHaveAttribute('href', '/cluster/nodes?status=offline')
 })
 
 test('the map counts every server and carries none', async ({ page }) => {
   await mock(page)
   await page.goto('/map')
-  await expect(bar(page)).toHaveText(/All servers · 3 of 4 online/)
+  await expect(bar(page)).toHaveText(/All servers · 1 offline/)
   expect(page.url()).not.toContain('node=')
 })
 
@@ -128,7 +149,7 @@ test('the first screen has no bar: its own first line says how the servers are',
   await mock(page)
   await page.goto('/home')
   // The node list has come, which the bar of a page about all servers counts from.
-  await expect(page.locator('aside').getByRole('button', { name: /^Choose a server: m-1/ })).toContainText('Manager')
+  await expect(page.locator('aside').getByRole('button', { name: /^Choose a server: m-1/ })).toHaveAccessibleDescription(/Manager/)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(bar(page)).toHaveCount(0)
 })
@@ -140,7 +161,7 @@ test('the terminal has no bar', async ({ page }) => {
   // The shell knows it is in a cluster (the menu's head is the server picker)
   // and the node list has come: nothing the bar would wait for is on its way.
   // The menu's head, in the sidebar: the terminal's header has its own picker.
-  await expect(page.locator('aside').getByRole('button', { name: /^Choose a server: m-1/ })).toContainText('Manager')
+  await expect(page.locator('aside').getByRole('button', { name: /^Choose a server: m-1/ })).toHaveAccessibleDescription(/Manager/)
   await expect(bar(page)).toHaveCount(0)
 })
 
@@ -184,7 +205,7 @@ test('a server that leaves while shown is named by its name', async ({ page }) =
   let list: unknown[] = [...nodes, leaving]
   await mock(page, { list: () => list })
   await page.goto(`/dashboard?node=${leaving.id}`)
-  await expect(bar(page)).toContainText('Server agent-07 · Agent')
+  await expect(bar(page)).toContainText('Server agent-07')
   list = nodes
   await page.evaluate(() => window.dispatchEvent(new Event('sfpanel:cluster-changed')))
   await expect(bar(page).getByRole('status')).toHaveText(/Server not found · agent-07/)

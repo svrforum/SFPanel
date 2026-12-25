@@ -101,9 +101,9 @@ async function mock(page: Page, opts: MockOptions = {}) {
 }
 
 const bridge = (page: Page) => page.evaluate(() => window.__sfpanel)
-// The groups in the order the app draws them: Home, the server's pages, all servers, settings.
-const [HOME, SERVER, FLEET] = [0, 1, 2]
-const systemLabel = async (page: Page) => (await bridge(page))?.nav[SERVER]?.items.find((i) => i.path === '/services')?.label
+// The groups in the order the app draws them: Home, the server's daily pages, its others, all servers, settings.
+const [HOME, MANAGE, FLEET] = [0, 2, 3]
+const systemLabel = async (page: Page) => (await bridge(page))?.nav[MANAGE]?.items.find((i) => i.path === '/services')?.label
 
 test('a server page publishes its server and the menu', async ({ page }) => {
   await mock(page)
@@ -111,12 +111,12 @@ test('a server page publishes its server and the menu', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__sfpanel?.server)).toEqual({ name: 'agent-1', role: 'agent', attached: false })
   const b = (await bridge(page))!
   expect(b.v).toBe(1)
-  expect(b.nav.map((g) => g.title)).toEqual(['', 'agent-1', 'All servers', ''])
+  expect(b.nav.map((g) => g.title)).toEqual(['', 'agent-1', 'This server', 'All servers', ''])
   // First, and under no server's name: the app heads a group with its title, and one without gets no heading.
   expect(b.nav[HOME].items).toEqual([{ label: 'Home', path: '/home', tabs: [] }])
   expect(b.nav.flatMap((g) => g.items.map((i) => i.path)))
-    .toEqual(['/home', '/terminal', '/dashboard', '/docker', '/files', '/logs', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/map', '/cluster/tasks', '/agents', '/cluster', '/settings'])
-  expect(b.nav[SERVER].items.find((i) => i.path === '/services')!.tabs).toEqual([
+    .toEqual(['/home', '/terminal', '/docker', '/files', '/logs', '/dashboard', '/services', '/network', '/firewall', '/disk', '/cluster/running', '/cluster/nodes', '/cluster/tasks', '/map', '/agents', '/settings'])
+  expect(b.nav[MANAGE].items.find((i) => i.path === '/services')!.tabs).toEqual([
     { label: 'Services', path: '/services' },
     { label: 'Processes', path: '/processes' },
     { label: 'Scheduled Tasks', path: '/cron' },
@@ -192,7 +192,7 @@ test('a single server publishes no server', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'System' })).toBeVisible()
   const b = (await bridge(page))!
   expect(b.server).toBeNull()
-  expect(b.nav.map((g) => g.title)).toEqual(['', '', '', ''])
+  expect(b.nav.map((g) => g.title)).toEqual(['', '', 'This server', ''])
   expect(b.nav.flatMap((g) => g.items)).toHaveLength(13)
 })
 
@@ -207,7 +207,9 @@ test('a language changed in settings relabels the menu', async ({ page }) => {
   await mock(page)
   await page.goto('/settings?tab=browser')
   // Everything else the menu is built from has come: the switch alone has to relabel it.
-  await expect.poll(() => page.evaluate(() => window.__sfpanel?.server?.name)).toBe('m-1')
+  // This tab is no one server's, so none is named; the menu is still headed by the chosen one.
+  await expect.poll(async () => (await bridge(page))?.nav[1].title).toBe('m-1')
+  expect((await bridge(page))!.server).toBeNull()
   expect(await systemLabel(page)).toBe('System')
   await page.getByRole('button', { name: '한국어', exact: true }).click()
   await expect.poll(() => systemLabel(page)).toBe('시스템')

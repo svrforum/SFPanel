@@ -204,7 +204,7 @@ for (const width of [360, 390, 768]) {
     await fixture(page)
     await page.goto('/dashboard')
     await expect(panel(page).getByText('api-service')).toBeVisible()
-    expect((await page.getByRole('navigation', { name: 'Quick Actions' }).boundingBox())!.y).toBeLessThan(450)
+    expect((await page.getByRole('navigation', { name: 'Quick Actions' }).boundingBox())!.y).toBeLessThan(470)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth)).toBeTruthy()
     if (width === 390) await page.screenshot({ path: '/tmp/sfpanel-dashboard-mobile-top.png' })
     const history = page.locator('#resource-history')

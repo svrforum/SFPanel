@@ -238,16 +238,16 @@ export function AddJailDialog({
                           : 'bg-muted/30 border-border/50 opacity-60 cursor-not-allowed'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-body font-medium font-mono">{tmpl.name}</span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 break-words text-body font-medium font-mono">{tmpl.name}</span>
                       {selectedTemplate?.id === tmpl.id ? (
-                        <Check className="h-3.5 w-3.5 text-primary" />
+                        <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                       ) : !tmpl.available ? (
-                        <span className="text-caption text-muted-foreground">
+                        <span className="shrink-0 whitespace-nowrap text-caption text-muted-foreground">
                           {isActive ? t('firewall.fail2ban.templateActive') : t('firewall.fail2ban.templateUnavailable')}
                         </span>
                       ) : (
-                        <span className="text-caption text-success">{t('firewall.fail2ban.templateAvailable')}</span>
+                        <span className="shrink-0 whitespace-nowrap text-caption text-success">{t('firewall.fail2ban.templateAvailable')}</span>
                       )}
                     </div>
                     <p className="text-caption text-muted-foreground mt-0.5 line-clamp-1">{tmpl.description}</p>

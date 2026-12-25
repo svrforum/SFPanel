@@ -314,7 +314,9 @@ test('an old cluster stack address opens the stack screen on its server through 
   // The shell was told: the old address pointed the client at the server
   // without a word, and the picker went on naming the attached one.
   await expect(page.getByRole('button', { name: /Choose a server: agent-1/ })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Cluster' }).click()
+  const main = page.getByRole('navigation', { name: 'Main menu' })
+  await main.getByRole('button', { name: 'All servers' }).click()
+  await main.getByRole('link', { name: 'Nodes' }).click()
   await expect(page).toHaveURL(/\/cluster\/nodes$/)
   // Leaving does not put the server back: it is the one chosen now.
   expect(await stored(page)).toBe('agent-1')
@@ -380,13 +382,13 @@ const SECTIONS: { name: string; at: RegExp; heading: string; tabbed?: boolean }[
   { name: 'the map', at: /^\/map\b/, heading: 'Network Map', tabbed: true },
   { name: 'group tasks', at: /^\/cluster\/tasks$/, heading: 'Group Tasks' },
   { name: 'the monitoring agents', at: /^\/agents$/, heading: 'Monitoring Agents' },
-  { name: 'home', at: /^\/home$/, heading: '' },
+  { name: 'home', at: /^\/home$/, heading: 'Home' },
   { name: 'the server list', at: /^\/cluster(\/(overview|nodes))?$/, heading: 'Nodes' },
   { name: 'key rotation', at: /^\/cluster\/security$/, heading: 'Key Rotation' },
   { name: 'settings', at: /^\/settings$/, heading: 'Settings' },
 ]
 // The pages about all servers name none, and neither does the account.
-const NAMES_NO_SERVER = /^\/(cluster|map|agents|settings)\b/
+const NAMES_NO_SERVER = /^\/(home|cluster|map|agents|settings)\b/
 
 test('every address of the list belongs to one section here', () => {
   expect(Object.keys(ADDRESSES).filter((path) => SECTIONS.filter((s) => s.at.test(path)).length !== 1)).toEqual([])
@@ -399,8 +401,8 @@ for (const { name, at, heading, tabbed } of SECTIONS) {
     for (const [path, lands] of Object.entries(ADDRESSES).filter(([to]) => at.test(to))) {
       // From a page about all servers each time: a page that broke would keep
       // its error screen through the next move and hide whether that one drew.
-      await page.goto('/cluster/overview')
-      await expect(page.getByRole('heading', { level: 1, name: 'Cluster' })).toBeVisible()
+      await page.goto('/cluster/nodes')
+      await expect(page.getByRole('heading', { level: 1, name: 'Nodes' })).toBeVisible()
       await moveTo(page, path)
       // Soft: one path that fails does not hide the others.
       await expect.configure({ soft: true }).poll(() => {
@@ -431,7 +433,8 @@ test('the menu and the tabs name the server shown', async ({ page }) => {
   const menu = page.getByRole('navigation', { name: 'Main menu' })
   await expect(menu.getByRole('link', { name: 'Files' })).toHaveAttribute('href', '/files?node=m-1')
   await expect(page.getByRole('navigation', { name: 'System' }).getByRole('link', { name: 'Processes' })).toHaveAttribute('href', '/processes?node=m-1')
-  await expect(menu.getByRole('link', { name: 'Cluster' })).toHaveAttribute('href', '/cluster')
+  await menu.getByRole('button', { name: 'All servers' }).click()
+  await expect(menu.getByRole('link', { name: 'Nodes' })).toHaveAttribute('href', '/cluster/nodes')
   await expect(menu.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
   await page.getByRole('button', { name: /Choose a server/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^agent-1\b/ }).click()
@@ -554,7 +557,7 @@ test.describe('phone', () => {
     // Past the drawer's closing slide: a drawer on its way out still shows.
     await page.waitForTimeout(1000)
     await expect(drawer).toHaveAttribute('data-state', 'open')
-    await expect(drawer.getByRole('heading', { name: 'm-2' })).toBeVisible()
+    await expect(drawer.getByRole('region', { name: 'm-2' })).toBeVisible()
   })
 
   test("the bottom bar's open tab, tapped again, adds no history; the bar and More name the server", async ({ page }) => {
@@ -574,7 +577,7 @@ test.describe('phone', () => {
     const drawer = page.getByRole('dialog')
     await expect(drawer.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard?node=m-1')
     await expect(drawer.getByRole('link', { name: 'Files' })).toHaveAttribute('href', '/files?node=m-1')
-    await expect(drawer.getByRole('link', { name: 'Cluster' })).toHaveAttribute('href', '/cluster')
+    await expect(drawer.getByRole('link', { name: 'Nodes' })).toHaveAttribute('href', '/cluster/nodes')
   })
 
   test('a switch stays on the page and replaces the address', async ({ page }) => {

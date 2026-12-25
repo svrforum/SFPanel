@@ -197,7 +197,7 @@ test('without a leader the servers are still there, their states are not claimed
   await expect(row(page, 'node-a').getByRole('button')).toHaveCount(0)
   expect(await menuOf(page, 'node-b')).toEqual(['Leave cluster…'])
   await page.getByRole('button', { name: 'Cluster actions' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Disband Cluster…'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Key Rotation', 'Disband Cluster…'])
   await page.keyboard.press('Escape')
 
   // One is elected: the states are the leader's word again.
@@ -305,7 +305,7 @@ test('tells how to reset an agent it removes, and to rotate what a manager took 
   // A manager keeps the cluster's secrets. The question said so and was gone
   // with the answer; the advice stays until it is closed.
   await choose(page, 'm-2', 'Remove node')
-  await expect(dialog).toContainText('rotate them on the Key Rotation tab')
+  await expect(dialog).toContainText('rotate them under Nodes, ⋯, Key Rotation')
   cluster.nodes = cluster.nodes.filter((n) => n.id !== 'm-2')
   await dialog.getByRole('button', { name: 'Remove node' }).click()
   await expect(advice).toBeVisible()
@@ -342,7 +342,7 @@ test('renames the cluster from the menu beside the heading, where its name stand
   const { calls } = await mockCluster(page)
   await page.goto('/cluster/nodes')
   await page.getByRole('button', { name: 'Cluster actions' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Update the panel…', /^Rename….*lab$/, 'Disband Cluster…'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Update the panel…', /^Rename….*lab$/, 'Key Rotation', 'Disband Cluster…'])
   await page.keyboard.press('Escape')
   await chooseForCluster(page, 'Rename')
   await page.getByRole('dialog').getByRole('textbox').fill('  lab-2  ')
@@ -375,11 +375,11 @@ test('adding a server is the one thing to do only while there is a single one', 
   const { cluster, push } = await mockCluster(page, { nodes: [manager(1, 'node-a')] })
   await page.goto('/cluster/nodes')
   const add = page.getByRole('button', { name: 'Add server' })
-  await expect(add).toHaveClass(/bg-primary/)
+  await expect(add).toHaveClass(/(^| )bg-primary/)
   cluster.nodes = [...cluster.nodes, agent(1, 'agent-1')]
   await push()
   await expect(rows(page)).toHaveCount(2)
-  await expect(add).not.toHaveClass(/bg-primary/)
+  await expect(add).not.toHaveClass(/(^| )bg-primary/)
 })
 
 test.describe('on a phone', () => {
@@ -431,6 +431,9 @@ test.describe('on a phone', () => {
 // Used about once a year, so it is behind the list's ⋯ and not a tab beside it.
 test('key rotation is opened from the list and leads back to it, with the focus on the page', async ({ page }) => {
   await mockCluster(page, { nodes: [manager(1, 'node-a'), manager(2, 'node-b'), agent(1, 'agent-1')] })
+  await page.route('**/api/v1/cluster/rotation', (route) => route.fulfill({ json: { success: true, data: {
+    jwt: { generation: 1, managers: [] }, proxy: { generation: 1, managers: [] }, agent_keys: { generation: 1, pending: 0, agents: [] }, ca: { current_pin: 'c'.repeat(64), raft_tls: true },
+  } } }))
   await page.goto('/cluster/nodes')
   await expect(page.getByRole('heading', { level: 1, name: 'Nodes' })).toBeVisible()
   await chooseForCluster(page, 'Key Rotation')

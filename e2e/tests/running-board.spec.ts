@@ -166,6 +166,8 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 // line at the top of the page as well, which names the servers.
 test('what scrolls away goes under the line that names the servers', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 }) // low enough for the board to scroll that far
+  // The line is drawn beside a folded menu: the open one says it itself.
+  await page.addInitScript(() => localStorage.setItem('sfpanel-sidebar-collapsed', 'true'))
   await mock(page)
   await page.goto('/cluster/running')
   const chip = page.getByRole('link', { name: /8096/ }).first()
