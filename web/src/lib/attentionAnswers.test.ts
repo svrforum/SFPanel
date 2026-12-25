@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AttentionItem, AttentionReport, ClusterNode, ClusterNodeMetrics } from '@/types/api'
 import type { AttentionLoad } from './attention'
-import { answered, asking, createTurns, failed, fleetServers, leaving, loadOf, settled, type Answers } from './attentionAnswers'
+import { answered, asking, createTurns, failed, fleetServers, leaving, loadOf, seenTo, settled, type Answers } from './attentionAnswers'
 
 // Asks, answers and dismissals cross on the way. A line put aside must not
 // come back with an answer that was already under way, and an answer that
@@ -34,6 +34,12 @@ describe('the answer of a server', () => {
     const stale = failed(asking(good, 'a'), 'a', 3, 'no answer')
     expect(loadOf(stale, 'a')).toEqual({ phase: 'ready', report: report(['x']), at: AT, lag: 0, refreshError: 'no answer' })
     expect(loadOf(answered(stale, 'a', 4, report([]), AT + 1), 'a')).toEqual({ phase: 'ready', report: report([]), at: AT + 1, lag: 0 })
+  })
+
+  it('that failed keeps why, where the panel has words for it, until there is an answer', () => {
+    const refused = failed(asking({}, 'a'), 'a', 1, 'signature refused', '시계가 맞는지 확인하세요.')
+    expect(loadOf(refused, 'a')).toEqual({ phase: 'error', error: 'signature refused', why: '시계가 맞는지 확인하세요.' })
+    expect(loadOf(failed(refused, 'a', 2, 'timeout'), 'a')).toEqual({ phase: 'error', error: 'timeout' })
   })
 
   it('that failed shows it is asked again only when the operator asked for it', () => {
@@ -108,6 +114,29 @@ describe('an item put aside', () => {
     const restored = answered(done, 'a', 5, report(['x', 'y']), AT)
     expect(shown(restored)).toEqual({ problems: ['x', 'y'], aside: [] })
     expect(shown(answered(restored, 'a', 4, report(['y'], { dismissed: [item('x')] }), AT))).toEqual({ problems: ['x', 'y'], aside: [] })
+  })
+})
+
+// Daily backups turned on from the page: the server keeps an answer ready for
+// ten seconds, and the next one still recommended what had just been done.
+describe('an item seen to from here', () => {
+  const suggests = (...ids: string[]) => report([], { suggestions: ids.map((id) => item(id, { kind: 'no_backup', level: 'notice' })) })
+  const suggested = (answers: Answers) => {
+    const load = loadOf(answers, 'a')
+    return load?.phase === 'ready' ? [...load.report.suggestions, ...load.report.dismissed].map((i) => i.id) : null
+  }
+  const done = seenTo(answered({}, 'a', 1, suggests('s', 'other'), AT), 'a', 's', AT + 1_000)
+
+  it('is off the page at once, and not among what was put aside', () => {
+    expect(suggested(done)).toEqual(['other'])
+  })
+
+  it('does not come back with an answer the server may have kept from before', () => {
+    expect(suggested(answered(done, 'a', 2, suggests('s', 'other'), AT + 10_900))).toEqual(['other'])
+  })
+
+  it('is back when the server still says so after that', () => {
+    expect(suggested(answered(done, 'a', 2, suggests('s', 'other'), AT + 11_000))).toEqual(['s', 'other'])
   })
 })
 

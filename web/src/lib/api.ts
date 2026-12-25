@@ -1001,10 +1001,11 @@ class ApiClient {
     }>('/system/backup/schedule')
   }
 
-  updateBackupSchedule(cfg: { enabled: boolean; interval_hours: number; retention: number }) {
+  updateBackupSchedule(cfg: { enabled: boolean; interval_hours: number; retention: number }, node?: string) {
     return this.request<{ message: string }>('/system/backup/schedule', {
       method: 'PUT',
       body: JSON.stringify(cfg),
+      node,
     })
   }
 

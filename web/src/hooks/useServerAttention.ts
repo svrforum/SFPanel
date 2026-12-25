@@ -3,8 +3,8 @@ import { useNodeQueue } from '@/hooks/useNodeQueue'
 import { useServerScope } from '@/hooks/useServerScope'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { api, type ApiError } from '@/lib/api'
-import type { AttentionServer, ItemLine, MutedLine } from '@/lib/attention'
-import { answered, asking, createTurns, failed, leaving, loadOf, settled, type Answers } from '@/lib/attentionAnswers'
+import { sayings, type AttentionServer, type ItemLine, type MutedLine } from '@/lib/attention'
+import { answered, asking, createTurns, failed, leaving, loadOf, seenTo, settled, type Answers } from '@/lib/attentionAnswers'
 import type { AttentionReport, MutedAttention } from '@/types/api'
 
 /** How often a page that shows what needs the operator asks again, while it is in sight. */
@@ -14,6 +14,11 @@ export const ATTENTION_REFRESH_MS = 30_000
 const CLOCK_MS = 5_000
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+/** The panel's words for what a server refused with; undefined where they are the server's own. */
+function wording(err: ApiError): string | undefined {
+  return err.serverMessage !== undefined && err.message !== err.serverMessage ? err.message : undefined
+}
 
 /** A server to ask or to tell; node is its ?node=, none for the server the page is on. */
 interface Asked {
@@ -26,18 +31,21 @@ interface Ask extends Asked {
   again?: boolean
 }
 
+/** What is done to a line is done on every server that says it; each rejects with the first refusal. */
 export interface AttentionActions {
-  /** Puts lines aside: off the page at once, back if their server would not take it. Rejects with the first refusal. */
+  /** Puts lines aside: off the page at once, back if their server would not take it. */
   dismiss: (lines: ItemLine[]) => Promise<void>
   /** Hides one for good, whether it is over or comes back. */
   hide: (line: ItemLine) => Promise<void>
   /** Takes back either. */
   restore: (line: ItemLine | MutedLine) => Promise<void>
+  /** Does what a line asks for (act, told the ?node= of its server); the line is off the page once that is done. */
+  seeTo: (line: ItemLine, act: (node?: string) => Promise<unknown>) => Promise<void>
 }
 
-/** Does one thing to every line, whichever of them fail; rejects with the first failure. */
-export async function forEachLine(lines: ItemLine[], act: (line: ItemLine) => Promise<void>): Promise<void> {
-  const ended = await Promise.allSettled(lines.map(act))
+/** Does one thing to every line, on every server that says it, whichever of them fail; rejects with the first failure. */
+export async function forEachLine<T extends { others?: T[] }>(lines: T[], act: (line: T) => Promise<void>): Promise<void> {
+  const ended = await Promise.allSettled(lines.flatMap(sayings).map(act))
   const refused = ended.find((e) => e.status === 'rejected')
   if (refused) throw refused.reason
 }
@@ -70,7 +78,7 @@ export function useAttentionAnswers(concurrency: number) {
       const at = Date.now()
       if (!signal.aborted) setAnswers((prev) => answered(prev, id, asked, report, at))
     } catch (err) {
-      if (!signal.aborted) setAnswers((prev) => failed(prev, id, asked, message(err)))
+      if (!signal.aborted) setAnswers((prev) => failed(prev, id, asked, message(err), wording(err as ApiError)))
     }
   }, [moment])
   const ask = useNodeQueue(run, concurrency)
@@ -97,8 +105,13 @@ export function useAttentionAnswers(concurrency: number) {
   }, [tell])
   const hideItem = useCallback((to: Asked, item: string) => tell(to, () => api.dismissAttention(item, to.node, true)), [tell])
   const restoreItem = useCallback((to: Asked, item: string | MutedAttention) => tell(to, () => api.restoreAttention(item, to.node)), [tell])
+  const seeToItem = useCallback(async (to: Asked, item: string, act: (node?: string) => Promise<unknown>) => {
+    await inTurn(to.id, () => act(to.node))
+    const at = Date.now()
+    setAnswers((prev) => seenTo(prev, to.id, item, at))
+  }, [inTurn])
 
-  return { answers, now, ask, moment, dismissItem, hideItem, restoreItem }
+  return { answers, now, ask, moment, dismissItem, hideItem, restoreItem, seeToItem }
 }
 
 // Asked without a ?node= of its own: the client adds the server picked, and
@@ -112,7 +125,7 @@ const HERE: Asked = { id: 'here' }
  */
 export function useServerAttention(): { server: AttentionServer; now: number; retry: () => void } & AttentionActions {
   const { clusterEnabled, currentId, currentName } = useServerScope()
-  const { answers, now, ask, dismissItem, hideItem, restoreItem } = useAttentionAnswers(1)
+  const { answers, now, ask, dismissItem, hideItem, restoreItem, seeToItem } = useAttentionAnswers(1)
 
   const refresh = useCallback(() => ask([HERE]), [ask])
   useVisibleInterval(refresh, ATTENTION_REFRESH_MS)
@@ -126,5 +139,6 @@ export function useServerAttention(): { server: AttentionServer; now: number; re
   const dismiss = useCallback((lines: ItemLine[]) => forEachLine(lines, ({ item }) => dismissItem(HERE, item.id)), [dismissItem])
   const hide = useCallback(({ item }: ItemLine) => hideItem(HERE, item.id), [hideItem])
   const restore = useCallback((line: ItemLine | MutedLine) => restoreItem(HERE, restorable(line)), [restoreItem])
-  return { server, now, retry, dismiss, hide, restore }
+  const seeTo = useCallback(({ item }: ItemLine, act: (node?: string) => Promise<unknown>) => seeToItem(HERE, item.id, act), [seeToItem])
+  return { server, now, retry, dismiss, hide, restore, seeTo }
 }

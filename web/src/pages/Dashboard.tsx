@@ -13,6 +13,7 @@ import { cn, formatBytes, formatDate, formatUptime } from '@/lib/utils'
 import { parseFirewallLine, type FirewallLogEntry } from '@/lib/logParsers'
 import { worstFilesystem } from '@/lib/filesystems'
 import { containerHealth, compareForSummary, containerNeedsAttention, noDocker, type ContainerHealth } from '@/lib/containerState'
+import { useOverview } from '@/hooks/useOverview'
 import { usePolledResource } from '@/hooks/usePolledResource'
 import { useServerScope } from '@/hooks/useServerScope'
 import { raidNeedsAttention } from '@/lib/raid'
@@ -20,7 +21,6 @@ import ResourceStatus from '@/components/ResourceStatus'
 import DashboardSection from './dashboard/DashboardSection'
 import QuickActions from './dashboard/QuickActions'
 
-const OVERVIEW_REUSE_MS = 10_000
 const CONTAINER_PILL: Record<ContainerHealth, string> = {
   running: 'bg-success/10 text-success', unhealthy: 'bg-warning/15 text-warning',
   restarting: 'bg-warning/15 text-warning', crashed: 'bg-destructive/10 text-destructive',
@@ -70,18 +70,11 @@ function SegmentedControl<T extends string>({ options, value, onChange, label }:
 
 export default function Dashboard() {
   const { t, i18n } = useTranslation()
-  const outletCtx = useOutletContext<LayoutOutletContext | undefined>()
-  const sharedOverview = outletCtx?.overview
   // In a cluster the heading is the name the node list gives, and the host's own
   // name goes under it.
-  const serverName = outletCtx?.serverName ?? null
+  const serverName = useOutletContext<LayoutOutletContext | undefined>()?.serverName ?? null
   const { href } = useServerScope()
-  const loadOverview = useCallback(() => {
-    const shared = sharedOverview?.data && sharedOverview.node === api.currentNode && Date.now() - sharedOverview.at < OVERVIEW_REUSE_MS
-      ? sharedOverview.data : null
-    return shared ? Promise.resolve(shared) : api.getDashboardOverview()
-  }, [sharedOverview])
-  const overview = usePolledResource(loadOverview, 60000, !outletCtx || !!sharedOverview)
+  const overview = useOverview()
   const containers = usePolledResource(loadContainers, 30000)
   const filesystems = usePolledResource(loadFilesystems, 30000)
   const backup = usePolledResource(loadBackup, 60000)

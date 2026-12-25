@@ -217,7 +217,11 @@
       "oneUnread": "This server could not be checked in full",
       "oneOld": "Update this server to see what needs attention",
       "noList": "The server list could not be loaded",
-      "noLeader": "Cut off from most of the managers. No alerts are sent meanwhile"
+      "noLeader": "Cut off from most of the managers. No alerts are sent meanwhile",
+      "notStarted": "This server's cluster did not start",
+      "othersUnchecked": "The other servers were not checked",
+      "openCluster": "Open the cluster page",
+      "updatePanel": "Update the panel"
     },
     "problem": {
       "serverOffline": "The server is offline",
@@ -260,7 +264,15 @@
       "guessing_other": "{{count}} sessions in an unknown state · Quit their tools and run them again to see it",
       "unread_one": "The sessions of {{count}} server could not be checked",
       "unread_other": "The sessions of {{count}} servers could not be checked",
-      "unreadHere": "This server's sessions could not be checked"
+      "unreadHere": "This server's sessions could not be checked",
+      "title": "Waiting sessions {{count}}",
+      "working": "{{count}} working",
+      "open": "Open",
+      "openTerminal": "Open terminal",
+      "none": "No session is waiting",
+      "noneKnown": "No session is waiting on the servers that answered",
+      "unknown": "Whether a session is waiting is not known",
+      "checking": "Checking the sessions…"
     },
     "suggestion": {
       "alerts": {
@@ -276,7 +288,10 @@
       "backup": {
         "title": "Back up every day",
         "body": "Saves the panel settings and your stack files daily and keeps seven. Volume data is not in it.",
-        "action": "Turn on"
+        "action": "Turn on",
+        "done": "Daily backups are on",
+        "failed": "Daily backups could not be turned on",
+        "failedOn": "Daily backups could not be turned on for {{names}}"
       },
       "updates": {
         "title_one": "Install {{count}} update",
@@ -296,7 +311,63 @@
         "body": "This server has an address the Internet can reach. Leave only SSH and this panel open.",
         "action": "View"
       },
-      "otherAction": "View"
+      "otherAction": "View",
+      "title": "Recommended {{count}}",
+      "pickServer": "Choose a server"
+    },
+    "list": {
+      "title": "Needs attention",
+      "more": "Show {{count}} more",
+      "fewer": "Show fewer",
+      "dismiss": "Dismiss",
+      "dismissed": "Dismissed",
+      "undo": "Undo",
+      "view": "View"
+    },
+    "server": {
+      "title": "Servers {{count}}",
+      "name": "Name",
+      "state": "State",
+      "cpu": "CPU",
+      "memory": "Memory",
+      "disk": "Disk",
+      "containers": "Containers",
+      "well": "OK",
+      "problems_one": "{{count}} needs attention",
+      "problems_other": "{{count}} need attention",
+      "partly": "Not read in full",
+      "missing": "Not checked: {{sources}}",
+      "asking": "Checking…",
+      "offline": "Offline",
+      "lastHeard": "Last seen {{ago}}",
+      "neverHeard": "Never answered",
+      "noAnswer": "Not answering",
+      "lastAnswer": "Last answer {{ago}}",
+      "old": "Shown after an update",
+      "joining": "Joining",
+      "attached": "The server you are on",
+      "onlyAttached": "Only the server you are on was checked",
+      "here": "This server"
+    },
+    "source": {
+      "containers": "containers",
+      "services": "services",
+      "filesystems": "disks",
+      "raid": "RAID",
+      "backup": "scheduled backup",
+      "certificate": "certificate",
+      "updates": "updates",
+      "sessions": "sessions",
+      "other": "something else"
+    },
+    "aside": {
+      "open": "Dismissed items {{count}}",
+      "title": "Dismissed items",
+      "hint": "An item comes back when it happens anew. One that keeps recurring can stay hidden.",
+      "restore": "Restore",
+      "hide": "Keep hidden",
+      "hidden": "Kept hidden",
+      "none": "Nothing is dismissed"
     }
   },
   "dashboard": {
