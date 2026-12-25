@@ -6,6 +6,44 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.113.0] – 2026-12-26
+
+### Added
+
+- **Go to**: Ctrl+K (⌘K on a Mac, Ctrl+Shift+K in a terminal) opens a field that finds a page, a server, a terminal session or a stack by its name, on every server. Ctrl+K and Enter is the way back to the session you were in. On a phone it is the first thing in More.
+- **An address typed without `https://` reaches the panel.** A plain GET on the panel's port is answered with a redirect to the same address over HTTPS; it used to end on a blank page that said the server speaks HTTPS. Nothing else is served without TLS, and the redirect is not a permanent one.
+- A new panel backs itself up daily from the start. Panels that are already running are not changed: one press under Settings › Updates & Backups turns it on.
+
+### Changed — one server
+
+- **Packages open on what is waiting to be installed**, security updates counted apart, without fetching anything, and say when a restart is still owed. A search puts the package that was typed first.
+- **Scheduled tasks say in words when they run, and when they last did.** The server's own systemd timers are in the same list.
+- **Services put the failed ones first and tell what became of an action**: one that started and died at once is not reported as started, and stopping one that another unit starts again says which.
+- **Processes say which service or container they belong to**, and their CPU is counted the way the server's is.
+- Tuning is one line: how many settings differ from the recommended values, by what the kernel has now.
+- **The dashboard is about how this server is.** The four numbers stand in a phone's first screen; the shortcuts and the copy of the logs are gone, and so is the light that said the numbers were live: it speaks when they are not.
+
+### Changed — all servers
+
+- **The running board starts with a search and the servers**, each with what runs there; what is stopped is folded under it. The search finds ports too. On a phone the servers start closed. One server's board is its part of this one.
+- Group tasks have one button, which does what it says: preview, then run. A manager that does not answer, and would stop any run, is named before the form is filled in.
+- Key rotation is four short cards that name a server only when it stands in the way.
+
+### Changed — account and settings
+
+- Settings are five tabs, alerts second. Language and theme are the last card of the account.
+- **Turning on two-factor hands you the recovery codes**, in a window that closes by its own button only. On a phone the key goes to an authenticator on that phone; it showed a picture the phone could not scan.
+- **Updates and backups say what is so in the first line**: whether there is a newer version, whether backups are being made. An update whose new version did not start, and was put back, is told; only the journal had it.
+- **The audit log opens on who signed in, from where, and who tried**, in words. The ticket every connection asks for is no longer a line: they were most of the log.
+- Sign-in tells whoever is locked out how to get back in, and the first setup gives commands that work from outside the network.
+- The installer ends with the server's address, the browser's warning and the account to create, in place of thirty-seven lines.
+
+### Fixed
+
+- A password change or a wrong code is said under its field, and keeps what was typed.
+- A code pasted from an authenticator with a space in it was cut short and refused.
+- The first setup drew its form on a panel that already had an account, and refused it once filled in.
+
 ## [0.112.0] – 2026-12-26
 
 ### Changed — disks

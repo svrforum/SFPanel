@@ -41,7 +41,7 @@
 | `/setup` | Setup | X | 없음 (독립) | 초기 관리자 계정 생성 (첫 실행 시) |
 | `/` | - | O | Layout | `/home`으로 리다이렉트 |
 | `/dashboard` | Dashboard | O | Section | 시스템 대시보드 (실시간 메트릭). 단일 서버에서는 대시보드 메뉴 항목의 `요약` 탭(탭 줄 `요약 · 실행 중인 항목`). 클러스터에는 실행 현황이 따로 있어 탭 줄이 없다 |
-| `/running` | Running | O | Section | 단일 서버에서는 대시보드의 `실행 중인 항목` 탭(레지스트리 `standaloneOnly`), 클러스터에서는 탭 줄 없이 이 이름이 제목이다(탭 제목은 두 모드 모두 이 이름). 실행 현황 — 노드 범위: 서버 고르기가 고른 서버(주소의 `?node=`, 클러스터가 아니면 이 서버)에서 돌고 있는 스택·독립 컨테이너·게시 포트와 확인할 것. 아래 "Running (실행 현황)" |
+| `/running` | Running | O | Section | 단일 서버에서는 대시보드의 `실행 중인 항목` 탭(레지스트리 `standaloneOnly`). 클러스터에서는 `/cluster/running`의 그 서버 구역으로 replace |
 | `/appstore` | AppStore | O | Docker | 앱스토어 (원클릭 Docker 앱 설치). Docker 메뉴 항목의 마지막 탭 — 주소는 `/docker` 밖 그대로(아래 `/docker` 행) |
 | `/appstore/:appId` | AppStore | O | Docker | 앱 상세 딥링크 (URL로 상세 모달 직접 오픈, 뒤로가기 지원) (v0.42.0) |
 | `/appstore` (모달) | AppStoreDetailModal | O | AppStore 내장 | 앱 상세 + 설치 모달 (SSE 설치 진행률) |
@@ -154,41 +154,39 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 - **상태**: username, password, confirmPassword, error, loading
 
 ### Dashboard
-- **파일**: `web/src/pages/Dashboard.tsx` (~600줄)
-- **기능**: 노드 단위 시스템 현황 대시보드 (클러스터 Layout 내에서 선택 노드 범위로 렌더)
-  - 맨 위 한 줄: 실시간 수신 상태, **주 IP**, 가동 시간, 갱신 시각. 서버 이름은 셸(메뉴·화면 위 한 줄)만 말하고 여기서 되풀이하지 않는다
-  - 호스트 정보 (hostname, OS, platform+version, kernel, uptime, CPU 코어)
-  - **확인할 것** (있을 때만, 맨 위): 보고 있는 서버의 `GET /system/attention` 답을 홈과 같은 `ProblemList`로(`useServerAttention`, 30초). 대시보드가 스스로 판정하지 않는다. 줄은 그 일을 보는 화면으로 가고(`lib/attention.ts`의 `problemPath`, 클러스터에서는 `?node=`), 옆의 단추로 치워 두면 알림에서 되돌릴 수 있다(`useDismissLines`). 서버가 읽지 못한 원천은 "확인하지 못한 것"으로 다시 시도 단추와 함께, 이 라우트가 없는 옛 서버는 업데이트하라는 말과 링크로 말한다. 그 밖에 갱신하지 못한 영역은 수만 세고, 각 영역이 자기 오류를 보인다. 치워 둔 컨테이너(`dismissed`)는 Docker 카드의 수에서도 빠진다
-  - 실시간 메트릭 카드 4개 (CPU / 메모리+Swap / 디스크 / 네트워크)
-  - CPU/메모리 히스토리 차트 (**1/4/12/24h** 범위 토글)
-  - Docker 컨테이너 요약 (실행/중지/전체 카운트 + 최근 컨테이너 목록, "전체 보기" → /docker)
-  - 네트워크 I/O 실시간 송수신 속도 및 누적량
-  - Top 프로세스 테이블 (CPU 사용률 상위, 10초마다 갱신)
-  - 최근 로그 — **syslog / 방화벽 탭 토글** (각 8 / 50줄; "전체 보기"는 보고 있는 탭의 소스로 로그 화면을 연다: `/logs?source=syslog|firewall`)
-  - **업데이트 배너** (`update_info` 기반) → `/settings?tab=system`
-  - 빠른 실행 바로가기 5개 (파일, Docker, 패키지, 크론, 로그)
-- **사용 API**: `api.getDashboardOverview()` (host+metrics+history+version+update_info **통합**), `api.getNetworkInterfaces()`, `api.getTopProcesses()`, `api.getContainers()`, `api.readLog('syslog', 8)`, `api.readLog('firewall', 50)`
-- **WebSocket**: `useWebSocket({ url: '/ws/metrics' })` — 실시간 메트릭(2초), 클러스터 래핑(노드 타겟 가능)
-- **사용 컴포넌트**: MetricsCard, MetricsChart, Table (shadcn/ui)
-- **변경 이력**: 기존 `getSystemInfo()`+`getMetricsHistory()` 2회 호출 → `getDashboardOverview()` 단일 호출로 통합(초기 로드 요청 수 감소). 호스트 정보에 IP, 로그 패널에 방화벽 탭, 상단 업데이트 배너 추가.
+- **파일**: `web/src/pages/Dashboard.tsx`, 실시간 값은 `hooks/useLiveMetrics.ts`
+- **기능**: 고른 서버 하나가 어떤지. 다른 화면으로 가는 바로가기나 다른 화면의 내용(최근 로그)은 두지 않는다
+  - 제목 아래 한 줄: 주 IP와 가동 시간(`formatUptime(초, 언어)` — "17일 10시간", 하루가 넘으면 분은 없다)
+  - **확인할 것** (있을 때만, 맨 위): 보고 있는 서버의 `GET /system/attention` 답을 홈과 같은 `ProblemList`로(`useServerAttention`, 30초). 대시보드가 스스로 판정하지 않는다. 서버가 읽지 못한 원천은 "확인하지 못한 것"으로, 이 라우트가 없는 옛 서버는 업데이트하라는 말로. 치워 둔 컨테이너(`dismissed`)는 Docker 카드의 수에서도 빠진다
+  - 자원 카드 4개(CPU·메모리·디스크·네트워크)는 `/ws/metrics`로 2초마다. 15초 동안 새 값이 없으면 그때만 "실시간 연결이 끊겼어요 · N초 전 값"이라고 말한다
+  - 자원 사용 추이(1/4/12/24시간), Docker 컨테이너(실행 중·주의 필요·중지), 프로세스 현황(CPU 상위), 서버 상세(호스트명·OS·커널·코어). 폰에서는 추이·프로세스·서버 상세가 접혀 있다(`DashboardSection`)
+  - 맨 아래: 백업 상태와 새 버전 링크 → `/settings?tab=system`
+- **사용 API**: `api.getDashboardOverview()`, `api.getMetricsHistory()`, `api.getNetworkInterfaces()`, `api.getTopProcesses()`, `api.getContainers()`, `api.getFilesystems()`, `api.getBackupSchedule()`
+
+### 바로 가기 (`components/GoTo.tsx`)
+- 화면·서버·터미널 세션·스택을 이름으로 찾아 연다. 데스크톱은 로고 아래 줄이나 키로 여는 대화상자(`GoToDialog`), 폰은 `더보기`의 첫 칸 — 글자를 치면 타일 자리에 결과가 선다
+- **키** (`lib/goTo.ts` `opensGoTo`): `Ctrl+K`는 터미널 화면과 편집기(`.xterm`·`.monaco-editor`) 밖에서, `Ctrl+Shift+K`와 Mac의 `⌘K`는 어디서나. 창의 캡처 단계에서 받아 멈추므로 셸로 가지 않는다. 다른 대화상자가 열려 있으면 아무것도 하지 않는다. `e.code`도 보아 한글 자판에서도 된다
+- **찾는 것**: 메뉴 레지스트리의 모든 항목·탭과 설정 탭(한국어 이름, 영어 이름, 화면에 보이지 않는 `words`), 노드 목록의 서버, 응답하는 서버마다 `GET /ai/sessions`·`GET /docker/compose`(여섯 대씩, 10초, `hooks/useGoTargets.ts`). 종류마다 다섯, 글자로 시작하는 이름 먼저. 끝난 세션은 쳐야만 나온다. 비어 있으면 마지막에 본 세션부터라 `Ctrl+K` → `Enter`가 하던 세션으로 가는 길이다
+- 답은 1초를 기다려 함께 그리고, 늦은 답은 다음 글자에 끼어든다 — 누르려던 줄이 움직이지 않게. 답하지 않은 서버는 이름을 말한다. 고른 곳의 주소에는 그 서버(`?node=`)가 붙는다
 
 ### Running (실행 현황)
-- **파일**: `web/src/pages/Running.tsx` + `web/src/pages/running/**` (구역·타일·확인 필요·호스트 포트·데이터 훅, 캔버스는 `running/canvas/**`), 판정은 `web/src/lib/running.ts`, 캔버스 배치는 `web/src/lib/runningLayout.ts`(둘 다 순수 함수, `*.test.ts`)
-- **기능**: 지금 돌고 있는 것을 한 화면에 — 무엇이 문제인지가 맨 위. 보고 이동하는 곳이라 시작·중지 같은 동작은 없다.
+- **파일**: `web/src/pages/Running.tsx` + `web/src/pages/running/**` (구역·타일·호스트 포트·데이터 훅, 캔버스는 `running/canvas/**`), 규칙은 `web/src/lib/running.ts`, 캔버스 배치는 `web/src/lib/runningLayout.ts`(둘 다 순수 함수, `*.test.ts`)
+- **기능**: 어느 서버에서 무엇이 도는지. 손볼 것을 고르는 일은 홈의 몫이라 합계 숫자나 확인할 것 목록은 두지 않는다. 보고 이동하는 곳이라 시작·중지 같은 동작도 없다.
+  - **클러스터의 `/running`**은 `/cluster/running#running-node-<id>`로 replace: 그 서버의 구역이 펼쳐지고, 보이는 곳에 오고, 머리가 초점을 받는다. 단일 서버의 `/running`은 대시보드의 탭 그대로
   - 맨 위의 `StaleListNote`: 노드 목록을 다시 읽지 못해 앞서 읽은 보드를 두고 있을 때만 그렇다고 말하고 [다시 시도]를 준다. 첫 읽기의 실패는 본문이 한 번만 말한다. 화면을 떠난 뒤 도착한 노드 목록으로는 어느 노드에도 묻지 않는다
-  - 합계: 노드 온라인 n/m(데이터센터 범위만), 스택, 실행 중인 컨테이너, 확인 필요. 불러오지 못한 노드는 합계에서 빼고 "서버 N대는 불러오지 못해 합계에서 뺐습니다"라고 말한다
-  - **확인 필요 N** (N > 0일 때만): 순서는 응답 없는 노드 → 재시작 반복·비정상(상태 검사 실패)·dead 컨테이너 → 일부만 실행 중인 스택(실행 중이 아닌 컨테이너 가운데 코드 0으로 끝나지도, 누가 멈추지도 않은 것이 있을 때만 — `stackInPart`; 한 번 돌고 코드 0으로 끝난 작업만 남은 스택은 "일부 실행 2/3"이라고 적되 경고색도 줄도 없다) → 0이 아닌 코드로 종료했거나(누가 멈춘 것은 빼고 — 행의 `stop_requested`) 시작하지 못한(행의 `start_failed` — "시작 실패"라고 적고, Docker가 함께 주는 지난번 종료 시각은 적지 않는다) 컨테이너. 같은 순위는 노드 순서, 이름 순. 스택은 컨테이너 문제를 모아 한 줄이고(가장 나쁜 순위), 컨테이너 하나가 전부인 줄은 그 로그(`/docker/containers?container=<id>&tab=logs`)로, 나머지는 스택으로 간다. 아무것도 돌지 않고 실패도 없는 스택은 일부러 내린 것으로 보고 줄을 만들지 않는다. 비정상 종료는 얼마나 오래됐든 센다 — 대시보드·컨테이너 목록과 같은 공용 `containerNeedsAttention`
-  - 노드 구역(데이터센터 범위): 이름(접기 버튼, 접힘은 `localStorage` `sfpanel-running-folded`), 종류·역할(`KindBadge`), 상태(`NodeStatus`)와 응답이 없으면 마지막 응답, CPU·메모리·디스크(`/cluster/overview`의 metrics). 노드 범위는 구역 머리 없이 한 카드
+  - 찾기가 먼저, 그다음 서버들. 찾기는 이름과 게시된 포트(숫자)를 보고, 멈춘 것도 찾아 그 묶음을 펼친다
+  - 서버 구역: 이름(접기 버튼)과 오른쪽에 거기서 도는 것의 수(가상 머신·LXC, 스택, 독립 컨테이너), 응답이 없으면 그 자리에 붉은 "응답 없음 · 마지막 응답 …". 손으로 접거나 편 것은 `localStorage` `sfpanel-running-folded`(`{id: 접힘}`, 예전의 목록은 접힌 것으로 읽는다)에 남고, 남은 것이 없으면 데스크톱은 펼침·폰은 접힘. 찾는 동안은 맞는 구역이 펼쳐진다
+  - **멈춘 것 N** (`parted`, 구역 끝의 접힌 줄): 도는 것이 하나도 없는 스택, 끝난 컨테이너, 꺼진 게스트. 여기서는 아무것도 경고색이 아니다. 위의 타일은 도는 것 가운데 재시작 반복·상태 이상·일부 실행(`stackInPart`)일 때만 붉다
   - **스택 N**: 패널이 관리하는 스택은 컨테이너가 없어도 타일이 있고, 그 컨테이너는 **compose가 돌았던 디렉터리**(`com.docker.compose.project.working_dir` 라벨이 스택의 `path`이거나 그 아래)로 맞춘다 — 패널은 프로젝트 이름을 주지 않고 compose를 돌리므로 `com.docker.compose.project` 라벨은 파일의 `name:`, `.env`의 `COMPOSE_PROJECT_NAME`, 점이 빠진 디렉터리 이름일 수 있고, 라벨로 맞추면 돌고 있는 스택이 "중지됨"으로 보였다(스택 화면의 `ListProjectsWithStatus`와 같은 방식). 디렉터리로 하나도 못 찾은 스택만 라벨 이름(대소문자 무시)으로 맞춘다. 그 밖에 라벨로만 보이는 프로젝트도 타일이 된다(관리 스택과 이름이 같으면 관리 스택 다음에). 상태 말 실행 중(n=m) / 일부 실행(0<n<m) / 중지됨(n=0) + n/m, 서비스 이름(컨테이너 이름에서 프로젝트 접두사와 복제 번호를 뺀 것, 같은 이름은 한 번 — 가장 나쁜 컨테이너의 말로), 실행 중이 아닌 서비스는 말(재시작 중, "1시간 전 종료 (코드 1)" 등)과 함께
   - **독립 컨테이너 N**: 라벨 없는 컨테이너. 실행 중이면 이미지, 종료했으면 언제·코드
   - **포트 칩**: 게시된 포트(`PublicPort > 0`)만, 포트+프로토콜마다 하나(0.0.0.0과 ::는 하나). 127.0.0.1·::1에만 묶이면 "내부", 링크 아님. TCP만 링크 — 새 탭(`target="_blank" rel="noopener noreferrer"`, 이름에 "새 탭에서 열림"). 판정은 게시 포트와 컨테이너 포트(`PrivatePort`)를 **둘 다** 본다: 둘 중 하나가 443·8443이면 `https`(`4443:443`), 둘 중 하나가 아래 목록이면 링크 아님(`5433:5432`). 호스트는 모든 주소(0.0.0.0·::)에 묶인 포트면 이 브라우저가 붙은 노드는 브라우저가 쓰는 호스트 이름(데스크톱 앱은 서버 주소의 호스트), 다른 노드는 `api_address`의 호스트(IPv6는 대괄호); 특정 주소에만 묶인 포트는 그 주소(루프백이 아닌 첫 주소). 22·21·23·25·53·110·143·465·587·993·995·1433·1521·1883·3306·5432·5672·6379·8883·9092·11211·27017과 UDP는 말만
   - 타일 → 기존 화면: 관리 스택은 `/docker/stacks/<name>`, 라벨로만 보이는 스택은 그 노드의 `/docker/containers?search=<name>`, 컨테이너는 그 노드의 `/docker/containers?container=<id>`. 모두 링크다(`NodeLink`). 데이터센터 범위에서는 주소에 그 노드를 단다(`?node=<id>`, `hrefWithNode`) — 셸이 주소의 서버를 고르므로 새 탭이나 북마크로 열어도 그 노드의 화면이다. 노드 범위의 링크는 노드를 달지 않는다(셸이 지금 서버를 다시 붙인다). 컨테이너 화면의 검색은 이름·이미지와 함께 compose 프로젝트 라벨도 찾는다(라벨로만 보이는 스택의 컨테이너가 프로젝트 이름 없이 지어져 있어도 나온다)
   - **호스트에서 직접 듣는 서비스** (`<details>`): 열 때마다 `/system/portmap`을 묻고 컨테이너 포트가 아닌 행만 "sshd :22"처럼 보인다. 닫혀 있으면 묻지 않는다
-  - **가상 머신·LXC N** (Proxmox VE 노드, 스택 위): `GET /system/guests`의 게스트를 vmid 순으로. 타일은 이름(없으면 "VM 130"), 상태 말(실행 중 / 중지됨 / 일시 중지됨 / 일시 중단됨 / 알 수 없음, 그 밖의 말은 Proxmox가 보낸 그대로 — 실행 중만 색), "VM 101 · CPU 4 · 메모리 1.0 GB / 4.0 GB"(멈춘 게스트는 할당량만, CPU는 소수 둘째 자리까지), 태그. 링크가 아니다(게스트 화면이 없다). 시작·중지 없음, 확인 필요에 들지 않고 합계에도 더하지 않는다. 목록을 받지 못하면(`PVE_GUESTS_ERROR` 등) 묶음 제목 아래 "목록을 불러오지 못했습니다."와 이유 — "게스트 없음"으로 그리지 않는다. 404(이 경로가 없는 이전 버전 노드)나 빈 목록이면 묶음이 없다
-  - **어느 게스트가 어느 서버인가**: 게스트의 MAC 하나가 노드 X의 인터페이스(`GET /network/interfaces`의 `mac_address`) MAC과 같으면(대소문자 무시) 그 게스트는 X다(`guestServers`, `running.ts`). 빈 주소·전부 0인 주소는 맞추지 않고, 두 노드에 같이 있는 주소는 어느 쪽도 가리키지 않으며, 게스트는 자기 호스트를 가리키지 않고, 두 노드를 가리키는 게스트는 아무것도 가리키지 않는다. 한 노드를 여러 게스트가 가리키면 그중 실행 중인 하나만(정확히 하나가 아니면 아무도 아님 — 주소를 유지한 채 복원한 백업은 멈춘 사본이다). 호스트가 자기 게스트의 게스트가 되는 고리는 주어진 순서에서 뒤의 것을 버린다. 맞은 타일은 "클러스터 노드 <이름>" 링크 — 데이터센터 범위는 같은 페이지의 그 노드 구역(`#running-node-<id>`)으로 스크롤하고 구역 머리에 초점(찾기가 그 구역을 숨겼으면 검색어를 먼저 지운다), 노드 범위는 그 노드를 주소에 단 `/running?node=<id>`
+  - **가상 머신·LXC N** (Proxmox VE 노드, 스택 위): `GET /system/guests`의 게스트를 vmid 순으로. 타일은 이름(없으면 "VM 130"), 상태 말(실행 중 / 중지됨 / 일시 중지됨 / 일시 중단됨 / 알 수 없음, 그 밖의 말은 Proxmox가 보낸 그대로 — 실행 중만 색), "VM 101 · CPU 4 · 메모리 1.0 GB / 4.0 GB"(멈춘 게스트는 할당량만, CPU는 소수 둘째 자리까지), 태그. 링크가 아니다(게스트 화면이 없다). 시작·중지 없음, 목록을 받지 못하면(`PVE_GUESTS_ERROR` 등) 묶음 제목 아래 "목록을 불러오지 못했습니다."와 이유 — "게스트 없음"으로 그리지 않는다. 404(이 경로가 없는 이전 버전 노드)나 빈 목록이면 묶음이 없다
+  - **어느 게스트가 어느 서버인가**: 게스트의 MAC 하나가 노드 X의 인터페이스(`GET /network/interfaces`의 `mac_address`) MAC과 같으면(대소문자 무시) 그 게스트는 X다(`guestServers`, `running.ts`). 빈 주소·전부 0인 주소는 맞추지 않고, 두 노드에 같이 있는 주소는 어느 쪽도 가리키지 않으며, 게스트는 자기 호스트를 가리키지 않고, 두 노드를 가리키는 게스트는 아무것도 가리키지 않는다. 한 노드를 여러 게스트가 가리키면 그중 실행 중인 하나만(정확히 하나가 아니면 아무도 아님 — 주소를 유지한 채 복원한 백업은 멈춘 사본이다). 호스트가 자기 게스트의 게스트가 되는 고리는 주어진 순서에서 뒤의 것을 버린다. 맞은 타일은 "클러스터 노드 <이름>" 링크 — 데이터센터 범위는 같은 페이지의 그 노드 구역(`#running-node-<id>`)으로 스크롤하고 구역 머리에 초점(찾기가 그 구역을 숨겼으면 검색어를 먼저 지운다)
   - 찾기: 스택·컨테이너·서비스 이름과 게스트 이름·vmid로 타일을 거른다(노드 전체). 불러온 것 중 맞는 것이 없으면 그렇다고 말하고 [검색어 지우기]. 불러오지 못한 노드는 찾는 동안에도 이유를 보인다
   - 비어 있으면(Docker는 있고 아무것도 없음) "아직 돌고 있는 것이 없습니다"와 앱 스토어·Docker › 스택 링크
-- **보기 전환**: ⋯의 `캔버스로 보기`/`보드로 보기`(지금 아닌 쪽 하나). 고른 것은 `localStorage` `sfpanel-running-view`에 남고, 기본은 어느 기기에서나 보드(휴대폰과 화면 낭독기를 위한 형태). 예전의 네트워크·랙 보기는 구성도의 기기·랙 탭이 됐다: 저장값이 `network`나 `rack`이면 실행 현황(`/running`·`/cluster/running`)은 보드를 묻기 전에 `/map`·`/map/rack`으로 보내고(replace, `lib/running.ts` `readRunningView` → `useMovedView`), 구성도가 열리면(`MapPage`의 마운트 effect, `settleMovedView`) 저장값을 `board`로 고친다 — 그 뒤로는 보드. 고치는 쪽이 실행 현황이 아니라 구성도인 것은, 이동이 구성도에 닿지 못하면(구성도 코드가 오기 전에 다른 곳으로 가면) 저장값이 남아 다음에 실행 현황을 열 때 다시 보내게 하려는 것이다. 보내는 `<Navigate>`와 같은 커밋에서 도는 셸의 "다시 붙이기"는 주소가 이미 바뀐 것을 보고 비켜선다(`useServerScope`) — 그러지 않으면 옛 주소에 `?node=`를 붙여 이동을 덮는다. 찾기 칸은 보드·캔버스를 거른다. 캔버스 보기에는 합계와 확인 필요 목록이 없다 — 그래서 타일이 스스로 말한다: 같은 상태 말에 더해, 확인이 필요한 타일은 모서리의 경고 표시와 "확인 필요"라는 말(화면 낭독기용)을 지닌다(빨간 테두리만으로 구별하지 않는다)
+- **보기 전환**: ⋯의 `캔버스로 보기`/`보드로 보기`(지금 아닌 쪽 하나). 768px 아래에서는 전환이 없고 저장값과 상관없이 보드다(`PHONE`, `hooks/useMediaQuery.ts`) — 폰 폭의 캔버스는 글자가 3px가 된다. 고른 것은 `localStorage` `sfpanel-running-view`에 남는다. 저장값이 예전의 `network`나 `rack`이면 보드를 묻기 전에 `/map`·`/map/rack`으로 보내고(`useMovedView`), 구성도가 열리면(`settleMovedView`) `board`로 고친다
 - **캔버스** (`running/canvas/RunningCanvas.tsx`, `React.lazy` + "캔버스를 불러오는 중…" `Suspense`): 보드와 같은 데이터를 지도로. 서버마다 상자 하나(사용자 정의 노드 `ServerBox`) — 보드의 노드 머리(이름, 종류, 상태 말, CPU·메모리·디스크)와 그 아래 게스트·스택·독립 컨테이너의 작은 타일(이름, 상태 말, n/m — 포트 칩 없음, `words.ts`의 같은 함수). 스택·컨테이너 타일은 보드와 같은 곳으로 가는 링크이고(`nodrag nopan` — 누르면 상자를 끌거나 화면을 옮기지 않는다), 게스트 타일은 링크가 아니다. 이름은 한두 줄, 그보다 길면 잘리고 `title`과 접근 가능한 이름에 전체가 남는다. 할 말이 있으면(응답 없음·불러오는 중·실패·Docker 없음·비어 있음·게스트 실패) 보드와 같은 말이 한 줄. 한 번 읽은 뒤 갱신에 실패한 노드는 마지막으로 본 내용을 그린 채 "갱신하지 못해 HH:MM에 본 내용을 보여 줍니다"를 그 묶음 위에 쓴다(찾는 중에도)
   - **선** (`canvas/GuestEdge.tsx`, 사용자 정의 선 `guest`): 클러스터 노드인 게스트의 타일 오른쪽에서 나와, 호스트 상자 옆 틈의 세로 통로로 꺾고, 서버들이 놓인 줄 **위**의 가로 길을 따라가, 그 서버 상자의 윗변(왼쪽에서 `CANVAS.anchorX`)으로 내려온다 — 상자를 지나지 않고 돌아간다(`runningLayout.ts` `edgePoints`/`edgePath`, 모서리는 둥글게). 선마다 자기 통로와 자기 길이 있고(`Route { channel, lane }`, `layoutBoxes`가 계산), 서로 교차하지 않는다. 움직이지 않음, `--muted-foreground` 색, 접근 가능한 이름 "pve-host의 VM delta-vm → delta-node"(`role=img`). 그 밖에는 선이 없고 루트 노드도 없다. 선의 끝은 게스트 타일 안의 핸들인데, 타일은 그 게스트가 노드라는 것이 알려진 뒤에야 핸들을 갖는다(인터페이스 읽기는 캔버스가 그려진 뒤에 온다). 라이브러리는 상자를 잴 때만 핸들을 읽고 크기가 바뀔 때만 다시 재므로, 상자들이 바뀔 때마다 `useUpdateNodeInternals`로 핸들을 다시 읽는다 — 그러지 않으면 같은 크기의 상자에 생긴 핸들은 읽히지 않아 선이 그려지지 않았다. 상자는 잰 크기(`measured`)를 넘겨받은 채로 바뀌므로 갱신 때마다 숨었다 다시 나타나지 않는다
   - **배치** (`runningLayout.ts` `layoutBoxes` → `{ placed, routes }`): 누구의 게스트도 아닌 서버가 한 묶음의 머리. 그 서버의 게스트인 서버들은 **그 옆에 한 줄로**, 윗변을 맞춰 놓고(각자 다시 자기 묶음의 머리가 된다) — 게스트 타일과 같은 높이에 세로로 쌓으면 Proxmox 호스트 하나에 노드인 VM이 넷일 때 화면의 세 배 높이가 됐다. 줄 위에는 선이 지날 자리를 선 개수만큼 비운다. 줄의 순서는 가장 아래 게스트 타일의 서버가 먼저(호스트에 가장 가깝게) — 그 순서에서 선이 서로 교차하지 않는다(가장 아래 타일: 가장 바깥 통로·가장 낮은 길, 가장 위 타일: 가장 안쪽 통로·가장 높은 길). 묶음들은 보드 순서대로 줄에 놓되, 캔버스 영역의 가로세로 비(열 때와 "자동 정렬" 때 잰다 — 창 크기를 바꾸는 동안에는 다시 놓지 않는다)에서 전체가 가장 크게 보이는 줄바꿈을 고른다: 넓은 화면에서는 옆으로 나란히, 휴대폰에서는 위아래로. 상자 크기는 줄 수와 같은 상수(`CANVAS`)로 계산하고 상자도 그 상수대로 그려서 처음 배치에 잴 것이 없고 배치와 그림이 어긋나지 않는다. 찾기는 상자를 줄일 뿐 옮기지 않는다(배치는 거르기 전 내용으로)
@@ -196,7 +194,6 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
   - **화면 맞춤**: 캔버스는 노드들이 답하기 전에 뜬다 — 상자는 비어서 그려졌다가 채워지고, 어느 게스트가 어느 노드인지 알려지면 자리도 바뀐다. 그래서 보기는 한 번만 맞추지 않고, 배치의 범위(`computed.placed`와 옮겨 둔 자리의 바깥 경계)가 바뀔 때마다 다시 맞춘다 — 운영자가 보기를 잡기 전까지만: 끌거나, 확대·축소하거나(휠·핀치·버튼), 상자를 옮기거나, Tab으로 화면 밖 타일에 갔으면 그 뒤로는 그대로 둔다. "자동 정렬"과 "화면에 맞추기"가 다시 따라가게 한다. 찾기는 자리를 바꾸지 않으므로 입력하는 동안 보기가 움직이지 않는다
   - **모양**: 라이브러리 CSS 변수를 패널 토큰으로 덮는다(`canvas.css`: 배경 `--background`, 점 `--border`, 선 `--muted-foreground`, 조작 버튼 `--card`/`--foreground`/`--border`, 버튼 36px, `:focus-visible` 링). `colorMode`는 `<html>`의 `.dark`를 따르며 열린 채로 테마가 바뀌어도(`sfpanel:themechange`) 따라간다. 움직임 줄이기를 고르면 화면 맞추기·자동 정렬·Tab 이동도 애니메이션 없이. 라이브러리 기본 출처 표시 대신 패널이 "React Flow" 링크(12px, 새 탭 안내 포함)를 그린다(`proOptions.hideAttribution`). 이름: 캔버스 `aria-label` "실행 현황 캔버스", 상자 `role=group` + 노드 이름, 조작 버튼은 `ariaLabelConfig`로 한국어·영어
   - **크기와 읽기**: 캔버스는 영역에 맞춰 그려지므로 영역이 클수록, 배치가 작을수록 글자가 크다. 그래서 (1) 캔버스 보기에서는 페이지의 1400px 열 제한을 풀어 가로를 다 쓰고(`Frame wide`), 높이는 창 아래까지(`CANVAS_AREA` = `max(70dvh, 100dvh − 19rem)`, 최소 20rem — 불러오는 동안의 자리 표시도 같은 크기), (2) 상자의 줄을 촘촘히 한다(`CANVAS`: 타일 한 줄 30px·줄 간격 4px, 상자 사이 20px, 묶음 사이 36px, 호스트 옆 통로 88px — 스택 스무 개짜리 상자가 800px 이하), (3) 글자는 그 안에서 키운다(서버 이름 17px, 타일 이름 14px, 상태 말 12px), (4) 선은 2px, (5) **크게 보기**(`running.canvas.expand` ↔ `restore`): 캔버스가 창 전체를 덮고(`fixed inset-0`) 그 동안 뒤의 페이지는 `inert`(Tab이 캔버스 밖으로 나가지 않는다), Esc나 같은 버튼으로 돌아온다. 크기를 바꾸면 그 영역의 비로 다시 배치하고 다시 맞춘다. 처음 치수로는 실제 클러스터(서버 6, 게스트 18, 스택 36)가 1920px 화면에서 61%로 그려져 타일 이름이 8px였다
-  - **휴대폰**: 캔버스는 제목·찾기 아래 `70dvh`(최소 20rem), 핀치와 한 손가락 이동, 페이지는 옆으로 스크롤되지 않는다
 - **불러오기**: 노드마다 `api.getComposeProjects(node)` + `api.getContainers(node)`를 한 번에 세 노드까지(`useRunningBoard.ts`), 노드마다 따로 그린다 — 느리거나 실패한 노드가 다른 노드를 붙잡지 않는다. 온라인이 아닌 노드는 묻지 않고 그렇다고 말한다. 404나 `DOCKER_UNAVAILABLE`은 오류가 아니라 "Docker가 설치되어 있지 않거나 실행 중이 아닙니다" 한 줄. 첫 불러오기 실패는 `ListLoadState` 오류(이유 + 다시 시도), 갱신 실패는 마지막으로 본 내용을 두고 그 시각과 다시 시도. 15초마다(`useVisibleInterval`, 보일 때만, 탭으로 돌아오면 바로) 스스로 다시 읽으므로 새로 고침 버튼은 없다. 데이터센터 범위는 `api.getClusterOverview()`(노드·지표)와 `api.getClusterStatus()`(이 브라우저가 붙은 노드), 노드 범위는 `/system/overview`(호스트 이름·지표) 게스트(`api.getGuests(node)`)는 같은 차례에 따로 묻고 따로 그린다 — 게스트를 못 받은 노드도 스택은 그대로. 인터페이스(`api.getNetworkInterfaces(node)`)는 어느 노드든 게스트가 있을 때만, 온라인 노드에만, 방문 동안 노드마다 한 번(실패한 노드는 다음 갱신에 다시) 묻고, 못 받은 노드는 맞는 게스트가 없을 뿐 오류를 보이지 않는다. 노드 범위는 이 노드에 게스트가 있을 때 `/cluster/nodes`로 다른 노드를 안다
 - **제목 수준**: 페이지 제목은 `Section`의 `<h1>`이고, 그 아래는 차례로: `/running`은 묶음 제목이 `<h2>`, `/cluster/running`은 노드 구역이 `<h2>`이고 그 안의 묶음이 `<h3>`(`running/Heading.tsx`)
 
@@ -434,15 +431,12 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 
 ### Services
 - **파일**: `web/src/pages/Services.tsx`
-- **기능**: Systemd 서비스 관리
-  - 서비스 수 표시, 검색(이름/설명), 상태 필터 탭 (all/running/failed/inactive)
-  - 테이블(데스크톱)/카드(모바일): 이름, 설명, 상태(sub_state/active_state), 부팅(enabled/disabled/static/masked), 액션 드롭다운
-  - 액션: 시작/중지/재시작, 활성화/비활성화, 로그 보기. 보호 유닛 중지·재시작·비활성화는 서버 403(sysguard)
-  - 서버가 둘 이상인 클러스터에서는 행 메뉴의 `여러 서버에서 재시작…` → `/cluster/tasks/builtin%2Fservice-restart?nodes=<지금 서버>&input.service=<유닛>`(`useFleetRunHref`)
-  - 로그 다이얼로그: journalctl 출력 + 의존성(required_by/requires/wanted_by) 패널
-  - 15초 자동 갱신 (탭 비활성 시 일시정지)
-- **사용 API**: `api.listServices()`, `api.startService()`, `api.stopService()`, `api.restartService()`, `api.enableService()`, `api.disableService()`, `api.getServiceLogs(name, lines)`, `api.getServiceDeps(name)`
-- **사용 컴포넌트**: Table, Dialog, DropdownMenu, Button, Input (shadcn/ui)
+- **기능**: systemd 서비스. 한 목록(`RowList`)에서 실패했거나 다시 시작을 되풀이하는 것이 먼저다. 설치되지 않은(`not-found`) 유닛은 보이지 않는다
+  - 거르기: 전체·실행 중·실패·중지, 검색(이름·설명). 행의 상태는 쉬운 말로, 유닛의 원래 상태는 제목 말풍선에
+  - 시작·중지·재시작 뒤 서버가 1.5초 지켜본 상태(`active_state`·`sub_state`)를 그대로 알린다 — 시작했다가 바로 죽은 서비스를 성공이라고 하지 않는다. 다른 유닛이 다시 켤 수 있는 서비스를 멈추면(`triggered_by`) 그 이름을 말한다. 보호 유닛은 서버가 거부한다(sysguard)
+  - 서버가 둘 이상인 클러스터에서는 ⋯의 `여러 서버에서 재시작…` → `/cluster/tasks/builtin%2Fservice-restart?nodes=<지금 서버>&input.service=<유닛>`(`useFleetRunHref`)
+  - 로그 대화상자: 로그와 의존 관계를 따로 읽는다
+- **사용 API**: `api.listServices()`, `api.startService()` 등, `api.getServiceLogs(name, lines)`, `api.getServiceDeps(name)`
 
 ### Network
 - **탭 구조** (머리는 `Section`): `/network/interfaces`(기본) → NetworkInterfaces, `VPN` 메뉴 안에 `/network/wireguard` → NetworkWireGuard, `/network/tailscale` → NetworkTailscale
@@ -548,44 +542,30 @@ const DockerStacks = lazy(() => import('@/pages/docker/DockerStacks'))
 - **`lib/aiSessions.ts` 헬퍼**: `supportsLaunch`·`LAUNCH_CATALOGUE`(도구별 실행 옵션 카탈로그 — 서버의 `claudePermissionModes`/`codexApprovalPolicies`/`codexSandboxModes`를 그대로 거울처럼 들고 있는 정적 표다. 호스트에 따라 달라지지 않으므로 `GET /ai/tools`의 필드가 아니며, 대화상자 앞에 왕복을 하나 더 두지 않는다) · `dangerousBlocked(tool, runAs)`(Claude + root — CLI 자신이 거부한다) · `dangerousFlagFor(tool)`(그 CLI가 쓰는 우회 플래그 이름 — 탭 마커 툴팁과 번역기 없는 요약이 쓴다) · `launchSummary`(접힌 섹션과 정보 toast가 쓰는 한 줄. 빈 문자열 = 고른 것이 없음이며, 그것이 `launch`를 보낼지까지 결정한다) · `validateExtra`(추가 인자 8개·64자·문자 집합 — 결과가 아니라 어긋난 규칙 이름을 돌려준다) · `validateModel`(모델 이름 한 토큰 — 서버 `launchModelRe`의 쌍둥이) · `parseLaunch(raw)`(기억된 옵션을 읽어 들이는 곳. 객체가 아닌 것은 전부 '없음'이다 — 특히 저장된 `null`은 `JSON.parse`가 실패가 아니라 **값**으로 돌려주므로, 그대로 두면 바로 다음 줄의 필드 접근이 효과 안에서 throw해 대화상자가 빈 화면이 됐다) · `launchKey(node, tool, cwd)` · `supportsProfiles`(프로파일을 지원하는 도구) · `loginCommandFor`(Codex `codex login` / Claude `/login`) · `relativeSince`(`Intl.RelativeTimeFormat`, 값이 없으면 빈 문자열, 미래 값은 과거로 클램프 — `last_used_at`은 호스트가 쓴 행이라 브라우저 시계가 뒤처지면 `0초 후`로 보였다) · `defaultTitle(tool, cwd)` · `aiErrorMessage`(서버 에러 코드를 i18n 키로 매핑 — `INVALID_PATH`(`cwd:` 이유는 그대로 전달)·`INVALID_ACCOUNT`·`INVALID_TOOL`·`AI_SESSION_LIMIT`·`TMUX_MISSING`·`AI_SESSION_STATE`·`AI_LAUNCH_ROOT_DANGER`(서버 문장은 영문이고 플래그를 들지만, 고치는 방법은 계정 선택기라 그 언어로 다시 쓴다)·`AI_PROFILE_EXISTS`·`AI_PROFILE_IN_USE`, 그 외 코드는 서버 메시지를 그대로) · `profileErrorMessage(err, t, surface)`(프로파일 경로 전용 래퍼: `surface === 'create'`일 때만 이름 형식 거절 `INVALID_BODY`를 `ai.profiles.errors.name`으로 바꾸고 나머지는 `aiErrorMessage`에 넘긴다 — 그 거절만 서버 메시지가 영문 규칙 문장이라 한국어 운영자가 읽을 수 없고, 동시에 운영자가 고칠 수 있는 유일한 거절이다. `delete`도 기본 프로파일에 같은 코드로 답하므로 코드만으로는 구분할 수 없어 호출 지점이 표면을 넘긴다)
 - **사용 컴포넌트**: Sheet, ContextMenu, DropdownMenu, Select, Dialog, Input, Label, Button, Checkbox, OutputDialog, ConfirmDialog, TerminalInput
 
-> **갱신 노트**: Settings는 **탭형 셸 + 코드 분할 탭 패널**이고, 두 모드 모두 같은 **6개 탭**이다. 탭은 주소가 정한다(`?tab=`, 없으면 `account`) — `lib/settingsTabs.ts`의 `SETTINGS_TABS`·`settingsTab`. 범위 스위치는 없고, 페이지는 범위 문구를 그리지 않는다 — 클러스터 모드에서 각 탭이 어디에 저장되는지는 화면 위 한 줄(`ScopeBar`)이 `settingsTabScope`로 말한다.
+> **갱신 노트**: Settings는 **탭형 셸 + 코드 분할 탭 패널**이고, 두 모드 모두 같은 **5개 탭**이다 — 계정 · 알림 · 업데이트·백업 · HTTPS 인증서 · 감사 로그. 탭은 주소가 정한다(`?tab=`, 없으면 `account`) — `lib/settingsTabs.ts`의 `SETTINGS_TABS`·`settingsTab`. 범위 스위치는 없고, 페이지는 범위 문구를 그리지 않는다 — 클러스터 모드에서 각 탭이 어디에 저장되는지는 화면 위 한 줄(`ScopeBar`)이 `settingsTabScope`로 말한다.
 >
 > | `?tab=` | 이름 (ko / en) | 패널 | 저장되는 곳 (`settingsTabScope`) | 범위 줄 |
 > |---|---|---|---|---|
-> | `account` (생략) | 계정 / Account | `settings/Security.tsx` | `fleet` — FSM 복제 admin 행 | `모든 서버 공통` |
-> | `browser` | 언어·테마 / Language & Theme | `settings/General.tsx` | `browser` — 이 브라우저 | `이 브라우저에만 저장됩니다` |
-> | `system` | 업데이트·백업 / Updates & Backups | `settings/Maintenance.tsx`(`clusterEnabled`) + `settings/MovedSettings.tsx` | `server` | `{이름}에만 저장됩니다` |
+> | `account` (생략) | 계정 / Account | `settings/Security.tsx` + `settings/General.tsx` | `fleet` — FSM 복제 admin 행. 맨 아래 `이 브라우저` 카드(언어·테마)만 이 브라우저에 | `모든 서버 공통` |
+> | `system` | 업데이트·백업 / Updates & Backups | `settings/Maintenance.tsx` (`UpdateCard` + `BackupCard`) | `server` | `{이름}에만 저장돼요` |
 > | `https` | HTTPS 인증서 / HTTPS Certificate | `settings/TLSCertificate.tsx` | `server` | 〃 |
 > | `alerts` | 알림 / Alerts | `settings/AlertSettings.tsx` | `mixed` — 연결은 클러스터에 하나, 규칙·채널은 복제되지 않는 로컬 표 | 〃 (`savedMixed`) |
 > | `audit` | 감사 로그 / Audit Log | `settings/Audit.tsx` | `server` | 〃 |
 >
-> - **주소의 서버**: 클러스터 모드에서 `server` 탭은 `?node=<id>`를 단다(접속 중인 서버도 자기 id, `scopeKind` → `savedServer`라 셸이 replace로 붙인다). 계정·언어·테마 탭은 달지 않는다 — 탭을 바꾸면 `tab` 말고 다른 질의값은 그대로 두되, `server`가 아닌 탭으로 갈 때는 `node`를 지운다(고른 서버는 저장소에 남아 다음 `server` 탭에서 다시 붙는다). 단일 서버는 어느 탭에도 달지 않는다.
+> - **주소의 서버**: 클러스터 모드에서 `server` 탭은 `?node=<id>`를 단다(접속 중인 서버도 자기 id, `scopeKind` → `savedServer`라 셸이 replace로 붙인다). 계정 탭은 달지 않는다 — 탭을 바꾸면 `tab` 말고 다른 질의값은 그대로 두되, `server`가 아닌 탭으로 갈 때는 `node`를 지운다(고른 서버는 저장소에 남아 다음 `server` 탭에서 다시 붙는다). 단일 서버는 어느 탭에도 달지 않는다.
 > - **옛 `?scope=node` 주소 호환**: `?scope=node` → `?tab=system`, `?scope=node&tab=X` → `?tab=X`, 다른 `scope` 값은 지우기만 한다. 다른 질의값(`node` 포함)은 순서대로 남는다(`settingsRedirect`). 모든 훅 뒤에서 `<Navigate replace>`로 옮기므로 기록이 늘지 않는다. 셸의 `node` 다시 붙이기와 같은 커밋에 돌 수 있으나, `scopeKind`가 `?scope=node`를 이미 `savedServer`로 읽어 어느 쪽이 먼저든 `{ tab, node }`로 모인다(질의값 순서만 다를 수 있다).
 > - 열린 탭만 마운트한다. 탭 줄은 폰에서 옆으로 스크롤하고 탭은 줄지 않는다(`shrink-0`). 스크롤 막대를 숨긴 줄이라, 열린 탭(`[role="tab"][aria-selected="true"]`)을 탭이 바뀔 때와 옛 주소를 옮긴 뒤에 `scrollIntoView({ block: 'nearest', inline: 'nearest' })`로 보이게 한다 — 링크로 연 알림·감사 로그 탭이 폰에서 가장자리 밖에 잘려 있지 않게(`SubNavTabs`와 같다). 탭 아래의 간격은 `TabsContent`가 한 번 준다 — 패널은 위 여백을 두지 않는다. `/cluster/status` 읽기와 그 오류 상자는 `Maintenance`의 `clusterEnabled` 때문에 남아 있다.
-> - **General** (`settings/General.tsx`, browser 탭): 언어 변경(i18n.changeLanguage), **(v0.53.0) 테마 선택**(라이트/다크/시스템 — `lib/theme.ts` `setThemePref`), Tauri면 연결된 서버 해제.
-> - **Security** (`settings/Security.tsx`, account 탭): 비밀번호 변경, 2FA 설정(QR `QRCodeSVG` from `qrcode.react`)·검증·비활성화(비활성화 시 `usePrompt`로 **비밀번호 + 현재 TOTP 코드** 입력 — `api.disable2FA(password, totpCode)`), **2FA 복구 코드** 생성/재생성·잔여 개수 표시(`api.get2FARecoveryStatus()`, `api.regenerate2FARecoveryCodes()`). (v0.34.0/v0.36.0/v0.38.0)
-> - **Maintenance** (`settings/Maintenance.tsx`, system 탭 상단): 시스템 정보, 패널 업데이트(SSE — 클러스터 모드면 제목·확인 창에 업데이트할 노드 이름, 스트림 전 거부는 코드로 번역(`CLUSTER_QUORUM`은 서버 이유를 함께), `200 {status:'up_to_date'}`는 최신 안내, `complete`도 `error`도 없이 끝난 스트림과 중계의 `event: error`는 오류로, 완료 뒤 `lib/restart.ts`의 `waitForNodeBack`이 고른 노드가 다른 버전으로 답할 때까지 기다림), 백업 다운로드/복원(클러스터 모드면 `getClusterNodes()`로 고른 노드의 종류를 판정 — 에이전트는 `restoreAgentNote` 안내만 보이고 Raft 확인·매니저 백업 경고는 묻지 않음; 업로드 복원과 예약 백업 복원이 같은 클러스터 확인을 묻고 `waitForNodeBack`으로 고른 노드를 기다림; 업로드 복원 거부는 `errorFromResponse`로 코드 번역), **예약 백업 스케줄 폼 + 즉시 실행 + 아카이브 목록(다운로드/삭제)** (v0.26.0). `clusterEnabled` prop 수신.
-> - **MovedSettings** (`settings/MovedSettings.tsx`, system 탭 하단, 한 릴리스 동안만): `옮긴 설정` 구역(`<section aria-labelledby>`)에 문장 셋, 각 문장이 그곳으로 가는 링크 — 성능 튜닝 → `/tuning`, 세션 타임아웃 → `/terminal`(도구·계정의 ‘임시 셸 자동 종료’, 문장이 새 이름을 말한다), 파일 업로드 한도 → `/files`(업로드 ▾). 링크는 `useServerScope().href()`를 거쳐 클러스터에서는 이 탭의 서버(`?node=`)를 단다 — 세 화면 모두 서버 화면이다. 이 탭에 있던 `Performance` 패널은 없어졌다.
+> - **General** (`settings/General.tsx`, 계정 탭의 마지막 카드 `이 브라우저`): 언어, 테마(`lib/theme.ts` `setThemePref`), Tauri면 연결된 서버 해제. 옛 `?tab=browser`는 모르는 탭이라 계정을 연다.
+> - **Security** (`settings/Security.tsx`, account 탭): 상태가 적힌 줄 둘. **2단계 인증** — 꺼져 있으면 [켜기], 켜져 있으면 남은 복구 코드 수와 ⋯(인증 앱 바꾸기, 복구 코드 새로 만들기, 끄기). 켜는 대화상자(`TwoFactorSetup.tsx`)는 터치 기기에서 `otpauth:` 링크와 키 복사가 먼저고 QR은 접혀 있다. 처음 켜면 곧바로 복구 코드를 만들어 보여 주고(`regenerate2FARecoveryCodes`), 그 창은 자기 단추로만 닫힌다. **비밀번호** — [변경]이 여는 대화상자; 틀린 현재 비밀번호는 그 칸 아래에 말한다. 새 비밀번호 검사는 `lib/password.ts`(12자 이상, 72바이트 이하).
+> - **UpdateCard**: 열면 스스로 `/system/update-check`를 읽어 첫 줄에 새 버전이 있는지, 최신인지, 확인하지 못했는지 말한다(`compare_error`나 빈 답은 "확인하지 못했어요"). 확인 창은 버전과 함께 세션·컨테이너가 그대로라는 것, 켜지지 않으면 되돌린다는 것을 말한다. 마지막 업데이트(`/system/info`의 `last_update`)를 지금 도는 버전과 견주어, 되돌려졌으면 그렇게 말한다. 스트림 전 거부는 코드로 번역하고, 끝난 뒤에는 `lib/restart.ts`의 `waitForNodeBack`이 고른 서버를 기다린다.
+> - **BackupCard**: 첫 줄이 예약 백업의 상태(켜짐·마지막·다음, 실패와 이유, 꺼짐)이고, 꺼져 있으면 한 번에 켠다. 보관 폴더(`dir`), 최근 세 개와 `이전 백업 N개 더 보기`, 줄마다 ⋯(다운로드·복원·삭제). 접힌 셋: 주기와 보관 개수, 파일로 복원, 무엇이 들어 있나요. 복원은 어느 쪽이든 바뀌는 것을 모두 적은 질문 하나이고, 먼저 지금 상태를 백업한다(`RESTORE_SAVE_FIRST_FAILED`면 한 번 더 묻고 `save_first=0`).
 > - **TLSCertificate** (`settings/TLSCertificate.tsx`, https 탭): `?node=`의 서버 것. `components/InstallCertificate.tsx`(받기 단추, `lib/device.ts`가 가린 이 기기의 순서, 접힌 다른 기기들)가 먼저고, 두 인증서의 지문·만료·이름은 ‘자세히’ 안에 있다. ‘이 서버가 보내는 인증서’라는 이름은 Android 앱의 안내문이 가리키므로 바꾸면 앱 문구도 바꾼다. 읽는 중·HTTP·프록시 뒤(이 화면은 https인데 패널은 아님)·직접 넣은 인증서에 각각 할 말이 있다.
 > - **Alerts** (`settings/AlertSettings.tsx`, alerts 탭): 알림 받을 곳과 직접 만든 규칙 (아래 별도 섹션).
-> - **Audit** (`settings/Audit.tsx`, audit 탭): 감사 로그 뷰어(데스크톱 테이블 + **모바일 카드 폴백**, v0.35.0).
-
-### Settings
-- **파일**: `web/src/pages/Settings.tsx`
-- **기능**: 계정 및 시스템 설정
-  - 언어 변경 (English / 한국어) - i18n.changeLanguage()
-  - 비밀번호 변경 (현재 비밀번호 + 새 비밀번호 + 확인)
-  - 2FA 관리: 설정 시작 -> QR 코드(qrcode.react 클라이언트 렌더링) + 시크릿 키 표시 -> 6자리 코드 인증 -> 활성화/비활성화(비밀번호 재확인)
-  - 시스템 정보 표시 (버전, 호스트명, OS, 커널, 가동시간)
-  - **버전 표시**: `api.getSystemInfo()`의 `data.version` 필드에서 가져옴 (`v${data.version}` 형식)
-  - 알림 설정 섹션 (AlertSettings 컴포넌트 내장)
-- **사용 API**: `api.getSettings()`, `api.updateSettings()`, `api.changePassword()`, `api.setup2FA()`, `api.verify2FA()`, `api.getSystemInfo()`
-- **사용 컴포넌트**: Button, Input, Label (shadcn/ui)
-- **내부 서브컴포넌트**: `AlertSettings` (`web/src/pages/settings/AlertSettings.tsx`)
+> - **Audit** (`settings/Audit.tsx`, audit 탭): 로그인 / 터미널 / 변경(`GET /audit/logs?kind=auth|shell|change`) 가운데 로그인으로 열린다(에이전트에는 로그인이 없다). 어느 폭에서나 두 줄: 한 일을 말로(`lib/auditWords.ts`), 시각과 IP. 거절은 붉고, 로그인이면 친 이름도 보인다.
 
 ### Tuning (`/tuning`, 시스템 탭)
 - **파일**: `web/src/pages/Tuning.tsx`
-- **자리**: 시스템 메뉴 항목의 다섯째 탭 `성능 튜닝`(레지스트리 `ownTitle` — 브라우저 탭 제목과 대시보드 바로가기에 제 이름). 예전에는 설정 › 시스템 탭 아래에 제목 없이 있었다. 다른 시스템 탭처럼 화면 낭독기만 읽는 `<h2>`(`layout.nav.tuning`)가 있고, 상태를 읽는 중이거나 읽지 못했을 때도 남는다. i18n 키는 여전히 `settings.tuning.*`.
+- **자리**: 시스템 메뉴 항목의 다섯째 탭 `성능 튜닝`(레지스트리 `ownTitle` — 브라우저 탭 제목에 제 이름). 예전에는 설정 › 시스템 탭 아래에 제목 없이 있었다. 다른 시스템 탭처럼 화면 낭독기만 읽는 `<h2>`(`layout.nav.tuning`)가 있고, 상태를 읽는 중이거나 읽지 못했을 때도 남는다. i18n 키는 여전히 `settings.tuning.*`.
 - **스왑 상호 링크**: `vm.swappiness` 행과 `swap_on_zvol` 권고가 `디스크 › 스왑 열기`(`settings.tuning.openSwap`)로 `/disk/swap`에 링크하고, 디스크 › 스왑의 Swappiness 카드가 `/tuning`으로 되돌아 링크한다. 두 링크 모두 `useServerScope().href`로 만들어 클러스터에서는 보고 있는 서버의 `?node=`를 단다.
 - **기능**: 시스템 커널 파라미터 최적화 관리
   - 시스템 스펙 표시 (CPU 코어 수, RAM 용량, 커널 버전)

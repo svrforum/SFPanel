@@ -542,6 +542,7 @@ AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/
 | `host` | object | 호스트 시스템 정보 |
 | `metrics` | object | 현재 시스템 메트릭 |
 | `version` | string | SFPanel 버전 (예: "0.9.0"). `DashboardHandler.Version` 필드에서 제공 |
+| `last_update` | object\|null | 패널이 마지막으로 한 자기 업데이트 `{from, to, at}`. 새 버전이 켜지지 않아 되돌려졌으면 `version`이 `from`과 같다 (v0.113.0+) |
 
 **host 필드:**
 | 필드 | 타입 | 설명 |
@@ -864,6 +865,8 @@ CPU 사용률 기준 상위 10개 프로세스 (대시보드용).
 | `command` | string | 전체 명령줄 |
 | `vmid` | number | Proxmox VM의 QEMU 프로세스일 때 그 VMID (cgroup이 `/qemu.slice/<vmid>.scope`). 아니면 생략 |
 | `protected` | boolean | Proxmox 노드가 잃으면 안 되는 유닛의 프로세스(watchdog-mux, corosync, pmxcfs, pve-ha-lrm/crm)일 때 `true`. 아니면 생략 |
+
+> `service`는 프로세스가 속한 systemd 유닛, `container`는 컨테이너 ID다(cgroup에서 읽고, 어느 쪽도 아니면 생략, v0.113.0+).
 
 > `ppid`/`rss`/`nice`는 `GET /system/processes`(상위 10)와 `GET /system/processes/list` 양쪽 응답에 포함됩니다. 프론트엔드는 `ppid`로 트리 뷰(순환 가드 포함)를 구성합니다.
 
@@ -1930,7 +1933,7 @@ data: [DONE]
 ---
 
 ### GET /api/v1/packages/search
-패키지 검색 (`apt-cache search`). 최대 50개 결과 반환.
+패키지 검색 (`apt-cache search`). 이름이 같은 것, 그 이름으로 시작하는 것, 이름에 든 것, 설명에 든 것 순으로 최대 50개. `total`은 돌려준 수, `found`는 찾은 수 (v0.113.0+).
 
 - **인증 필요**: 예
 
@@ -3704,6 +3707,7 @@ data: {"step":"complete","message":"Updated to v0.5.6. Restarting..."}
 | `schedule.last_status` | string | 마지막 실행 상태 |
 | `schedule.last_error` | string | 마지막 실행 오류 (있으면) |
 | `files[]` | array | `{name, size, mod_time}` 아카이브 목록 |
+| `dir` | string | 아카이브를 두는 폴더 (v0.113.0+) |
 
 ---
 
@@ -3947,6 +3951,7 @@ API 요청 기록을 조회하고 관리합니다. 감사 로그는 인증된 �
 |----------|------|------|--------|------|
 | `page` | number | 아니오 | `1` | 페이지 번호 (1부터 시작) |
 | `limit` | number | 아니오 | `50` | 페이지당 항목 수 (최대 100) |
+| `kind` | string | 아니오 | — | `auth`(로그인과 계정), `shell`(열린 셸), `change`(그 밖의 변경) (v0.113.0+) |
 
 **Response (200):**
 ```json
@@ -7885,7 +7890,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | GET | `/api/v1/system/services` | O | Systemd 서비스 목록 |
 | GET | `/api/v1/system/services/:name/logs` | O | 서비스 로그 조회 |
 | GET | `/api/v1/system/services/:name/deps` | O | 서비스 의존성 조회 |
-| POST | `/api/v1/system/services/:name/start` | O | 서비스 시작 |
+| POST | `/api/v1/system/services/:name/start` | O | 서비스 시작. 시작·중지·재시작은 1.5초 뒤의 `active_state`·`sub_state`와, 멈춘 것을 다시 켤 수 있는 유닛 `triggered_by`를 함께 답한다 (v0.113.0+) |
 | POST | `/api/v1/system/services/:name/stop` | O | 서비스 중지 |
 | POST | `/api/v1/system/services/:name/restart` | O | 서비스 재시작 |
 | POST | `/api/v1/system/services/:name/enable` | O | 서비스 활성화 |

@@ -99,7 +99,6 @@
   - Top 프로세스 (CPU 사용률 기준, 10초 간격 자동 갱신)
   - 최근 시스템 로그 — **syslog / 방화벽 로그 탭 토글** (각 8 / 50줄; "전체 보기"는 로그 화면을 보고 있던 소스로 연다 — `/logs?source=syslog`·`/logs?source=firewall`)
   - **업데이트 배너**: `update_info.latest_version`가 현재 버전보다 높으면 상단 배너 표시 → `/settings?tab=system`로 이동
-  - 사용자 지정 바로가기 (v0.78.0+)
 - **관련 엔드포인트**: `GET /system/overview`(통합), `GET /system/info`·`GET /system/metrics-history`(개별, 하위호환 유지), top 프로세스/컨테이너/로그 조회, `/ws/metrics`(클러스터 래핑 WS)
 - **관련 기술**: gopsutil v4, gorilla/websocket, uPlot, Echo WebSocket, Raft 클러스터 프록시(`?node=`)
 
@@ -445,18 +444,18 @@
 
 ### 22. 설정
 
-- **설명**: 계정·브라우저·서버 설정을 묶은 **6-탭 허브** — 계정 · 언어·테마 · 업데이트·백업 · HTTPS 인증서 · 알림 · 감사 로그(`?tab=` id `account`·`browser`·`system`·`https`·`alerts`·`audit`). 단일 서버와 클러스터가 같은 6탭이고 범위 스위치는 없다 — 탭마다 저장되는 곳이 정해져 있다(아래 "탭과 저장 범위"). v0.41.0의 4-탭 허브(계정/시스템/알림/감사)와 시스템 탭의 성능 패널은 없어졌다: 커널 튜닝은 시스템 › 성능 튜닝으로, 터미널·업로드 값은 그 값을 쓰는 화면으로 옮겼다.
+- **설명**: 계정·브라우저·서버 설정을 묶은 **5-탭 허브** — 계정 · 알림 · 업데이트·백업 · HTTPS 인증서 · 감사 로그(`?tab=` id `account`·`alerts`·`system`·`https`·`audit`). 단일 서버와 클러스터가 같은 6탭이고 범위 스위치는 없다 — 탭마다 저장되는 곳이 정해져 있다(아래 "탭과 저장 범위"). v0.41.0의 4-탭 허브(계정/시스템/알림/감사)와 시스템 탭의 성능 패널은 없어졌다: 커널 튜닝은 시스템 › 성능 튜닝으로, 터미널·업로드 값은 그 값을 쓰는 화면으로 옮겼다.
 - **주요 기능**:
-  - **언어·테마** (이 브라우저에만 저장): 영어/한국어 전환 (i18next, 클라이언트 전용; Tauri는 연결 서버 해제 블록); **(v0.53.0)** 테마 선택 (라이트/다크/시스템)
+  - **이 브라우저** (계정 탭의 마지막 카드, 이 브라우저에만 저장): 한국어/영어(i18next; Tauri는 연결 서버 해제), 테마(라이트/다크/시스템)
   - **계정** (모든 서버 공통 — 클러스터에서는 FSM으로 복제되는 admin 행): 비밀번호 변경(**(v0.54.0)** 최소 12자 + 공용 비밀번호 denylist 거부, 확인 일치); 2FA(TOTP) — 설정 시작 → **QR(qrcode.react 클라이언트 렌더링)** + 시크릿 → 6자리 검증 → 활성화, **비활성화(비밀번호 + 현재 TOTP 코드 재확인, `DELETE /auth/2fa`)** — 세션만 탈취한 공격자가 2FA를 다운그레이드하지 못하도록 현재 TOTP 코드를 요구하며, 비활성화 시 복구 코드도 함께 폐기(2FA 없이는 무의미하므로 재활성화 시 새 출발)
     - **2FA 복구 코드**(v0.34.0): 인증기를 분실해도 로그인할 수 있는 1회용 코드 세트 생성(`POST /auth/2fa/recovery`, 2FA 활성 상태 필수; 평문은 생성 시 1회만 표시). 로그인 화면에서 "복구 코드로 로그인" 시 TOTP 필드가 복구 코드 필드로 전환되고 유효 코드는 사용 시 소비됨. 코드는 **SHA-256 해시**로 저장(고엔트로피라 bcrypt 불필요, 로그인 경로 빠른 비교)되고, 클러스터 어드민의 경우 **Raft FSM으로 복제**(마이그레이션 35 + `CmdSetRecoveryCodes`) — 계정 레코드와 분리되어 비밀번호/TOTP 변경이 복구 코드를 지우지 않음. 로컬 계정은 `admin.recovery_codes` 컬럼에 저장. 클러스터 어드민 코드 소비는 리더 쓰기이며, 팔로워에서의 복구 로그인은 재사용 가능 코드를 위험에 빠뜨리지 않도록 "리더 노드 사용" 힌트와 함께 거부
-  - **업데이트·백업** (`system`, 서버마다 — `?node=`의 서버): 패널 업데이트(체크 + SSE 스트리밍 실행), 백업 다운로드/복원·**예약 백업**(§18), 시스템 정보(버전/호스트/OS/커널/업타임)
+  - **업데이트·백업** (`system`, 서버마다 — `?node=`의 서버): 패널 업데이트(체크 + SSE 스트리밍 실행), **백업**(§18): 예약 백업의 상태와 켜기, 목록, 복원
     - **업데이트 무결성 검증**: 릴리즈의 `checksums.txt`를 **Cosign keyless(Sigstore) 서명**으로 먼저 검증(인증서가 정식 레포의 `release.yml` 워크플로우/태그에 핀)한 뒤, 거기서 파싱한 **SHA-256** 해시로 다운로드 아카이브를 대조. `SignatureRequiredSince` 컷오프 이후 릴리즈는 `.sig`/`.pem` 자산이 없으면 업데이트를 거부(공격자가 서명 자산을 삭제해 SHA-only로 다운그레이드하는 공급망 공격 방지). 컷오프 이전 구버전은 1회성 업그레이드 경로를 위해 SHA-256 단독 검증으로 폴백
   - **HTTPS 인증서** (서버마다): 그 서버의 CA를 지금 든 기기에 설치하는 법(받기 단추와 Android·iPhone·Windows·Mac의 순서)이 먼저, 인증서의 내용은 ‘자세히’ 안에. 지문은 둘이다: **이 서버가 보내는 인증서**(SFPanel 앱이 처음 연결할 때 보여 주는 값)와 **설치하는 인증서**(CA). HTTP로 열린 패널에는 켜는 법, 앞에 프록시가 있거나 직접 넣은 인증서면 그 사실을 적는다(`server.tls`, 각 노드가 자기 CA를 가진다)
   - **옮긴 설정**: 임시 셸 자동 종료(`terminal_timeout`, 0–1440분, 0 = 닫지 않음)는 터미널 › 도구·계정으로, 최대 업로드 크기(`max_upload_size`, 1–1024 MB, 기본값 1024가 최댓값)는 파일 관리 › 업로드 ▾로 옮겼다 — 여전히 서버마다의 `settings`이고 `?node=`를 따르며, 범위 밖 값은 화면이 보내기 전에 거절한다(서버도 400 `INVALID_VALUE`로 거절). sysctl 튜닝은 시스템 › 성능 튜닝(`/tuning`, §16)으로 옮겼다. 업데이트·백업 탭 아래에 한 릴리스 동안 옮긴 곳으로 가는 링크(클러스터에서는 그 서버의 `?node=`)가 남는다
   - **알림**: 위는 **알림 받을 곳** — 패널이 스스로 보내는 알림의 연결 하나(모든 서버 공통, §21). 봇 토큰 → 봇에게 말 걸기(대화방은 저절로 찾는다) → 시험 메시지의 순서로 잇고, 이은 뒤에는 무엇을 알릴지, 세션의 끝을 알리는 기준(2·10·30분), 언어와 링크 주소를 바꾼다. 알릴 수 없는 것도 매니저 수로 적는다. 아래는 **직접 만든 규칙**(서버마다): 규칙 CRUD, 규칙이 보내는 채널(Discord/Telegram/Webhook) CRUD + 테스트, 이 규칙들이 보낸 기록. 규칙도 채널도 없으면 한 줄과 [규칙 만들기]뿐이다
   - **감사 로그** (서버마다): 감사 로그 조회/삭제 (§17)
-  - **탭과 저장 범위**: 두 모드 모두 6탭 — 계정 · 언어·테마 · 업데이트·백업 · HTTPS 인증서 · 알림 · 감사 로그. 계정(비밀번호/2FA)은 FSM 복제 admin 행, 언어·테마는 브라우저, 알림은 연결만 모든 서버 공통이고 규칙은 서버마다, 나머지 셋은 서버마다(`?node=`). 클러스터 모드에서는 화면 위 범위 줄이 탭마다 저장되는 곳을 말한다. 옛 `?scope=node` 주소는 같은 탭으로 replace된다(`?scope=node` → `?tab=system`)
+  - **탭과 저장 범위**: 두 모드 모두 5탭 — 계정 · 알림 · 업데이트·백업 · HTTPS 인증서 · 감사 로그. 계정(비밀번호/2FA)은 FSM 복제 admin 행, 그 탭의 언어·테마는 브라우저, 알림은 연결만 모든 서버 공통이고 규칙은 서버마다, 나머지 셋은 서버마다(`?node=`). 클러스터 모드에서는 화면 위 범위 줄이 탭마다 저장되는 곳을 말한다. 옛 `?scope=node` 주소는 같은 탭으로 replace된다(`?scope=node` → `?tab=system`)
   - 키-값 설정 저장 (SQLite `settings` 테이블, UPSERT)
 - **관련 기술**: i18next, bcrypt, TOTP (pquerna/otp), SQLite
 
@@ -925,8 +924,8 @@ SQLite (WAL 모드, busy_timeout 5000ms, `SetMaxOpenConns(4)`, 추가 프래그�
 | 방화벽 | `web/src/pages/firewall/` | 방화벽 관리 — 탭마다 화면 하나 (Rules, Ports, Fail2ban, Docker) |
 | Packages | `web/src/pages/Packages.tsx` | 패키지 관리 + Docker 설치 |
 | Tuning | `web/src/pages/Tuning.tsx` | 성능 튜닝 — 시스템의 다섯째 탭(`/tuning`), sysctl 조회·권장값 적용(§16) |
-| Settings | `web/src/pages/Settings.tsx` | 설정 — 6탭 (계정 · 언어·테마 · 업데이트·백업 · HTTPS 인증서 · 알림 · 감사 로그, `?tab=`; 옛 `?scope=node` 주소는 replace) |
-| 설정 서브패널 | `web/src/pages/settings/Security·General·Maintenance·MovedSettings·TLSCertificate·AlertSettings·Audit.tsx` | 코드 분할된 탭 패널 (업데이트·백업 탭은 Maintenance + MovedSettings) |
+| Settings | `web/src/pages/Settings.tsx` | 설정 — 5탭 (계정 · 알림 · 업데이트·백업 · HTTPS 인증서 · 감사 로그, `?tab=`; 옛 `?scope=node` 주소는 replace) |
+| 설정 서브패널 | `web/src/pages/settings/{Security,TwoFactorSetup,General,AlertSettings,Maintenance,UpdateCard,BackupCard,TLSCertificate,Audit}.tsx` | 코드 분할된 탭 패널 |
 
 ### 다국어 지원
 
