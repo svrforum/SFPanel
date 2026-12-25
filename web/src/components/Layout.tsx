@@ -321,7 +321,11 @@ export default function Layout() {
         // overflow-x-auto so they still scroll internally.
         // tabIndex -1 takes programmatic focus (the skip link, a section
         // change) without a ring: nothing to press is shown focused.
-        "flex-1 min-h-0 min-w-0 outline-none",
+        // relative: what is taken out of the flow in a page (the words only a
+        // screen reader gets are) is placed and cut off here. Without it their
+        // place was the document's, which grew by the whole length of the page
+        // and scrolled on past the end of it into nothing.
+        "relative flex-1 min-h-0 min-w-0 outline-none",
         isTerminal ? "p-0 overflow-hidden" : "overflow-y-auto overflow-x-hidden px-5 py-4 pb-foot md:p-8 md:pb-8"
       )}>
         <ScopeBar menuOpen={!collapsed && !sidebarHidden} />

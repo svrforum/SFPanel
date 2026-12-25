@@ -952,3 +952,17 @@ test('a keyboard reaches all there is to press, each by a name of its own, and k
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('main')).toBeFocused()
 })
+
+// The words only a screen reader gets are taken out of the flow, and stood in
+// the document instead of the page's own scrolling box. The document grew by
+// the length of the page, so that a phone scrolled on past its end into nothing.
+test('ends where its last line does: the document itself has nothing to scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await mock(page, { answers: { 'm-1': { report: report({ suggestions: [advice('no_backup'), advice('no_2fa'), advice('no_alerts'), advice('updates', { count: 55, security: 12 })] }) } } })
+  await page.goto('/home')
+  await expect(advised(page).locator('.sr-only').last()).toBeAttached()
+  const length = () => page.evaluate(() => ({ page: document.getElementById('main-content')!.scrollHeight, document: document.scrollingElement!.scrollHeight, screen: innerHeight }))
+  await expect.poll(async () => (await length()).page).toBeGreaterThan(900)
+  const { document, screen } = await length()
+  expect(document).toBeLessThanOrEqual(screen)
+})
