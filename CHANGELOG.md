@@ -6,6 +6,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.110.1] – 2026-12-25
+
+### Fixed
+
+- **Home could be scrolled on past its end into nothing**, on a phone and in the Android app above all. The words only a screen reader gets were placed in the document instead of in the page, and made it as much longer as the page was. Key rotation and the monitoring agents had it too.
+
+---
+
 ## [0.110.0] – 2026-12-25
 
 ### Changed — the menu and the head of a page
