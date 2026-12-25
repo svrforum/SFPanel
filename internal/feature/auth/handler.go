@@ -882,6 +882,13 @@ func (h *Handler) SetupAdmin(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrDBError, "Failed to create admin account")
 	}
 
+	// A new panel backs itself up daily: the first-hour step nobody has to
+	// take, which the setup page says. One that ever ran a backup has had its
+	// schedule set by somebody.
+	if _, err := tx.Exec("UPDATE backup_schedule SET enabled = 1 WHERE id = 1 AND last_run IS NULL"); err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrDBError, "Failed to create admin account")
+	}
+
 	if err := tx.Commit(); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrDBError, "Failed to create admin account")
 	}

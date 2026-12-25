@@ -76,6 +76,15 @@ export interface UpdateCheckResult {
   update_available: boolean
   release_notes: string
   published_at: string
+  /** The two could not be compared: neither newer nor up to date. */
+  compare_error?: string
+}
+
+/** What the panel's last update meant to do; the version running says whether it did. */
+export interface LastUpdate {
+  from: string
+  to: string
+  at: string
 }
 
 export interface DashboardOverview {

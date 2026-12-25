@@ -909,7 +909,7 @@ class ApiClient {
 
   // System
   getSystemInfo() {
-    return this.request<{ host: HostInfo; metrics: Metrics; version?: string }>('/system/info')
+    return this.request<{ host: HostInfo; metrics: Metrics; version?: string; last_update?: import('@/types/api').LastUpdate | null }>('/system/info')
   }
 
   getTopProcesses() {
@@ -1026,6 +1026,7 @@ class ApiClient {
     return this.request<{
       schedule: import('@/types/api').BackupScheduleConfig
       files: import('@/types/api').BackupFile[]
+      dir?: string
     }>('/system/backup/schedule')
   }
 

@@ -241,3 +241,40 @@ func TestGetSetupStatus_TrueWhenNoLocalNoCluster(t *testing.T) {
 		t.Errorf("setup_required=false on fresh single-node install; body=%s", rec.Body.String())
 	}
 }
+
+// The best step of the first hour is the one nobody has to take. A schedule
+// that has run is somebody's: left as it is.
+func TestTheFirstAccountTurnsDailyBackupsOn(t *testing.T) {
+	auth.SetJWTSecret("test-secret-not-for-prod")
+	t.Cleanup(func() { auth.SetJWTSecret("") })
+	setup := func(t *testing.T, before string) int {
+		t.Helper()
+		h := newAuthHandlerForTest(t)
+		if before != "" {
+			if _, err := h.DB.Exec(before); err != nil {
+				t.Fatal(err)
+			}
+		}
+		setupLimiter.mu.Lock()
+		clear(setupLimiter.attempts)
+		setupLimiter.mu.Unlock()
+		req := httptest.NewRequest("POST", "/api/v1/auth/setup", strings.NewReader(`{"username":"operator","password":"a-long-enough-one"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "127.0.0.1:1"
+		rec := httptest.NewRecorder()
+		if err := h.SetupAdmin(echo.New().NewContext(req, rec)); err != nil || rec.Code != 200 {
+			t.Fatalf("setup: %v, %d %s", err, rec.Code, rec.Body.String())
+		}
+		var on int
+		if err := h.DB.QueryRow(`SELECT enabled FROM backup_schedule WHERE id = 1`).Scan(&on); err != nil {
+			t.Fatal(err)
+		}
+		return on
+	}
+	if on := setup(t, ""); on != 1 {
+		t.Error("a new panel does not back itself up")
+	}
+	if on := setup(t, `UPDATE backup_schedule SET last_run = '2026-01-01T00:00:00Z'`); on != 0 {
+		t.Error("a schedule somebody turned off was turned on")
+	}
+}

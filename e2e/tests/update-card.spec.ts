@@ -24,7 +24,7 @@ interface Mock {
   setVersion: (v: string) => void
 }
 
-async function mock(page: Page, opts: { cluster: boolean; update: Reply }): Promise<Mock> {
+async function mock(page: Page, opts: { cluster: boolean; update: Reply; last?: object; check?: object }): Promise<Mock> {
   const infoNodes: (string | null)[] = []
   let version = '0.79.4'
   await page.addInitScript((cluster) => {
@@ -51,8 +51,8 @@ async function mock(page: Page, opts: { cluster: boolean; update: Reply }): Prom
     else if (path === '/cluster/events') body = { events: [] }
     else if (path === '/system/info') {
       infoNodes.push(url.searchParams.get('node'))
-      body = { host: { hostname: 'host-a', kernel: '6.8', uptime: 60 }, metrics: {}, version }
-    } else if (path === '/system/update-check') body = { current_version: '0.79.4', latest_version: '0.80.0', update_available: true, release_notes: '' }
+      body = { host: { hostname: 'host-a', kernel: '6.8', uptime: 60 }, metrics: {}, version, last_update: opts.last ?? null }
+    } else if (path === '/system/update-check') body = opts.check ?? { current_version: '0.79.4', latest_version: '0.80.0', update_available: true, release_notes: '' }
     else if (path === '/system/backup/schedule') body = { schedule: { enabled: false, interval_hours: 24, retention: 7 }, files: [] }
     await route.fulfill({ json: { success: true, data: body } })
   })
@@ -64,16 +64,17 @@ const card = (page: Page) => page.getByTestId('panel-update')
 
 async function startUpdate(page: Page, cluster: boolean) {
   await page.goto(cluster ? '/settings?scope=node&tab=system' : '/settings?tab=system')
-  await card(page).getByRole('button', { name: 'Check for Updates' }).click()
-  await card(page).getByRole('button', { name: 'Update Now' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Update Now' }).click()
+  // Read when the tab opens, and said: nothing to press to find out.
+  await expect(card(page)).toContainText('A new version is out: v0.80.0 (you have v0.79.4)')
+  await card(page).getByRole('button', { name: 'Update', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click()
 }
 
 test('shows why an update failed', async ({ page }) => {
   await mock(page, { cluster: false, update: { sse: sse(data({ step: 'downloading', message: 'Downloading v0.80.0' }), data({ step: 'error', message: 'Checksum verification failed' })) } })
   await startUpdate(page, false)
   await expect(card(page)).toContainText('Checksum verification failed')
-  await expect(card(page).getByRole('button', { name: 'Update Now' })).toBeVisible()
+  await expect(card(page).getByRole('button', { name: 'Update', exact: true })).toBeVisible()
   await expect(card(page).locator('.animate-spin')).toHaveCount(0)
 })
 
@@ -96,9 +97,9 @@ test('gives the reason with a quorum refusal', async ({ page }) => {
 test('reads an up-to-date answer', async ({ page }) => {
   await mock(page, { cluster: false, update: { json: { success: true, data: { status: 'up_to_date' } } } })
   await startUpdate(page, false)
-  await expect(page.getByText("You're running the latest version")).toBeVisible()
+  await expect(card(page)).toContainText('Up to date · v0.79.4')
   await expect(card(page).locator('.animate-spin')).toHaveCount(0)
-  await expect(card(page).getByRole('button', { name: 'Check for Updates' })).toBeVisible()
+  await expect(card(page).getByRole('button')).toHaveCount(0)
   await expect(card(page)).not.toContainText('Connection lost')
 })
 
@@ -120,7 +121,7 @@ test('waits for the selected node, not this one', async ({ page }) => {
   await page.clock.install()
   const m = await mock(page, { cluster: true, update: { sse: sse(data({ step: 'restarting', message: 'Restarting' }), data({ step: 'complete', message: 'Updated to v0.80.0. Restarting...' })) } })
   await startUpdate(page, true)
-  await expect(card(page)).toContainText('Update complete!')
+  await expect(card(page)).toContainText('Starting the new version…')
   await page.evaluate(() => { (window as unknown as { before: boolean }).before = true })
   const asked = m.infoNodes.length
 
@@ -144,13 +145,29 @@ test('names the node it updates', async ({ page }) => {
   await mock(page, { cluster: true, update: { sse: '' } })
   await page.goto('/settings?scope=node&tab=system')
   await expect(card(page).getByRole('heading', { name: 'Update agent-1' })).toBeVisible()
-  await card(page).getByRole('button', { name: 'Check for Updates' }).click()
-  await card(page).getByRole('button', { name: 'Update Now' }).click()
-  await expect(page.getByRole('dialog')).toContainText('Update agent-1')
+  await card(page).getByRole('button', { name: 'Update', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('Update agent-1 to v0.80.0?')
+  await expect(page.getByRole('dialog')).toContainText('Terminal sessions and containers keep running')
 })
 
 test('a standalone panel keeps its plain title', async ({ page }) => {
   await mock(page, { cluster: false, update: { sse: '' } })
   await page.goto('/settings?tab=system')
-  await expect(card(page).getByRole('heading', { name: 'Panel Update' })).toBeVisible()
+  await expect(card(page).getByRole('heading', { name: 'Panel update' })).toBeVisible()
+})
+
+// The watchdog put the old version back and told only the journal.
+test('an update that did not take is said, and one that did is a quiet line', async ({ page }) => {
+  await mock(page, { cluster: false, update: { sse: '' }, last: { from: '0.79.4', to: '0.79.9', at: '2026-01-02T00:00:00Z' } })
+  await page.goto('/settings?tab=system')
+  await expect(card(page)).toContainText(/The update to v0\.79\.9 on .* did not take; this is still v0\.79\.4/)
+  await expect(card(page)).toContainText('journalctl -u sfpanel')
+})
+
+test('one that could not be checked is not said to be up to date', async ({ page }) => {
+  await mock(page, { cluster: false, update: { sse: '' }, check: {}, last: { from: '0.79.3', to: '0.79.4', at: '2026-01-02T00:00:00Z' } })
+  await page.goto('/settings?tab=system')
+  await expect(card(page)).toContainText('You have v0.79.4 · could not check for a newer one')
+  await expect(card(page).getByRole('button', { name: 'Check again' })).toBeVisible()
+  await expect(card(page)).toContainText('v0.79.3 → v0.79.4')
 })

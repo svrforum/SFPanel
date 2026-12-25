@@ -159,6 +159,7 @@ export default function Setup() {
         >
           {loading ? t('setup.creatingAccount') : t('setup.create')}
         </Button>
+        <p className="text-caption text-muted-foreground">{t('setup.backups')}</p>
         <p className="text-caption text-muted-foreground">{t('setup.otherPanel')}</p>
       </form>
       )}

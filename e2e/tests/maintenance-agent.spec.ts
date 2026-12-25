@@ -75,18 +75,21 @@ const managerWarn = /The cluster's server list and keys do not go back with it/
 
 async function openSystem(page: Page) {
   await page.goto('/settings?scope=node&tab=system')
-  await expect(page.getByRole('heading', { name: 'Scheduled backups' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^More for the backup of/ })).toBeVisible()
 }
 
 async function upload(page: Page) {
-  await page.setInputFiles('#restore-file-input', { name: 'backup.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('not really an archive') })
+  await page.setInputFiles('[data-restore-file]', { name: 'backup.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('not really an archive') })
 }
 
+const row = (page: Page) => page.getByRole('button', { name: /^More for the backup of/ })
 const confirmDialog = (page: Page) => page.getByRole('dialog')
 
 test('an agent says which backups restore on it, and asks nothing about Raft', async ({ page }) => {
   const m = await mock(page, 'agent-1')
   await openSystem(page)
+  await page.getByText('Restore from a file…').click()
   await expect(page.getByText(agentNote)).toBeVisible()
 
   await upload(page)
@@ -102,6 +105,8 @@ test('an agent says which backups restore on it, and asks nothing about Raft', a
 test('a manager shows no agent note', async ({ page }) => {
   await mock(page, 'm-2')
   await openSystem(page)
+  await page.getByText('Restore from a file…').click()
+  await expect(page.getByRole('button', { name: 'Select Backup File' })).toBeVisible()
   await expect(page.getByText(agentNote)).toHaveCount(0)
 })
 
@@ -113,6 +118,7 @@ test("a manager's backup refused on an agent is worded", async ({ page }) => {
   } } })
   await openSystem(page)
   // The node list says agent-1 is an agent; before it, the screen asks as for a manager.
+  await page.getByText('Restore from a file…').click()
   await expect(page.getByText(agentNote)).toBeVisible()
   await upload(page)
   await confirmDialog(page).getByRole('button', { name: 'Restore', exact: true }).click()
@@ -127,7 +133,8 @@ test('a scheduled backup restore asks the cluster question and waits for the nod
   await page.clock.install()
   const m = await mock(page, 'm-2')
   await openSystem(page)
-  await page.getByRole('button', { name: 'Restore', exact: true }).click()
+  await row(page).click()
+  await page.getByRole('menuitem', { name: 'Restore this backup…' }).click()
   // The same question the upload path asks, before anything is sent.
   await expect(confirmDialog(page).getByText(managerWarn)).toBeVisible()
   await expect(confirmDialog(page)).toContainText('The present state is backed up first')
@@ -180,7 +187,8 @@ test('an upload restore waits for the selected node, not this one', async ({ pag
 test("a manager's backup download says it holds the cluster's JWT key", async ({ page }) => {
   await mock(page, 'm-2')
   await openSystem(page)
-  await page.getByRole('button', { name: 'Download Backup' }).click()
+  await row(page).click()
+  await page.getByRole('menuitem', { name: 'Download' }).click()
   await expect(confirmDialog(page).getByText("A manager's backup holds the cluster's JWT key (config.yaml) and the admin account. Keep it somewhere safe.")).toBeVisible()
 })
 
@@ -188,18 +196,44 @@ test("a manager's backup download says it holds the cluster's JWT key", async ({
 // the page and squeezed the archive's name to nothing.
 test.describe('a phone', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true })
-  test('a backup row keeps its name and every button on screen', async ({ page }) => {
+  test('a backup is one row: when it was made, how large, and a menu', async ({ page }) => {
     await mock(page, 'm-2')
     await openSystem(page)
-    const name = page.getByText(archive, { exact: true })
-    await expect(name).toBeVisible()
-    expect((await name.boundingBox())!.width).toBeGreaterThan(100)
-    for (const label of ['Download', 'Restore', 'Delete']) {
-      const box = (await page.getByRole('button', { name: label, exact: true }).boundingBox())!
-      expect(box.x).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width).toBeLessThanOrEqual(320)
-    }
+    const line = page.getByRole('list', { name: 'Backups' }).getByRole('listitem')
+    await expect(line).toHaveCount(1)
+    await expect(line).toContainText('2.0 KB')
+    const box = (await row(page).boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40)
+    expect(await page.evaluate(() => document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth)).toBe(true)
   })
+})
+
+// It read "last run … Success" in green over a schedule that was off, and
+// turning it on took a tick, a scroll and a save.
+test('the first line says whether backups are made, and one press turns them on', async ({ page }) => {
+  await mock(page, 'm-1')
+  let schedule: Record<string, unknown> = { enabled: false, interval_hours: 12, retention: 5, last_run: null, last_status: '', last_error: '' }
+  const sent: unknown[] = []
+  await page.route('**/api/v1/system/backup/schedule*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      sent.push(route.request().postDataJSON())
+      schedule = { ...schedule, enabled: true }
+      await route.fulfill({ json: { success: true, data: {} } })
+      return
+    }
+    await route.fulfill({ json: { success: true, data: { schedule, files: [], dir: '/srv/backups' } } })
+  })
+  await page.goto('/settings?tab=system')
+  await expect(page.getByText('Scheduled backups are off, and there is none yet.')).toBeVisible()
+  await expect(page.getByText('Kept on this server (/srv/backups)')).toBeVisible()
+  await page.getByRole('button', { name: 'Turn on scheduled backups' }).click()
+  await expect(page.getByText('the first is made within 10 minutes')).toBeVisible()
+  expect(sent).toEqual([expect.objectContaining({ enabled: true, interval_hours: 12, retention: 5 })])
+  schedule = { ...schedule, last_run: new Date(Date.now() - 3_600_000).toISOString(), last_status: 'error', last_error: 'no space left on device' }
+  await page.reload()
+  await expect(page.getByText('The last backup failed · 1 hour ago')).toBeVisible()
+  await expect(page.getByText('no space left on device')).toBeVisible()
 })
 
 // No room for the backup that comes first, or a database too broken to copy:

@@ -1,6 +1,7 @@
 package featuremonitor
 
 import (
+	"database/sql"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -10,12 +11,15 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/common/exec"
+	"github.com/svrforum/SFPanel/internal/common/lastupdate"
 	"github.com/svrforum/SFPanel/internal/common/platform"
 	"github.com/svrforum/SFPanel/internal/monitor"
 )
 
 type Handler struct {
 	Version string
+	// DB holds what the last update meant to bring; nil in tests.
+	DB *sql.DB
 	// StacksPath is server.stacks_path, the folder compose stacks and App
 	// Store installs go in, named on the pages that create them.
 	StacksPath string
@@ -47,6 +51,10 @@ func (h *Handler) GetSystemInfo(c echo.Context) error {
 		// it once at render. Without this, every consumer that wraps this in
 		// `v${version}` produces "vv0.13.0".
 		"version": strings.TrimPrefix(h.Version, "v"),
+		// From and to of the last update, for a page to say that one did not
+		// take: the watchdog then put the old version back and told only the
+		// journal.
+		"last_update": lastupdate.Read(h.DB),
 	})
 }
 

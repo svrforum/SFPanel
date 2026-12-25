@@ -28,6 +28,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/cluster"
+	"github.com/svrforum/SFPanel/internal/common/lastupdate"
 	"github.com/svrforum/SFPanel/internal/config"
 	sfdb "github.com/svrforum/SFPanel/internal/db"
 	"github.com/svrforum/SFPanel/internal/paneltls"
@@ -623,6 +624,7 @@ func (h *Handler) RunUpdate(c echo.Context) error {
 	// .bak is what the update watchdog restores on a failed upgrade, so its
 	// consistency matters; abort rather than proceed with a torn/stale one.
 	// (Nil DB — unit tests — degrades to copying the raw file.)
+	lastupdate.Write(h.DB, current, latest)
 	snapPath, cleanupSnap, snapErr := snapshotDBForBackup(h.DB, h.DBPath)
 	if snapErr != nil {
 		sendEvent("error", fmt.Sprintf("DB snapshot failed; aborting update to avoid an inconsistent backup: %v", snapErr))

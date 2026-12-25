@@ -213,7 +213,7 @@ func (h *Handler) GetBackupSchedule(c echo.Context) error {
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, "failed to list backups")
 	}
-	return response.OK(c, map[string]interface{}{"schedule": cfg, "files": files})
+	return response.OK(c, map[string]interface{}{"schedule": cfg, "files": files, "dir": h.backupDir()})
 }
 
 // UpdateBackupSchedule sets enabled/interval/retention.

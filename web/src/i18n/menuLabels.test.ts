@@ -12,7 +12,7 @@ const KO: Record<string, string> = {
   'firewall.tabs.rules': '방화벽 규칙', 'firewall.tabs.ports': '열린 포트', 'firewall.tabs.fail2ban': '접속 차단',
   'packages.systemUpdates': '패키지 업데이트',
   'appStore.updateAvailable': '새 버전 있음', 'docker.images.checkUpdates': '새 이미지 확인',
-  'settings.update': '패널 업데이트', 'running.empty.appStore': '앱스토어',
+  'settings.updateCard.title': '패널 업데이트', 'running.empty.appStore': '앱스토어',
   'layout.nav.system': '시스템', 'layout.nav.tasks': '그룹 작업', 
   'layout.tabs.summary': '요약', 'layout.tabs.runningHere': '실행 중인 항목',
   'layout.groups.fleet': '모든 서버', 'layout.server.attached': '접속 중', 'layout.server.offline': '{{count}}대 응답 없음', 'layout.groups.manage': '서버 관리', 'layout.nav.nodes': '서버 목록',
