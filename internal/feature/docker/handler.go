@@ -19,6 +19,7 @@ import (
 	"github.com/svrforum/SFPanel/internal/api/response"
 	"github.com/svrforum/SFPanel/internal/composex"
 	"github.com/svrforum/SFPanel/internal/docker"
+	"github.com/svrforum/SFPanel/internal/feature/attention"
 	"github.com/svrforum/SFPanel/internal/monitor"
 )
 
@@ -62,6 +63,8 @@ type containerWithMetrics struct {
 	// StartFailed: it could not be started. Its state is "created", or that of
 	// an earlier end.
 	StartFailed bool `json:"start_failed,omitempty"`
+	// Dismissed: what is wrong with it has been put aside on Home.
+	Dismissed bool `json:"dismissed,omitempty"`
 }
 
 // safeLen returns the length of a string slice, safely handling nil.
@@ -119,9 +122,14 @@ func (h *Handler) ListContainers(c echo.Context) error {
 
 	stopped, startFailed := monitor.RequestedStops(ctx, h.DB, h.Docker, containers)
 
+	aside := attention.PutAside(ctx, h.DB)
+
 	out := make([]containerWithMetrics, 0, len(containers))
 	for _, summary := range containers {
 		row := containerWithMetrics{Summary: summary, StopRequested: stopped[summary.ID], StartFailed: startFailed[summary.ID]}
+		if len(summary.Names) > 0 {
+			row.Dismissed = aside[strings.TrimPrefix(summary.Names[0], "/")]
+		}
 		if a, ok := avgs[summary.ID]; ok {
 			if a.cpuV {
 				v := a.cpu

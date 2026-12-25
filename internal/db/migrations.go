@@ -344,6 +344,20 @@ var migrations = []migration{
 	// When the account's password or two-factor secret last changed, in unix
 	// seconds. An access token issued before it is refused (auth.ParseToken).
 	{ID: 50, Up: `ALTER TABLE admin ADD COLUMN credentials_at INTEGER NOT NULL DEFAULT 0`},
+	// What a server says needs the operator (internal/feature/attention): a row
+	// for each thing that goes on, so that it keeps the moment it began and that
+	// somebody put it aside. Times are Unix milliseconds. seen_at is when the
+	// panel first saw it; mark is what else tells one occurrence from the next.
+	{ID: 51, Up: `CREATE TABLE IF NOT EXISTS attention_items (
+		kind            TEXT NOT NULL,
+		subject         TEXT NOT NULL,
+		since           INTEGER NOT NULL,
+		seen_at         INTEGER NOT NULL,
+		mark            TEXT NOT NULL DEFAULT '',
+		dismissed_at    INTEGER NOT NULL DEFAULT 0,
+		dismissed_level REAL NOT NULL DEFAULT 0,
+		PRIMARY KEY (kind, subject)
+	)`},
 	// Where a panel on its own sends its alerts, and what it has sent
 	// (internal/notify connection.go): one row, settings the JSON of
 	// notify.Connection, its token included, state that of notify.State. A
@@ -354,6 +368,12 @@ var migrations = []migration{
 		id       INTEGER PRIMARY KEY CHECK (id = 1),
 		settings TEXT NOT NULL,
 		state    TEXT NOT NULL DEFAULT '{}'
+	)`},
+	// What the operator has hidden for good, whether it is there or not.
+	{ID: 53, Up: `CREATE TABLE IF NOT EXISTS attention_muted (
+		kind    TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		PRIMARY KEY (kind, subject)
 	)`},
 }
 

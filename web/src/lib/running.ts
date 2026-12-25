@@ -52,6 +52,8 @@ export interface RunningContainer {
   stopRequested: boolean
   /** It could not be started, the first time or after an earlier end. */
   startFailed: boolean
+  /** What is wrong with it was put aside on Home. */
+  dismissed?: boolean
   exitCode: number | null
   exitedAgo: Age | null
   ports: PortChip[]
@@ -210,6 +212,7 @@ function runningContainer(c: Container, project: string | null, host: string | n
     running: c.State === 'running',
     stopRequested: !!c.stop_requested,
     startFailed: !!c.start_failed,
+    dismissed: !!c.dismissed,
     exitCode: exitCode(c.Status),
     exitedAgo: exitedAgo(c.Status),
     ports: portChips(c.Ports ?? [], host),
@@ -391,7 +394,7 @@ export type Problem =
  * asked for counts however old it is.
  */
 export function containerProblem(c: RunningContainer): Problem | null {
-  if (!containerNeedsAttention(c.state, c.status, c.stopRequested, c.startFailed)) return null
+  if (!containerNeedsAttention(c.state, c.status, c.stopRequested, c.startFailed, c.dismissed)) return null
   if (c.state.toLowerCase() === 'dead') return { kind: 'dead', container: c }
   if (c.startFailed) return { kind: 'startFailed', container: c }
   if (c.health === 'restarting' || c.health === 'unhealthy') return { kind: c.health, container: c }

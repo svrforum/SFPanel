@@ -72,6 +72,10 @@ type ComposeService struct {
 	StopRequested bool `json:"stop_requested,omitempty"`
 	// StartFailed: it could not be started. The handler fills this in too.
 	StartFailed bool `json:"start_failed,omitempty"`
+	// ContainerName is what the handler looks up Dismissed by: what is wrong
+	// with it has been put aside on Home.
+	ContainerName string `json:"-"`
+	Dismissed     bool   `json:"dismissed,omitempty"`
 }
 
 // ComposeProjectWithStatus extends ComposeProject with runtime service counts.
@@ -1047,13 +1051,14 @@ func (m *ComposeManager) GetProjectServices(ctx context.Context, name string) ([
 		}
 
 		services = append(services, ComposeService{
-			Name:        svcName,
-			ContainerID: c.ID,
-			Image:       m.DockerClient().imageRef(ctx, c),
-			ImageID:     c.ImageID,
-			State:       c.State,
-			Status:      c.Status,
-			Ports:       ports,
+			Name:          svcName,
+			ContainerID:   c.ID,
+			ContainerName: containerName(c.Names),
+			Image:         m.DockerClient().imageRef(ctx, c),
+			ImageID:       c.ImageID,
+			State:         c.State,
+			Status:        c.Status,
+			Ports:         ports,
 		})
 	}
 
@@ -1478,4 +1483,11 @@ func (m *ComposeManager) GetRollbackInfo(ctx context.Context, name string) Rollb
 		}
 	}
 	return RollbackInfo{HasRollback: true, Details: details}
+}
+
+func containerName(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return strings.TrimPrefix(names[0], "/")
 }

@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -283,4 +284,14 @@ func (h *Handler) DeleteBackupFile(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrFileError, "failed to delete backup")
 	}
 	return response.OK(c, map[string]string{"message": "backup deleted", "name": name})
+}
+
+// BackupState is whether backups are made by themselves, and whether the last
+// one failed. Why it failed stays here: the message can hold paths.
+func BackupState(db *sql.DB) (enabled, failed bool, err error) {
+	cfg, err := readBackupSchedule(db)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	return cfg.Enabled, cfg.Enabled && cfg.LastStatus == "error", err
 }

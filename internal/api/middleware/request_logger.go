@@ -19,7 +19,9 @@ import (
 func requestLoggerSkip(path string) bool {
 	switch path {
 	case "/api/v1/health",
-		"/api/v1/system/info":
+		"/api/v1/system/info",
+		// Home asks every server every half minute.
+		"/api/v1/system/attention":
 		return true
 	}
 	// WS upgrades land here as plain GETs that the handler doesn't return

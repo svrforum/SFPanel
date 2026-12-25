@@ -1,11 +1,11 @@
 import { containerNeedsAttention } from '@/lib/containerState'
 import { useTranslation } from 'react-i18next'
 
-export function ContainerStateBadge({ state, status = '', stopRequested, startFailed }: { state: string; status?: string; stopRequested?: boolean; startFailed?: boolean }) {
+export function ContainerStateBadge({ state, status = '', stopRequested, startFailed, dismissed }: { state: string; status?: string; stopRequested?: boolean; startFailed?: boolean; dismissed?: boolean }) {
   const { t } = useTranslation()
   const unhealthy = /unhealthy/i.test(status)
   const starting = /health:\s*starting/i.test(status)
-  const attention = containerNeedsAttention(state, status, stopRequested, startFailed)
+  const attention = containerNeedsAttention(state, status, stopRequested, startFailed, dismissed)
   const label = unhealthy ? 'unhealthy' : starting ? 'starting' : state.toLowerCase()
   const color = attention ? 'bg-destructive/10 text-destructive' : starting || state === 'paused' ? 'bg-warning/10 text-warning' : state === 'running' ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground'
   // The longest of them does not fit its column in the container table, which cuts what is too long.

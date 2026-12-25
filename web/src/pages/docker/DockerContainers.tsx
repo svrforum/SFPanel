@@ -149,7 +149,7 @@ function ContainerRow({
       <TableCell className="text-muted-foreground text-caption font-mono truncate" title={c.Image}>
         {c.Image}
       </TableCell>
-      <TableCell className="overflow-hidden">{<ContainerStateBadge state={c.State} status={c.Status} stopRequested={c.stop_requested} startFailed={c.start_failed} />}</TableCell>
+      <TableCell className="overflow-hidden">{<ContainerStateBadge state={c.State} status={c.Status} stopRequested={c.stop_requested} startFailed={c.start_failed} dismissed={c.dismissed} />}</TableCell>
       <TableCell className="overflow-hidden">
         <ContainerStatsCell containerId={c.Id} stats={statsMap[c.Id]} state={c.State} />
       </TableCell>
@@ -284,7 +284,7 @@ function MobileContainerCard({
           </p>
           <p className="text-caption text-muted-foreground truncate mt-0.5">{c.Image}</p>
         </div>
-        {<ContainerStateBadge state={c.State} status={c.Status} stopRequested={c.stop_requested} startFailed={c.start_failed} />}
+        {<ContainerStateBadge state={c.State} status={c.Status} stopRequested={c.stop_requested} startFailed={c.start_failed} dismissed={c.dismissed} />}
       </div>
       {c.State === 'running' && stats && (
         <div className="flex items-center gap-3 text-caption mt-2">
@@ -433,7 +433,7 @@ function StackGroupHeader({
 
 const loadContainers = () => api.getContainers()
 
-const rowNeedsAttention = (c: Container) => containerNeedsAttention(c.State, c.Status, c.stop_requested, c.start_failed)
+const rowNeedsAttention = (c: Container) => containerNeedsAttention(c.State, c.Status, c.stop_requested, c.start_failed, c.dismissed)
 
 // Stacks start collapsed: a busy host lists dozens of containers, and opening
 // every stack at once made the page hard to read. The ones a viewer opens
@@ -1145,7 +1145,7 @@ export default function DockerContainers() {
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader className="min-w-0">
             <DialogTitle className="flex items-center gap-2 min-w-0">
-              {detailContainer && <ContainerStateBadge state={detailContainer.State} status={detailContainer.Status} stopRequested={detailContainer.stop_requested} startFailed={detailContainer.start_failed} />}
+              {detailContainer && <ContainerStateBadge state={detailContainer.State} status={detailContainer.Status} stopRequested={detailContainer.stop_requested} startFailed={detailContainer.start_failed} dismissed={detailContainer.dismissed} />}
               <span className="truncate min-w-0">
                 {detailContainer
                   ? formatContainerName(detailContainer.Names)

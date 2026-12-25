@@ -73,9 +73,11 @@ export function compareForSummary(
 /**
  * Whether a container needs looking at, on every page that counts them. The Go
  * twin is TroubleOf with JudgeContainers in internal/monitor/container_state.go;
- * both are held to testdata/container_trouble.json beside it.
+ * both are held to testdata/container_trouble.json beside it. One that somebody
+ * put aside on Home does not.
  */
-export function containerNeedsAttention(state: string, status = '', stopRequested?: boolean, startFailed?: boolean) {
+export function containerNeedsAttention(state: string, status = '', stopRequested?: boolean, startFailed?: boolean, dismissed?: boolean) {
+  if (dismissed) return false
   return state.toLowerCase() === 'dead' || needsAttention(containerHealth(state, status, stopRequested, startFailed))
 }
 

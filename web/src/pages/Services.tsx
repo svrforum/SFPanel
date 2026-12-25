@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
@@ -78,7 +79,15 @@ export default function Services() {
   const [searchQuery, setSearchQuery] = useState('')
   const [filter, setFilter] = useState<ServiceFilter>('all')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
-  const [logService, setLogService] = useState<string | null>(null)
+  // ?service=<unit>, from Home and from a message, opens that unit's log.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [logService, setLogService] = useState<string | null>(searchParams.get('service'))
+  const closeLog = () => {
+    setLogService(null)
+    if (searchParams.has('service')) {
+      setSearchParams((params) => { params.delete('service'); return params }, { replace: true })
+    }
+  }
   // A unit the host needs: the action waits for its name to be typed.
   const [typedTarget, setTypedTarget] = useState<{ name: string; action: ServiceAction } | null>(null)
   const confirm = useConfirm()
@@ -486,7 +495,7 @@ export default function Services() {
       </div>
 
       {/* Log / unit / dependency dialog */}
-      <ServiceDetailDialog serviceName={logService} onClose={() => setLogService(null)} />
+      <ServiceDetailDialog serviceName={logService} onClose={closeLog} />
 
       {typedTarget && (
         <TypeToConfirmDialog

@@ -681,6 +681,56 @@ AuditMiddleware는 **비-GET/HEAD/OPTIONS** 요청만 기록합니다. `/api/v1/
 
 ---
 
+### GET /api/v1/system/attention
+
+이 서버에서 확인할 것. 매니저와 에이전트 모두 **자기 것만** 답하고, 홈과 알림을 보내는 리더가 서버마다 `?node=`로 묻습니다. 답은 10초 동안 다시 쓰고, 여럿이 동시에 물어도 한 번만 계산합니다. 원천은 나란히 읽고 모두 합해 4초까지 기다립니다. 접근 로그에는 남지 않습니다.
+
+```json
+{
+  "now": "2026-12-25T03:00:00Z",
+  "problems": [{ "id": "…", "kind": "container_failed", "subject": "web", "since": "…", "level": "problem", "data": { "container": "<id>", "code": 137 } }],
+  "suggestions": [{ "id": "…", "kind": "no_backup", "subject": "", "since": "…", "level": "notice", "data": {} }],
+  "dismissed": [],
+  "sessions": [],
+  "working": 0,
+  "guessing": 0,
+  "muted": [],
+  "disk": { "mount": "/", "percent": 41 },
+  "unread": []
+}
+```
+
+| 원천 (`unread`의 이름) | 무엇이 항목이 되나 |
+|---|---|
+| `containers` | 0이 아닌 코드로 끝났거나 시작하지 못했거나 `dead`(`container_failed`), 되풀이해서 죽음(`container_restarting`), 상태 검사 실패(`container_unhealthy`). 멈추라고 한 것은 세지 않습니다. 손으로 한 번 띄운 것은 `level: "notice"`. `docker.observability.enabled: false`이면 종료 기록이 없어 되풀이는 알 수 없고, 이때 `unread`에 넣지 않습니다. Docker가 없는 서버는 항목도 `unread`도 없습니다 |
+| `services` | `failed`이거나 되풀이해서 죽는 systemd 서비스. 부팅 때 켜지는 것(`enabled`)과 `/etc/systemd/system`에 있는 것만. 재시작 횟수가 늘어난 때를 1분마다 적어 판정하므로 패널이 막 떴을 때는 되풀이를 모릅니다 |
+| `filesystems` | 로컬 파일시스템과 ZFS 풀(`zpool`의 사용률)마다 85%부터 `notice`, 90%부터 `problem`. 한번 `problem`이 되면 85% 밑으로 내려가야 `notice`로 돌아갑니다. `ONLINE`이 아닌 풀은 `raid_degraded`. `/etc/fstab`의 네트워크 드라이브가 마운트되지 않았거나(`unmounted`) 3초 안에 답하지 않으면(`silent`) `share_down`; `noauto`와 `x-systemd.automount`는 제외 |
+| `raid` | `/proc/mdstat`에서 디스크가 빠졌거나 `inactive`인 배열 |
+| `backup` | 예약 백업의 마지막 실행이 실패(`backup_failed`), 예약이 꺼짐(`no_backup`, 제안) |
+| `certificate` | 패널이 지금 내주는 인증서가 14일 안에 끝남. 파일에 더 새 것이 있으면 `data.restart_panel` |
+| `updates` | 밀린 업데이트 수(`data.count`, `data.security`)와 `/var/run/reboot-required`(둘 다 제안). 아직 세지 못했으면 0이 아니라 `unread`입니다 |
+| `sessions` | 답을 기다리거나 끝난 AI 세션 |
+
+이름 없는 원천: 공인 IPv4가 붙은 서버에서 꺼진 ufw(`firewall_off`), 그리고 매니저만 `no_2fa` · `no_alerts` · `alerts_failing`.
+
+- `since`는 처음 볼 때 적고 이어지는 동안 바뀌지 않습니다(`attention_items`, db-schema). 디스크처럼 시작한 때를 알 수 없는 것은 처음 본 때입니다. 패널은 뜬 지 1분 뒤와 그 뒤 5분마다 스스로도 봅니다.
+- `id`는 종류·대상·`since`로 만들므로 같은 일은 같은 `id`이고, 다시 일어나면 새 `id`입니다.
+- `stale: true`는 패널이 처음 봤을 때 이미 하루가 넘은 일이라는 뜻이고, 알림을 보내지 않습니다.
+- 원천을 읽지 못하면 그 이름이 `unread`에 들어가고, 마지막으로 읽은 항목이 그대로 남습니다.
+- 오류 문장, 로그, 백업 실패 이유 같은 글은 어디에도 싣지 않습니다.
+
+### POST /api/v1/system/attention/dismiss
+
+**Body** `{ "id": "…", "always": false }` — 항목을 치워 둡니다. 다시 일어나면(더 늦게 또 끝남, 디스크가 90%를 넘거나 치운 때보다 5%p 오르거나 99%가 됨) 새 항목으로 돌아옵니다. `always: true`이면 `muted`에 들어가 다시 일어나도 나오지 않습니다. 답은 고친 뒤의 `GET` 응답과 같습니다.
+
+치워 둔 컨테이너는 `GET /docker/containers`와 스택 서비스 목록의 행에 `dismissed: true`가 붙고, 화면은 그것을 빨갛게 그리지 않습니다.
+
+**오류**: `INVALID_BODY` (400), `ATTENTION_ITEM_GONE` (409 — 끝났거나 새로 일어난 일)
+
+### POST /api/v1/system/attention/restore
+
+**Body** 치워 둔 것은 `{ "id": "…" }`, 계속 숨긴 것은 `{ "kind": "…", "subject": "…" }`. 답과 오류는 위와 같습니다.
+
 ### GET /api/v1/system/portmap
 호스트 포트별로 UFW 규칙 + Docker DNAT 컨테이너 + 호스트 프로세스를 통합한 포트 맵 (`ufw status numbered` + Docker DNAT + `ss -tlnp/-ulnp` 집계).
 
@@ -1994,8 +2044,9 @@ data: [DONE]
 
 - `stop_requested`: 0이 아닌 코드로 끝났지만 누군가 멈추라고 한 컨테이너에만 `true`로 붙습니다. 이런 컨테이너는 실패로 세지 않습니다. 기록된 Docker 이벤트(`container_events`)로 판정하고, 그 종료의 기록이 없으면 코드 130·137·143을 멈춘 것으로 봅니다(메모리 부족으로 끝난 것은 제외). 멈춘 뒤 다시 시작하지 못한 컨테이너에는 붙지 않습니다.
 - `start_failed`: 시작하지 못한 컨테이너에만 `true`로 붙습니다(Docker가 시작 오류를 적어 두었고 종료 코드가 0이 아닌 것). `compose up` 뒤 포트가 이미 쓰이고 있을 때처럼 한 번도 뜨지 못했으면 `State`는 `created`이고, 전에 돌던 것이면 `exited`입니다. 이때 `Status`의 시각은 지난번에 끝난 때라서, 화면은 "시작 실패"라고만 적습니다. 이런 컨테이너는 실패로 셉니다.
+- `dismissed`: 홈에서 치워 두었거나 계속 숨긴 컨테이너에만 `true`로 붙습니다(`POST /system/attention/dismiss`).
 
-두 필드 모두 해당하지 않으면 없고, Docker가 제때 답하지 않아 알 수 없는 컨테이너에도 없습니다. Docker에 자세한 상태를 묻는 시간은 컨테이너 모두를 합해 1초이고, 연결이 끊긴 네트워크 드라이브 때문에 시작이 끝나지 않는 컨테이너에 대해서는 답이 오지 않습니다. Compose 서비스 목록(`GET /docker/compose/:project/services`)의 행에도 같은 필드가 있습니다.
+앞의 두 필드 모두 해당하지 않으면 없고, Docker가 제때 답하지 않아 알 수 없는 컨테이너에도 없습니다. Docker에 자세한 상태를 묻는 시간은 컨테이너 모두를 합해 1초이고, 연결이 끊긴 네트워크 드라이브 때문에 시작이 끝나지 않는 컨테이너에 대해서는 답이 오지 않습니다. Compose 서비스 목록(`GET /docker/compose/:project/services`)의 행에도 같은 필드가 있습니다.
 
 ---
 

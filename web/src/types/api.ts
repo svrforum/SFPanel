@@ -105,6 +105,8 @@ export interface Container {
   stop_requested?: boolean
   /** It could not be started: its state is "created", or that of its last run. Absent as stop_requested is. */
   start_failed?: boolean
+  /** What is wrong with it was put aside on Home. */
+  dismissed?: boolean
 }
 
 export interface ContainerPort {
@@ -706,6 +708,8 @@ export interface ComposeService {
   /** As on Container. */
   stop_requested?: boolean
   start_failed?: boolean
+  /** What is wrong with it was put aside on Home. */
+  dismissed?: boolean
 }
 
 export interface HealthcheckTestResult {
@@ -2297,6 +2301,8 @@ export interface AttentionData {
   /** The kernel ended it for want of memory. */
   oom?: boolean
   start_failed?: boolean
+  /** What is wrong with it was put aside on Home. */
+  dismissed?: boolean
   percent?: number
   count?: number
   /** How many of count are security updates. */

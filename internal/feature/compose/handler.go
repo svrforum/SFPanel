@@ -24,6 +24,7 @@ import (
 	"github.com/svrforum/SFPanel/internal/cluster"
 	"github.com/svrforum/SFPanel/internal/composex"
 	"github.com/svrforum/SFPanel/internal/docker"
+	"github.com/svrforum/SFPanel/internal/feature/attention"
 	"github.com/svrforum/SFPanel/internal/githubapi"
 	"github.com/svrforum/SFPanel/internal/monitor"
 	"gopkg.in/yaml.v3"
@@ -359,7 +360,9 @@ func (h *Handler) GetProjectServices(c echo.Context) error {
 		containers = append(containers, container.Summary{ID: s.ContainerID, State: s.State, Status: s.Status})
 	}
 	stopped, startFailed := monitor.RequestedStops(ctx, h.DB, h.Compose.DockerClient(), containers)
+	aside := attention.PutAside(ctx, h.DB)
 	for i := range services {
+		services[i].Dismissed = aside[services[i].ContainerName]
 		services[i].StopRequested = stopped[services[i].ContainerID]
 		services[i].StartFailed = startFailed[services[i].ContainerID]
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/svrforum/SFPanel/internal/cluster"
 	commonExec "github.com/svrforum/SFPanel/internal/common/exec"
 	"github.com/svrforum/SFPanel/internal/common/platform"
+	"github.com/svrforum/SFPanel/internal/common/safe"
 	"github.com/svrforum/SFPanel/internal/config"
 	sfdb "github.com/svrforum/SFPanel/internal/db"
 	"github.com/svrforum/SFPanel/internal/docker"
@@ -26,6 +27,7 @@ import (
 	featureAI "github.com/svrforum/SFPanel/internal/feature/ai"
 	featureAlert "github.com/svrforum/SFPanel/internal/feature/alert"
 	featureAppstore "github.com/svrforum/SFPanel/internal/feature/appstore"
+	"github.com/svrforum/SFPanel/internal/feature/attention"
 	featureAudit "github.com/svrforum/SFPanel/internal/feature/audit"
 	featureAuth "github.com/svrforum/SFPanel/internal/feature/auth"
 	featureCluster "github.com/svrforum/SFPanel/internal/feature/cluster"
@@ -50,7 +52,7 @@ import (
 	featureTasks "github.com/svrforum/SFPanel/internal/feature/tasks"
 	featureTerminal "github.com/svrforum/SFPanel/internal/feature/terminal"
 	featureWS "github.com/svrforum/SFPanel/internal/feature/websocket"
-	"github.com/svrforum/SFPanel/internal/notify"
+	"github.com/svrforum/SFPanel/internal/monitor"
 	"github.com/svrforum/SFPanel/internal/paneltls"
 	"github.com/svrforum/SFPanel/internal/tasks"
 )
@@ -426,6 +428,36 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	authorized.DELETE("/system/backup/files", systemHandler.DeleteBackupFile)
 	authorized.GET("/system/portmap", portmapHandler.GetPortMap)
 
+	// What this server has to say needs the operator. Home asks every server,
+	// and the leader sends what is new. Its sources are filled in below, where
+	// each of them is made; an agent has no accounts and no alerts to speak of.
+	evaluator := &attention.Evaluator{DB: database}
+	serviceWatch := &featureServices.Watch{Cmd: cmd}
+	attentionSources := attention.Sources{
+		DB: database,
+		Docker: func() monitor.ContainerStateClient {
+			if c := dockerConn.Client(); c != nil { // a nil *Client would not be a nil interface
+				return c
+			}
+			return nil
+		},
+		Services: serviceWatch.Failed,
+		Filesystems: func(ctx context.Context) ([]featureDisk.Filesystem, error) {
+			return featureDisk.LocalFilesystems(ctx, cmd)
+		},
+		Pools:       func(ctx context.Context) ([]featureDisk.Pool, error) { return featureDisk.Pools(ctx, cmd) },
+		Shares:      func(ctx context.Context) ([]featureDisk.ShareState, error) { return featureDisk.Shares(ctx, cmd) },
+		Arrays:      featureDisk.BrokenArrays,
+		Backup:      func() (enabled, failed bool, err error) { return featureSystem.BackupState(database) },
+		Certificate: paneltls.Self{TLSEnabled: cfg.Server.TLS.Enabled, Dir: cfg.Server.TLS.Dir, CertFile: cfg.Server.TLS.CertFile, Port: cfg.Server.Port}.ServedExpiry,
+		Updates:     (&featurePackages.PendingWatch{Cmd: cmd}).Latest,
+		FirewallOff: func() bool { return featureFirewall.OffInPublic(cmd) },
+	}
+	attentionHandler := &attention.Handler{Evaluator: evaluator}
+	authorized.GET("/system/attention", attentionHandler.GetAttention)
+	authorized.POST("/system/attention/dismiss", attentionHandler.DismissItem)
+	authorized.POST("/system/attention/restore", attentionHandler.RestoreItem)
+
 	// Cluster management (handler already created above so the proxy
 	// middleware can reference it for dynamic manager resolution)
 	if !agent {
@@ -567,9 +599,11 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 		alerts.DELETE("/connection", connection.Delete)
 		alerts.POST("/connection/test", connection.Test)
 		alerts.POST("/connection/telegram", connection.FindChats, connectionBody)
+		attentionSources.Without2FA = authHandler.AccountsWithout2FA
+		attentionSources.Connected = connection.Connected
+		attentionSources.AlertsFailing = connection.Failing
 		if alertManager != nil {
-			// TODO(merge): evaluator.Report, once task 2 is in.
-			alertManager.SetWatch(featureAlert.NewWatch(database, getMgr, connection, func(context.Context) notify.Report { return notify.NewReport(time.Now()) }))
+			alertManager.SetWatch(featureAlert.NewWatch(database, getMgr, connection, evaluator.Report))
 		}
 	}
 
@@ -866,6 +900,15 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	// AI workspace: tmux-backed Claude/Codex/Gemini sessions and per-account
 	// CLI status. Per-node, local-only handlers; ?node= is the proxy's job.
 	aiHandler := featureAI.NewHandler(database, cmd, cfg.Server.StacksPath, filepath.Dir(cfg.Database.Path))
+	// The one handler there is: who has looked at a session, and who has typed
+	// into it, is remembered there.
+	evaluator.Sessions = aiHandler.AttentionSessions
+	evaluator.Probes = attentionSources.Probes()
+	looks, stopLooks := context.WithCancel(context.Background())
+	e.Server.RegisterOnShutdown(stopLooks)
+	e.TLSServer.RegisterOnShutdown(stopLooks)
+	safe.Go("attention-looks", func() { evaluator.Run(looks) })
+	safe.Go("service-restarts", func() { serviceWatch.Run(looks) })
 	ai := authorized.Group("/ai")
 	ai.GET("/sessions", aiHandler.ListSessions)
 	ai.POST("/sessions", aiHandler.CreateSession)
