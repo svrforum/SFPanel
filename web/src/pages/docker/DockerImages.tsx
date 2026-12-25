@@ -216,7 +216,9 @@ export default function DockerImages() {
       ) : null}
 
       {/* Mobile card view */}
-      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && images.length === 0 ? 'hidden' : ''}`}>
+      {/* By the room there is, not by the window, as the container list. */}
+      <div className="@container">
+      <div ref={cardsRef} className={`@min-[700px]:hidden space-y-2 ${(error || loading) && images.length === 0 ? 'hidden' : ''}`}>
         {images.length === 0 && !loading && !error && (
           <EmptyState action={<Button size="sm" onClick={() => setPullDialogOpen(true)}><Download />{t('docker.images.pullImage')}</Button>}>
             {t('docker.images.empty')}
@@ -257,7 +259,7 @@ export default function DockerImages() {
       {/* Desktop table */}
       {/* Fixed columns: one long repository name used to widen its column until
           the size, date and delete button were cut off past the card's edge. */}
-      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && images.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && images.length === 0 ? 'hidden' : 'hidden @min-[700px]:block'}`}>
       <Table className="table-fixed w-full min-w-[700px]">
         <TableHeader>
           <TableRow>
@@ -317,6 +319,7 @@ export default function DockerImages() {
           ))}
         </TableBody>
       </Table>
+      </div>
       </div>
 
       {/* Pull image dialog */}

@@ -6,6 +6,36 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.110.0] – 2026-12-25
+
+### Changed — the menu and the head of a page
+
+- **The menu is eight rows instead of sixteen.** What is opened every day stays in sight: Home, the terminal, Docker, files, logs, settings. The other pages of a server and the pages about all servers are behind two rows that open in place and stay as you leave them. No address has changed, and one more press at most leads to any page.
+- A tablet's folded menu says each entry's name under its icon, and its two groups open beside it.
+- On a phone "More" shows everything at once, without scrolling to settings, and the bottom bar says when you are on one of its pages.
+- Every page has the same head: its name, the one thing it is for, the rest behind ⋯, then its tabs. Rare tabs are folded into a menu with a name. The lines that explained a page to those who had opened it are gone.
+- The server's name stands once: in the menu where it is open, else in one line above the page. The amber ring round every server but the first is gone.
+- The cluster's page is called what it is, "Nodes", and key rotation is opened from it.
+
+### Changed — Home
+
+- **A stack that did not come up is one line**, not one for each of its containers, and is put aside with one press.
+
+### Fixed — in the Android app
+
+- **The tabs of settings stood on top of one another.** The app gives every button a width of its own, which took away the floor that keeps a tab as wide as its words. Every page and dialog has been measured as the app shows it, and a test keeps it so.
+- The boxes to tick in the file list were empty squares as large as a button, and the swap slider was a grey slab.
+
+### Fixed — on a tablet and a phone
+
+- The buttons of a stack were past the right edge of the container list on a tablet. The lists of Docker look at the room they have, not at the width of the window.
+- The audit log names the server instead of showing its id.
+- A tab that is open loads the panel's new version by itself when nothing is interrupted, and never over text that was not saved.
+- The chip of a task that runs on lay over the Send button of the terminal's composer on a phone.
+- A file search that was given up came back over the folder when its answer arrived.
+
+---
+
 ## [0.109.0] – 2026-12-25
 
 ### Added — Home

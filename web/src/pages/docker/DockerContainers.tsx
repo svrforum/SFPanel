@@ -973,7 +973,9 @@ export default function DockerContainers() {
       ) : null}
 
       {/* Mobile card view */}
-      <div className="md:hidden space-y-2">
+      {/* By the room there is, not by the window: a tablet beside the menu cut the buttons at the end of the table. */}
+      <div className="@container">
+      <div className="@min-[760px]:hidden space-y-2">
         {filteredContainers.length === 0 && !loading && !error && (
           <EmptyState>{searchQuery ? t('docker.containers.noResults') : t('docker.containers.empty')}</EmptyState>
         )}
@@ -1030,7 +1032,7 @@ export default function DockerContainers() {
       </div>
 
       {/* Desktop table view */}
-      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && containers.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && containers.length === 0 ? 'hidden' : 'hidden @min-[760px]:block'}`}>
       <Table className="table-fixed w-full min-w-[760px]">
         <TableHeader>
           <TableRow className="border-border/50">
@@ -1124,6 +1126,7 @@ export default function DockerContainers() {
           ))}
         </TableBody>
       </Table>
+      </div>
       </div>
 
       {/* Create container dialog */}

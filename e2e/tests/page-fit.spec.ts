@@ -175,3 +175,20 @@ test.describe('in the app', () => {
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('[role=checkbox]') !== null, [x + width + 10, y + height / 2] as const)).toBe(true)
   })
 })
+
+// Beside the menu a tablet has less room than its window is wide: the table was
+// drawn all the same, and the buttons at the end of its rows were past the edge.
+test('the buttons of a stack are in sight on a tablet', async ({ page }) => {
+  for (const width of [820, 1024, 1280]) {
+    await open(page, '/logs', width)
+    // After the fixture's own answers, so that this one is asked first.
+    await page.route('**/api/v1/docker/containers', (route) => route.fulfill({ json: { success: true, data: [
+      { Id: 'a'.repeat(64), Names: ['/shop-web-1'], Image: 'nginx', State: 'running', Status: 'Up 1 hour', Ports: [], Labels: { 'com.docker.compose.project': 'shop' }, Created: 1 },
+    ] } }))
+    await page.goto('/docker/containers')
+    const restart = page.getByRole('main').getByRole('button', { name: /재시작/ }).filter({ visible: true }).first()
+    await expect(restart).toBeVisible()
+    const { x, width: w } = await box(restart)
+    expect(x + w, String(width)).toBeLessThanOrEqual(width - 16)
+  }
+})

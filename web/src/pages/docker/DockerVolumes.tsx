@@ -158,7 +158,9 @@ export default function DockerVolumes() {
       ) : null}
 
       {/* Mobile card view */}
-      <div ref={cardsRef} className={`md:hidden space-y-2 ${(error || loading) && volumes.length === 0 ? 'hidden' : ''}`}>
+      {/* By the room there is, not by the window, as the container list. */}
+      <div className="@container">
+      <div ref={cardsRef} className={`@min-[760px]:hidden space-y-2 ${(error || loading) && volumes.length === 0 ? 'hidden' : ''}`}>
         {volumes.length === 0 && !loading && !error && (
           <EmptyState action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus />{t('docker.volumes.createVolume')}</Button>}>
             {t('docker.volumes.empty')}
@@ -199,7 +201,7 @@ export default function DockerVolumes() {
       {/* Fixed columns, as on the images table: a 64-character volume name
           used to widen its column until size, date and delete were past the
           card's edge, with the scrollbar at the bottom of a long table. */}
-      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && volumes.length === 0 ? 'hidden' : 'hidden md:block'}`}>
+      <div className={`bg-card rounded-2xl overflow-hidden overflow-x-auto ${(error || loading) && volumes.length === 0 ? 'hidden' : 'hidden @min-[760px]:block'}`}>
       <Table className="table-fixed w-full min-w-[760px]">
         <TableHeader>
           <TableRow>
@@ -259,6 +261,7 @@ export default function DockerVolumes() {
           ))}
         </TableBody>
       </Table>
+      </div>
       </div>
 
       {/* Create volume dialog */}
