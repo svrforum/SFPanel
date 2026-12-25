@@ -135,7 +135,7 @@ test.describe('on a phone', () => {
   test('one bar sits over the open tab, and over More for a page of its drawer', async ({ page }) => {
     await mock(page)
     await page.goto('/home')
-    const more = page.getByRole('button', { name: 'More' })
+    const more = page.getByRole('button', { name: 'More', exact: true })
     await expect(more).toBeVisible()
     const bar = page.getByRole('navigation').filter({ has: more })
     const mark = page.locator('[data-tab-bar]')

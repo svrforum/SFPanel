@@ -43,7 +43,7 @@ test('the node picker is there once the leader answers again, without a reload',
   await page.waitForLoadState('networkidle')
   leaderAnswers = true
 
-  await page.getByRole('button', { name: 'More' }).tap()
+  await page.getByRole('button', { name: 'More', exact: true }).tap()
   const drawer = page.getByRole('dialog')
   const picker = drawer.getByRole('button', { name: 'node-a' })
   await expect(picker).toBeVisible()
@@ -61,7 +61,7 @@ const hrefs = (links: Locator) => links.evaluateAll(els => els.map(el => el.getA
 test('More groups the menu under the server and all servers', async ({ page }) => {
   await mock(page, () => true)
   await page.goto('/cluster/nodes')
-  await page.getByRole('button', { name: 'More' }).tap()
+  await page.getByRole('button', { name: 'More', exact: true }).tap()
   const drawer = page.getByRole('dialog')
   // Its button names the server; under it the pages need no second heading.
   await expect(drawer.getByRole('heading', { name: 'node-a' })).toHaveCount(0)
@@ -79,7 +79,7 @@ test('More groups the menu under the server and all servers', async ({ page }) =
 test("a single server's More has no headings", async ({ page }) => {
   await mock(page, () => true, false)
   await page.goto('/cluster')
-  await page.getByRole('button', { name: 'More' }).tap()
+  await page.getByRole('button', { name: 'More', exact: true }).tap()
   const drawer = page.getByRole('dialog')
   await expect(drawer.getByRole('link', { name: 'Files' })).toBeVisible()
   // The drawer's own title is the only heading: no group is named.

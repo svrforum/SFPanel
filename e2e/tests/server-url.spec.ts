@@ -543,14 +543,14 @@ test.describe('phone', () => {
   test('a pick that opens a dashboard closes More; one that stays keeps it', async ({ page }) => {
     await mock(page, { storage: CLUSTER })
     await page.goto('/cluster/nodes')
-    await page.getByRole('button', { name: 'More' }).tap()
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
     const drawer = page.getByRole('dialog')
     await drawer.getByRole('button', { name: /^m-1/ }).tap()
     await drawer.getByRole('button', { name: /^agent-1/ }).tap()
     await expect(page).toHaveURL(/\/dashboard\?node=agent-1$/)
     await expect(drawer).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'More' }).tap()
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
     await drawer.getByRole('button', { name: /^agent-1/ }).tap()
     await drawer.getByRole('button', { name: /^m-2/ }).tap()
     await expect(page).toHaveURL(/\/dashboard\?node=m-2$/)
@@ -563,7 +563,7 @@ test.describe('phone', () => {
   test("the bottom bar's open tab, tapped again, adds no history; the bar and More name the server", async ({ page }) => {
     await mock(page, { storage: CLUSTER })
     await page.goto('/home')
-    const bar = page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'More' }) })
+    const bar = page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'More', exact: true }) })
     await expect(bar.getByRole('link', { name: 'Docker' })).toHaveAttribute('href', '/docker?node=m-1')
     // About every server: its address names none, before a tap or after.
     const home = bar.getByRole('link', { name: 'Home' })
@@ -573,7 +573,7 @@ test.describe('phone', () => {
     await home.tap()
     await expect(page).toHaveURL(/\/home$/)
     expect(await page.evaluate(() => history.length)).toBe(before)
-    await page.getByRole('button', { name: 'More' }).tap()
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
     const drawer = page.getByRole('dialog')
     await expect(drawer.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard?node=m-1')
     await expect(drawer.getByRole('link', { name: 'Files' })).toHaveAttribute('href', '/files?node=m-1')
@@ -584,7 +584,7 @@ test.describe('phone', () => {
     const requests = await mock(page)
     await page.goto('/services?node=m-1')
     const before = await page.evaluate(() => history.length)
-    await page.getByRole('button', { name: 'More' }).tap()
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
     const drawer = page.getByRole('dialog')
     await drawer.getByRole('button', { name: /^m-1/ }).tap()
     await drawer.getByRole('button', { name: /^agent-1/ }).tap()

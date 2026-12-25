@@ -24,7 +24,7 @@ async function mock(page: Page) {
 test('the home indicator adds to the bar instead of squeezing its icons', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster')
-  const more = page.getByRole('button', { name: 'More' })
+  const more = page.getByRole('button', { name: 'More', exact: true })
   await expect(more).toBeVisible()
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 34, left: 0, right: 0 } })
@@ -50,7 +50,7 @@ test('the home indicator adds to the bar instead of squeezing its icons', async 
 test('the bar keeps its four tabs in order, then More', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster')
-  const more = page.getByRole('button', { name: 'More' })
+  const more = page.getByRole('button', { name: 'More', exact: true })
   await expect(more).toBeVisible()
   const bar = page.getByRole('navigation').filter({ has: more })
   await expect(bar.getByRole('link')).toHaveText(['Home', 'Docker', 'Terminal', 'Logs'])
@@ -65,7 +65,7 @@ test('the bar keeps its four tabs in order, then More', async ({ page }) => {
 // sidebar and More do.
 test('the open tab is the one the page belongs to', async ({ page }) => {
   await mock(page)
-  const bar = page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'More' }) })
+  const bar = page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'More', exact: true }) })
   for (const [path, tab] of [['/home', 'Home'], ['/appstore', 'Docker'], ['/docker/containers', 'Docker'], ['/logs', 'Logs']]) {
     await page.goto(path)
     await expect(bar.getByRole('link', { name: tab }), path).toHaveAttribute('aria-current', 'page')
@@ -74,7 +74,7 @@ test('the open tab is the one the page belongs to', async ({ page }) => {
   // A page none of the four owns marks none: one server's dashboard is not Home.
   for (const path of ['/files', '/dashboard']) {
     await page.goto(path)
-    await expect(page.getByRole('button', { name: 'More' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More', exact: true })).toBeVisible()
     await expect(bar.locator('a[aria-current="page"]'), path).toHaveCount(0)
   }
 })
