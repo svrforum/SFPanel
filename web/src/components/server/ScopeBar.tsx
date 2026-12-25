@@ -54,11 +54,9 @@ export function ScopeBar({ menuOpen }: { menuOpen: boolean }) {
       <p>
         {kind === 'savedFleet'
           ? t('layout.scope.savedFleet')
-          : kind === 'savedBrowser'
-            ? t('layout.scope.savedBrowser')
-            : kind === 'savedMixed'
-              ? t('layout.scope.savedMixed', { name: currentName })
-              : t('layout.scope.savedServer', { name: currentName })}
+          : kind === 'savedMixed'
+            ? t('layout.scope.savedMixed', { name: currentName })
+            : t('layout.scope.savedServer', { name: currentName })}
       </p>
     )
   }

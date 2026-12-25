@@ -16,10 +16,9 @@ export const RETIRED_KEYS = ['sfpanel-cluster-selection', 'sfpanel-cluster-tree-
 
 /**
  * What a screen acts on: one server, all of them, or saved settings — the
- * ones every server shares, the ones this browser keeps, one server's own, or
- * some of the first and some of the last (savedMixed).
+ * ones every server shares, one server's own, or some of both (savedMixed).
  */
-export type ScopeKind = 'server' | 'fleet' | 'savedFleet' | 'savedBrowser' | 'savedServer' | 'savedMixed'
+export type ScopeKind = 'server' | 'fleet' | 'savedFleet' | 'savedServer' | 'savedMixed'
 
 /** The server the address names; null without one or with an empty one. */
 export function nodeParam(search: string): string | null {
@@ -67,7 +66,7 @@ export function scopeKind(pathname: string, search: string): ScopeKind | null {
     case 'fleet':
       return 'fleet'
     case 'mixed':
-      return ({ fleet: 'savedFleet', browser: 'savedBrowser', server: 'savedServer', mixed: 'savedMixed' } as const)[settingsTabScope(settingsTab(search))]
+      return ({ fleet: 'savedFleet', server: 'savedServer', mixed: 'savedMixed' } as const)[settingsTabScope(settingsTab(search))]
   }
 }
 

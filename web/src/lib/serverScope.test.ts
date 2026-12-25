@@ -73,10 +73,9 @@ it('says which screens carry the server', () => {
 
 it('says where each settings tab is saved', () => {
   expect(scopeKind('/settings', '')).toBe('savedFleet'); expect(scopeKind('/settings', '?tab=account')).toBe('savedFleet')
-  expect(scopeKind('/settings', '?tab=browser')).toBe('savedBrowser')
   expect([scopeKind('/settings', '?tab=alerts'), scopeKind('/settings', '?tab=https'), scopeKind('/settings', '?scope=node')])
     .toEqual(['savedMixed', 'savedServer', 'savedServer'])
-  expect([carriesNode('/settings', '?tab=browser'), carriesNode('/settings', '?tab=audit')]).toEqual([false, true])
+  expect([carriesNode('/settings', '?tab=account'), carriesNode('/settings', '?tab=audit')]).toEqual([false, true])
 })
 
 it('names the server shown in a server link, in a cluster only', () => {
@@ -84,8 +83,8 @@ it('names the server shown in a server link, in a cluster only', () => {
   expect(menuHref('/tuning', true, 'agent-1')).toBe('/tuning?node=agent-1')
   expect(menuHref('/settings?tab=system', true, 'm-1')).toBe('/settings?tab=system&node=m-1')
   // The pages about all servers and account settings name no server.
-  expect([menuHref('/cluster', true, 'm-1'), menuHref('/cluster/overview', true, 'm-1'), menuHref('/settings', true, 'm-1'), menuHref('/settings?tab=browser', true, 'm-1')])
-    .toEqual(['/cluster', '/cluster/overview', '/settings', '/settings?tab=browser'])
+  expect([menuHref('/cluster', true, 'm-1'), menuHref('/cluster/overview', true, 'm-1'), menuHref('/settings', true, 'm-1'), menuHref('/settings?tab=account', true, 'm-1')])
+    .toEqual(['/cluster', '/cluster/overview', '/settings', '/settings?tab=account'])
   // A single server, or an attached server whose id is not known yet.
   expect([menuHref('/services', false, 'm-1'), menuHref('/services', true, '')]).toEqual(['/services', '/services'])
 })

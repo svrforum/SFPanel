@@ -26,11 +26,13 @@ test('a proxy error page at sign-in says where to look, and is read out', async 
 
 test('a server that cannot be reached says what to check, not the browser\'s words', async ({ page }) => {
   await page.route(/unreachable\.example\.invalid/, route => route.abort('connectionrefused'))
+  // The desktop app's page.
+  await page.addInitScript(() => { (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {} })
   await page.goto('/connect')
   await page.getByLabel('Server URL').fill('https://unreachable.example.invalid:3628')
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   const alert = page.getByRole('alert')
-  await expect(alert).toHaveText('Could not reach the server. Check the address, the port and http/https, or run the Connection Diagnostic below.')
+  await expect(alert).toHaveText(/^Could not reach the server\. Check the address and the port\. If the panel uses its own certificate, install it on this computer first/)
   await expect(alert).not.toContainText('Failed to fetch')
 })
 
@@ -53,6 +55,8 @@ test('wrong credentials mark both fields; the 2FA step is a step, not an error',
   await password.fill('a-password-here')
   await page.getByRole('button', { name: 'Sign In' }).click()
   await expect(page.getByRole('alert')).toHaveText('Invalid username or password')
+  // Locked out, there is no other page to read the way back on.
+  await expect(page.getByText('sudo sfpanel reset-password')).toBeVisible()
   for (const field of [username, password]) {
     await expect(field).toHaveAttribute('aria-invalid', 'true')
     await expect(field).toHaveAccessibleDescription('Invalid username or password')

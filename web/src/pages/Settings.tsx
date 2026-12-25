@@ -20,7 +20,7 @@ const Audit = lazy(() => import('@/pages/settings/Audit'))
 // 16px under the strip on every tab, as under the head's own on every other page (Tabs itself leaves 8).
 const UNDER_TABS = 'mt-2'
 
-// The same six tabs in both modes. Where a tab's values are saved is said
+// The same five tabs in both modes. Where a tab's values are saved is said
 // once, by the scope line above the page in a cluster, not here.
 export default function Settings() {
   const { t } = useTranslation()
@@ -55,7 +55,7 @@ export default function Settings() {
   }, [tab, redirect])
 
   // Every other parameter stays, except the server on a tab no server holds
-  // (the account, the language and theme). On a server's tab the shell puts
+  // (the account). On a server's tab the shell puts
   // the shown server back.
   const handleTabChange = (value: string) => {
     const next = new URLSearchParams(searchParams)
@@ -92,10 +92,7 @@ export default function Settings() {
         </TabsList>
 
         <TabsContent value="account" className={UNDER_TABS}>
-          <Suspense fallback={fallback}>{tab === 'account' && <Security />}</Suspense>
-        </TabsContent>
-        <TabsContent value="browser" className={UNDER_TABS}>
-          <Suspense fallback={fallback}>{tab === 'browser' && <General />}</Suspense>
+          <Suspense fallback={fallback}>{tab === 'account' && <><Security /><General /></>}</Suspense>
         </TabsContent>
         <TabsContent value="system" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'system' && <Maintenance clusterEnabled={clusterEnabled} />}</Suspense>

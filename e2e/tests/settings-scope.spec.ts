@@ -39,7 +39,7 @@ const bar = (page: Page) => page.locator('[data-scope-bar]')
 // The shell puts a server into the address only after the page shows: an
 // address without one is judged once that would have happened.
 const settledUrl = async (page: Page) => { await page.waitForTimeout(800); return page.url() }
-const TABS = ['Account', 'Language & Theme', 'Updates & Backups', 'HTTPS Certificate', 'Alerts', 'Audit Log']
+const TABS = ['Account', 'Alerts', 'Updates & Backups', 'HTTPS Certificate', 'Audit Log']
 
 test('a phone in cluster mode reaches every settings tab, each saying where it saves', async ({ page }) => {
   await mock(page, true)
@@ -50,13 +50,10 @@ test('a phone in cluster mode reaches every settings tab, each saying where it s
   await page.getByRole('button', { name: 'Settings' }).or(page.getByRole('link', { name: 'Settings' })).first().tap()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('tab')).toHaveText(TABS)
-  await expect(page.getByRole('heading', { name: 'Change Password' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'This browser' })).toBeVisible()
   await expect(bar(page)).toContainText('Same on every server')
   await expect(page.getByRole('navigation', { name: 'Settings scope' })).toHaveCount(0)
-
-  await page.getByRole('tab', { name: 'Language & Theme' }).tap()
-  await expect(bar(page)).toContainText('Saved in this browser only')
-  expect(await settledUrl(page)).toMatch(/\/settings\?tab=browser$/)
 
   // A server's tab names the server, the attached one by its own id.
   await page.getByRole('tab', { name: 'Alerts' }).tap()
@@ -64,9 +61,9 @@ test('a phone in cluster mode reaches every settings tab, each saying where it s
   await expect(bar(page)).toContainText('Connection: every server · your own rules: node-a only')
 
   // Back to a tab no server holds: the address names none.
-  await page.getByRole('tab', { name: 'Language & Theme' }).tap()
-  await expect(bar(page)).toContainText('Saved in this browser only')
-  expect(await settledUrl(page)).toMatch(/\/settings\?tab=browser$/)
+  await page.getByRole('tab', { name: 'Account' }).tap()
+  await expect(bar(page)).toContainText('Same on every server')
+  expect(await settledUrl(page)).toMatch(/\/settings$/)
 })
 
 test('an old node-scope address opens the same tab on the same server, by replace', async ({ page }) => {

@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api, type ApiError } from '@/lib/api'
 import { finishSignIn, signInFrom } from '@/lib/landing'
+import { CopyBlock } from '@/components/CopyBlock'
+import { digits } from '@/lib/password'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,6 +21,8 @@ export default function Login() {
   const [useRecovery, setUseRecovery] = useState(false)
   const [recoveryCode, setRecoveryCode] = useState('')
   const [error, setError] = useState('')
+  // Refused: the way back in is one command on the server, and there is no other page to read it on.
+  const [stuck, setStuck] = useState(false)
   // Which fields the error is about (aria-invalid, and the banner as their
   // description), and whether it is a step rather than a failure.
   const [failed, setFailed] = useState<'credentials' | 'code' | null>(null)
@@ -55,8 +59,10 @@ export default function Login() {
         setError(t(useRecovery ? 'login.invalidRecoveryCode' : 'login.invalidTotp'))
       } else if (code === 'INVALID_CREDENTIALS') {
         setFailed('credentials')
+        setStuck(true)
         setError(t('login.invalidCredentials'))
       } else if (code === 'RATE_LIMITED') {
+        setStuck(true)
         setError(t('login.rateLimited'))
       } else if (!code && status) {
         // A proxy's own error page, not the panel's answer: "HTTP 502" alone
@@ -82,7 +88,6 @@ export default function Login() {
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="admin"
             autoComplete="username"
             aria-invalid={failed === 'credentials' || undefined}
             aria-describedby={failed === 'credentials' ? 'auth-error' : undefined}
@@ -99,7 +104,6 @@ export default function Login() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('login.passwordPlaceholder')}
             autoComplete="current-password"
             aria-invalid={failed === 'credentials' || undefined}
             aria-describedby={failed === 'credentials' ? 'auth-error' : undefined}
@@ -134,9 +138,8 @@ export default function Login() {
                   id="totp"
                   type="text"
                   value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
+                  onChange={(e) => setTotpCode(digits(e.target.value))}
                   placeholder="000000"
-                  maxLength={6}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   aria-invalid={failed === 'code' || undefined}
@@ -163,6 +166,12 @@ export default function Login() {
         >
           {loading ? t('login.signingIn') : t('login.signIn')}
         </Button>
+        {stuck && (
+          <div className="space-y-2">
+            <p className="text-caption text-muted-foreground">{t('login.forgot')}</p>
+            <CopyBlock text="sudo sfpanel reset-password" />
+          </div>
+        )}
       </form>
     </AuthShell>
   )

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api, type ApiError } from '@/lib/api'
 import { finishSignIn } from '@/lib/landing'
+import { CopyBlock } from '@/components/CopyBlock'
+import { passwordProblem } from '@/lib/password'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,17 +29,22 @@ export default function Setup() {
     // The server restricts first-run setup to loopback/LAN sources; surface
     // that here instead of letting the operator fail on submit.
     api.getSetupStatus()
-      .then((s) => { if (s.setup_required && s.setup_allowed_from_here === false) setGateBlocked(true) })
+      .then((s) => {
+        // There is an account: the form would only be refused once it was filled in.
+        if (s.setup_required === false) navigate('/login', { replace: true })
+        else if (s.setup_allowed_from_here === false) setGateBlocked(true)
+      })
       .catch(() => { /* status unreachable — let the form attempt and surface the error */ })
-  }, [])
+  }, [navigate])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     setFailed(null)
 
-    if (password.length < 12) {
-      setError(t('setup.passwordMinLength'))
+    const problem = passwordProblem(password)
+    if (problem) {
+      setError(problem === 'short' ? t('setup.passwordMinLength') : t('settings.passwordTooLong'))
       setFailed('password')
       passwordRef.current?.focus()
       return
@@ -77,12 +84,18 @@ export default function Setup() {
     }
   }
 
+  // The server judges where the request comes from: through the tunnel that is itself.
+  const port = window.location.port || '3628'
+  const throughTunnel = `${window.location.protocol}//127.0.0.1:${port}/setup`
+
   return (
     <AuthShell title={t('setup.createAdmin')} subtitle={t('setup.subtitle')}>
       {gateBlocked ? (
-        <div className="text-sm space-y-2 text-center">
-          <p className="font-semibold text-foreground">{t('setup.restrictedTitle')}</p>
+        <div className="space-y-3 text-body">
+          <p className="font-semibold">{t('setup.restrictedTitle')}</p>
           <p className="text-muted-foreground">{t('setup.restrictedBody')}</p>
+          <CopyBlock text={`ssh -L ${port}:127.0.0.1:${port} <user>@${window.location.hostname}`} />
+          <a href={throughTunnel} className="block break-all font-medium text-primary hover:underline">{throughTunnel}</a>
         </div>
       ) : (
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -95,10 +108,8 @@ export default function Setup() {
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="admin"
             autoComplete="username"
             required
-            autoFocus
             className={AUTH_INPUT_CLASS}
           />
         </div>
@@ -115,6 +126,7 @@ export default function Setup() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             ref={passwordRef}
+            autoFocus
             autoComplete="new-password"
             aria-invalid={failed === 'password' || undefined}
             aria-describedby={failed === 'password' ? 'password-hint auth-error' : 'password-hint'}
@@ -131,7 +143,6 @@ export default function Setup() {
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder={t('setup.confirmPlaceholder')}
             ref={confirmRef}
             autoComplete="new-password"
             aria-invalid={failed === 'confirm' || undefined}
@@ -146,8 +157,9 @@ export default function Setup() {
           className={AUTH_SUBMIT_CLASS}
           disabled={loading}
         >
-          {loading ? t('setup.creatingAccount') : t('setup.createAdmin')}
+          {loading ? t('setup.creatingAccount') : t('setup.create')}
         </Button>
+        <p className="text-caption text-muted-foreground">{t('setup.otherPanel')}</p>
       </form>
       )}
     </AuthShell>

@@ -205,13 +205,13 @@ test('labels follow the interface language', async ({ page }) => {
 
 test('a language changed in settings relabels the menu', async ({ page }) => {
   await mock(page)
-  await page.goto('/settings?tab=browser')
+  await page.goto('/settings')
   // Everything else the menu is built from has come: the switch alone has to relabel it.
   // This tab is no one server's, so none is named; the menu is still headed by the chosen one.
   await expect.poll(async () => (await bridge(page))?.nav[1].title).toBe('m-1')
   expect((await bridge(page))!.server).toBeNull()
   expect(await systemLabel(page)).toBe('System')
-  await page.getByRole('button', { name: '한국어', exact: true }).click()
+  await page.getByRole('radio', { name: '한국어', exact: true }).check({ force: true })
   await expect.poll(() => systemLabel(page)).toBe('시스템')
   expect((await bridge(page))!.nav[FLEET].title).toBe('모든 서버')
 })
@@ -317,7 +317,7 @@ test.describe('signing in', () => {
     expect(requests).not.toContain('/auth/refresh')
     await page.getByLabel('Password', { exact: true }).fill('fixture-password')
     await page.getByLabel('Confirm Password').fill('fixture-password')
-    await page.getByRole('button', { name: 'Create Admin Account' }).click()
+    await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveTitle('Home · SFPanel')
     expect(await lastWrites(page)).toEqual(['push /dashboard', 'replace /home'])
   })

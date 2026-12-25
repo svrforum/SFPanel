@@ -1,11 +1,10 @@
 /** The settings tabs, in their order on the page; the id is the ?tab= value. */
-export const SETTINGS_TABS = ['account', 'browser', 'system', 'https', 'alerts', 'audit'] as const
+export const SETTINGS_TABS = ['account', 'alerts', 'system', 'https', 'audit'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /** What each is called; the Android app's search finds them by it. */
 export const TAB_LABEL: Record<SettingsTab, string> = {
   account: 'settings.tabAccount',
-  browser: 'settings.tabBrowser',
   system: 'settings.tabSystem',
   https: 'settings.tabHttps',
   alerts: 'settings.tabAlerts',
@@ -14,8 +13,7 @@ export const TAB_LABEL: Record<SettingsTab, string> = {
 
 /** Other names each is looked for by ("Go to"); never shown. */
 export const TAB_WORDS: Record<SettingsTab, string> = {
-  account: 'password 2fa 비밀번호',
-  browser: 'theme dark language 다크 테마 언어',
+  account: 'password 2fa 비밀번호 theme dark language 다크 테마 언어',
   system: 'backup restore 백업 복원',
   https: 'tls ca certificate 인증서',
   alerts: 'telegram discord 텔레그램 디스코드',
@@ -36,13 +34,12 @@ export function settingsTab(search: string): SettingsTab {
 
 /**
  * Where a tab's values live. The account is the replicated admin row; the
- * language and theme are this browser's. Alerts are both: where the panel's
+ * language and theme under it are this browser's, and that card says so. Alerts are both: where the panel's
  * own go is one for the cluster, and the rules an operator writes are local
  * tables nothing replicates, which each server judges with by itself.
  */
-export function settingsTabScope(tab: SettingsTab): 'fleet' | 'browser' | 'server' | 'mixed' {
+export function settingsTabScope(tab: SettingsTab): 'fleet' | 'server' | 'mixed' {
   if (tab === 'account') return 'fleet'
-  if (tab === 'browser') return 'browser'
   return tab === 'alerts' ? 'mixed' : 'server'
 }
 

@@ -2,11 +2,12 @@ import { test, expect } from '@playwright/test'
 
 // Covers the default-port change 19443 → 3628 (the 9xxx/19xxx range collided
 // with common homeserver workloads). The Connect page (Tauri / web bootstrap
-// URL picker) shows the current default port in its placeholder and
-// quick-fill examples so new users try the right port first.
+// URL picker) shows the current default port in its placeholder so
+// new users try the right port first.
 
 test.describe('Connect page port default', () => {
   test('placeholder advertises port 3628', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {} })
     await page.goto('/connect')
     await page.waitForLoadState('networkidle')
 
@@ -18,16 +19,10 @@ test.describe('Connect page port default', () => {
     expect(placeholder).not.toContain(':8443')
   })
 
-  test('example buttons use port 3628', async ({ page }) => {
+  // A panel answers no other address's pages: there is nothing to pick in a browser.
+  test('a browser is sent to the panel it is on', async ({ page }) => {
+    await page.route('**/api/v1/**', (route) => route.fulfill({ json: { success: true, data: { setup_required: false } } }))
     await page.goto('/connect')
-    await page.waitForLoadState('networkidle')
-
-    // Examples are rendered as buttons whose text is the example URL.
-    const exampleButtons = page.locator('button', { hasText: ':3628' })
-    await expect(exampleButtons.first()).toBeVisible({ timeout: 5000 })
-    expect(await exampleButtons.count()).toBeGreaterThanOrEqual(1)
-
-    const legacyButtons = page.locator('button', { hasText: /:19443|:8443/ })
-    expect(await legacyButtons.count()).toBe(0)
+    await expect(page).toHaveURL(/\/login$/)
   })
 })

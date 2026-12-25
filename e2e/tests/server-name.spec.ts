@@ -95,7 +95,7 @@ test('the attached server is named when no other is chosen', async ({ page }) =>
 
 test('cluster screens and the settings no server holds carry no server', async ({ page }) => {
   await mock(page)
-  for (const [path, title] of [['/cluster/nodes', 'Nodes · SFPanel'], ['/cluster/running', 'Running · SFPanel'], ['/settings', 'Settings · SFPanel'], ['/settings?tab=browser', 'Settings · SFPanel']]) {
+  for (const [path, title] of [['/cluster/nodes', 'Nodes · SFPanel'], ['/cluster/running', 'Running · SFPanel'], ['/settings', 'Settings · SFPanel']]) {
     await page.goto(path)
     await listed(page)
     await expect(page).toHaveTitle(title)
@@ -108,7 +108,7 @@ test('a settings tab one server holds names that server', async ({ page }) => {
   await mock(page)
   await page.goto('/settings?tab=alerts&node=n-2')
   await expect(page).toHaveTitle('Settings · node-b · SFPanel')
-  await page.getByRole('tab', { name: 'Language & Theme' }).click()
+  await page.getByRole('tab', { name: 'Account' }).click()
   await expect(page).toHaveTitle('Settings · SFPanel')
   await page.getByRole('tab', { name: 'Audit Log' }).click()
   await expect(page).toHaveTitle('Settings · node-b · SFPanel')

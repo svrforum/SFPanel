@@ -116,7 +116,7 @@ test('a switch that is on is tinted; the filled look is left to the main button'
     }))]
   })
   const tints = new Set<string>()
-  for (const [path, atLeast] of [['/docker/containers', 1], ['/services', 1], ['/processes', 2], ['/settings?tab=browser', 2]] as const) {
+  for (const [path, atLeast] of [['/docker/containers', 1], ['/services', 1], ['/processes', 2]] as const) {
     await page.goto(path)
     await expect.poll(() => pressed.count(), path).toBeGreaterThanOrEqual(atLeast)
     // A colour still on its way is neither look: they are read once at rest.

@@ -1,5 +1,5 @@
 import { useState, useRef, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -8,15 +8,14 @@ import { Label } from '@/components/ui/label'
 import { Bug } from 'lucide-react'
 import AuthShell, { AuthErrorBanner, AUTH_INPUT_CLASS, AUTH_SUBMIT_CLASS } from '@/components/AuthShell'
 
-const EXAMPLES = [
-  'https://192.168.1.100:3628',
-  'https://myserver.example.com:3628',
-  'http://10.0.0.5:3628',
-]
-
 const isTauri = '__TAURI_INTERNALS__' in window
 
+/** The desktop app's address picker. A panel answers no other address's pages, so a browser has nothing to pick. */
 export default function Connect() {
+  return isTauri ? <ConnectForm /> : <Navigate to="/" replace />
+}
+
+function ConnectForm() {
   const navigate = useNavigate()
   const { t, i18n } = useTranslation()
   const [url, setUrl] = useState(localStorage.getItem('sfpanel_server_url') || '')
@@ -116,8 +115,7 @@ export default function Connect() {
       addLog(t('connect.diagFetchError', { error: msg }))
 
       if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-        addLog(t('connect.diagHintCors'))
-        addLog(t('connect.diagHintVersion'))
+        addLog(t('connect.diagHintCertificate'))
       } else if (msg.includes('TimeoutError') || msg.includes('timed out')) {
         addLog(t('connect.diagHintTimeout'))
         addLog(t('connect.diagHintAddress'))
@@ -187,21 +185,7 @@ export default function Connect() {
             autoFocus
             className={AUTH_INPUT_CLASS}
           />
-          <div className="space-y-1 pt-1">
-            <p className="text-caption text-muted-foreground">{t('connect.examples')}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {EXAMPLES.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  onClick={() => setUrl(example)}
-                  className="text-caption px-2 py-0.5 rounded-full bg-secondary/80 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="text-caption text-muted-foreground">{t('connect.sameAddress')}</p>
         </div>
 
         <Button

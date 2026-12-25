@@ -28,7 +28,7 @@ describe('the menu the app draws', () => {
   // The app's search looks through the tabs: without them "Alerts" found nothing.
   it('lists the tabs of settings, each by an address that opens it', () => {
     const settings = buildBridge(true, null, '', t).nav.at(-1)!.items[0]
-    expect(settings.tabs).toHaveLength(6)
+    expect(settings.tabs).toHaveLength(5)
     expect(settings.tabs).toContainEqual({ label: 'T(settings.tabAlerts)', path: '/settings?tab=alerts' })
   })
 

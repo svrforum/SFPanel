@@ -139,8 +139,6 @@ test('settings say where they are saved', async ({ page }) => {
   await mock(page, { storage: { sfpanel_current_node: 'agent-1' } })
   await page.goto('/settings')
   await expect(bar(page)).toContainText('Same on every server')
-  await page.goto('/settings?tab=browser')
-  await expect(bar(page)).toContainText('Saved in this browser only')
   await page.goto('/settings?scope=node')
   await expect(bar(page)).toContainText('Saved on agent-1 only')
 })
@@ -240,7 +238,7 @@ test('a desktop keeps the line at the top as the page scrolls, and it covers not
   await mock(page)
   await page.goto('/services?node=m-1')
   await expect(bar(page)).toContainText('Server m-1')
-  await expect(page.getByRole('row', { name: /unit-39\.service/ })).toBeAttached()
+  await expect(page.getByText('unit-39', { exact: false }).first()).toBeAttached()
   const main = page.locator('#main-content')
   const mainTop = (await main.boundingBox())!.y
   const barTop = async () => (await bar(page).boundingBox())!.y

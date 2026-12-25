@@ -802,7 +802,7 @@ func (h *Handler) SetupAdmin(c echo.Context) error {
 	// an SSH tunnel (127.0.0.1) or from a trusted LAN address.
 	if !isLoopbackOrPrivate(ip) {
 		return response.Fail(c, http.StatusForbidden, response.ErrPermissionDenied,
-			"First-run setup is restricted to local/private networks. Connect from the LAN or over an SSH tunnel (http://127.0.0.1).")
+			"First-run setup is restricted to local/private networks. Connect from the LAN or over an SSH tunnel.")
 	}
 	now := time.Now()
 	setupLimiter.mu.Lock()

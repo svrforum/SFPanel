@@ -67,8 +67,8 @@ test.describe('on a desk', () => {
     await expect(open).toHaveText('Account')
     await thumbIsOn(thumb, open)
 
-    await list.getByRole('tab', { name: 'Language & Theme' }).click()
-    await expect(open).toHaveText('Language & Theme')
+    await list.getByRole('tab', { name: 'Alerts' }).click()
+    await expect(open).toHaveText('Alerts')
     await thumbIsOn(thumb, open)
     expect(await open.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
   })

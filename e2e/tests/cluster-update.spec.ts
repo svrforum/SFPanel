@@ -25,7 +25,7 @@ async function start(page: Page) {
 }
 /** To a page that has nothing to do with the cluster, the way a link goes there. */
 async function goElsewhere(page: Page) {
-  await page.evaluate(() => { history.pushState({}, '', '/settings?tab=browser'); dispatchEvent(new PopStateEvent('popstate')) })
+  await page.evaluate(() => { history.pushState({}, '', '/settings?tab=account'); dispatchEvent(new PopStateEvent('popstate')) })
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 }
 
