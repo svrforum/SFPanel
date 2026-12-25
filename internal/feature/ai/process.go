@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/svrforum/SFPanel/internal/common/safe"
 )
 
@@ -92,6 +94,27 @@ func ToolPID() string {
 	return ""
 }
 
+// clockTicks is how many of its ticks /proc has to a second, on every kind of
+// machine there is a Go for.
+const clockTicks = 100
+
+// StartedAt is when this process was started, which for a hook is when Claude
+// Code ran it. Its own clock reads later: on a busy machine it is a quarter of a
+// second until its first line runs, and half a second at times. Somebody who
+// saw the question it is about to write down can have answered it by then, and
+// the answer would count as before.
+func StartedAt() time.Time {
+	p, err := readProcess(os.Getpid())
+	var boot unix.Timespec
+	now, cerr := time.Now(), unix.ClockGettime(unix.CLOCK_BOOTTIME, &boot)
+	ticks, terr := strconv.ParseInt(p.start, 10, 64)
+	age := time.Duration(boot.Nano()) - time.Duration(ticks)*(time.Second/clockTicks)
+	if err != nil || cerr != nil || terr != nil || age < 0 || age > hookTimeout*time.Second { // no hook gets older
+		return now
+	}
+	return now.Add(-age)
+}
+
 // pidMark is a MarkPID as a hook writes it. The account can write anything else
 // there, and what passes here goes into a command that tmux parses.
 var pidMark = regexp.MustCompile(`^[1-9][0-9]* [0-9]+$`)
@@ -135,18 +158,21 @@ func (h *Handler) putRight(acct Account, id, tool string, w liveWindow, st sessi
 		argv = markKilled(id, w.PID, st.Since)
 	case !w.atShell():
 	case word == saidStarted:
-		argv = takeOffEnded(id, MarkState, word+" "+unix(epoch(stamp)))
+		argv = takeOffEnded(id, MarkState, word+" "+Stamp(epoch(stamp)))
 	case tool == ToolCodex && w.BellKept:
-		argv = takeOffEnded(id, MarkBell, unix(w.BellAt))
+		argv = takeOffEnded(id, MarkBell, Stamp(w.BellAt))
 	}
 	if _, held := h.held.Load(id); held || argv == nil {
 		return // held: 다시 실행 has typed the next tool there, and the shell has not started it yet
 	}
-	if _, at := h.righting.LoadOrStore(id, true); at {
+	// One at a time to an account, and the next one at the next read: each is a few
+	// processes, and how many sessions there are to put right is the account's to
+	// say.
+	if _, at := h.righting.LoadOrStore(acct.Name, true); at {
 		return
 	}
 	safe.Go("ai-marks", func() {
-		defer h.righting.Delete(id)
+		defer h.righting.Delete(acct.Name)
 		if _, err := h.tmux(acct, argv...); err != nil {
 			slog.Debug("tmux put a pane's marks right", "component", "ai", "session", id, "err", err)
 		}
@@ -161,7 +187,7 @@ var atShellNow = "#{m/r:^(" + strings.Join(slices.Sorted(maps.Keys(shellNames)),
 // drawn, and move with every prompt.
 func markKilled(id, pid string, at time.Time) []string {
 	return []string{"if-shell", "-F", "-t", id, "#{==:#{" + MarkPID + "}," + pid + "}",
-		"set-option -p -t " + id + " " + MarkState + " '" + ReasonError + " " + unix(at) + "'"}
+		"set-option -p -t " + id + " " + MarkState + " '" + ReasonError + " " + Stamp(at) + "'"}
 }
 
 // takeOffKilled takes the marks of a tool that was killed off its pane, once
@@ -172,7 +198,7 @@ func markKilled(id, pid string, at time.Time) []string {
 // is to find.
 func takeOffKilled(id, pid string) []string {
 	return []string{"if-shell", "-F", "-t", id, "#{?" + atShellNow + ",0,#{==:#{" + MarkPID + "}," + pid + "}}",
-		"set-option -p -u -t " + id + " " + MarkState + " ; set-option -p -u -t " + id + " " + MarkTurn + " ; set-option -p -u -t " + id + " " + MarkPID}
+		"set-option -p -u -t " + id + " " + MarkState + " ; set-option -p -u -t " + id + " " + MarkTurn + " ; set-option -p -u -t " + id + " " + MarkPID + " ; set-option -p -u -t " + id + " " + MarkAsker}
 }
 
 // takeOffEnded takes off the pane what said that the tool there tells its state

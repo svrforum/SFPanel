@@ -249,9 +249,23 @@ func openToEveryone(path string) bool {
 func StateIs(word string) string { return "#{m:" + word + " *,#{" + MarkState + "}}" }
 
 // Unanswered is a tmux condition: the tool has asked for something, and nobody
-// has typed since, as far as MarkKey says. As everywhere, a key in the second
-// it asked in counts as before.
-var Unanswered = "#{&&:#{||:" + StateIs(ReasonPermission) + "," + StateIs(ReasonQuestion) + "},#{e|<=|:#{" + MarkKey + "},#{s/^[a-z]+ //:" + MarkState + "}}}"
+// has typed since, as far as MarkKey says. By the fractions of a second too:
+// somebody at the page answers within one. The "0" is for the answer to be a 0,
+// where tmux would write 0.00, and take that for true.
+var Unanswered = "#{&&:#{||:" + StateIs(ReasonPermission) + "," + StateIs(ReasonQuestion) + "},#{e|<=|f|0:#{" + MarkKey + "},#{s/^[a-z]+ //:" + MarkState + "}}}"
+
+// Who has asked, in MarkAsker.
+const (
+	// AskerMain is the conversation itself. That holds it up: when it goes on, it
+	// has been answered, whether or not anybody saw how.
+	AskerMain = "main"
+	// AskerAgent is a subagent, or a teammate in the same process. The
+	// conversation goes on beside it, and ends its turns.
+	AskerAgent = "agent"
+)
+
+// AskedBy is a tmux condition: who has asked is that one; "" is that nobody said.
+func AskedBy(who string) string { return "#{==:#{" + MarkAsker + "}," + who + "}" }
 
 // recordBells has tmux write down when a pane rings the bell. window_bell_flag,
 // the only sign there was, is not raised while anybody is attached. The time is
@@ -271,7 +285,7 @@ var recordBells = []string{"set-hook", "-g", "alert-bell", "set-option -pF " + M
 func freshMarks(id string, hooked bool, now time.Time) []string {
 	argv := append(ClearMarks(id), ";", "set-option", "-p", "-t", id, MarkBell, "0", ";")
 	if hooked {
-		argv = append(argv, "set-option", "-p", "-t", id, MarkState, saidStarted+" "+unix(now), ";")
+		argv = append(argv, "set-option", "-p", "-t", id, MarkState, saidStarted+" "+Stamp(now), ";")
 	}
 	return append(argv, recordBells...)
 }
@@ -283,6 +297,7 @@ func ClearMarks(target string) []string {
 		"set-option", "-p", "-u", "-t", target, MarkState, ";",
 		"set-option", "-p", "-u", "-t", target, MarkTurn, ";",
 		"set-option", "-p", "-u", "-t", target, MarkPID, ";",
+		"set-option", "-p", "-u", "-t", target, MarkAsker, ";",
 		"set-option", "-p", "-u", "-t", target, MarkBell, ";",
 		"set-option", "-u", "-t", target, MarkSeen, ";",
 		"set-option", "-u", "-t", target, MarkKey,

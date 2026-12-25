@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"os/exec"
@@ -98,8 +99,7 @@ func (e hookEnv) run(t *testing.T, stdin []byte, args ...string) {
 	if e.own == "" {
 		e.own = t.TempDir()
 	}
-	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestSessionEventHelper$", "--", "session-event"}, args...)...)
-	cmd.Env = append(os.Environ(), "SFPANEL_TEST_AS_COMMAND=1", "SFPANEL_PORT=0", "TMUX="+e.tmux, "TMUX_PANE="+e.pane, "TMUX_TMPDIR="+e.own)
+	cmd := e.command(args...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	in, err := cmd.StdinPipe()
@@ -123,10 +123,30 @@ func (e hookEnv) run(t *testing.T, stdin []byte, args ...string) {
 	}
 }
 
+func (e hookEnv) command(args ...string) *exec.Cmd {
+	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestSessionEventHelper$", "--", "session-event"}, args...)...)
+	cmd.Env = append(os.Environ(), "SFPANEL_TEST_AS_COMMAND=1", "SFPANEL_PORT=0", "TMUX="+e.tmux, "TMUX_PANE="+e.pane, "TMUX_TMPDIR="+e.own)
+	return cmd
+}
+
 func (p hookPane) event(name, stdin string) {
 	p.t.Helper()
 	hookEnv{tmux: p.tmux, pane: p.id}.run(p.t, []byte(stdin), name)
 }
+
+// state is the word and the time on the pane.
+func (p hookPane) state() (word string, at time.Time) {
+	p.t.Helper()
+	word, stamp, _ := strings.Cut(p.mark(featureAI.MarkState), " ")
+	seconds, err := strconv.ParseFloat(stamp, 64)
+	if err != nil {
+		p.t.Errorf("the state is %q: %v", p.mark(featureAI.MarkState), err)
+	}
+	return word, time.UnixMilli(int64(math.Round(seconds * 1000)))
+}
+
+// tick is how exactly the kernel says when a process was started, twice over.
+const tick = 20 * time.Millisecond
 
 // Every event the panel registers writes the word its session is in, and when.
 func TestSessionEvent(t *testing.T) {
@@ -162,12 +182,10 @@ func TestSessionEvent(t *testing.T) {
 		{"PostToolUse", question, "working"},
 	} {
 		p.set(featureAI.MarkState, "before 1")
-		from := time.Now().Unix()
+		from := time.Now()
 		p.event(tc.event, tc.stdin)
-		word, at, _ := strings.Cut(p.mark(featureAI.MarkState), " ")
-		when, err := strconv.ParseInt(at, 10, 64)
-		if word != tc.want || err != nil || when < from || when > time.Now().Unix() {
-			t.Errorf("%s %s: state is %q %q, want %q and the time it ran", tc.event, tc.stdin, word, at, tc.want)
+		if word, at := p.state(); word != tc.want || at.Before(from.Add(-tick)) || at.After(time.Now()) {
+			t.Errorf("%s %s: state is %q since %v, want %q since it ran at %v", tc.event, tc.stdin, word, at, tc.want, from)
 		}
 	}
 }
@@ -202,45 +220,196 @@ func TestSessionEvent_OtherNotificationsSayNothing(t *testing.T) {
 	}
 }
 
-// Subagents ask one after the other, and the turn may end while they do. As
-// long as nobody has answered the first, it is one wait: not a new one with
-// each of them, which would be a message each, and not "at work", which would
-// be none. Somebody who has typed since has answered; what comes then is new.
+// A dialog is on the screen before the hook that writes it down has got to its
+// first line, and whoever waits for it answers within the second. By the time the
+// hook has read its input, or on a busy machine has only started, that is over;
+// so what it writes is when Claude Code ran it.
+func TestSessionEvent_TheTimeIsWhenItWasStarted(t *testing.T) {
+	p := newHookPane(t)
+	hook := hookEnv{tmux: p.tmux, pane: p.id, own: t.TempDir()}.command("PermissionRequest")
+	in, err := hook.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now()
+	if err := hook.Start(); err != nil {
+		t.Fatal(err)
+	}
+	after := time.Now()
+	time.Sleep(1200 * time.Millisecond)
+	if _, err := in.Write([]byte(`{"tool_name":"Bash"}`)); err != nil {
+		t.Fatal(err)
+	}
+	_ = in.Close()
+	if err := hook.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if word, at := p.state(); word != "permission" || at.Before(before.Add(-tick)) || at.After(after.Add(tick)) {
+		t.Errorf("%s since %v, want a permission since it was started, between %v and %v", word, at, before, after)
+	}
+}
+
+const (
+	asks      = `{"tool_name":"Bash"}`
+	agentAsks = `{"tool_name":"Bash","agent_id":"a1b2c3"}`
+	formAsks  = `{"notification_type":"elicitation_dialog"}`
+	reminder  = `{"notification_type":"permission_prompt"}`
+
+	withAgent = `{"background_tasks":[{"type":"subagent","status":"running"}]}`
+	withShell = `{"background_tasks":[{"type":"shell","status":"running"}]}`
+)
+
+// Subagents ask one after the other, and the turn may end while they do, or
+// another begin by itself. As long as nobody has answered the first, it is one
+// wait: not a new one with each of them, which would be a message each, and not
+// "at work", which would be none. Somebody who has typed since has answered; what
+// comes then is new.
 func TestTheNextRequestOfASubagentIsTheSameWait(t *testing.T) {
 	p := newHookPane(t)
-	const asks = `{"tool_name":"Bash"}`
-	subagent := `{"background_tasks":[{"type":"subagent","status":"running"}]}`
-	for _, state := range []string{"permission 100", "question 100"} {
-		for _, tc := range []struct{ key, event, stdin, want string }{
-			{"", "PermissionRequest", asks, ""}, // "" is the state as it was
-			{"", "Notification", `{"notification_type":"permission_prompt"}`, ""},
-			{"", "Stop", subagent, ""},
-			{"", "Stop", `{"background_tasks":[{"type":"shell"}]}`, ""},
-			{"99", "PermissionRequest", asks, ""},
-			{"100", "PermissionRequest", asks, ""}, // the key that brought it about, as far as anybody can tell
-			{"101", "PermissionRequest", asks, "permission"},
-			{"101", "Stop", subagent, "background"},
-			{"101", "Stop", `{"background_tasks":[{"type":"shell"}]}`, "shells"},
-			// The end of everything is no wait any more, whoever ended it.
-			{"", "Stop", `{"background_tasks":[]}`, "done"},
-			{"", "StopFailure", `{}`, "error"},
-			{"", "Interrupt", `{}`, "ready"},
-			{"", "PreToolUse", `{"tool_name":"AskUserQuestion"}`, "question"},
-			{"", "PostToolUse", `{"tool_name":"AskUserQuestion"}`, "working"},
-			{"", "UserPromptSubmit", `{}`, "working"},
-		} {
-			p.set(featureAI.MarkState, state)
-			p.set(featureAI.MarkPID, "1 1")
-			p.typed(tc.key)
-			p.event(tc.event, tc.stdin)
-			got := p.mark(featureAI.MarkState)
-			if tc.want == "" && got != state {
-				t.Errorf("%s, a key at %q, then %s %s: %q, want it left as it was", state, tc.key, tc.event, tc.stdin, got)
-			}
-			if word, _, _ := strings.Cut(got, " "); tc.want != "" && (word != tc.want || got == state) {
-				t.Errorf("%s, a key at %q, then %s %s: %q, want %s, and since now", state, tc.key, tc.event, tc.stdin, got, tc.want)
+	for _, asker := range []string{featureAI.AskerAgent, ""} { // "" is that nobody said who asked
+		for _, state := range []string{"permission 100.5", "question 100.5"} {
+			for _, tc := range []struct{ key, event, stdin, want string }{
+				{"", "PermissionRequest", agentAsks, ""}, // "" is the state as it was
+				{"", "PermissionRequest", asks, ""},
+				{"", "Notification", reminder, ""},
+				{"", "Stop", withAgent, ""},
+				{"", "UserPromptSubmit", `{}`, ""},
+				{"99", "PermissionRequest", agentAsks, ""},
+				{"100.499", "PermissionRequest", agentAsks, ""}, // the key that brought it about
+				{"100.501", "PermissionRequest", agentAsks, "permission"},
+				{"101", "PermissionRequest", asks, "permission"},
+				{"101", "Stop", withAgent, "background"},
+				{"101", "Stop", withShell, "shells"},
+				{"101", "UserPromptSubmit", `{}`, "working"},
+				// The end of everything is no wait any more, whoever ended it.
+				{"", "Stop", `{"background_tasks":[]}`, "done"},
+				{"", "StopFailure", `{}`, "error"},
+				{"", "Interrupt", `{}`, "ready"},
+				{"", "PreToolUse", `{"tool_name":"AskUserQuestion"}`, "question"},
+				{"", "PostToolUse", `{"tool_name":"AskUserQuestion"}`, "working"},
+			} {
+				p.set(featureAI.MarkState, state)
+				p.set(featureAI.MarkAsker, asker)
+				p.set(featureAI.MarkTurn, "80")
+				p.typed(tc.key)
+				p.event(tc.event, tc.stdin)
+				got, turn := p.mark(featureAI.MarkState), p.mark(featureAI.MarkTurn)
+				if tc.want == "" && (got != state || turn != "80") {
+					t.Errorf("%s by %q, a key at %q, then %s %s: %q and a turn since %s, want both left as they were", state, asker, tc.key, tc.event, tc.stdin, got, turn)
+				}
+				if word, _, _ := strings.Cut(got, " "); tc.want != "" && (word != tc.want || got == state) {
+					t.Errorf("%s by %q, a key at %q, then %s %s: %q, want %s, and since now", state, asker, tc.key, tc.event, tc.stdin, got, tc.want)
+				}
 			}
 		}
+	}
+}
+
+// What the conversation itself asks holds it up. So when it goes on, that has
+// been answered: by a tap on the screen, in another app, or by a key that the
+// panel took for part of a text. Its next question is a new one, and somebody is
+// told of it; and with its turn over it does not wait for an approval any more,
+// whatever still runs behind it.
+func TestWhatTheConversationAsksIsAnsweredWhenItGoesOn(t *testing.T) {
+	p := newHookPane(t)
+	for _, tc := range []struct{ asked, stdin, event, then, want string }{
+		{"PermissionRequest", asks, "PermissionRequest", asks, "permission"},
+		{"PermissionRequest", asks, "Stop", withShell, "shells"},
+		{"PermissionRequest", asks, "Stop", withAgent, "background"},
+		{"PermissionRequest", asks, "UserPromptSubmit", `{}`, "working"},
+		{"PreToolUse", `{"tool_name":"AskUserQuestion"}`, "PermissionRequest", asks, "permission"},
+		{"PreToolUse", `{"tool_name":"AskUserQuestion"}`, "Stop", withAgent, "background"},
+	} {
+		p.event(tc.asked, tc.stdin)
+		before := p.mark(featureAI.MarkState)
+		p.event(tc.event, tc.then)
+		if got := p.mark(featureAI.MarkState); got == before || !strings.HasPrefix(got, tc.want+" ") {
+			t.Errorf("%s, then %s %s: %q after %q, want %s, and since now", tc.asked, tc.event, tc.then, got, before, tc.want)
+		}
+	}
+}
+
+// Who has asked, as the events say it, and what that makes of the end of a turn.
+func TestSessionEvent_WhoAsked(t *testing.T) {
+	type step struct{ event, stdin, key string }
+	p := newHookPane(t)
+	for _, tc := range []struct {
+		what  string
+		steps []step
+		end   string // the Stop
+		want  string // "" is the first wait there was
+	}{
+		{"a subagent, which waits on", []step{{"PermissionRequest", agentAsks, ""}}, withAgent, ""},
+		{"a subagent that is not there any more", []step{{"PermissionRequest", agentAsks, ""}}, withShell, "shells"},
+		// A dialog holds the conversation up, and nothing its subagents do.
+		{"a subagent, on top of the conversation", []step{{"PermissionRequest", asks, ""}, {"PermissionRequest", agentAsks, ""}}, withAgent, ""},
+		{"the conversation, on top of a subagent", []step{{"PermissionRequest", agentAsks, ""}, {"PermissionRequest", asks, ""}}, withAgent, ""},
+		{"a subagent that is a copy of the conversation", []step{{"PreToolUse", `{"tool_name":"AskUserQuestion","agent_id":"a1"}`, ""}}, withAgent, ""},
+		// A command in the sandbox that asks for the network, or a form: it does not
+		// say whose it is, and a shell left behind may well be the one that waits.
+		{"nobody knows who, with a shell", []step{{"Notification", reminder, ""}}, withShell, ""},
+		{"nobody knows who, with a subagent", []step{{"Notification", reminder, ""}}, withAgent, ""},
+		{"a form, on top of an approval that was given", []step{{"PermissionRequest", asks, ""}, {"Notification", formAsks, "+"}}, withAgent, ""},
+		// Somebody has moved about in the conversation's own dialog and left it.
+		{"the conversation, reminded of", []step{{"PermissionRequest", asks, ""}, {"Notification", reminder, "+"}}, withShell, "shells"},
+	} {
+		p.run("set-option", "-p", "-u", "-t", p.id, featureAI.MarkState)
+		p.typed("")
+		wait := ""
+		for _, st := range tc.steps {
+			if st.key != "" { // after the wait there is
+				p.typed(featureAI.Stamp(time.Now()))
+				wait = ""
+			}
+			p.event(st.event, st.stdin)
+			if wait == "" {
+				wait = p.mark(featureAI.MarkState)
+			}
+		}
+		p.event("Stop", tc.end)
+		got := p.mark(featureAI.MarkState)
+		if tc.want == "" && got != wait {
+			t.Errorf("%s: %q after the end of the turn, want it to wait on: %q", tc.what, got, wait)
+		}
+		if tc.want != "" && !strings.HasPrefix(got, tc.want+" ") {
+			t.Errorf("%s: %q after the end of the turn, want %s", tc.what, got, tc.want)
+		}
+	}
+}
+
+// Two subagents work behind a session. One asks for an approval, and somebody
+// opens the session, looks at it and leaves. The other is done and reports back,
+// for which Claude Code sends itself a prompt, and that turn ends: the first still
+// waits, since when it did, and that is what the list and the messages say. Once
+// it has been answered, a prompt of that kind goes on with the same work, and one
+// that somebody types is new.
+func TestASubagentsApprovalOutlastsTheOthersReport(t *testing.T) {
+	p := newHookPane(t)
+	p.event("UserPromptSubmit", `{"prompt":"a morning's work"}`)
+	turn := p.mark(featureAI.MarkTurn)
+	p.event("Stop", withAgent)
+	p.event("PermissionRequest", agentAsks)
+	p.event("Notification", reminder)
+	asked := p.mark(featureAI.MarkState)
+	if !strings.HasPrefix(asked, "permission ") {
+		t.Fatalf("a subagent asks, and the state is %q", asked)
+	}
+	looks := startPane(t, filepath.Join(t.TempDir(), "s"), "tmux", "-f", "/dev/null", "-S", p.sock, "attach-session")
+	waitUntil(t, "nobody attached", func() bool { return p.run("list-clients") != "" })
+	looks.run("kill-server")
+	if ago := time.Since(p.touched()); ago > typedWithin {
+		t.Fatalf("fixture: to tmux the session was last touched %v ago, want just now", ago)
+	}
+	for _, ev := range []struct{ name, stdin string }{{"UserPromptSubmit", `{"prompt":"<task-notification>"}`}, {"Stop", withAgent}} {
+		p.event(ev.name, ev.stdin)
+		if state, since := p.mark(featureAI.MarkState), p.mark(featureAI.MarkTurn); state != asked || since != turn {
+			t.Errorf("after %s of the other's report: %q and work since %s, want %q and %s", ev.name, state, since, asked, turn)
+		}
+	}
+
+	p.typed(featureAI.Stamp(time.Now()))
+	if since := p.promptAt(p.touched().Add(typedWithin + time.Second)); since != "80" {
+		t.Errorf("answered, and then the next report: work since %s, want the 80 it had: the same goes on", since)
 	}
 }
 
@@ -261,7 +430,7 @@ func (p hookPane) promptAt(now time.Time) (turn string) {
 	i := slices.IndexFunc(featureAI.ClaudeEvents, func(ev featureAI.ClaudeEvent) bool { return ev.Name == "UserPromptSubmit" })
 	p.set(featureAI.MarkTurn, "80")
 	p.run(sessionEventMarks(featureAI.ClaudeEvents[i], sessionEventInput{}, p.id, "", now)...)
-	if got, want := p.mark(featureAI.MarkState), "working "+strconv.FormatInt(now.Unix(), 10); got != want {
+	if got, want := p.mark(featureAI.MarkState), "working "+featureAI.Stamp(now); got != want {
 		p.t.Errorf("a prompt at %d: state is %q, want %q", now.Unix(), got, want)
 	}
 	return p.mark(featureAI.MarkTurn)
@@ -283,7 +452,10 @@ func TestSessionEvent_ATurnStartsOnceForOneStretchOfWork(t *testing.T) {
 		{"ready 90", time.Hour, true},
 		{"done 90", time.Hour, true},
 		{"error 90", time.Hour, true},
-		{"permission 90", time.Hour, true},
+		// A subagent's, which has been answered: it is one with what is behind it.
+		{"permission 90", typedWithin + time.Second, false},
+		{"permission 90", typedWithin, true},
+		{"question 90", typedWithin + time.Second, false},
 		{"working 90", time.Hour, false},
 		{"working 90", 0, false},
 		{"background 90", time.Hour, false},
@@ -297,6 +469,7 @@ func TestSessionEvent_ATurnStartsOnceForOneStretchOfWork(t *testing.T) {
 		if tc.before != "" {
 			p.set(featureAI.MarkState, tc.before)
 		}
+		p.typed("95")
 		now := p.touched().Add(tc.untouched)
 		turn := p.promptAt(now)
 		if want := strconv.FormatInt(now.Unix(), 10); tc.fresh && turn != want {
@@ -314,30 +487,22 @@ func TestSessionEvent_OnlySomebodyWhoTypesStartsNewWork(t *testing.T) {
 	p := newHookPane(t)
 	// Another tmux plays the terminal: what is sent to it arrives here as keys.
 	somebody := startPane(t, filepath.Join(t.TempDir(), "s"), "tmux", "-f", "/dev/null", "-S", p.sock, "attach-session")
-	within := func(what string, ok func() bool) {
-		t.Helper()
-		for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal(what)
-			}
-		}
-	}
 	screen := func() string { return p.run("capture-pane", "-p", "-t", p.id) }
-	within("nobody attached", func() bool { return p.run("list-clients") != "" })
+	waitUntil(t, "nobody attached", func() bool { return p.run("list-clients") != "" })
 	time.Sleep(500 * time.Millisecond) // the terminal answers what tmux asks of a new one
 	before := p.touched()
 	later := before.Add(typedWithin + time.Second) // of a session nobody touches from here on
 
 	time.Sleep(1100 * time.Millisecond) // tmux's clock is in seconds
 	p.run("send-keys", "-t", p.id, "sent by a program", "Enter")
-	within("the pane draws nothing", func() bool { return strings.Contains(screen(), "sent by a program") })
+	waitUntil(t, "the pane draws nothing", func() bool { return strings.Contains(screen(), "sent by a program") })
 	p.set(featureAI.MarkState, "background 90")
 	if turn := p.promptAt(later); turn != "80" {
 		t.Errorf("nobody typed: the turn started at %q, want the 80 it had", turn)
 	}
 
 	somebody.run("send-keys", "-t", somebody.id, "typed", "Enter")
-	within("the keys did not arrive", func() bool { return strings.Contains(screen(), "typed") })
+	waitUntil(t, "the keys did not arrive", func() bool { return strings.Contains(screen(), "typed") })
 	p.set(featureAI.MarkState, "background 90")
 	if turn := p.promptAt(later); turn == "80" {
 		t.Error("somebody typed the prompt, and it still counts from before")
@@ -380,13 +545,14 @@ func TestSessionEvent_SaysWhoseWordItIs(t *testing.T) {
 // shell it leaves behind, or of a run started there by hand.
 func TestSessionEvent_SessionEndTakesTheMarksAway(t *testing.T) {
 	p := newHookPane(t)
-	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkPID, featureAI.MarkBell} {
+	onThePane := []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkPID, featureAI.MarkAsker, featureAI.MarkBell}
+	for _, option := range onThePane {
 		p.set(option, "1")
 	}
 	p.run("set-option", "-t", p.id, featureAI.MarkSeen, "1")
 	p.typed("1")
 	p.event("SessionEnd", `{"reason":"prompt_input_exit"}`)
-	for _, option := range []string{featureAI.MarkState, featureAI.MarkTurn, featureAI.MarkPID, featureAI.MarkBell} {
+	for _, option := range onThePane {
 		if got := p.mark(option); got != "" {
 			t.Errorf("%s is still %q", option, got)
 		}

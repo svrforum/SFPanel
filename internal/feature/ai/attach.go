@@ -282,7 +282,9 @@ const (
 	// the next may come: about a key that can be an answer by itself, and about
 	// text, which is typed ten keys a second and answers nothing. For an account
 	// that is not the panel's each question leaves two lines in the login log
-	// (runuser). A letter is part of a text within keyPause of the one before it.
+	// (runuser). A letter is part of a text within keyPause of the one before it;
+	// where the session asks something, the last one may be the answer all the
+	// same, and is asked about when nothing has followed it for keyPause.
 	keyPause  = time.Second
 	textPause = 10 * time.Second
 	// enterEvery is how often an Enter is written down for its own sake.
@@ -300,14 +302,19 @@ const (
 type view struct {
 	pages map[any]time.Time // attach socket → its last word that it is looked at
 	// In whole seconds, as tmux's times are.
-	last    time.Time // the last look
-	next    time.Time // the look to write next, zero for none
-	wrote   time.Time // the last one that was given to the writer
-	typed   time.Time // the last key
-	keyDue  bool      // tmux has not been told of it
-	enter   bool      // one of the keys it has not been told of was an Enter
-	answer  bool      // and one of them can be an answer by itself
-	writing bool
+	last  time.Time // the last look
+	next  time.Time // the look to write next, zero for none
+	wrote time.Time // the last one that was given to the writer
+	// In milliseconds, as a Stamp is.
+	typed    time.Time // the last key, and the last click that the tool took
+	clicked  time.Time // the last click, taken or not: tmux says which (heard)
+	pressed  string    // where the button of the mouse has gone down
+	keyDue   bool      // tmux has not been told of the key
+	clickDue bool      // nor of the click
+	enter    bool      // one of the keys it has not been told of was an Enter
+	answer   bool      // and one of them can be an answer by itself
+	asks     bool      // the tool waited for one, when tmux was last asked
+	writing  bool
 
 	letter time.Time   // the last letter typed, by the clock of this process
 	asked  time.Time   // when tmux was last asked about a key, by the same
@@ -440,17 +447,44 @@ func typing(input []byte) []byte {
 	return nil
 }
 
+// leftButton is a report of the mouse's first button, pressed (M) or let go (m),
+// and where. A finger on a phone's screen is one too.
+var leftButton = regexp.MustCompile(`\x1b\[<0;([0-9]+;[0-9]+)([Mm])`)
+
+// clicks takes in what the button does and is whether that was a click: down and
+// up in one place. One that was moved in between has marked text. viewMu is held.
+func (v *view) clicks(input []byte) (clicked bool) {
+	for _, m := range leftButton.FindAllSubmatch(input, -1) {
+		if at := string(m[1]); m[2][0] == 'M' {
+			v.pressed = at
+		} else {
+			clicked, v.pressed = clicked || at == v.pressed, ""
+		}
+	}
+	return clicked
+}
+
 // typedInto notes when somebody types into the session, from what its page
-// sends: a key after a question or a bell is the answer to it.
+// sends: a key after a question or a bell is the answer to it. So is a click, if
+// the program there takes the mouse, as Claude Code does in its fullscreen
+// rendering: "1. Yes" can be tapped.
 func (h *Handler) typedInto(acct Account, id string, input []byte) {
 	keys := typing(input)
-	if len(keys) == 0 {
+	if len(keys) == 0 && !leftButton.Match(input) {
 		return
 	}
-	now := h.now().Truncate(time.Second)
+	now := h.now().Truncate(time.Millisecond)
 	h.viewMu.Lock()
 	defer h.viewMu.Unlock()
 	v := h.viewOf(id, now)
+	if len(keys) == 0 {
+		if !v.clicks(input) {
+			return
+		}
+		v.clicked, v.clickDue, v.answer = now, true, true
+		h.tellKey(acct, id, v)
+		return
+	}
 	v.typed, v.keyDue = now, true
 	v.enter = v.enter || bytes.IndexByte(keys, '\r') >= 0
 	// What a dialog takes for an answer: Enter, Esc, an arrow. And a digit or a
@@ -461,28 +495,57 @@ func (h *Handler) typedInto(acct Account, id string, input []byte) {
 		v.letter = time.Now()
 	}
 	v.answer = v.answer || answer
+	h.tellKey(acct, id, v)
+}
+
+// tellKey has tmux told of what is due, now or as soon as it may be. viewMu is
+// held.
+func (h *Handler) tellKey(acct Account, id string, v *view) {
+	if v.later != nil {
+		v.later.Stop()
+	}
 	wait := v.keyWaits()
 	if wait <= 0 {
 		h.writeView(acct, id, v)
 		return
 	}
-	if v.later != nil {
-		v.later.Stop()
-	}
 	v.later = time.AfterFunc(wait, func() {
 		h.viewMu.Lock()
 		defer h.viewMu.Unlock()
-		h.writeView(acct, id, v)
+		if v.keyDue || v.clickDue {
+			h.tellKey(acct, id, v)
+		}
 	})
 }
 
 // keyWaits is how long it is until tmux may be asked about a key. viewMu is held.
 func (v *view) keyWaits() time.Duration {
-	pause := textPause
 	if v.answer {
-		pause = keyPause
+		return time.Until(v.asked.Add(keyPause))
 	}
-	return time.Until(v.asked.Add(pause))
+	wait := time.Until(v.asked.Add(textPause))
+	if v.asks {
+		wait = min(wait, time.Until(v.letter.Add(keyPause)))
+	}
+	return wait
+}
+
+// keepKey is called with the session each time it is read, as keepLook is, and
+// has tmux told of an answer it does not have. A hook takes its time to write
+// down that the tool asks, and whoever is at the page may answer sooner: tmux,
+// asked about the key then, found nothing that it would have answered. The hooks
+// after that go by what tmux has.
+func (h *Handler) keepKey(acct Account, id string, w liveWindow, now time.Time) {
+	word, at, ok := w.said(now)
+	if !ok || !asks(word) || w.Typed.After(at) {
+		return
+	}
+	h.viewMu.Lock()
+	defer h.viewMu.Unlock()
+	if v := h.views[id]; v != nil && v.typed.After(at) {
+		v.keyDue, v.answer = true, true
+		h.tellKey(acct, id, v)
+	}
 }
 
 // typedAt is when somebody last typed into the session: the later of what this
@@ -498,20 +561,49 @@ func (h *Handler) typedAt(id string, mark, now time.Time) time.Time {
 }
 
 // keyCommand has tmux write down a key where that says something new, and set
-// nothing where it does not. New is the first key after the tool has asked for
-// something, and on a pane whose tool says nothing the first one after a bell.
-// There an Enter counts as well, once in enterEvery: it is when the work before
-// the next bell began.
-//
-// The condition is tmux's to check: what the tool asks is written by its hooks,
-// and the panel does not hear of it.
+// nothing where it does not. The condition is tmux's to check: what the tool asks
+// is written by its hooks, and the panel does not hear of it.
 func keyCommand(id string, at time.Time, enter bool) []string {
+	return []string{"if-shell", "-F", "-t", id, newKey(at, enter), "set-option -t " + id + " " + MarkKey + " " + Stamp(at)}
+}
+
+// clickCommand is the same for a click, which has to have reached the program: one
+// that does not take the mouse leaves it to tmux, and it answers nothing.
+func clickCommand(id string, at time.Time) []string {
+	return []string{"if-shell", "-F", "-t", id, "#{&&:#{mouse_any_flag}," + newKey(at, false) + "}", "set-option -t " + id + " " + MarkKey + " " + Stamp(at)}
+}
+
+// newKey is a tmux condition: a key at that time says something new. That is the
+// first one after the tool has asked for something, and on a pane whose tool says
+// nothing the first one after a bell. There an Enter counts as well, once in
+// enterEvery: it is when the work before the next bell began. A bell's time is in
+// whole seconds, and so these two compare.
+func newKey(at time.Time, enter bool) string {
 	rang := "#{&&:#{e|>|:#{" + MarkBell + "},0},#{e|<=|:#{" + MarkKey + "},#{" + MarkBell + "}}}"
 	if enter {
-		rang = "#{||:" + rang + ",#{e|<=|:#{" + MarkKey + "}," + unix(at.Add(-enterEvery)) + "}}"
+		rang = "#{||:" + rang + ",#{e|<=|:#{" + MarkKey + "}," + Stamp(at.Add(-enterEvery)) + "}}"
 	}
-	return []string{"if-shell", "-F", "-t", id, "#{?#{" + MarkState + "}," + Unanswered + "," + rang + "}",
-		"set-option -t " + id + " " + MarkKey + " " + unix(at)}
+	return "#{?#{" + MarkState + "}," + Unanswered + "," + rang + "}"
+}
+
+// standsCommand goes with either, and has tmux answer how things stand at the
+// session: whether the program there takes the mouse, and what the tool has said.
+func standsCommand(id string) []string {
+	return []string{"display-message", "-p", "-t", id, "#{mouse_any_flag} " + tidy(MarkState)}
+}
+
+// heard takes in what tmux has printed: nothing, unless it was asked how things
+// stand. clicked is the click it was asked about with that. viewMu is held.
+func (v *view) heard(out string, clicked time.Time) {
+	mouse, state, ok := strings.Cut(out, " ")
+	if !ok {
+		return
+	}
+	word, _, _ := strings.Cut(state, " ")
+	v.asks = asks(word)
+	if mouse == "1" {
+		v.typed = latest(v.typed, clicked)
+	}
 }
 
 // writeView has tmux told of the view by a goroutine, one to a session. It is
@@ -526,32 +618,54 @@ func (h *Handler) writeView(acct Account, id string, v *view) {
 	safe.Go("ai-view", func() {
 		for {
 			h.viewMu.Lock()
-			argv := v.untold(id)
+			argv, clicked := v.untold(id), v.clicked
 			v.writing = argv != nil
 			h.viewMu.Unlock()
 			if argv == nil {
 				return
 			}
-			if _, err := h.tmux(acct, argv...); err != nil {
+			out, err := h.tmux(acct, argv...)
+			if err != nil {
 				slog.Debug("tmux note who is at the session", "component", "ai", "session", id, "err", err)
+				continue
 			}
+			h.viewMu.Lock()
+			if v.heard(out, clicked); v.keyDue || v.clickDue {
+				h.tellKey(acct, id, v) // a key that has come since need not wait as long, by what was heard
+			}
+			h.viewMu.Unlock()
 		}
 	})
 }
 
 // untold is what tmux has not been told yet and may be told now, as one command
 // line; nil for nothing. viewMu is held.
-func (v *view) untold(id string) (argv []string) {
+func (v *view) untold(id string) []string {
+	var cmds [][]string
 	if !v.next.IsZero() {
-		argv = []string{"set-option", "-t", id, MarkSeen, unix(v.next)}
+		cmds = append(cmds, []string{"set-option", "-t", id, MarkSeen, Stamp(v.next)})
 		v.next = time.Time{}
 	}
-	if v.keyDue && v.keyWaits() <= 0 {
-		if argv != nil {
+	if (v.keyDue || v.clickDue) && v.keyWaits() <= 0 {
+		if v.keyDue {
+			cmds = append(cmds, keyCommand(id, v.typed, v.enter))
+		}
+		if v.clickDue {
+			cmds = append(cmds, clickCommand(id, v.clicked))
+		}
+		cmds = append(cmds, standsCommand(id))
+		v.keyDue, v.clickDue, v.enter, v.answer, v.asked = false, false, false, false, time.Now()
+	}
+	return chain(cmds...)
+}
+
+// chain is several tmux commands as one command line, nil for none.
+func chain(cmds ...[]string) (argv []string) {
+	for i, cmd := range cmds {
+		if i > 0 {
 			argv = append(argv, ";")
 		}
-		argv = append(argv, keyCommand(id, v.typed, v.enter)...)
-		v.keyDue, v.enter, v.answer, v.asked = false, false, false, time.Now()
+		argv = append(argv, cmd...)
 	}
 	return argv
 }
