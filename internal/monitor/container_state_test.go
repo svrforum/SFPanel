@@ -1,11 +1,15 @@
 package monitor
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,10 +17,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/docker/docker/api/types/container"
 	sfdb "github.com/svrforum/SFPanel/internal/db"
+	"github.com/svrforum/SFPanel/internal/docker"
 )
 
 // openMigratedDB is a database with the panel's own schema and one connection,
@@ -536,11 +542,19 @@ func TestAContainerThatDoesNotAnswerHidesNoOther(t *testing.T) {
 	now := time.Now()
 	db := openMigratedDB(t)
 	recordEvent(t, db, "stuck", "die", now.Add(-time.Hour))
+	// This one keeps failing, whatever it is that starts it again after an end
+	// with 0.
+	recordEvent(t, db, "stuck-loop", "start", now.Add(-17*time.Minute-time.Second))
+	recordEvent(t, db, "stuck-loop", "die", now.Add(-17*time.Minute), 0)
+	for _, ago := range []time.Duration{13 * time.Minute, 9 * time.Minute, 5 * time.Minute} {
+		recordEvent(t, db, "stuck-loop", "die", now.Add(-ago), 1)
+	}
 	docker := &fakeContainers{states: map[string]container.State{
 		"other": {Status: "exited", ExitCode: 3, FinishedAt: now.Add(-time.Hour).UTC().Format(time.RFC3339Nano)},
 	}}
 	list := []container.Summary{
 		{ID: "stuck", State: "exited", Status: "Exited (2) 1 hour ago"},
+		{ID: "stuck-loop", State: "running", Status: "Up 5 minutes"},
 		{ID: "other", State: "exited", Status: "Exited (3) 1 hour ago"},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -549,40 +563,49 @@ func TestAContainerThatDoesNotAnswerHidesNoOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].Code != 2 || got[0].Trouble != TroubleFailed || got[1].Code != 3 || got[1].Trouble != TroubleFailed {
+	if len(got) != 3 || got[0].Code != 2 || got[0].Trouble != TroubleFailed || got[1].Trouble != TroubleRestarting || got[2].Code != 3 || got[2].Trouble != TroubleFailed {
 		t.Errorf("%+v", got)
+	}
+	if !slices.Contains(docker.asked, "stuck-loop") {
+		t.Error("what starts the one that loops was not asked, so this shows nothing")
 	}
 }
 
 // A share that is off can hold up the start of every container on it, and
 // Docker describes none of them for as long. They cost a page one second
-// between them, and it still says which of the others somebody stopped. While
-// they are few, the others are asked about as ever.
-func TestContainersDockerCannotDescribeHideNoStop(t *testing.T) {
-	for _, stuck := range []int{4, 20} {
+// between them, and Docker is asked about all the others in it: which of them
+// somebody stopped, and which could not be started, is not left to who was asked
+// about first.
+func TestContainersDockerCannotDescribeHideNoOther(t *testing.T) {
+	for _, stuck := range []int{4, 12, 20} {
 		t.Run(fmt.Sprintf("%d of them", stuck), func(t *testing.T) {
-			db := openMigratedDB(t)
-			docker := &fakeContainers{states: map[string]container.State{"unstarted": {Status: "created", ExitCode: 128, Error: portTaken}}}
-			list := []container.Summary{stoppedContainer(t, db, docker, "first")}
-			for i := range stuck {
-				list = append(list, container.Summary{ID: fmt.Sprintf("stuck%d", i), State: "exited", Status: "Exited (255) 2 hours ago"})
-			}
-			list = append(list, stoppedContainer(t, db, docker, "last"), container.Summary{ID: "unstarted", State: "created", Status: "Created"})
+			synctest.Test(t, func(t *testing.T) {
+				db := openMigratedDB(t)
+				docker := &fakeContainers{states: map[string]container.State{"unstarted": {Status: "created", ExitCode: 128, Error: portTaken}}}
+				list := []container.Summary{stoppedContainer(t, db, docker, "first")}
+				for i := range stuck {
+					list = append(list, container.Summary{ID: fmt.Sprintf("stuck%d", i), State: "exited", Status: "Exited (255) 2 hours ago"})
+				}
+				list = append(list, stoppedContainer(t, db, docker, "last"), container.Summary{ID: "unstarted", State: "created", Status: "Created"})
 
-			began := time.Now()
-			stopped, startFailed := RequestedStops(context.Background(), db, docker, list)
-			if took := time.Since(began); took >= 2*time.Second {
-				t.Errorf("took %v", took)
-			}
-			if !stopped["first"] || !stopped["last"] || stopped["stuck0"] {
-				t.Errorf("stopped on request: %v, want the first and the last", stopped)
-			}
-			if stuck < 8 && !startFailed["unstarted"] {
-				t.Error("one that could not be started was not asked about")
-			}
-			if docker.atOnce > 8 {
-				t.Errorf("asked Docker %d questions at once", docker.atOnce)
-			}
+				began := time.Now()
+				stopped, startFailed := RequestedStops(context.Background(), db, docker, list)
+				if took := time.Since(began); took > time.Second {
+					t.Errorf("took %v", took)
+				}
+				if !stopped["first"] || !stopped["last"] || stopped["stuck0"] {
+					t.Errorf("stopped on request: %v, want the first and the last", stopped)
+				}
+				if !startFailed["unstarted"] {
+					t.Error("one that could not be started is not told")
+				}
+				if len(docker.asked) != len(list) {
+					t.Errorf("Docker was asked about %d of %d", len(docker.asked), len(list))
+				}
+				if docker.atOnce > 8 {
+					t.Errorf("asked Docker %d questions at once", docker.atOnce)
+				}
+			})
 		})
 	}
 }
@@ -625,23 +648,150 @@ func stoppedContainer(t *testing.T, db *sql.DB, docker *fakeContainers, id strin
 	return container.Summary{ID: id, State: "exited", Status: "Exited (137) About an hour ago"}
 }
 
-// Not read is not "nothing is wrong".
+// Not read is not "nothing is wrong", nor "somebody stopped it". The limits are
+// the pages' own: Docker's second is over long before the caller's time is.
+func TestWhatDockerDoesNotDescribeIsNotJudged(t *testing.T) {
+	type before = func(time.Duration) time.Time
+	for _, tc := range []struct {
+		name          string
+		state, status string
+		record        func(t *testing.T, db *sql.DB, ago before)
+	}{
+		{name: "made, and perhaps not to be started", state: "created", status: "Created"},
+		{
+			name: "stopped, and perhaps not to be started again", state: "exited", status: "Exited (137) About an hour ago",
+			record: func(t *testing.T, db *sql.DB, ago before) {
+				recordEvent(t, db, "stuck", "start", ago(2*time.Hour))
+				recordEvent(t, db, "stuck", "kill", ago(time.Hour+time.Second))
+				recordEvent(t, db, "stuck", "die", ago(time.Hour), 137)
+			},
+		},
+		{name: "stopped, by its code alone", state: "exited", status: "Exited (143) 2 months ago"},
+		{
+			name: "ends with 0 over and over, and is started by who knows what", state: "running", status: "Up 2 seconds",
+			record: func(t *testing.T, db *sql.DB, ago before) {
+				for _, at := range []time.Duration{20 * time.Minute, 15 * time.Minute, 10 * time.Minute, 5 * time.Minute} {
+					recordEvent(t, db, "stuck", "start", ago(at+8*time.Second))
+					recordEvent(t, db, "stuck", "die", ago(at), 0)
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				now := time.Now()
+				ago := func(d time.Duration) time.Time { return now.Add(-d) }
+				db := openMigratedDB(t)
+				if tc.record != nil {
+					tc.record(t, db, ago)
+				}
+				docker := &fakeContainers{states: map[string]container.State{"other": {Status: "exited", ExitCode: 3, FinishedAt: ago(time.Hour).UTC().Format(time.RFC3339Nano)}}}
+				ctx, cancel := context.WithTimeout(context.Background(), requestedStopsTimeout)
+				defer cancel()
+				got, err := JudgeContainers(ctx, db, docker, []container.Summary{
+					{ID: "stuck", Names: []string{"/nextcloud"}, State: tc.state, Status: tc.status},
+					{ID: "other", State: "exited", Status: "Exited (3) About an hour ago"},
+				}, now)
+				if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "nextcloud") || ctx.Err() != nil {
+					t.Errorf("error %v, the caller's time %v; want Docker's second to have run out for nextcloud", err, ctx.Err())
+				}
+				if len(got) != 1 || got[0].ID != "other" || got[0].Trouble != TroubleFailed {
+					t.Errorf("%+v, want the verdict on the other one", got)
+				}
+			})
+		})
+	}
+}
+
+// What Docker says is an answer, that it has no such container or cannot
+// describe it as well: one it refuses for good must not keep what is known of
+// all the others from being settled. Only silence leaves one open. It is the
+// Docker client's own errors that tell them apart.
+func TestOnlySilenceLeavesAContainerOpen(t *testing.T) {
+	prev := inspectTimeout
+	t.Cleanup(func() { inspectTimeout = prev })
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Api-Version", "1.47")
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/gone/json"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"No such container: gone"}`))
+		case strings.HasSuffix(r.URL.Path, "/broken/json"):
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"message":"RWLayer of container broken is unexpectedly nil"}`))
+		case strings.HasSuffix(r.URL.Path, "/silent/json"):
+			<-r.Context().Done()
+		}
+	}))
+	defer engine.Close()
+	client, err := docker.NewClient("tcp://" + strings.TrimPrefix(engine.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := openMigratedDB(t)
+	// made is the error for a container that Docker lists as created.
+	made := func(id string, limit time.Duration) error {
+		t.Helper()
+		inspectTimeout = limit
+		got, err := JudgeContainers(context.Background(), db, client, []container.Summary{{ID: id, State: "created", Status: "Created"}}, time.Now())
+		if len(got) != 0 {
+			t.Errorf("%s: %+v, of which nothing is known", id, got)
+		}
+		return err
+	}
+	const plenty = 30 * time.Second // for a busy machine: these are answered at once
+	for _, id := range []string{"gone", "broken"} {
+		if err := made(id, plenty); err != nil {
+			t.Errorf("%s: %v, which Docker has answered", id, err)
+		}
+	}
+	if err := made("silent", 100*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("silent: %v, want that it took too long", err)
+	}
+	engine.Close()
+	if err := made("gone", plenty); err == nil {
+		t.Error("Docker has gone away since the list was read, and there is no error")
+	}
+}
+
+// The caller can run out of time as well, and the record be unreadable: that is
+// an error too, and not an answer with nothing in it.
 func TestWhatCannotBeReadIsAnError(t *testing.T) {
 	db := openMigratedDB(t)
-	for _, row := range []container.Summary{{ID: "stuck", State: "exited", Status: "Exited (1) 1 hour ago"}, {ID: "stuck", State: "created", Status: "Created"}} {
-		docker := &fakeContainers{}
-		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-		got, err := JudgeContainers(ctx, db, docker, []container.Summary{row}, time.Now())
-		cancel()
-		if !errors.Is(err, context.DeadlineExceeded) || len(docker.asked) != 1 {
-			t.Errorf("%s, out of time after %d inspects: %+v, %v", row.State, len(docker.asked), got, err)
-		}
+	docker := &fakeContainers{}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	got, err := JudgeContainers(ctx, db, docker, []container.Summary{{ID: "stuck", State: "exited", Status: "Exited (1) 1 hour ago"}}, time.Now())
+	if !errors.Is(err, context.DeadlineExceeded) || len(docker.asked) != 1 {
+		t.Errorf("out of time after %d inspects: %+v, %v", len(docker.asked), got, err)
 	}
 
 	db.Close()
 	if got, err := JudgeContainers(context.Background(), db, &fakeContainers{}, nil, time.Now()); err == nil {
 		t.Errorf("no database: %+v and no error", got)
 	}
+}
+
+// A page asks again every few seconds, for as long as Docker is silent. What
+// else goes wrong is worth a line each time.
+func TestAPageThatCannotTellSaysSoQuietly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db := openMigratedDB(t)
+		var logs bytes.Buffer
+		prev := slog.Default()
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil))) // from info up, as the panel logs
+		defer slog.SetDefault(prev)
+
+		list := []container.Summary{{ID: "stuck", State: "created", Status: "Created"}}
+		if stopped, startFailed := RequestedStops(context.Background(), db, &fakeContainers{}, list); stopped["stuck"] || startFailed["stuck"] || logs.Len() != 0 {
+			t.Errorf("stopped %v, start failed %v, logged %q", stopped, startFailed, logs.String())
+		}
+		db.Close()
+		if RequestedStops(context.Background(), db, &fakeContainers{}, list); !strings.Contains(logs.String(), "level=WARN") {
+			t.Errorf("no database: logged %q", logs.String())
+		}
+	})
 }
 
 // The operator's own rule counts every end nobody asked for, whatever its code.
