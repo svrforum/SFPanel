@@ -3,7 +3,6 @@ import type { ComposeProjectWithStatus, Container, ContainerPort, PortMapRow, Pv
 import stackProjects from '../../../internal/docker/testdata/stack_projects.json'
 import { containerNeedsAttention } from './containerState'
 import {
-  attention,
   CONFIG_FILES_LABEL,
   containerProblem,
   exitedAgo,
@@ -16,6 +15,7 @@ import {
   hostListeners,
   linkHost,
   nodeContents,
+  parted,
   portChips,
   readRunningView,
   runningGuests,
@@ -23,8 +23,6 @@ import {
   stackInPart,
   stackMembers,
   stackState,
-  totals,
-  type BoardNode,
   type GuestHost,
 } from './running'
 
@@ -281,180 +279,62 @@ describe('exitedAgo', () => {
   })
 })
 
-describe('attention', () => {
-  const node = (id: string, containers: Container[], projects: ComposeProjectWithStatus[] = [], extra: Partial<BoardNode> = {}): BoardNode => ({
-    id, name: `${id}-name`, status: 'online', contents: nodeContents(projects, containers, null), ...extra,
-  })
-  const exited = (name: string, status: string, project?: string) =>
-    ctr(name, 'exited', status, { Labels: project ? { [PROJECT]: project } : {} })
+describe('what is wrong with a container, and with a stack', () => {
+  const exited = (name: string, status: string, project?: string, extra: Partial<Container> = {}) =>
+    ctr(name, 'exited', status, { Labels: project ? { [PROJECT]: project } : {}, ...extra })
+  const one = (c: Container) => containerProblem(nodeContents([], [c], null).standalone[0])
+  const stack = (...containers: Container[]) => nodeContents([], containers, null).stacks[0]
 
-  it('flags a node that does not answer, and not one that is joining', () => {
-    const items = attention([
-      node('a', [], [], { status: 'offline', contents: null, lastSeen: '2026-11-20T00:00:00Z' }),
-      node('b', [], [], { status: 'offline', contents: null }),
-      node('c', [], [], { status: 'joining', contents: null }),
-      node('d', []),
-    ])
-    expect(items.map((i) => [i.rank, i.nodeId, i.subject.kind, i.opens.kind])).toEqual([[1, 'a', 'node', 'nodes'], [1, 'b', 'node', 'nodes']])
-  })
-
-  it('folds a restarting container into its stack that runs in part, and opens the stack', () => {
-    const items = attention([node('a', [
-      up('photos-server-1', 'photos'), up('photos-web-1', 'photos'), up('photos-redis-1', 'photos'),
-      ctr('photos-machine-learning-1', 'restarting', 'Restarting (1) 5 seconds ago', { Labels: { [PROJECT]: 'photos' } }),
-    ])])
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ rank: 2, subject: { kind: 'stack' }, partial: { running: 3, total: 4 }, opens: { kind: 'stack' } })
-    expect(items[0].problems.map((p) => [p.kind, p.container.service])).toEqual([['restarting', 'machine-learning']])
-  })
-
-  it('flags a stack that runs in part with nothing else wrong at the third rank', () => {
-    const items = attention([node('a', [up('wiki-app-1', 'wiki'), exited('wiki-db-1', 'Exited', 'wiki')])])
-    expect(items.map((i) => [i.rank, i.subject.kind, i.opens.kind])).toEqual([[3, 'stack', 'stack']])
-    expect(items[0].problems).toEqual([])
-  })
-
-  it('flags a stack with a container that was created and never started', () => {
-    const items = attention([node('a', [up('wiki-app-1', 'wiki'), ctr('wiki-db-1', 'created', 'Created', { Labels: { [PROJECT]: 'wiki' } })])])
-    expect(items.map((i) => [i.rank, i.subject.kind])).toEqual([[3, 'stack']])
+  // The dashboard and the container list count an exit however old it is.
+  it('names each trouble, and agrees with the shared rule', () => {
+    expect(one(ctr('a', 'restarting', 'Restarting (1) 5 seconds ago'))?.kind).toBe('restarting')
+    expect(one(ctr('a', 'running', 'Up 1 hour (unhealthy)'))?.kind).toBe('unhealthy')
+    expect(one(ctr('a', 'dead', 'Dead', { stop_requested: true }))?.kind).toBe('dead')
+    expect(one(exited('a', 'Exited (128) 7 days ago', undefined, { start_failed: true }))?.kind).toBe('startFailed')
+    expect(one(ctr('a', 'created', 'Created'))).toBeNull()
+    expect(one(exited('a', 'Exited (1) 2 hours ago'))).toMatchObject({ kind: 'exited', code: 1, age: { value: 2, unit: 'hour' } })
+    expect(one(exited('a', 'Exited (1) yesterday'))).toMatchObject({ kind: 'exited', code: 1, age: null })
+    for (const status of ['Exited (1) 3 days ago', 'Exited (0) 3 days ago']) {
+      expect(one(exited('x', status)) !== null, status).toBe(containerNeedsAttention('exited', status))
+    }
   })
 
   // A job that ran once and ended with code 0 (a migration, an init step) is
-  // how that stack is meant to look. As a line here it would never go away,
-  // and a list with a line nobody can clear is a list nobody reads.
-  it('does not flag a stack whose other containers ended with code 0', () => {
-    const n = node('a', [up('app-web-1', 'app'), up('app-db-1', 'app'), exited('app-init-1', 'Exited (0) 3 weeks ago', 'app')])
-    expect(attention([n])).toEqual([])
-    const stack = n.contents!.stacks[0]
+  // how that stack is meant to look.
+  it('takes a stack as running in part for a reason only when something did not end cleanly', () => {
+    const done = stack(up('app-web-1', 'app'), up('app-db-1', 'app'), exited('app-init-1', 'Exited (0) 3 weeks ago', 'app'))
     // The count is still the count, and the word is the stacks page's own.
-    expect([stack.running, stack.total, stack.state, stack.unsettled]).toEqual([2, 3, 'partial', 0])
-    expect(stackInPart(stack)).toBe(false)
-  })
-
-  it('still flags it when another of its containers did not end cleanly', () => {
-    const n = node('a', [up('app-web-1', 'app'), exited('app-init-1', 'Exited (0) 3 weeks ago', 'app'), exited('app-db-1', 'Exited (137) 2 days ago', 'app')])
-    expect(attention([n]).map((i) => [i.rank, i.partial])).toEqual([[3, { running: 1, total: 3 }]])
-    expect(n.contents!.stacks[0].unsettled).toBe(1)
-    expect(stackInPart(n.contents!.stacks[0])).toBe(true)
+    expect([done.running, done.total, done.state, done.unsettled, stackInPart(done)]).toEqual([2, 3, 'partial', 0, false])
+    const killed = stack(up('app-web-1', 'app'), exited('app-init-1', 'Exited (0) 3 weeks ago', 'app'), exited('app-db-1', 'Exited (137) 2 days ago', 'app'))
+    expect([killed.unsettled, stackInPart(killed)]).toEqual([1, true])
+    expect(stackInPart(stack(up('wiki-app-1', 'wiki'), ctr('wiki-db-1', 'created', 'Created', { Labels: { [PROJECT]: 'wiki' } })))).toBe(true)
+    // An exit whose code cannot be read is not a clean one.
+    expect(stackInPart(stack(up('app-web-1', 'app'), exited('app-db-1', 'Exited', 'app')))).toBe(true)
   })
 
   // Stopped from the panel, a service that does not end by itself on SIGTERM
-  // leaves with 143 or 137. Its stack read as running in part, and it as
-  // failed, for as long as it stayed stopped.
+  // leaves with 143 or 137.
   it('takes a stop someone asked for as a clean end, whatever its code', () => {
-    const n = node('a', [
-      up('app-web-1', 'app'), ctr('app-db-1', 'exited', 'Exited (137) 2 days ago', { Labels: { [PROJECT]: 'app' }, stop_requested: true }),
-      ctr('lone', 'exited', 'Exited (143) 1 hour ago', { stop_requested: true }),
-    ])
-    expect(attention([n])).toEqual([])
-    const stack = n.contents!.stacks[0]
-    expect([stack.running, stack.total, stack.state, stack.unsettled]).toEqual([1, 2, 'partial', 0])
-    expect(stackInPart(stack)).toBe(false)
-    expect(n.contents!.standalone[0]).toMatchObject({ health: 'stopped', exitCode: 143 })
-  })
-
-  it('flags a dead container though it was stopped on request', () => {
-    const n = node('a', [ctr('zombie', 'dead', 'Dead', { stop_requested: true })])
-    expect(attention([n]).map((i) => i.problems[0].kind)).toEqual(['dead'])
-  })
-
-  // A taken port after compose up. Docker lists the container as created, like
-  // one that waits to be started, or as it was listed after its last run.
-  it('flags a container that could not be started, in a stack or by itself', () => {
-    const n = node('a', [
-      up('app-web-1', 'app'), ctr('app-db-1', 'created', 'Created', { Labels: { [PROJECT]: 'app' }, start_failed: true }),
-      ctr('lone', 'exited', 'Exited (128) 7 days ago', { start_failed: true }), ctr('spare', 'created', 'Created'),
-    ])
-    expect(attention([n]).map((i) => [i.rank, i.problems.map((p) => [p.kind, p.container.service]), i.opens.kind])).toEqual([
-      [3, [['startFailed', 'db']], 'stack'], [4, [['startFailed', 'lone']], 'logs'],
-    ])
-  })
-
-  it('takes an exit it cannot read the code of as not clean', () => {
-    const n = node('a', [up('app-web-1', 'app'), exited('app-db-1', 'Exited', 'app')])
-    expect(n.contents!.stacks[0].unsettled).toBe(1)
-    expect(attention([n]).map((i) => i.rank)).toEqual([3])
-  })
-
-  it('flags an unhealthy or dead container and opens its logs', () => {
-    const items = attention([node('a', [
-      ctr('api', 'running', 'Up 1 hour (unhealthy)'),
-      ctr('zombie', 'dead', 'Dead'),
-    ])])
-    expect(items.map((i) => [i.rank, i.problems[0].kind, i.opens.kind])).toEqual([[2, 'unhealthy', 'logs'], [2, 'dead', 'logs']])
-  })
-
-  it('flags a non-zero exit, with its code and age', () => {
-    const items = attention([node('a', [exited('backup-agent', 'Exited (1) 2 hours ago')])])
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ rank: 4, subject: { kind: 'container' }, opens: { kind: 'logs' } })
-    expect(items[0].problems[0]).toMatchObject({ kind: 'exited', code: 1, age: { value: 2, unit: 'hour' } })
-  })
-
-  // The dashboard and the container list count it however old it is. Leaving it
-  // out here had one screen say "1" and the other "0" about one container.
-  it('flags a non-zero exit however old it is, as the shared rule does', () => {
-    const n = node('a', [exited('old-test', 'Exited (1) 3 days ago'), exited('old-job-1', 'Exited (255) 2 weeks ago', 'jobs')])
-    expect(attention([n]).map((i) => [i.rank, i.subject.kind, i.opens.kind])).toEqual([[4, 'stack', 'logs'], [4, 'container', 'logs']])
-    for (const status of ['Exited (1) 3 days ago', 'Exited (0) 3 days ago']) {
-      const c = node('a', [exited('x', status)]).contents!.standalone[0]
-      expect(containerProblem(c) !== null, status).toBe(containerNeedsAttention('exited', status))
-    }
-  })
-
-  it('flags a non-zero exit whose age it cannot read, without one', () => {
-    const items = attention([node('a', [exited('odd', 'Exited (1) yesterday')])])
-    expect(items[0].problems[0]).toMatchObject({ kind: 'exited', code: 1, age: null })
-  })
-
-  it('takes a stack with nothing running and no failure as stopped on purpose', () => {
-    const items = attention([node('a', [
-      exited('monitoring-prom-1', 'Exited (0) 2 hours ago', 'monitoring'),
-      exited('monitoring-grafana-1', 'Exited (0) 2 hours ago', 'monitoring'),
-    ], [managed('monitoring'), managed('archive')])])
-    expect(items).toEqual([])
-  })
-
-  it('opens the logs of the one container that failed in a stack that is down', () => {
-    const items = attention([node('a', [exited('backup-agent', 'Exited (1) 2 hours ago', 'backup')], [managed('backup')])])
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ rank: 4, subject: { kind: 'stack' }, opens: { kind: 'logs', container: { name: 'backup-agent' } } })
-    expect(items[0].partial).toBeUndefined()
-  })
-
-  it('opens the stack when more than one of its containers failed', () => {
-    const items = attention([node('a', [
-      exited('etl-a-1', 'Exited (1) 2 hours ago', 'etl'),
-      ctr('etl-b-1', 'restarting', 'Restarting (2) 1 second ago', { Labels: { [PROJECT]: 'etl' } }),
-    ])])
-    expect(items.map((i) => [i.rank, i.opens.kind, i.problems.map((p) => p.kind)])).toEqual([[2, 'stack', ['restarting', 'exited']]])
-  })
-
-  it('orders by rule: nodes, failing containers, stacks in part, exits; then by node, then by name', () => {
-    const items = attention([
-      node('a', [
-        exited('zeta', 'Exited (1) 10 minutes ago'),
-        up('wiki-app-1', 'wiki'), exited('wiki-db-1', 'Exited (137) 2 days ago', 'wiki'),
-        ctr('alpha', 'restarting', 'Restarting (1) 2 seconds ago'),
-      ]),
-      node('b', [ctr('beta', 'running', 'Up 3 hours (unhealthy)')]),
-      node('c', [], [], { status: 'offline', contents: null }),
-    ])
-    expect(items.map((i) => [i.rank, i.nodeId, i.subject.kind === 'node' ? i.nodeId : i.subject.kind === 'stack' ? i.subject.stack.name : i.subject.container.name]))
-      .toEqual([[1, 'c', 'c'], [2, 'a', 'alpha'], [2, 'b', 'beta'], [3, 'a', 'wiki'], [4, 'a', 'zeta']])
+    const s = stack(up('app-web-1', 'app'), exited('app-db-1', 'Exited (137) 2 days ago', 'app', { stop_requested: true }))
+    expect([s.running, s.total, s.state, s.unsettled, stackInPart(s)]).toEqual([1, 2, 'partial', 0, false])
+    expect(one(exited('lone', 'Exited (143) 1 hour ago', undefined, { stop_requested: true }))).toBeNull()
   })
 })
 
-describe('totals', () => {
-  it('leaves a node that failed to load out of the numbers and counts it', () => {
-    const a: BoardNode = {
-      id: 'a', name: 'a', status: 'online',
-      contents: nodeContents([managed('wiki'), managed('idle')], [up('wiki-app-1', 'wiki'), up('wiki-db-1', 'wiki'), up('speedtest'), ctr('job', 'restarting', 'Restarting (1) 1 second ago')], null),
-    }
-    const b: BoardNode = { id: 'b', name: 'b', status: 'online', contents: null, failed: true }
-    const c: BoardNode = { id: 'c', name: 'c', status: 'offline', contents: null }
-    const items = attention([a, b, c])
-    expect(totals([a, b, c], items)).toEqual({ nodes: 3, online: 2, stacks: 2, running: 3, attention: 2, failed: 1 })
+describe('parted', () => {
+  it('keeps what runs, wholly or in part or again and again, from what stopped', () => {
+    const contents = nodeContents([managed('archive')], [
+      up('wiki-app-1', 'wiki'), ctr('wiki-db-1', 'exited', 'Exited (137) 2 days ago', { Labels: { [PROJECT]: 'wiki' } }),
+      ctr('loop-app-1', 'restarting', 'Restarting (1) 2 seconds ago', { Labels: { [PROJECT]: 'loop' } }),
+      ctr('old-app-1', 'exited', 'Exited (1) 2 days ago', { Labels: { [PROJECT]: 'old' } }),
+      up('speedtest'), ctr('job', 'exited', 'Exited (0) 2 days ago'),
+    ], null)
+    const guests = runningGuests([
+      { vmid: 1, name: 'on', kind: 'qemu', status: 'running' }, { vmid: 2, name: 'off', kind: 'qemu', status: 'stopped' },
+    ] as PveGuest[])
+    const { on, off } = parted(contents, guests)
+    expect([on.stacks.map((s) => s.name), on.standalone.map((c) => c.name), on.guests.map((g) => g.vmid)]).toEqual([['loop', 'wiki'], ['speedtest'], [1]])
+    expect([off.stacks.map((s) => s.name), off.standalone.map((c) => c.name), off.guests.map((g) => g.vmid)]).toEqual([['archive', 'old'], ['job'], [2]])
   })
 })
 

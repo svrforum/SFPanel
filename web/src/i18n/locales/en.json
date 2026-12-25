@@ -4854,42 +4854,21 @@
       "guestsError": "Could not load the VMs and LXC containers."
     },
     "search": {
-      "label": "Find by stack, container or service name",
-      "placeholder": "Stack, container or service name",
+      "label": "Find by name or port",
+      "placeholder": "Name or port",
       "noMatch": "Nothing matches “{{query}}”."
     },
-    "totals": {
-      "nodes": "Nodes online",
-      "stacks": "Stacks",
-      "running": "Running containers",
-      "attention": "Needs attention",
-      "failed_one": "{{count}} node could not be loaded and is left out of the totals.",
-      "failed_other": "{{count}} nodes could not be loaded and are left out of the totals."
-    },
     "attention": {
-      "title": "Needs attention {{count}}",
-      "partial": "{{running}} of {{total}} services running.",
-      "restarting": "{{name}} keeps restarting.",
       "restartingSelf": "Keeps restarting.",
-      "unhealthy": "{{name}} is failing its health check.",
       "unhealthySelf": "Failing its health check.",
-      "dead": "{{name}} is stuck in the dead state.",
       "deadSelf": "Stuck in the dead state.",
-      "startFailed": "{{name}} could not start.",
       "startFailedSelf": "Could not start.",
-      "exited": "{{name}} exited {{ago}} (exit code {{code}}).",
-      "exitedSelf": "Exited {{ago}} (exit code {{code}}).",
-      "exitedCode": "{{name}} exited (exit code {{code}}).",
-      "exitedCodeSelf": "Exited (exit code {{code}}).",
-      "nodeDown": "{{status}}, last seen {{ago}}.",
-      "nodeDownNever": "{{status}}.",
-      "openStack": "Open stack",
-      "openLogs": "View logs",
-      "openNodes": "View nodes"
+      "mark": "Needs attention",
+      "openStack": "Open stack"
     },
     "node": {
       "lastSeen": "Last seen {{ago}}",
-      "notAsked": "A node that is not answering is not asked. It shows again once it answers.",
+      "notAsked": "A server that is not answering is not asked. It shows again once it answers.",
       "noDocker": "Docker is not installed here, or not running.",
       "loadError": "Could not load what runs here",
       "refreshError": "Could not refresh; showing what was seen at {{time}}.",
@@ -4901,7 +4880,8 @@
       "stacks": "Stacks {{count}}",
       "standalone": "Standalone containers {{count}}",
       "guests": "VMs and LXC containers {{count}}",
-      "guestsTitle": "VMs and LXC containers"
+      "guestsTitle": "VMs and LXC containers",
+      "stopped": "Stopped {{count}}"
     },
     "guest": {
       "vm": "VM {{vmid}}",

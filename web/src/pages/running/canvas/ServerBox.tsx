@@ -54,13 +54,13 @@ function Tile({ row, nodeId, scope, linked }: {
     <li className={cn(tileClass, attention && tileAttention)} style={style}>
       <NodeLink target={target} nodeId={nodeId} className={cn(name, linkClass)} title={row.name}>{row.name}</NodeLink>
       <StatusPill tone={word.tone} className={pillClass}>{word.text}</StatusPill>
-      {/* The board says what is wrong in a list above it; here the tile has
-          to, and not by its red edge alone: a mark on its corner, and the
+      {/* The board says what is wrong inside the tile; here there is no room
+          to, and a red edge alone is not enough: a mark on its corner, and the
           words for whoever does not see it. It takes no room from the name. */}
       {attention && (
         <span className="pointer-events-none absolute -left-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-card text-destructive">
           <AlertTriangle className="size-3.5" aria-hidden="true" />
-          <span className="sr-only">{t('running.totals.attention')}</span>
+          <span className="sr-only">{t('running.attention.mark')}</span>
         </span>
       )}
     </li>

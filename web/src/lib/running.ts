@@ -388,8 +388,6 @@ export interface BoardNode {
   lastSeen?: string
   /** What runs there; null when it was not asked, has no Docker, or has not answered yet. */
   contents: NodeContents | null
-  /** It was asked and the answer failed, with nothing earlier to show instead. */
-  failed?: boolean
 }
 
 export type Problem =
@@ -411,107 +409,21 @@ export function containerProblem(c: RunningContainer): Problem | null {
   return null
 }
 
-const problemRank = (p: Problem): 2 | 4 => (p.kind === 'exited' || p.kind === 'startFailed' ? 4 : 2)
-
-export interface AttentionItem {
-  /** 1 a node, 2 a failing container, 3 a stack running in part, 4 a non-zero exit or a start that failed. */
-  rank: 1 | 2 | 3 | 4
-  nodeId: string
-  nodeName: string
-  subject:
-    | { kind: 'node'; status: ClusterNode['status']; lastSeen?: string }
-    | { kind: 'stack'; stack: RunningStack }
-    | { kind: 'container'; container: RunningContainer }
-  /** Set when the subject is a stack that runs in part. */
-  partial?: { running: number; total: number }
-  problems: Problem[]
-  /** Where its link goes: the node list, the stack, or one container's logs. */
-  opens:
-    | { kind: 'nodes' }
-    | { kind: 'stack'; stack: RunningStack }
-    | { kind: 'logs'; container: RunningContainer }
-}
+/** Something of it is there: running, or coming up again and again. */
+const alive = (c: RunningContainer) => c.running || c.health === 'restarting'
 
 /**
- * What needs looking at, in this order: a node that does not answer; a
- * container restarting, unhealthy or dead; a stack that runs in part; a
- * container that exited non-zero or could not be started. Within a rank, by the
- * order the nodes are given, then by name. A stack runs in part, for this
- * list, when stackInPart says so.
- *
- * A stack is one line however many of its containers are in trouble: it
- * takes the rank of its worst finding and carries them all. It opens on the
- * stack, unless one container is the whole story — then on that container's
- * logs. A stack with nothing running and nothing failed was stopped
- * on purpose as far as anyone can tell, and is not a line at all.
+ * What a server runs, wholly or in part, and what it only keeps: stacks of
+ * which nothing runs, containers that ended, guests that are switched off.
  */
-export function attention(nodes: BoardNode[]): AttentionItem[] {
-  const items: { item: AttentionItem; order: number; name: string }[] = []
-  nodes.forEach((node, order) => {
-    const base = { nodeId: node.id, nodeName: node.name }
-    if (node.status === 'offline') {
-      items.push({
-        order, name: node.name,
-        item: { ...base, rank: 1, subject: { kind: 'node', status: node.status, lastSeen: node.lastSeen }, problems: [], opens: { kind: 'nodes' } },
-      })
-    }
-    if (!node.contents) return
-    for (const stack of node.contents.stacks) {
-      const problems = stack.containers.map(containerProblem).filter((p): p is Problem => p !== null)
-      // Restarting before exited: the order the ranks give them.
-      problems.sort((a, b) => problemRank(a) - problemRank(b))
-      const partial = stackInPart(stack)
-      if (!partial && problems.length === 0) continue
-      const rank = Math.min(partial ? 3 : 4, ...problems.map(problemRank)) as 2 | 3 | 4
-      const opens: AttentionItem['opens'] = !partial && problems.length === 1
-        ? { kind: 'logs', container: problems[0].container }
-        : { kind: 'stack', stack }
-      items.push({
-        order, name: stack.name,
-        item: { ...base, rank, subject: { kind: 'stack', stack }, ...(partial ? { partial: { running: stack.running, total: stack.total } } : {}), problems, opens },
-      })
-    }
-    for (const container of node.contents.standalone) {
-      const problem = containerProblem(container)
-      if (!problem) continue
-      items.push({
-        order, name: container.name,
-        item: { ...base, rank: problemRank(problem), subject: { kind: 'container', container }, problems: [problem], opens: { kind: 'logs', container } },
-      })
-    }
-  })
-  return items
-    .sort((a, b) => a.item.rank - b.item.rank || a.order - b.order || byName(a.name, b.name))
-    .map(({ item }) => item)
-}
-
-export interface Totals {
-  nodes: number
-  online: number
-  stacks: number
-  /** Running containers, in stacks and standalone. */
-  running: number
-  attention: number
-  /** Nodes asked and not loaded: left out of the numbers above. */
-  failed: number
-}
-
-export function totals(nodes: BoardNode[], items: AttentionItem[]): Totals {
-  let stacks = 0
-  let running = 0
-  for (const n of nodes) {
-    if (!n.contents) continue
-    stacks += n.contents.stacks.length
-    running += n.contents.stacks.reduce((sum, s) => sum + s.running, 0)
-    running += n.contents.standalone.filter((c) => c.running).length
-  }
+export function parted(contents: NodeContents, guests: RunningGuest[]) {
+  const split = <T,>(list: T[], on: (item: T) => boolean) => ({ on: list.filter(on), off: list.filter((item) => !on(item)) })
+  const stacks = split(contents.stacks, (s) => s.containers.some(alive))
+  const standalone = split(contents.standalone, alive)
+  const machines = split(guests, (g) => g.state !== 'stopped')
   return {
-    nodes: nodes.length,
-    online: nodes.filter((n) => n.status === 'online').length,
-    stacks,
-    running,
-    attention: items.length,
-    failed: nodes.filter((n) => n.failed).length,
+    on: { stacks: stacks.on, standalone: standalone.on, guests: machines.on },
+    off: { stacks: stacks.off, standalone: standalone.off, guests: machines.off },
   }
 }
 

@@ -1,8 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { comeBack, moreAction } from './helpers'
 
-// The running board: what runs on every node, with what needs looking at on
-// top. Mocked API only: a cluster of an attached manager with stacks, an
+// The running board: what runs on every node, and what stopped folded
+// under it. Mocked API only: a cluster of an attached manager with stacks, an
 // offline agent and a manager without Docker that is older than the guest
 // list (and, for the failure case, an agent whose first container read fails;
 // for the guests, a Proxmox host one of whose VMs is that manager), or one
@@ -185,52 +185,40 @@ test('what scrolls away goes under the line that names the servers', async ({ pa
   })).toBe('the line')
 })
 
-test('datacenter scope: totals, what needs attention in order, and links that lead somewhere', async ({ page }) => {
+// The groups under a server of what stopped.
+const openStopped = (section: Locator) => section.getByRole('button', { name: /^Stopped \d/ }).click()
+
+test('datacenter scope: what runs on each server, what stopped folded under it, and links that lead somewhere', async ({ page }) => {
   await mock(page)
   await page.goto('/cluster/running')
   await expect(page.getByRole('heading', { name: 'Running', level: 1 })).toBeVisible()
 
-  await expect(page.getByTestId('total-nodes')).toContainText('2 / 3')
-  await expect(page.getByTestId('total-stacks')).toContainText('4')
-  await expect(page.getByTestId('total-running')).toContainText('7')
-  await expect(page.getByTestId('total-attention')).toContainText('5')
-
-  const attention = region(page, 'Needs attention 5')
-  const lines = attention.getByRole('listitem')
-  await expect(lines).toHaveCount(5)
-  await expect(lines.nth(0)).toContainText(/^charlie-agent — Offline, last seen 5 minutes ago\. View nodes/)
-  await expect(lines.nth(1)).toContainText('photos · alpha-node — 3 of 4 services running. ml keeps restarting. Open stack')
-  await expect(lines.nth(2)).toContainText('wiki · alpha-node — 1 of 2 services running. db exited 2 days ago (exit code 137). Open stack')
-  await expect(lines.nth(3)).toContainText('backup-agent · alpha-node — Exited 2 hours ago (exit code 1). View logs')
-  // However long ago it failed: the dashboard counts it too.
-  await expect(lines.nth(4)).toContainText('old-test · alpha-node — Exited 3 days ago (exit code 1). View logs')
-  await expect(lines.nth(0).getByRole('link', { name: 'View nodes (charlie-agent)' })).toHaveAttribute('href', '/cluster/nodes?status=offline')
-  // Every line leads to a screen whose address names the line's server, so a
-  // new tab opens it on that server too.
-  await expect(lines.nth(1).getByRole('link', { name: 'Open stack (photos)' })).toHaveAttribute('href', '/docker/stacks/photos?node=m-1')
-  await expect(lines.nth(3).getByRole('link', { name: 'View logs (backup-agent)' })).toHaveAttribute('href', '/docker/containers?container=backup-agent-id&tab=logs&node=m-1')
-  // Stopped on purpose is a tile, not a line.
-  await expect(attention).not.toContainText('monitoring')
-
+  // The search, then the servers: what needs looking at is Home's to say.
+  await expect(page.getByRole('main').getByText('Needs attention')).toHaveCount(0)
   const alphaRegion = region(page, 'alpha-node')
-  await expect(alphaRegion).toContainText('Leader')
-  await expect(alphaRegion).toContainText('CPU23%')
-  await expect(alphaRegion.getByRole('heading', { name: 'Stacks 4', level: 3 })).toBeVisible()
-  await expect(alphaRegion.getByRole('heading', { name: 'Standalone containers 3', level: 3 })).toBeVisible()
+  await expect(alphaRegion.getByRole('banner').or(alphaRegion.locator('header'))).toContainText('Stacks 3 · Standalone containers 1')
+  await expect(region(page, 'charlie-agent').locator('header')).toContainText('Offline · Last seen 5 minutes ago')
+  await expect(alphaRegion.getByRole('heading', { name: 'Stacks 3', level: 3 })).toBeVisible()
+  await expect(alphaRegion.getByRole('heading', { name: 'Standalone containers 1', level: 3 })).toBeVisible()
+  // One stopped stack and two containers that ended.
+  await expect(alphaRegion.getByRole('link', { name: 'monitoring', exact: true })).toHaveCount(0)
+  await openStopped(alphaRegion)
+  await expect(alphaRegion.getByRole('button', { name: 'Stopped 3' })).toHaveAttribute('aria-expanded', 'true')
   await expect(alphaRegion.getByText('Partly running 3/4')).toBeVisible()
   await expect(alphaRegion.getByText('ml Restarting')).toBeVisible()
   await expect(alphaRegion.getByText('Stopped 0/2')).toBeVisible()
 
   // A stack whose only idle container ended with code 0 says its count and
-  // how that container ended, and is no warning: not in the list above, and
-  // not drawn as one. The stack with a killed container is both.
+  // how that container ended, and is not drawn as a warning. The stack with a
+  // killed container is; one that failed and does not run is not.
   const tileOf = (name: string) => alphaRegion.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) })
   await expect(tileOf('media')).toContainText('Partly running 2/3')
   await expect(tileOf('media')).toContainText('init Exited 3 days ago')
   await expect(tileOf('media')).not.toHaveClass(/border-destructive/)
   await expect(tileOf('wiki')).toContainText('Partly running 1/2')
   await expect(tileOf('wiki')).toHaveClass(/border-destructive/)
-  await expect(attention).not.toContainText('media')
+  await expect(tileOf('backup-agent')).toContainText('Crashed')
+  await expect(tileOf('backup-agent')).not.toHaveClass(/border-destructive/)
 
   // A port chip is a tint of its own, not one laid over the tile: over a
   // warning tile's red tint the blue letters fell to 4.41:1.
@@ -252,7 +240,7 @@ test('datacenter scope: totals, what needs attention in order, and links that le
   await expect(alphaRegion.getByRole('link', { name: 'media', exact: true })).toHaveAttribute('href', '/docker/stacks/media?node=m-1')
 
   // The offline node is not asked; the node without Docker says so calmly.
-  await expect(region(page, 'charlie-agent')).toContainText('A node that is not answering is not asked.')
+  await expect(region(page, 'charlie-agent')).toContainText('A server that is not answering is not asked.')
   await expect(region(page, 'delta-node')).toContainText('Docker is not installed here, or not running.')
   await expect(region(page, 'delta-node').getByRole('alert')).toHaveCount(0)
 })
@@ -265,13 +253,12 @@ test('a container somebody stopped is no finding, in a stack or by itself', asyn
     ctr('cache-web-1', 'running', 'Up 1 hour', 'cache'), { ...ctr('cache-redis-1', '', '', 'cache'), ...stopped }, { ...ctr('drawer', '', ''), ...stopped },
   ] })
   await page.goto('/cluster/running')
-  await expect(page.getByTestId('total-attention')).toContainText('5')
   const alphaRegion = region(page, 'alpha-node')
+  await openStopped(alphaRegion)
   const tileOf = (name: string) => alphaRegion.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) })
   await expect(tileOf('cache')).toContainText('redis Exited 2 hours ago')
   await expect(tileOf('cache')).not.toHaveClass(/border-destructive/)
   await expect(tileOf('drawer')).not.toHaveClass(/border-destructive/)
-  await expect(region(page, 'Needs attention 5')).not.toContainText(/cache|drawer/)
 })
 
 // Docker lists one whose port was taken as created, or with the end of the run
@@ -282,16 +269,13 @@ test('a container that could not be started is a finding, in words of its own', 
     { ...ctr('drawer', 'exited', 'Exited (128) 7 days ago'), start_failed: true },
   ] as ReturnType<typeof ctr>[] })
   await page.goto('/cluster/running')
-  const attention = region(page, 'Needs attention 7')
-  await expect(attention).toContainText('shop · alpha-node — 1 of 2 services running. db could not start. Open stack')
-  await expect(attention).toContainText('drawer · alpha-node — Could not start. View logs')
   const alphaRegion = region(page, 'alpha-node')
+  await openStopped(alphaRegion)
   const tileOf = (name: string) => alphaRegion.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) })
   await expect(tileOf('shop')).toContainText('db Could not start')
   await expect(tileOf('shop')).toHaveClass(/border-destructive/)
   await expect(tileOf('drawer')).toContainText('Could not start')
   await expect(tileOf('drawer')).not.toContainText('ago')
-  await expect(tileOf('drawer')).toHaveClass(/border-destructive/)
 })
 
 test('a node whose containers fail shows why and a retry, and the others stay drawn', async ({ page }) => {
@@ -301,17 +285,12 @@ test('a node whose containers fail shows why and a retry, and the others stay dr
   const error = bravoRegion.getByRole('alert')
   await expect(error).toContainText('Could not load what runs here')
   await expect(error).toContainText('docker: daemon timed out')
-  // The others are drawn, and the failed node is left out of the totals, which say so.
   await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
-  await expect(page.getByTestId('total-stacks')).toContainText('4')
-  await expect(page.getByText('1 node could not be loaded and is left out of the totals.')).toBeVisible()
 
   state.bravoFails = false
   await error.getByRole('button', { name: 'Retry' }).click()
   await expect(bravoRegion.getByRole('link', { name: 'cloud', exact: true })).toBeVisible()
   await expect(bravoRegion.getByRole('link', { name: '8080 (opens in a new tab)' })).toHaveAttribute('href', 'http://198.51.100.7:8080/')
-  await expect(page.getByTestId('total-stacks')).toContainText('5')
-  await expect(page.getByText(/could not be loaded/)).toHaveCount(0)
   await expect(region(page, 'alpha-node').getByRole('link', { name: 'photos', exact: true })).toBeVisible()
 
   // A container opens on its own node's containers screen, which the address names.
@@ -323,7 +302,11 @@ test('a node whose containers fail shows why and a retry, and the others stay dr
 // The page's own line said "Loading…" for as long as the page stayed open
 // when the first read failed, above a body saying it could not be loaded.
 test('a first load that fails is said once, where the list would be', async ({ page }) => {
-  const state = await mock(page, { bravo: true, current: 'a-1' })
+  await mock(page, { cluster: false })
+  let down = true
+  await page.route('**/api/v1/docker/containers', (route) => down
+    ? route.fulfill({ status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR', message: 'docker: daemon timed out' } } })
+    : route.fallback())
   await page.goto('/running')
   const main = page.getByRole('main')
   const error = main.getByRole('alert')
@@ -332,9 +315,9 @@ test('a first load that fails is said once, where the list would be', async ({ p
   // Nothing was ever read, so there is no older list to warn about.
   await expect(main.getByText('Could not refresh')).toHaveCount(0)
   // Its retry asks again, and then there is nothing left to say.
-  state.bravoFails = false
+  down = false
   await error.getByRole('button', { name: 'Retry' }).click()
-  await expect(main.getByRole('link', { name: 'cloud', exact: true })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'photos', exact: true })).toBeVisible()
   await expect(error).toHaveCount(0)
 })
 
@@ -385,26 +368,14 @@ test('node scope on a single server: no node header, the same tiles', async ({ p
   // A tab beside the dashboard's summary, which only a single server has.
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Running here' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByTestId('total-nodes')).toHaveCount(0)
-  await expect(page.getByTestId('total-stacks')).toContainText('4')
-  await expect(page.getByTestId('total-running')).toContainText('7')
-  await expect(page.getByTestId('total-attention')).toContainText('4')
   // No node header: nothing to fold, no section named for the server.
   await expect(page.getByRole('button', { name: 'solo-server' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'solo-server' })).toHaveCount(0)
 
-  await expect(page.getByRole('heading', { name: 'Stacks 4', level: 2 })).toBeVisible()
-  const lines = region(page, 'Needs attention 4').getByRole('listitem')
-  await expect(lines.nth(0)).toContainText(/^photos — 3 of 4 services running/)
-  await expect(lines.nth(0).getByRole('link', { name: 'Open stack (photos)' })).toHaveAttribute('href', '/docker/stacks/photos')
+  await expect(page.getByRole('heading', { name: 'Stacks 3', level: 2 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'media', exact: true })).toHaveAttribute('href', '/docker/stacks/media')
   await expect(page.getByRole('link', { name: '8096 (opens in a new tab)' })).toHaveAttribute('href', 'http://localhost:8096/')
   await expect(page.getByRole('link', { name: 'speedtest', exact: true })).toHaveAttribute('href', '/docker/containers?container=speedtest-id')
-
-  // "View logs" opens the container on its logs.
-  await region(page, 'Needs attention 4').getByRole('link', { name: 'View logs (backup-agent)' }).click()
-  await expect(page).toHaveURL(/\/docker\/containers\?container=backup-agent-id&tab=logs$/)
-  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Logs' })).toHaveAttribute('aria-selected', 'true')
 })
 
 // A project started by hand has no stack screen: its tile opens the node's
@@ -430,12 +401,12 @@ test('a Proxmox host lists its guests, and a VM that is one of the nodes leads t
   const state = await mock(page, { pve: true })
   await page.goto('/cluster/running')
   const pveRegion = region(page, 'pve-host')
-  await expect(pveRegion.getByRole('heading', { name: 'VMs and LXC containers 3', level: 3 })).toBeVisible()
+  await expect(pveRegion.getByRole('heading', { name: 'VMs and LXC containers 2', level: 3 })).toBeVisible()
   // The guests come above what Docker would have to say, which here is that it is not there.
   await expect(pveRegion).toContainText('Docker is not installed here, or not running.')
 
   const tiles = pveRegion.getByRole('list').filter({ hasText: 'delta-vm' }).locator(':scope > li')
-  await expect(tiles).toHaveCount(3)
+  await expect(tiles).toHaveCount(2)
   await expect(tiles.nth(0)).toContainText('delta-vm')
   await expect(tiles.nth(0)).toContainText('Running')
   await expect(tiles.nth(0)).toContainText('VM 101 · CPU 2 · Memory 1.0 GB / 4.0 GB')
@@ -443,14 +414,12 @@ test('a Proxmox host lists its guests, and a VM that is one of the nodes leads t
   await expect(tiles.nth(0)).toContainText('Cluster node delta-node')
   await expect(tiles.nth(1)).toContainText('LXC 102 · CPU 0.5 · Memory 256.0 MB / 1.0 GB')
   await expect(tiles.nth(1)).not.toContainText('Cluster node')
-  await expect(tiles.nth(2)).toContainText('old-win')
-  await expect(tiles.nth(2)).toContainText('Stopped')
-  await expect(tiles.nth(2)).toContainText('VM 103 · CPU 2 · Memory 4.0 GB')
-
-  // A stopped guest is not news, and guests add nothing to the totals.
-  await expect(page.getByTestId('total-attention')).toContainText('5')
-  await expect(region(page, 'Needs attention 5')).not.toContainText('old-win')
-  await expect(page.getByTestId('total-stacks')).toContainText('4')
+  // A guest that is switched off stands under what stopped.
+  await expect(pveRegion.getByText('old-win')).toHaveCount(0)
+  await openStopped(pveRegion)
+  const off = pveRegion.getByRole('listitem').filter({ hasText: 'old-win' })
+  await expect(off).toContainText('Stopped')
+  await expect(off).toContainText('VM 103 · CPU 2 · Memory 4.0 GB')
   // Interfaces are asked of the online nodes only: not of charlie-agent.
   expect([...new Set(state.interfaces)].sort()).toEqual(['m-1', 'm-2', 'p-1'])
 
@@ -463,7 +432,7 @@ test('a Proxmox host lists its guests, and a VM that is one of the nodes leads t
   await expect(deltaToggle).toBeInViewport()
 
   // The search finds a guest by its name and by its vmid.
-  const search = page.getByRole('searchbox', { name: 'Find by stack, container or service name' })
+  const search = page.getByRole('searchbox', { name: 'Find by name or port' })
   await search.fill('dns')
   await expect(pveRegion.getByRole('heading', { name: 'VMs and LXC containers 1' })).toBeVisible()
   await expect(region(page, 'alpha-node')).toHaveCount(0)
@@ -481,7 +450,6 @@ test('guests that could not be listed say so beside the stacks, and an older nod
   await expect(line).toContainText('Could not load the list.')
   await expect(line).toContainText('pvesh failed: ipcc_send_rec[1] failed: Connection refused')
   await expect(alphaRegion.getByRole('link', { name: 'photos', exact: true })).toBeVisible()
-  await expect(page.getByTestId('total-stacks')).toContainText('4')
 
   // delta-node answers 404: no group, and no error.
   const deltaRegion = region(page, 'delta-node')
@@ -492,17 +460,16 @@ test('guests that could not be listed say so beside the stacks, and an older nod
   expect(state.interfaces).toEqual([])
 })
 
-test("node scope: a Proxmox host's VM that is another node leads to that node's board", async ({ page }) => {
-  await mock(page, { pve: true, current: 'p-1' })
-  await page.goto('/running')
-  await expect(page.getByRole('heading', { name: 'VMs and LXC containers 3', level: 2 })).toBeVisible()
-  // In the page, not the server picker beside it.
-  const toNode = page.getByRole('main').getByRole('link', { name: 'delta-node' })
-  await toNode.click()
-  await expect(page).toHaveURL(/\/running\?node=m-2$/)
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('sfpanel_current_node'))).toBe('m-2')
-  await expect(page.getByText('Docker is not installed here, or not running.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: /VMs and LXC/ })).toHaveCount(0)
+// One server's own board was the same section again, under another title.
+test("in a cluster a server's board is its section of the whole one, open and in sight", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await mock(page, { pve: true, storage: { 'sfpanel-running-folded': JSON.stringify(['p-1']) } })
+  await page.goto('/running?node=p-1')
+  await expect(page).toHaveURL(/\/cluster\/running#running-node-p-1$/)
+  const toggle = region(page, 'pve-host').getByRole('button', { name: 'pve-host' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggle).toBeFocused()
+  await expect(toggle).toBeInViewport()
 })
 
 test('the search narrows the tiles, and a search with no match offers to clear it', async ({ page }) => {
@@ -511,12 +478,19 @@ test('the search narrows the tiles, and a search with no match offers to clear i
   const alphaRegion = region(page, 'alpha-node')
   await expect(alphaRegion.getByRole('link', { name: 'photos', exact: true })).toBeVisible()
 
-  const search = page.getByRole('searchbox', { name: 'Find by stack, container or service name' })
+  const search = page.getByRole('searchbox', { name: 'Find by name or port' })
   await search.fill('indexer')
   await expect(alphaRegion.getByRole('heading', { name: 'Stacks 1' })).toBeVisible()
   await expect(alphaRegion.getByRole('link', { name: 'media', exact: true })).toBeVisible()
   await expect(alphaRegion.getByRole('link', { name: 'photos', exact: true })).toHaveCount(0)
   await expect(alphaRegion.getByRole('heading', { name: /Standalone containers/ })).toHaveCount(0)
+
+  // A port, and among what stopped: the fold opens on what was found.
+  await search.fill('8765')
+  await expect(alphaRegion.getByRole('link', { name: 'speedtest', exact: true })).toBeVisible()
+  await search.fill('monitoring')
+  await expect(alphaRegion.getByRole('button', { name: 'Stopped 1' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(alphaRegion.getByRole('link', { name: 'monitoring', exact: true })).toBeVisible()
 
   await search.fill('no-such-thing')
   await expect(page.getByText('Nothing matches “no-such-thing”.')).toBeVisible()
@@ -562,20 +536,25 @@ test('both routes are titled by the screen', async ({ page }) => {
   await expect(page).toHaveTitle('실행 현황 · SFPanel')
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await page.goto('/running')
-  // In a cluster no strip has it: it is headed by its own name.
-  await expect(page.getByRole('heading', { name: '실행 중인 항목', level: 1 })).toBeVisible()
-  await expect(page.getByRole('main').locator('[data-tab-thumb]')).toHaveCount(0)
-  await expect(page).toHaveTitle('실행 중인 항목 · alpha-node · SFPanel')
+  await expect(page).toHaveURL(/\/cluster\/running#running-node-m-1$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
 })
 
 for (const width of [360, 320]) {
-  test(`phone ${width}px: one column and no sideways scroll`, async ({ page }) => {
+  test(`phone ${width}px: the servers folded, one column and no sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 })
-    await mock(page)
+    // A canvas chosen at a desk is not what a phone opens on, nor offered there.
+    await mock(page, { storage: { 'sfpanel-running-view': 'canvas' } })
     await page.goto('/cluster/running')
+    // The names of the servers first, each with what runs there; one tap opens one, for good.
+    const toggle = region(page, 'alpha-node').getByRole('button', { name: 'alpha-node' })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(region(page, 'delta-node')).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(1) // the bottom bar's, not the page's
+    await toggle.click()
+    await page.reload()
     const tiles = region(page, 'alpha-node').getByRole('list').filter({ has: page.getByRole('link', { name: 'photos', exact: true }) }).locator(':scope > li')
-    await expect(tiles).toHaveCount(4)
+    await expect(tiles).toHaveCount(3)
     const xs = await tiles.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
     expect(new Set(xs).size).toBe(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -639,13 +618,13 @@ test.describe('canvas', () => {
 
     await chooseCanvas(page)
     expect(asked.length).toBeGreaterThan(0)
-    await expect(page.getByTestId('total-stacks')).toHaveCount(0)
+    await expect(region(page, 'alpha-node')).toHaveCount(0)
 
     await page.reload()
     await expect(canvas(page)).toBeVisible({ timeout: 20_000 })
     await moreAction(page, 'Show as board')
     await expect(canvas(page)).toHaveCount(0)
-    await expect(page.getByTestId('total-stacks')).toContainText('4')
+    await expect(region(page, 'alpha-node')).toContainText('Stacks 3')
   })
 
   test('draws a box per server and an edge from a VM to the server it is', async ({ page }) => {
@@ -668,7 +647,7 @@ test.describe('canvas', () => {
     await expect(canvas(page).locator('.react-flow__edge.animated')).toHaveCount(0)
 
     // A search draws only what it finds; a box with nothing left is its header.
-    await page.getByRole('searchbox', { name: 'Find by stack, container or service name' }).fill('dns')
+    await page.getByRole('searchbox', { name: 'Find by name or port' }).fill('dns')
     await expect(pveBox.getByText('dns')).toBeVisible()
     await expect(pveBox.getByText('delta-vm')).toHaveCount(0)
     await expect(canvas(page).locator('.react-flow__edge')).toHaveCount(0)
@@ -946,21 +925,5 @@ test.describe('canvas', () => {
       await expect(canvas(page).getByRole('button', { name })).toBeVisible()
     }
     await expect(canvas(page).getByRole('button', { name: 'Toggle Interactivity' })).toHaveCount(0)
-  })
-
-  test('phone 360px: the canvas fills the screen below the header, and the page does not scroll sideways', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 })
-    await mock(page, { pve: true })
-    await page.goto('/cluster/running')
-    await chooseCanvas(page)
-    await expect(box(page, 'pve-host')).toBeVisible()
-    const size = (await canvas(page).boundingBox())!
-    expect(size.width).toBeLessThanOrEqual(360)
-    expect(size.height).toBeGreaterThanOrEqual(740 * 0.7 - 1)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    expect(await page.evaluate(() => {
-      const main = document.querySelector('main')!
-      return main.scrollWidth <= main.clientWidth
-    })).toBe(true)
   })
 })

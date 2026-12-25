@@ -1,18 +1,19 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { LayoutGrid, Workflow } from 'lucide-react'
 import { ListLoadState, StaleListNote } from '@/components/ListLoadState'
 import { PageActions } from '@/components/PageActions'
 import { SearchField } from '@/components/SearchField'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { PHONE, useMediaQuery } from '@/hooks/useMediaQuery'
+import { useServerScope } from '@/hooks/useServerScope'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
-import { filterContents, filterGuests, type Totals } from '@/lib/running'
+import { filterContents, filterGuests } from '@/lib/running'
 import { cn } from '@/lib/utils'
-import { AttentionList } from './running/AttentionList'
-import { Meters, NodeBody, NodeSection } from './running/NodeSection'
+import { NodeBody, NodeSection } from './running/NodeSection'
 import type { HeadingLevel } from './running/Heading'
 import { nodeSectionId, type Scope } from './running/targets'
 import { useClusterBoard, useFolded, useMovedView, useNodeBoard, useRunningView, type BoardModel, type BoardSection, type RunningView } from './running/useRunningBoard'
@@ -24,41 +25,23 @@ const RunningCanvas = lazy(() => import('./running/canvas/RunningCanvas'))
 
 const REFRESH_MS = 15_000
 
-// The running board: what runs, on one node (/running) or on every node of the
-// cluster (/cluster/running), with what needs looking at first. It reads and
-// links; it starts and stops nothing.
+// The running board: what runs, on every server of the cluster
+// (/cluster/running) or on the one there is (/running). What needs looking at
+// is Home's to say. It reads and links; it starts and stops nothing.
 export default function Running({ scope = 'node' }: { scope?: 'node' | 'cluster' }) {
   // A network or rack view kept from before is the map's now: sent there
   // before the board asks anything. The map, once open, makes it the board.
   const moved = useMovedView()
   if (moved) return <Navigate to={moved} replace />
-  return scope === 'cluster' ? <ClusterRunning /> : <NodeRunning />
+  return scope === 'cluster' ? <ClusterRunning /> : <OneServer />
 }
 
-function Stat({ label, value, testId, tone }: { label: string; value: string; testId: string; tone?: string }) {
-  return (
-    <div data-testid={testId} className="flex min-w-0 flex-col-reverse justify-end break-keep rounded-2xl bg-card px-4 py-2.5 sm:min-w-[6.5rem]">
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className={cn('text-xl font-bold tabular-nums', tone)}>{value}</dd>
-    </div>
-  )
-}
-
-function TotalsRow({ totals, showNodes, loaded }: { totals: Totals; showNodes: boolean; loaded: boolean }) {
-  const { t } = useTranslation()
-  // Before any node has answered there is nothing to count yet, which is not zero.
-  const count = (n: number) => (loaded ? String(n) : '—')
-  return (
-    <div className="space-y-1.5">
-      <dl className={cn('grid gap-2 sm:flex sm:flex-wrap', showNodes ? 'grid-cols-2' : 'grid-cols-3')}>
-        {showNodes && <Stat testId="total-nodes" label={t('running.totals.nodes')} value={`${totals.online} / ${totals.nodes}`} />}
-        <Stat testId="total-stacks" label={t('running.totals.stacks')} value={count(totals.stacks)} />
-        <Stat testId="total-running" label={t('running.totals.running')} value={count(totals.running)} />
-        <Stat testId="total-attention" label={t('running.totals.attention')} value={String(totals.attention)} tone={totals.attention > 0 ? 'text-destructive' : undefined} />
-      </dl>
-      {totals.failed > 0 && <p className="text-caption text-muted-foreground">{t('running.totals.failed', { count: totals.failed })}</p>}
-    </div>
-  )
+/** In a cluster a server's own board is its section of the whole one, opened there. */
+function OneServer() {
+  const { clusterEnabled, currentId } = useServerScope()
+  if (clusterEnabled === null) return null
+  if (!clusterEnabled) return <NodeRunning />
+  return <Navigate to={{ pathname: '/cluster/running', hash: currentId && nodeSectionId(currentId) }} replace />
 }
 
 /** The search above the board and above the canvas. */
@@ -66,7 +49,7 @@ function BoardSearch({ query, onQuery }: { query: string; onQuery: (query: strin
   const { t } = useTranslation()
   return (
     <SearchField
-      className="sm:max-w-xs"
+      className="sm:max-w-sm"
       label={t('running.search.label')}
       placeholder={t('running.search.placeholder')}
       value={query}
@@ -100,9 +83,19 @@ function matches(board: BoardModel, query: string): number {
   return board.sections.reduce((sum, s) => sum + tileCount(s, query), 0)
 }
 
+/**
+ * The view, and how to change it: a phone has the board only. Six servers on
+ * its canvas are letters 3px high. What was chosen at a desk is kept for it.
+ */
+function useView(phone: boolean): [RunningView, ((view: RunningView) => void) | null] {
+  const [view, setView] = useRunningView()
+  return phone ? ['board', null] : [view, setView]
+}
+
 /** The page's menu: the view it is not in now. */
-function ViewAction({ view, onView }: { view: RunningView; onView: (view: RunningView) => void }) {
+function ViewAction({ view, onView }: { view: RunningView; onView: ((view: RunningView) => void) | null }) {
   const { t } = useTranslation()
+  if (!onView) return null
   return (
     <PageActions
       menu={view === 'board' ? (
@@ -149,9 +142,38 @@ function ClusterRunning() {
   const { t } = useTranslation()
   const { state, refresh } = useClusterBoard()
   const [query, setQuery] = useState('')
-  const [folded, toggleFold] = useFolded()
-  const [view, setView] = useRunningView()
+  const [folded, fold] = useFolded()
+  // Folded or open for this visit only: a section a link led to, and one
+  // folded while a search had it open.
+  const [passing, setPassing] = useState<Record<string, boolean>>({})
+  const phone = useMediaQuery(PHONE)
+  const [view, setView] = useView(phone)
   useVisibleInterval(refresh, REFRESH_MS)
+  const search = (next: string) => { setQuery(next); setPassing({}) }
+
+  // A guest that is one of the nodes leads to that node's section; a search
+  // that hides the section is cleared first, so the link always arrives.
+  const reveal = useCallback((nodeId: string) => {
+    flushSync(() => {
+      if (!document.getElementById(nodeSectionId(nodeId))) setQuery('')
+      setPassing((prev) => ({ ...prev, [nodeId]: false }))
+    })
+    const section = document.getElementById(nodeSectionId(nodeId))
+    if (!section) return
+    section.scrollIntoView({ block: 'start' })
+    section.querySelector<HTMLElement>('[data-node-toggle]')?.focus({ preventScroll: true })
+  }, [])
+  // The section the address names, once it is there: a server's own board leads here.
+  const { hash, key } = useLocation()
+  const arrived = useRef('')
+  const ready = state.phase === 'ready' && view === 'board'
+  useEffect(() => {
+    if (!ready || !hash || arrived.current === key) return
+    arrived.current = key
+    const id = decodeURIComponent(hash.slice(1 + nodeSectionId('').length))
+    // Not inside the effect: reveal draws the page again before it scrolls.
+    queueMicrotask(() => reveal(id))
+  }, [ready, hash, key, reveal])
 
   if (state.phase === 'standalone') {
     return (
@@ -178,22 +200,13 @@ function ClusterRunning() {
   // "Nothing matches" only when there was something to search: nodes that
   // failed or were not asked say so in their own sections.
   const noMatch = searching && board.sections.some(searchable) && matches(board, query) === 0
-  // A guest that is one of the nodes leads to that node's section; a search
-  // that hides the section is cleared first, so the link always arrives.
-  const reveal = (nodeId: string) => {
-    if (!document.getElementById(nodeSectionId(nodeId))) flushSync(() => setQuery(''))
-    const section = document.getElementById(nodeSectionId(nodeId))
-    if (!section) return
-    section.scrollIntoView({ block: 'start' })
-    section.querySelector<HTMLElement>('[data-node-toggle]')?.focus({ preventScroll: true })
-  }
   if (view === 'canvas') {
     return (
       <Frame wide>
         <ViewAction view={view} onView={setView} />
         <StaleListNote resource={board.header} />
-        <BoardSearch query={query} onQuery={setQuery} />
-        {noMatch && <NoMatch query={query} onClear={() => setQuery('')} />}
+        <BoardSearch query={query} onQuery={search} />
+        {noMatch && <NoMatch query={query} onClear={() => search('')} />}
         <Canvas sections={board.sections} scope="cluster" query={query} storageKey="sfpanel-running-canvas:cluster" level={2} />
       </Frame>
     )
@@ -202,24 +215,30 @@ function ClusterRunning() {
     <Frame>
       <ViewAction view={view} onView={setView} />
       <StaleListNote resource={board.header} />
-      <TotalsRow totals={board.totals} showNodes loaded={board.sections.some((s) => s.node.contents)} />
-      <AttentionList items={board.items} scope="cluster" level={2} />
-      <BoardSearch query={query} onQuery={setQuery} />
-      {noMatch && <NoMatch query={query} onClear={() => setQuery('')} />}
+      <BoardSearch query={query} onQuery={search} />
+      {noMatch && <NoMatch query={query} onClear={() => search('')} />}
       {board.sections
         // A search keeps only the loaded nodes it found something on; one that
         // could not be searched, or whose guests could not be, still shows why.
         .filter((s) => !searching || !s.node.contents || s.guests?.load.phase === 'error' || tileCount(s, query) > 0)
-        .map((s) => (
-          <NodeSection
-            key={s.node.id}
-            section={s}
-            folded={folded.has(s.node.id)}
-            onToggle={() => toggleFold(s.node.id)}
-            query={query}
-            onReveal={reveal}
-          />
-        ))}
+        .map((s) => {
+          const id = s.node.id
+          // A phone's first screen is the names of the servers; a search opens what it found.
+          const shut = passing[id] ?? (searching ? false : folded[id] ?? phone)
+          return (
+            <NodeSection
+              key={id}
+              section={s}
+              folded={shut}
+              onToggle={() => {
+                setPassing((prev) => ({ ...prev, [id]: !shut }))
+                if (!searching) fold(id, !shut)
+              }}
+              query={query}
+              onReveal={reveal}
+            />
+          )
+        })}
     </Frame>
   )
 }
@@ -227,7 +246,7 @@ function ClusterRunning() {
 function NodeRunning() {
   const { board, metrics, refresh } = useNodeBoard()
   const [query, setQuery] = useState('')
-  const [view, setView] = useRunningView()
+  const [view, setView] = useView(useMediaQuery(PHONE))
   useVisibleInterval(refresh, REFRESH_MS)
   const section = board.sections[0]
   const noMatch = query.trim() !== '' && searchable(section) && matches(board, query) === 0
@@ -251,9 +270,6 @@ function NodeRunning() {
     <Frame>
       <ViewAction view={view} onView={setView} />
       <StaleListNote resource={board.header} />
-      {metrics && <Meters metrics={{ cpu: metrics.cpu, memory: metrics.mem_percent, disk: metrics.disk_percent }} />}
-      <TotalsRow totals={board.totals} showNodes={false} loaded={!!section.node.contents} />
-      <AttentionList items={board.items} scope="node" level={2} />
       <BoardSearch query={query} onQuery={setQuery} />
       {noMatch ? <NoMatch query={query} onClear={() => setQuery('')} /> : (
         <div className="rounded-2xl bg-card pb-1">

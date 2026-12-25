@@ -2,18 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type ApiError } from '@/lib/api'
 import { nodeRoleKind, sortNodes, type NodeRoleKind } from '@/lib/clusterNodes'
 import {
-  attention, guestKey, guestServers, linkHost, nodeContents, readRunningView, runningGuests, totals,
-  type AttentionItem, type BoardNode, type GuestHost, type RunningGuest, type Totals,
+  guestKey, guestServers, linkHost, nodeContents, readRunningView, runningGuests,
+  type BoardNode, type GuestHost, type RunningGuest,
 } from '@/lib/running'
 import { noDocker } from '@/lib/containerState'
 import { browserHost } from '@/hooks/usePortHost'
-import type { ClusterNode, ClusterOverview, ClusterStatus, ComposeProjectWithStatus, Container, Metrics, PveGuest } from '@/types/api'
+import type { ClusterOverview, ClusterStatus, ComposeProjectWithStatus, Container, Metrics, PveGuest } from '@/types/api'
 
 /** How many nodes are asked at once: a large cluster is not asked all together. */
 const CONCURRENCY = 3
 
 const FOLDED_KEY = 'sfpanel-running-folded'
 const VIEW_KEY = 'sfpanel-running-view'
+const SELF = 'self'
 
 export type NodeLoad =
   | { phase: 'loading' }
@@ -79,8 +80,6 @@ export interface BoardHeader {
 
 export interface BoardModel {
   sections: BoardSection[]
-  items: AttentionItem[]
-  totals: Totals
   header: BoardHeader
 }
 
@@ -322,7 +321,7 @@ export function useClusterBoard(): { state: ClusterBoardState; refresh: () => vo
       const contents = load?.phase === 'ready' ? nodeContents(load.projects, load.containers, linkHost(n.id === localId, n.api_address, host)) : null
       const m = n.status === 'online' ? metrics.get(n.id) : undefined
       return {
-        node: { id: n.id, name: n.name, status: n.status, lastSeen: n.last_seen, contents, failed: load?.phase === 'error' },
+        node: { id: n.id, name: n.name, status: n.status, lastSeen: n.last_seen, contents },
         load,
         kind: nodeRoleKind(n, data.leader_id),
         metrics: m ? { cpu: m.cpu_percent, memory: m.memory_percent, disk: m.disk_percent } : undefined,
@@ -331,8 +330,6 @@ export function useClusterBoard(): { state: ClusterBoardState; refresh: () => vo
         retry: () => enqueue([{ id: n.id, node: n.id, retry: true }]),
       }
     })
-    const nodes = sections.map((s) => s.node)
-    const items = attention(nodes)
     // The page's own line: read when a node last answered, or when the node
     // list did if none has yet; failed when the list could not be refreshed
     // or every node asked failed. Never left saying it is loading above
@@ -341,8 +338,6 @@ export function useClusterBoard(): { state: ClusterBoardState; refresh: () => vo
     const allFailed = asked.length > 0 && asked.every((s) => s.load!.phase === 'error')
     return {
       sections,
-      items,
-      totals: totals(nodes, items),
       header: {
         loading: overview.loading,
         error: !!overview.error || allFailed,
@@ -360,97 +355,59 @@ export function useClusterBoard(): { state: ClusterBoardState; refresh: () => vo
   return { state, refresh }
 }
 
-/**
- * The node the node menu is on: the server itself when there is no cluster or
- * the local node is selected, otherwise the selected node through ?node=.
- */
+/** The one server of a panel on its own; in a cluster it is a section of the whole board. */
 export function useNodeBoard(): { board: BoardModel; metrics: Metrics | null; refresh: () => void } {
   const { loads, guestLoads, enqueue } = useNodeLoads()
-  const current = api.currentNode
   const [system, setSystem] = useState<{ host: string; metrics: Metrics | null }>({ host: '', metrics: null })
-  // The selected node is reached at its advertised address; the node this
-  // browser is on, by the name the browser already uses. Undefined until the
-  // node list has said which one the selection is.
-  const [linkTo, setLinkTo] = useState<string | null | undefined>(() => (current ? undefined : linkHost(true, undefined, browserHost())))
-  // The cluster's nodes: asked for a selected node's address, and for which
-  // of this node's guests are other nodes. Empty with no cluster.
-  const [cluster, setCluster] = useState<{ nodes: ClusterNode[]; localId: string } | null>(null)
-  const [round, setRound] = useState(0)
-  const guestsHere = hasGuests(guestLoads)
-
-  useEffect(() => {
-    if (!current && !guestsHere) return
-    let stale = false
-    api.getClusterNodes()
-      .then((r) => {
-        if (stale) return
-        setCluster({ nodes: r.nodes ?? [], localId: r.local_id ?? '' })
-        if (!current) return
-        const node = r.nodes.find((n) => n.id === current)
-        setLinkTo(linkHost(current === r.local_id, node?.api_address, browserHost()))
-      })
-      .catch(() => { if (!stale && current) setLinkTo(null) })
-    return () => { stale = true }
-  }, [current, guestsHere])
-
-  const online = useMemo(() => cluster?.nodes.filter((n) => n.status === 'online').map((n) => n.id) ?? [], [cluster])
-  const interfaces = useInterfaces(guestsHere && online.length > 0 ? online : null, round)
 
   const refresh = useCallback(() => {
-    setRound((r) => r + 1)
     api.getDashboardOverview()
       .then((o) => setSystem({ host: o.host?.hostname ?? '', metrics: o.metrics ?? null }))
-      // The host's name and numbers only label the page; the board stands without them.
+      // The host's name and numbers only label the canvas; the board stands without them.
       .catch(() => {})
-    enqueue([{ id: 'self' }])
+    enqueue([{ id: SELF }])
   }, [enqueue])
 
   const board = useMemo<BoardModel>(() => {
-    const load = loads.self
-    const contents = load?.phase === 'ready' ? nodeContents(load.projects, load.containers, linkTo ?? null) : null
-    // Within the cluster this node goes by its id, which is what the other
-    // nodes' interfaces are keyed by; the local node's is the cluster's local id.
-    const selfId = current ?? (cluster?.localId || 'self')
-    const node: BoardNode = { id: selfId, name: system.host, status: 'online', contents, failed: load?.phase === 'error' }
-    const items = attention([node])
-    const guests = guestGroups([{ id: selfId, load: guestLoads.self }], interfaces, new Map(cluster?.nodes.map((n) => [n.id, n.name]) ?? [])).get(selfId)
+    const load = loads[SELF]
+    const contents = load?.phase === 'ready' ? nodeContents(load.projects, load.containers, linkHost(true, undefined, browserHost())) : null
+    const node: BoardNode = { id: SELF, name: system.host, status: 'online', contents }
+    const guests = guestGroups([{ id: SELF, load: guestLoads[SELF] }], new Map(), new Map()).get(SELF)
     return {
-      sections: [{ node, load: load ?? { phase: 'loading' }, guests, retry: () => enqueue([{ id: 'self', retry: true }]) }],
-      items,
-      totals: totals([node], items),
+      sections: [{ node, load: load ?? { phase: 'loading' }, guests, retry: () => enqueue([{ id: SELF, retry: true }]) }],
       header: { loading: load?.phase === 'loading', error: load?.phase === 'error', updatedAt: latest([load]), retry: refresh },
     }
-  }, [loads, guestLoads, interfaces, cluster, linkTo, system.host, current, enqueue, refresh])
+  }, [loads, guestLoads, system.host, enqueue, refresh])
 
   return { board, metrics: system.metrics, refresh }
 }
 
-function readFolded(): string[] {
+/** Folded or open by hand, by server. A list, from before there was a third state, names the folded ones. */
+function readFolded(): Record<string, boolean> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) || '[]')
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+    const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) || '{}')
+    if (Array.isArray(saved)) return Object.fromEntries(saved.filter((id) => typeof id === 'string').map((id) => [id, true]))
+    return saved && typeof saved === 'object' ? Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === 'boolean')) : {}
   } catch {
-    return []
+    return {}
   }
 }
 
-/** Which node sections are folded, kept across visits. */
-export function useFolded(): [ReadonlySet<string>, (id: string) => void] {
-  const [folded, setFolded] = useState(() => new Set(readFolded()))
-  const toggle = useCallback((id: string) => {
+/** Which servers' sections were folded or opened by hand, kept across visits; undefined for one left as it comes. */
+export function useFolded(): [Readonly<Record<string, boolean>>, (id: string, folded: boolean) => void] {
+  const [folded, setFolded] = useState(readFolded)
+  const fold = useCallback((id: string, to: boolean) => {
     setFolded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      const next = { ...prev, [id]: to }
       try {
-        localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]))
+        localStorage.setItem(FOLDED_KEY, JSON.stringify(next))
       } catch {
         // Storage refused: the fold still holds for this visit.
       }
       return next
     })
   }, [])
-  return [folded, toggle]
+  return [folded, fold]
 }
 
 export type RunningView = 'board' | 'canvas'

@@ -15,7 +15,7 @@ const tileClass = 'relative flex min-w-0 flex-col gap-1.5 rounded-xl border bord
 const tileAttention = 'border-destructive/40 bg-destructive/5'
 const nameLink = 'min-w-0 break-words text-body font-semibold outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring'
 
-export function StackTile({ stack, scope, nodeId, newImages = 0, note }: {
+export function StackTile({ stack, scope, nodeId, newImages = 0, note, calm = false }: {
   stack: RunningStack
   scope: Scope
   nodeId: string
@@ -23,10 +23,12 @@ export function StackTile({ stack, scope, nodeId, newImages = 0, note }: {
   newImages?: number
   /** A line of its own under the name. */
   note?: string
+  /** Among what is stopped, where nothing is drawn as an alarm: Home says what needs looking at. */
+  calm?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const problems = stack.containers.filter((c) => containerProblem(c) !== null)
-  const attention = stackInPart(stack) || problems.length > 0
+  const attention = !calm && (stackInPart(stack) || problems.length > 0)
   const word = stackWord(stack, attention, t)
   const opens = stackTarget(scope, stack)
   return (
@@ -44,7 +46,7 @@ export function StackTile({ stack, scope, nodeId, newImages = 0, note }: {
           // A stack that is down says so in its pill: its services do not each
           // repeat "stopped", only what ended otherwise.
           const note = stack.state === 'stopped' && s.container.health === 'stopped' ? null : serviceNote(s.container, t, i18n.language)
-          const problem = containerProblem(s.container) !== null
+          const problem = !calm && containerProblem(s.container) !== null
           return (
             <Fragment key={s.name}>
               {i > 0 && ' · '}
@@ -58,16 +60,16 @@ export function StackTile({ stack, scope, nodeId, newImages = 0, note }: {
   )
 }
 
-export function ContainerTile({ container, scope, nodeId }: { container: RunningContainer; scope: Scope; nodeId: string }) {
+export function ContainerTile({ container, scope, nodeId, calm = false }: { container: RunningContainer; scope: Scope; nodeId: string; calm?: boolean }) {
   const { t, i18n } = useTranslation()
-  const attention = containerProblem(container) !== null
+  const attention = !calm && containerProblem(container) !== null
   const word = containerWord(container, t)
   const exited = container.state.toLowerCase() === 'exited' && !container.startFailed
   return (
     <li className={cn(tileClass, attention && tileAttention)}>
       <div className="flex items-start justify-between gap-2">
         <NodeLink target={containerTarget(scope, container.id)} nodeId={nodeId} className={nameLink}>{container.name}</NodeLink>
-        <StatusPill tone={word.tone} className="shrink-0">{word.text}</StatusPill>
+        <StatusPill tone={calm ? 'muted' : word.tone} className="shrink-0">{word.text}</StatusPill>
       </div>
       <p className="break-all text-caption text-muted-foreground">
         {exited ? exitText(container, t, i18n.language) : t('running.image', { image: container.image })}
@@ -82,13 +84,11 @@ const serverLink = 'inline-flex min-h-8 items-center break-words rounded-sm font
 /**
  * A virtual machine or LXC container of a Proxmox node. The panel has no
  * screen of its own for a guest, so the tile is no link; a guest that is one
- * of the cluster's nodes links to that node — its section on the datacenter
- * board, its own board otherwise.
+ * of the cluster's nodes links to that node's section on this board.
  */
-export function GuestTile({ guest, server, scope, onReveal }: {
+export function GuestTile({ guest, server, onReveal }: {
   guest: RunningGuest
   server?: GuestServer
-  scope: Scope
   /** Brings a node's section on this page into view and focus. */
   onReveal?: (nodeId: string) => void
 }) {
@@ -109,21 +109,17 @@ export function GuestTile({ guest, server, scope, onReveal }: {
       {server && (
         <p className="flex flex-wrap items-center gap-x-1.5 text-caption">
           <span className="text-muted-foreground">{t('running.guest.isNode')}</span>{' '}
-          {scope === 'cluster' ? (
-            <a
-              href={`#${nodeSectionId(server.id)}`}
-              className={serverLink}
-              onClick={(e) => {
-                if (!onReveal) return
-                e.preventDefault()
-                onReveal(server.id)
-              }}
-            >
-              {server.name}
-            </a>
-          ) : (
-            <NodeLink target={{ to: '/running', onNode: true }} nodeId={server.id} className={serverLink}>{server.name}</NodeLink>
-          )}
+          <a
+            href={`#${nodeSectionId(server.id)}`}
+            className={serverLink}
+            onClick={(e) => {
+              if (!onReveal) return
+              e.preventDefault()
+              onReveal(server.id)
+            }}
+          >
+            {server.name}
+          </a>
         </p>
       )}
     </li>
