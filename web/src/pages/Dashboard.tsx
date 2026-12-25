@@ -141,7 +141,7 @@ export default function Dashboard() {
   const chartXDomain = useMemo<[number, number]>(() => [chartEnd - CHART_RANGE_MS[chartRange], chartEnd], [chartEnd, chartRange])
   const filteredChartData = useMemo(() => chartData.filter((point) => point.ts >= chartXDomain[0]), [chartData, chartXDomain])
   const containerRows = useMemo(() => (containers.data ?? []).map((c) => ({
-    id: c.Id, name: c.Names?.[0]?.replace(/^\//, '') || c.Id.slice(0, 12),
+    id: c.Id, name: c.Names?.[0]?.replace(/^\//, '') || c.Id.slice(0, 12), startFailed: c.start_failed,
     health: containerHealth(c.State, c.Status, c.stop_requested, c.start_failed), attention: containerNeedsAttention(c.State, c.Status, c.stop_requested, c.start_failed), cpu: c.cpu_avg_1h ?? null,
   })).sort(compareForSummary), [containers.data])
   const runningCount = containerRows.filter((c) => c.health === 'running').length
@@ -248,7 +248,7 @@ export default function Dashboard() {
                 <span className="min-w-0 truncate text-sm font-medium">{c.name}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {c.cpu != null && <span title={t('dashboard.containerCpuAverage')} className="font-mono text-caption text-muted-foreground">{c.cpu.toFixed(1)}%</span>}
-                  <span className={cn('rounded-full px-2 py-1 text-caption font-medium', CONTAINER_PILL[c.health])}>{t(`dashboard.containerState.${c.health}`)}</span><ArrowUpRight className="size-3 text-muted-foreground" aria-hidden="true" />
+                  <span className={cn('rounded-full px-2 py-1 text-caption font-medium', CONTAINER_PILL[c.health])}>{c.startFailed ? t('dashboard.containerState.startFailed') : t(`dashboard.containerState.${c.health}`)}</span><ArrowUpRight className="size-3 text-muted-foreground" aria-hidden="true" />
                 </span>
               </Link></li>)}
             </ul>

@@ -274,6 +274,7 @@
       "unhealthy": "unhealthy",
       "restarting": "restarting",
       "crashed": "crashed",
+      "startFailed": "could not start",
       "stopped": "stopped"
     },
     "backupLabel": "Backup",

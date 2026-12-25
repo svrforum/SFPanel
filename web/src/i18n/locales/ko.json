@@ -274,6 +274,7 @@
       "unhealthy": "비정상",
       "restarting": "재시작 중",
       "crashed": "비정상 종료",
+      "startFailed": "시작 실패",
       "stopped": "중지"
     },
     "backupLabel": "백업",
