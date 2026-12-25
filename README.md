@@ -15,17 +15,27 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
-**홈서버·VPS·NAS를 위한 올인원 서버 관리 웹 패널.** 단일 Go 바이너리 하나로 Docker·방화벽·디스크·네트워크·터미널·앱스토어까지 — 설치 즉시, 런타임 의존성 없이.
+집이나 작은 사무실의 리눅스 서버 몇 대를 브라우저와 휴대폰으로 돌보는 패널입니다. 혼자 서버를 돌리는 사람이 쓰도록 만들었습니다.
 
-- 🪶 **단일 바이너리** — Go 백엔드 + 임베디드 React SPA. SQLite 내장(CGO-free), 외부 의존성 0. `curl | sudo bash` 한 줄이면 끝.
-- 🔔 **무엇이 나를 기다리는지 먼저** — 홈 한 화면에 모든 서버의 확인할 것과 답을 기다리는 터미널 세션을 모으고, Telegram(또는 Discord·웹훅)만 한 번 이으면 규칙을 만들지 않아도 알려 줍니다.
-- 🐳 **Docker는 선택** — 소켓이 있으면 컨테이너·Compose 스택까지 관리하고, 없으면 해당 메뉴만 빠지고 나머지는 그대로 동작.
-- 🤖 **브라우저 안의 AI 코딩 세션** — Claude Code·Codex·Gemini CLI를 서버에서 띄우고, 탭을 닫아도 세션이 살아 있어 휴대폰에서 이어서 작업.
-- 🔒 **보안 기본 탑재** — 신규 설치는 HTTPS(자체 CA) 기본, JWT + TOTP 2FA + 일회용 복구 코드, 로그인 rate-limit, 파괴적 작업 type-to-confirm.
-- 📱 **데스크탑부터 모바일까지** — 한국어/English, 반응형 웹 + PWA, Windows/macOS/Linux 네이티브 앱(Tauri), Android 앱.
-- 🧩 **클러스터는 선택** — 기본은 단일 노드. 필요하면 Raft 멀티노드(실시간 오버뷰 + `?node=` 투명 프록시)로 확장.
+- **알려 줍니다.** 컨테이너가 멈추거나 디스크가 차거나 서버가 끊기면 Telegram으로 보냅니다. 패널을 열면 첫 화면이 그 목록입니다.
+- **하던 일로 돌아갑니다.** 터미널과 Claude Code·Codex·Gemini CLI 세션은 브라우저를 닫아도 서버에서 계속 돕니다. PC에서 시작한 것을 휴대폰에서 이어서 합니다.
+- **확인하고 바꿉니다.** Docker 스택, 파일, 서비스, 디스크, 방화벽을 화면에서 고칩니다. 스택은 배포하기 전에 달라지는 곳을 보여 주고, 업데이트한 뒤에도 이전 이미지로 되돌릴 수 있습니다.
 
-## 스크린샷
+## 설치
+
+Ubuntu 24.04·26.04에서 시험했고 Debian 계열과 [Proxmox VE 8·9](#proxmox-ve)에서도 씁니다. x86_64나 arm64, root 권한이 필요합니다. Docker는 없어도 됩니다.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/svrforum/SFPanel/main/scripts/install.sh | sudo bash
+```
+
+1. 끝에 나오는 주소(`https://<서버 IP>:3628`)를 같은 네트워크의 기기에서 엽니다. 인터넷에서 빌린 서버라면 함께 나오는 `ssh -L` 명령으로 엽니다.
+2. 브라우저가 인증서를 경고합니다. 패널이 스스로 만든 인증서라서 그렇습니다. **고급 → 계속**을 누르세요. 경고를 없애는 방법은 **설정 › HTTPS 인증서**에 있습니다.
+3. 관리자 계정을 만들고, 홈의 **권장 설정**에서 알림과 2단계 인증을 켭니다. 다른 SFPanel에 붙일 서버라면 계정을 만들지 않아도 됩니다([아래](#새-서버를-클러스터에-추가하기)).
+
+패널은 root로 실행됩니다. 인터넷에 바로 열지 말고 집 안이나 VPN에서만 쓰세요. 지울 때는 같은 명령 끝에 `-s -- uninstall`을 붙입니다.
+
+## 화면
 
 | 대시보드 | 터미널 · AI 코딩 세션 |
 |:---:|:---:|
@@ -35,134 +45,33 @@
 | **클러스터** | **모바일** |
 | <img src="docs/images/cluster.png" alt="클러스터 개요" width="480" /> | <img src="docs/images/mobile.png" alt="모바일 대시보드" width="200" /> |
 
-## 주요 기능
+## 할 수 있는 일
 
-| 영역 | 내용 |
-|------|------|
-| **홈** | 모든 서버의 확인할 것(비정상 종료·반복 재시작한 컨테이너, 실패한 서비스·백업, 찬 디스크, 빠진 RAID·ZFS 디스크, 끊긴 서버와 네트워크 드라이브, 만료될 인증서)과 기다리는 터미널 세션을 한 화면에, 아는 것은 넘기기, 서버마다 한 줄 |
-| **대시보드** | 한 서버의 CPU·메모리·디스크·네트워크 실시간 모니터링(WebSocket), 24시간 히스토리 차트(구간 선택·데이터 표), Docker 요약, 사용자 지정 바로가기 |
-| **Docker** | 컨테이너·이미지·볼륨·네트워크(검색·필터·정렬, 네트워크 연결/해제), Compose 스택(배포 전 변경 미리보기·서비스별 상세·업데이트 현재→대상 digest·롤백), 위험 설정 확인 절차(docker.sock·호스트 네임스페이스 등은 확인 후 허용, 패널 비밀 경로 마운트는 차단), Hub 검색, 리소스 정리, 노드 간 스택 콜드 마이그레이션(정의·.env·볼륨/바인드 데이터·이미지 이전, retain/delete/clone, 전송 속도 제한) |
-| **앱스토어** | 큐레이션된 **90+** 셀프호스팅 앱 원클릭 설치(\*arr·Nextcloud·Vaultwarden·Immich·AdGuard·Authentik·Forgejo 등). 추천 배지·정렬·검색, "업데이트 있음" 배지, 데이터 보존 삭제, 설치 후 헬스 체크 |
-| **파일 관리** | 브라우저 파일 탐색기 + Monaco 에디터, 재귀 검색, 복사·다중선택 삭제, 업로드/다운로드 |
-| **터미널 · AI 코딩** | 셸과 AI CLI(Claude Code·Codex·Gemini)를 tmux 세션으로 실행 — 브라우저를 닫거나 패널을 재시작해도 유지, 디렉토리별 세션 목록, 실행 옵션·계정 프로파일, 모바일 키 바. tmux가 없으면 PTY 터미널로 대체 |
-| **프로세스·서비스·크론** | 프로세스 트리·renice·시그널(TERM/KILL/STOP/CONT 등); systemd 서비스 제어·유닛 보기; crontab GUI + 즉시 실행·출력 캡처 + **시스템 크론 실행 로그** |
-| **로그** | 시스템/커스텀 로그 실시간 스트리밍(SSE), 구조화 파싱(auth·UFW·Fail2ban·sfpanel), 검색·레벨 색상·다운로드 |
-| **네트워크 / VPN** | 인터페이스(DHCP/Static)·DNS·라우팅·본딩, **WireGuard**(피어 관리·키 생성·클라이언트 QR·부팅 자동시작), **Tailscale** |
-| **디스크** | 파티션·파일시스템·LVM·RAID·스왑, 사용량 탐색기, 네트워크 드라이브(NFS/SMB) 마운트, **S.M.A.R.T.** 자체 검사 실행 + 로그 |
-| **방화벽** | UFW 규칙(잠금 방지 가드)·Fail2ban Jail·Docker 방화벽(DOCKER-USER 체인)·통합 포트맵(방화벽×컨테이너×프로세스) |
-| **패키지** | APT 검색/설치/업그레이드 + Docker·Node.js·Claude·Codex·Gemini 원클릭 설치(실시간 SSE 스트리밍) |
-| **보안·감사** | 패널 HTTPS(자체 CA, 신규 설치 기본), JWT + TOTP 2FA + 일회용 복구 코드, 브라우저 재시작 후 세션 복구, bcrypt, 로그인 rate-limit(5회→5분), 감사 로그(사용자·IP·경로·상태·노드) |
-| **백업·업데이트** | 설정 백업/복원, 예약 백업(보존 개수), 웹 셀프 업데이트(SSE + cosign/SHA-256 검증·자동 .bak 스냅샷·워치독 롤백) |
-| **알림** | 규칙 없이: 홈의 확인할 것과 기다리는 세션을 Telegram·Discord·웹훅으로(종류별 끄기, 이름과 상태만 보냄) · 직접 만든 규칙: 조건 기반 규칙 + 채널(Discord·Telegram·Webhook=Slack/Mattermost 호환) + 이력 |
-| **클러스터** (선택) | Raft 멀티노드(자동 리더 선출·mTLS·조인 토큰), 실시간 오버뷰 WS, `?node=` 투명 프록시, 어느 노드에서나 시작하는 롤링 업데이트 |
-| **그 외** | 한국어/English(자동 감지) · 반응형 + PWA · 시스템 튜닝 프로파일 · 데스크탑 앱(Tauri, Win/macOS/Linux) · Android 앱 |
+- **홈** — 모든 서버의 확인할 것과 답을 기다리는 터미널 세션. 아는 것은 넘기고, Telegram·Discord·웹훅으로 받습니다. 규칙을 만들지 않아도 됩니다.
+- **터미널** — 셸과 AI CLI를 tmux 세션으로. 패널을 재시작해도 남고, 휴대폰에는 Ctrl·Esc·방향키 줄이 있습니다.
+- **Docker** — Compose 스택, 컨테이너, 이미지, 볼륨, 네트워크, 앱 90여 개의 앱스토어, 스택을 다른 서버로 옮기기.
+- **서버 관리** — 서비스, 프로세스, 예약 작업, 패키지, 파일, 로그, 디스크(파티션·LVM·RAID·네트워크 드라이브·S.M.A.R.T.), 네트워크와 WireGuard·Tailscale, 방화벽(ufw·Fail2ban·Docker 포트).
+- **서버 여러 대** — 한 화면에서 고르고, 여러 대에 한꺼번에 작업을 실행하고, 차례로 업데이트합니다. [클러스터](#클러스터)를 보세요.
+- **되돌리기** — 날마다 백업, 새 버전이 켜지지 않으면 이전 버전으로 되돌리는 업데이트, 휴지통, 방화벽 잠금 방지.
+- **어디서나** — 한국어/English, 휴대폰 화면, [Android 앱](#android-앱), [데스크탑 앱](#데스크탑-앱-tauri).
 
-## 아키텍처
+**Ctrl+K**를 누르면 화면, 서버, 세션, 스택을 이름으로 찾아 바로 갑니다. 기능 하나하나와 구조는 [docs/specs/tech-features.md](docs/specs/tech-features.md)에 있습니다.
 
-```
-Go Binary (Echo v4)
-├── REST API (310+ endpoints) + WebSocket (8) + SSE (15+ streaming)
-├── Embedded React SPA (go:embed)
-├── SQLite (19 tables — 인증, 설정, 감사 로그, 메트릭 히스토리, 알림, 컨테이너 이벤트, 볼륨 사용량, 예약 백업 외)
-├── Docker Go SDK (소켓 직접 통신, 미가용 시 Docker 라우트만 비활성)
-├── Compose Manager (filesystem 기반, docker compose CLI)
-├── System Metrics (gopsutil, 60초 주기 24시간 히스토리)
-└── Cluster (HashiCorp Raft + gRPC + mTLS)
-    ├── 합의 기반 구성 동기화 (JWT 시크릿, 관리자 계정)
-    ├── 비-리더 API 요청 프록시 (gRPC 30s / SSE HTTP relay 5m)
-    ├── WebSocket 릴레이 (원격 노드 터미널/로그/메트릭)
-    ├── 클러스터 오버뷰 WS 푸시 (/ws/cluster/overview, 5s 샘플러)
-    └── Heartbeat 메트릭 수집 (CPU, 메모리, 디스크, 컨테이너)
-```
+## 설치 자세히
 
-```
-internal/
-├── api/
-│   ├── router.go           # 라우트 등록
-│   ├── middleware/          # JWT, 감사 로그, 클러스터 프록시, 요청 로깅
-│   └── response/            # 표준 응답, 에러 코드 (190+), 출력 새니타이징
-├── feature/                 # 23개 독립 기능 모듈
-│   ├── ai/                  # AI 코딩·셸 세션 (tmux, 실행 옵션, 계정 프로파일)
-│   ├── auth/                # JWT, TOTP 2FA + 복구 코드, 비밀번호
-│   ├── docker/              # 컨테이너, 이미지, 볼륨, 네트워크
-│   ├── compose/             # Docker Compose 스택 (헬스체크 컴포저, 백업 retention)
-│   ├── portmap/             # 통합 포트 맵 (방화벽 × 컨테이너 × 프로세스)
-│   ├── firewall/            # UFW, Fail2ban, Docker 방화벽
-│   ├── disk/                # 파티션, 파일시스템, LVM, RAID, 스왑
-│   ├── network/             # 인터페이스, WireGuard (피어/QR), Tailscale
-│   ├── packages/            # APT, Docker, Node.js, Claude, Codex, Gemini
-│   ├── cluster/             # 클러스터 관리 API
-│   ├── alert/               # 알림 연결 (Telegram/Discord/웹훅)과 보내기, 직접 만든 규칙
-│   ├── system/              # 업데이트, 백업/복원, 예약 백업, 튜닝
-│   ├── appstore/            # 앱스토어 (런타임 카탈로그 fetch + catalog.json 번들, 90+ 앱)
-│   ├── services/            # systemd 서비스
-│   ├── files/               # 파일 매니저
-│   ├── terminal/            # 웹 터미널 (PTY, 10,000줄 스크롤백, 재연결용 256KB 서버 버퍼)
-│   ├── websocket/           # WebSocket 실시간 데이터
-│   ├── monitor/             # 대시보드 메트릭
-│   ├── logs/                # 로그 뷰어 + 커스텀 소스
-│   ├── cron/                # 크론 작업
-│   ├── process/             # 프로세스 관리
-│   ├── audit/               # 감사 로그 (50k 롤링)
-│   └── settings/            # 패널 설정
-├── cluster/                 # Raft, gRPC, TLS, 합의 엔진
-├── composex/                # Compose 안전 검사 (차단/확인 2단계)
-├── paneltls/                # 패널 HTTPS (자체 CA + 인증서 자동 갱신)
-├── db/                      # SQLite 마이그레이션, 스키마
-├── config/                  # YAML 설정 로딩
-├── docker/                  # Docker SDK 클라이언트
-├── monitor/                 # 메트릭 히스토리 수집
-└── common/
-    ├── exec/                # Commander 인터페이스 (테스트용 Mock 포함)
-    └── logging/             # slog 구조화 로깅
-```
+설치 스크립트가 하는 일:
 
-## 기술 스택
-
-| 영역 | 기술 |
-|------|------|
-| Backend | Go 1.26, Echo v4, SQLite (modernc.org/sqlite, CGO-free) |
-| Frontend | React 19, TypeScript 6, Vite 8 (rolldown), Tailwind CSS v4, shadcn/ui |
-| UI | uplot (차트), xterm.js v6 (터미널), Monaco Editor (코드 에디터) |
-| Auth | JWT (golang-jwt/jwt/v5) + TOTP (pquerna/otp) + bcrypt + refresh token rotation |
-| Docker | Docker Go SDK v28 |
-| Cluster | HashiCorp Raft v1.7, gRPC v1.83, mTLS (CA 자동 발급), peers.json 쿼럼 손실 복구 |
-| Monitoring | gopsutil v4, gorilla/websocket |
-| Desktop | Tauri 2 (Rust, Windows/Linux/macOS) |
-| i18n | 한국어 / English (i18next) |
-| E2E Test | Playwright |
-
-## 요구사항
-
-- Linux (x86_64 또는 arm64)
-- root 권한 (시스템 관리 명령 실행에 필요)
-- Docker (선택사항 — 없이도 패널 자체는 작동)
-
-> **검증 환경** — **Ubuntu 24.04 LTS / 26.04 LTS**에서 테스트했습니다. 다른 Debian/Ubuntu 계열에서도 대부분 동작하지만(systemd + apt 기반), 공식 검증은 위 두 버전 기준입니다. **Proxmox VE 8 / 9** 호스트도 지원합니다 — [Proxmox VE](#proxmox-ve) 참고. 그 외 배포판(RHEL/Fedora, Arch 등)은 미검증이며 패키지 관리·서비스 제어 일부 기능이 다를 수 있습니다.
-
-## 설치
-
-> **SFPanel은 root 권한으로 실행됩니다.** 시스템 관리(Docker, 방화벽, 디스크, 패키지 등)를 위해 root가 필요합니다. 설치 후 반드시 **2FA(TOTP)를 활성화**하여 계정 보안을 강화하세요.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/svrforum/SFPanel/main/scripts/install.sh | sudo bash
-```
-
-설치 스크립트는 다음을 자동으로 처리합니다:
-
-- SHA-256 체크섬 검증 후 바이너리를 `/usr/local/bin/sfpanel`에 설치
+- SHA-256 체크섬을 확인하고 바이너리를 `/usr/local/bin/sfpanel`에 설치
 - `/etc/sfpanel/config.yaml` 생성 (32바이트 랜덤 JWT 시크릿, 모드 0600)
 - systemd 유닛 등록 (`Restart=always`, `MemoryHigh=1G`, `TasksMax=4096`)
 - logrotate 설정 (`/etc/logrotate.d/sfpanel`, 일별 7개 보관)
-- 업그레이드 시 자동 DB 스냅샷 (`sfpanel.db.bak-<ts>`, 최근 3개 보관)
+- 업그레이드 때 자동 DB 스냅샷 (`sfpanel.db.bak-<ts>`, 최근 3개 보관)
 
-설치 후:
-1. 서비스가 떴는지 확인: `sudo curl --cacert /etc/sfpanel/tls/ca.crt https://localhost:3628/api/v1/health` → `{"success":true,"data":{"status":"ok","version":"…"}}` (`/etc/sfpanel`은 root만 읽을 수 있어 `sudo`가 필요합니다)
-   새로 설치한 패널은 자체 로컬 CA로 **HTTPS만** 제공합니다. 예전에 설치해 업그레이드한 패널은 설정을 건드리지 않으므로 계속 `http://`입니다.
-2. **노출 결정부터.** 패널은 root 권한이므로, 공개 VPS라면 **먼저** 방화벽으로 3628을 LAN/VPN으로만 제한하세요. reverse proxy(Caddy/nginx/Cloudflare Tunnel)에서 TLS를 처리하려면 `server.tls.enabled: false`로 끄고 앞단을 감싸면 됩니다.
-3. 셋업 위저드로 관리자 계정 생성 — **최초 설정은 LAN/loopback에서만 가능**합니다. LAN이면 `https://<서버IP>:3628`, 공개 호스트면 SSH 터널로: `ssh -L 3628:127.0.0.1:3628 <서버>` 후 `https://127.0.0.1:3628` 접속. 처음에는 브라우저 경고가 뜹니다. **설정 → 시스템**에서 CA(`sfpanel-ca.crt`)를 받아 기기에 한 번 설치하면 사라집니다. 클러스터에 붙일 서버라면 이 단계를 건너뛰어도 됩니다([아래](#새-서버를-클러스터에-추가하기) 참고).
-4. **설정 → 계정 → 2단계 인증** 활성화 (강력 권장)
-5. 설정 파일 수정이 필요하면: `/etc/sfpanel/config.yaml` (변경 후 `systemctl restart sfpanel`)
+새로 설치한 패널은 자체 인증서로 HTTPS만 제공하고, `http://`로 온 요청은 `https://`로 보냅니다. 예전에 설치해 업그레이드한 패널은 설정을 건드리지 않으므로 계속 `http://`입니다. 앞에 둔 프록시(Caddy/nginx/Cloudflare Tunnel)가 HTTPS를 맡는다면 `server.tls.enabled: false`로 끄세요.
+
+첫 계정은 같은 내부 네트워크나 서버 자신에서만 만들 수 있습니다. 서버가 떴는지는 이렇게 봅니다(`/etc/sfpanel`은 root만 읽을 수 있습니다): `sudo curl --cacert /etc/sfpanel/tls/ca.crt https://localhost:3628/api/v1/health`
+
+systemd와 apt를 쓰는 배포판을 기준으로 만들었습니다. RHEL/Fedora, Arch 등은 확인하지 않았습니다.
 
 ### Proxmox VE
 
@@ -328,7 +237,7 @@ sudo journalctl -u sfpanel -f    # 실시간 로그
 
 ```bash
 # 방법 1: 웹 UI
-# 설정 → 패널 업데이트 → 업데이트 확인 → 업데이트 설치
+# 설정 › 업데이트·백업 → 업데이트
 
 # 방법 2: CLI
 sudo sfpanel update
@@ -358,11 +267,11 @@ sudo systemctl start sfpanel
 
 ### 클러스터 환경의 롤링 업그레이드
 
-여러 노드를 동시에 재시작하면 mTLS 핸드셰이크 + Raft pre-vote 흐름 때문에 **15~20초간 leader 재선출 지연**이 발생할 수 있습니다. 무중단 업그레이드는 노드 한 대씩 처리하고 사이에 10초 이상 간격을 두세요. 또는 웹 UI의 **클러스터 → 업데이트 → 롤링 모드**(SSE 진행률 스트리밍)를 사용하면 자동으로 한 노드씩 처리합니다.
+여러 노드를 동시에 재시작하면 mTLS 핸드셰이크 + Raft pre-vote 흐름 때문에 **15~20초간 leader 재선출 지연**이 발생할 수 있습니다. 무중단 업그레이드는 노드 한 대씩 처리하고 사이에 10초 이상 간격을 두세요. 또는 **모든 서버 › 서버 목록 › 업데이트**를 누르면 서버를 차례로 올립니다.
 
 ## 백업 / 복원
 
-설정 → 설정 백업에서 웹 UI로 백업/복원 가능.
+**설정 › 업데이트·백업**에서 합니다. 새로 설치한 패널은 날마다 백업해 최근 7개를 `/var/lib/sfpanel/backups`에 둡니다. 복원하기 전에는 지금 상태를 먼저 백업합니다.
 
 백업에 포함되는 항목:
 - `sfpanel.db` — 관리자 계정(+ TOTP), 설정, Compose 프로젝트 메타, 커스텀 로그 소스, 감사 로그, 메트릭 히스토리, 알림 규칙/채널/이력
@@ -421,7 +330,7 @@ SFPanel은 HashiCorp Raft 합의 알고리즘 기반 멀티노드 클러스터�
 
 **준비** — 모든 노드에서:
 
-- **같은 버전.** 새 서버에는 최신 버전이 설치됩니다. 기존 노드가 뒤처져 있으면 먼저 올리세요(설정 → 시스템 → 패널 업데이트, 또는 `sudo sfpanel update`). 가입 시 버전은 검사하지 않습니다.
+- **같은 버전.** 새 서버에는 최신 버전이 설치됩니다. 기존 노드가 뒤처져 있으면 먼저 올리세요(설정 › 업데이트·백업, 또는 `sudo sfpanel update`). 가입 시 버전은 검사하지 않습니다.
 - **포트.** 노드끼리 TCP **3628**(패널), **3629**(gRPC), **3630**(Raft)을 **양방향**으로 열어 두세요. ufw를 쓴다면 각 노드에서 상대 노드마다: `sudo ufw allow from <상대-노드-IP> to any port 3628:3630 proto tcp`. Proxmox VE에서는 대신 Proxmox 방화벽에서 허용하세요([위](#proxmox-ve) 참고).
 - **서로 닿는 주소.** 같은 LAN이나 Tailscale 같은 VPN으로 묶으세요. 가입할 때 클러스터의 JWT 시크릿과 관리자 계정이 새 서버로 전달되므로 공개 인터넷을 거치지 않게 합니다.
 - **시간 동기화.** NTP(`systemd-timesyncd`)를 켜 두세요. 토큰 만료와 인증서 검증이 시계에 의존합니다.
@@ -442,7 +351,7 @@ sudo sfpanel cluster list
 
 sudo가 없는 서버(Proxmox VE)에서는 같은 명령을 root로, `sudo`를 빼고 실행하세요. `sfpanel cluster token`은 참가 명령을 두 가지로 모두 출력합니다.
 
-**웹 UI로:** 기존 노드의 **클러스터** 메뉴에서 (처음이면) **클러스터 초기화**를 하고 **토큰** 탭에서 토큰을 만듭니다(새 서버용 원스텝 한 줄도 함께 나옵니다). 새 서버는 셋업 위저드로 임시 관리자를 만든 뒤 **클러스터** 메뉴의 **기존 클러스터에 가입**에 리더 주소(`<리더-IP>:3629`)와 토큰을 넣습니다. 주소를 따로 고르지 않으면 리더에 닿는 주소를 자동으로 씁니다.
+**웹 UI로:** 클러스터가 아직 없다면 **모든 서버 › 클러스터**에서 만듭니다. 그다음 **모든 서버 › 서버 목록 › 서버 추가**가 새 서버에 붙여 넣을 한 줄을 보여 줍니다. 설치부터 가입까지 그 한 줄로 끝나고, 새 서버에서 계정을 만들 필요가 없습니다.
 
 **가입하면 달라지는 것:**
 
@@ -501,57 +410,9 @@ curl -fsSL https://raw.githubusercontent.com/svrforum/SFPanel/main/scripts/insta
 sudo rm -rf /etc/sfpanel /var/lib/sfpanel /var/log/sfpanel
 ```
 
-## 개발
+## 개발과 API
 
-### 빌드
-
-```bash
-# 전체 빌드 (프론트엔드 + 백엔드 → 단일 바이너리)
-make build
-
-# 또는 수동:
-cd web && npm install && npm run build
-cd .. && go build -o sfpanel ./cmd/sfpanel
-```
-
-### 개발 모드
-
-```bash
-# 터미널 1: 프론트엔드 (핫 리로드, API 프록시 → :3628)
-cd web && npm run dev
-
-# 터미널 2: 백엔드 (반드시 root)
-sudo go run ./cmd/sfpanel
-```
-
-> 수동 실행 환경 주의: systemd 없이 바이너리를 직접 띄운 경우, 웹 UI에서 **클러스터 탈퇴/해산** 또는 **패널 업데이트**를 누르면 백엔드가 의도적으로 종료된 뒤 재기동될 supervisor가 없어 패널이 꺼진 채로 남습니다. 이 버튼들은 `Restart=always` systemd 유닛(`scripts/install.sh`로 설치) 하에서만 안전합니다. 클러스터 생성/참여는 재시작 없이 즉시 활성화되므로 수동 환경에서도 안전합니다.
-
-### 테스트
-
-```bash
-make test            # Go 단위 테스트
-make test-coverage   # 커버리지 리포트
-make lint            # Go + 프론트엔드 린트
-make ci              # 전체 CI 파이프라인 (lint + test + build)
-
-# E2E 테스트 (Playwright)
-cd e2e && npm run test          # 헤드리스
-cd e2e && npm run test:headed   # 브라우저 UI
-```
-
-## API
-
-모든 REST 응답은 통일된 JSON 형식:
-
-```json
-{"success": true, "data": {...}}
-{"success": false, "error": {"code": "ERROR_CODE", "message": "..."}}
-```
-
-- 인증: `Authorization: Bearer <JWT>` 헤더
-- WebSocket 인증: `POST /api/v1/auth/ws-ticket`으로 받은 일회용 티켓(`?ticket=`, 60초). `?token=<JWT>`는 로컬 루프백에서만 허용
-- 클러스터 원격 노드 호출: 모든 보호 라우트에 `?node=<nodeID>` 추가 시 `ClusterProxyMiddleware`가 대상 노드로 투명 포워딩 (gRPC 30s, SSE/WS는 HTTP/WS 직접 릴레이)
-- SSE 스트리밍 엔드포인트 15+개 (시스템 업데이트, Docker 이미지 풀, Compose up/update, Compose 스택 마이그레이션, 패키지·VPN 설치, appstore 설치, 클러스터 업데이트)
+빌드, 테스트, 코드 규약은 [CONTRIBUTING.md](CONTRIBUTING.md)에, 엔드포인트와 인증 방식은 [docs/specs/api-spec.md](docs/specs/api-spec.md)와 [docs/specs/websocket-spec.md](docs/specs/websocket-spec.md)에 있습니다.
 
 ## 문서
 
@@ -572,9 +433,9 @@ SFPanel은 **root 권한으로 실행**되며, 서버 전체를 관리할 수 �
 
 ### 운영자가 직접 적용해야 하는 항목
 
-- **2FA 필수 권장** — 설정 → 2단계 인증에서 TOTP 앱(Google Authenticator 등)으로 활성화. 패널이 탈취되면 서버 전체가 위험합니다.
+- **2FA 필수 권장** — 설정 › 계정에서 TOTP 앱(Google Authenticator 등)으로 활성화. 패널이 탈취되면 서버 전체가 위험합니다.
 - **강력한 비밀번호** — 초기 설정 시 최소 12자 이상
-- **HTTPS 확인** — 신규 설치는 패널 자체 CA로 HTTPS가 켜집니다(`server.tls.enabled`). 기존 설치는 직접 켜거나 Nginx/Caddy/Cloudflare Tunnel 등 역방향 프록시로 HTTPS를 적용하세요. 브라우저 경고 없이 쓰려면 패널의 CA 인증서를 기기에 설치합니다.
+- **HTTPS 확인** — 신규 설치는 패널 자체 CA로 HTTPS가 켜집니다(`server.tls.enabled`). 기존 설치는 직접 켜거나 Nginx/Caddy/Cloudflare Tunnel 등 역방향 프록시로 HTTPS를 적용하세요. 브라우저 경고 없이 쓰려면 **설정 › HTTPS 인증서**에서 인증서를 받아 기기에 설치합니다.
 - **접근 제한** — 방화벽(UFW, Proxmox VE에서는 Proxmox 방화벽)으로 3628/3629/3630을 신뢰 IP/CIDR에만 허용
 - **수동 설치 시 JWT 시크릿** — 반드시 `openssl rand -hex 32`로 고유한 값 설정 (설치 스크립트는 자동 생성)
 

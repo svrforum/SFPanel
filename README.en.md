@@ -15,17 +15,27 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
-**An all-in-one server management web panel for homelabs, VPSes and NAS boxes.** One single Go binary manages Docker, firewall, disk, network, terminal and an app store — ready the moment it's installed, with zero runtime dependencies.
+A panel for looking after a few Linux servers at home or in a small office, from a browser or a phone. Made for one person running their own machines.
 
-- 🪶 **Single binary** — Go backend + embedded React SPA. SQLite built in (CGO-free), zero external dependencies. One `curl | sudo bash` and you're done.
-- 🔔 **What waits for you comes first** — Home puts everything that needs you, on every server, and every terminal session that waits for an answer on one screen. Connect Telegram (or Discord, or a webhook) once and it reaches you there, with no rules to write.
-- 🐳 **Docker optional** — if the socket is reachable it manages containers and Compose stacks; if not, only those menus disappear and everything else keeps working.
-- 🤖 **AI coding sessions in the browser** — run Claude Code, Codex and Gemini CLI on the server; sessions survive a closed tab, so you can pick up where you left off on your phone.
-- 🔒 **Security built in** — HTTPS by default on fresh installs (own CA), JWT + TOTP 2FA + one-time recovery codes, login rate-limiting, type-to-confirm on destructive actions.
-- 📱 **Desktop to mobile** — Korean/English, responsive web + PWA, native Windows/macOS/Linux apps (Tauri), and an Android app.
-- 🧩 **Cluster optional** — single-node by default. Scale out to a Raft multi-node setup (live overview + transparent `?node=` proxy) when you need it.
+- **It tells you.** When a container stops, a disk fills up or a server drops off, it sends a Telegram message. Open the panel and that list is the first screen.
+- **It takes you back to your work.** Terminals and Claude Code, Codex and Gemini CLI sessions keep running on the server after you close the browser. Start on the PC, carry on from the phone.
+- **You see a change before you make it.** Docker stacks, files, services, disks and the firewall are edited on screen. A stack shows what will differ before it is deployed, and can go back to its previous images after an update.
 
-## Screenshots
+## Install
+
+Tested on Ubuntu 24.04 and 26.04; also used on Debian and [Proxmox VE 8 and 9](#proxmox-ve). x86_64 or arm64, root required. Docker is optional.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/svrforum/SFPanel/main/scripts/install.sh | sudo bash
+```
+
+1. On a device in the same network, open the address printed at the end (`https://<server IP>:3628`). For a rented server, use the `ssh -L` command printed with it.
+2. The browser warns about the certificate, because the panel made its own. Choose **Advanced → Proceed**. **Settings › HTTPS Certificate** shows how to make the warning go away.
+3. Create the admin account, then turn on alerts and two-factor sign-in under **Recommended** on Home. A server you will add to another SFPanel needs no account ([see below](#adding-a-new-server-to-a-cluster)).
+
+The panel runs as root. Keep it inside your home network or a VPN, not open to the Internet. To remove it, run the same command with `-s -- uninstall` at the end.
+
+## Screens
 
 | Dashboard | Terminal · AI coding sessions |
 |:---:|:---:|
@@ -37,134 +47,33 @@
 
 <sub>Shown with the Korean UI; English is built in and follows the browser language.</sub>
 
-## Features
+## What it does
 
-| Area | What it does |
-|------|------|
-| **Home** | What needs you on every server (containers that crashed or keep restarting, failed services and backups, full disks, disks missing from RAID or ZFS, servers and network drives that are gone, certificates about to expire) and the terminal sessions that wait, on one screen; put aside what you know about; one line per server |
-| **Dashboard** | One server: live CPU, memory, disk and network (WebSocket), 24-hour history charts (range selection, data table), Docker summary, custom shortcuts |
-| **Docker** | Containers, images, volumes, networks (search, filters, sorting, network connect/disconnect); Compose stacks (change preview before deploy, per-service detail, current→target digest updates, rollback); risky-setting confirmation (docker.sock, host namespaces and the like are allowed after confirmation; mounting the panel's own secrets is refused); Hub search; resource pruning; node-to-node cold stack migration (compose + .env + volume/bind-mount data + images, retain/delete/clone disposition, optional transfer rate limit) |
-| **App Store** | One-click install of **90+** curated self-hosted apps (\*arr, Nextcloud, Vaultwarden, Immich, AdGuard, Authentik, Forgejo and more). Recommended badges, sorting & search, "update available" badge, keep-data uninstall, post-install health check |
-| **File manager** | In-browser file explorer + Monaco editor, recursive search, copy/multi-select delete, upload/download |
-| **Terminal · AI coding** | Shells and AI CLIs (Claude Code, Codex, Gemini) run as tmux sessions that survive a closed browser or a panel restart; sessions listed by directory, launch options and account profiles, mobile key bar. Falls back to a PTY terminal without tmux |
-| **Process · Service · Cron** | Process tree, renice, signals (TERM/KILL/STOP/CONT, …); systemd service control + unit view; crontab GUI + run-now with output capture + **system cron run logs** |
-| **Logs** | Real-time streaming of system/custom logs (SSE), structured parsing (auth, UFW, Fail2ban, sfpanel), search, level coloring, download |
-| **Network / VPN** | Interfaces (DHCP/Static), DNS, routing, bonding; **WireGuard** (peer management, key generation, client QR, boot autostart); **Tailscale** |
-| **Disk** | Partitions, filesystems, LVM, RAID, swap; usage explorer; network drive (NFS/SMB) mounts; **S.M.A.R.T.** self-test runner + logs |
-| **Firewall** | UFW rules (lockout guard), Fail2ban jails, Docker firewall (DOCKER-USER chain), unified port map (firewall × container × process) |
-| **Packages** | APT search/install/upgrade + one-click install of Docker, Node.js, Claude, Codex, Gemini (live SSE streaming) |
-| **Security · Audit** | Panel HTTPS (own CA, default on fresh installs), JWT + TOTP 2FA + one-time recovery codes, session restore after a browser restart, bcrypt, login rate-limiting (5 tries → 5 min), audit log (user, IP, path, status, node) |
-| **Backup · Update** | Config backup/restore, scheduled backups (retention count), web self-update (SSE + cosign/SHA-256 verification, automatic .bak snapshot, watchdog rollback) |
-| **Alerts** | Without rules: what needs you on Home and the sessions that wait, to Telegram, Discord or a webhook (each kind can be switched off; only names and states are sent) · Your own rules: conditions, channels (Discord, Telegram, webhook compatible with Slack and Mattermost) and history |
-| **Cluster** (optional) | Raft multi-node (automatic leader election, mTLS, join tokens), live overview WS, transparent `?node=` proxy, rolling updates startable from any node |
-| **More** | Korean/English (auto-detect) · responsive + PWA · system tuning profiles · desktop app (Tauri, Win/macOS/Linux) |
+- **Home** — what needs you on every server, and the terminal sessions that wait for an answer. Put aside what you know about; get the rest by Telegram, Discord or a webhook, with no rules to write.
+- **Terminal** — shells and AI CLIs as tmux sessions. They outlive a restart of the panel, and a phone has a row of Ctrl, Esc and arrow keys.
+- **Docker** — Compose stacks, containers, images, volumes, networks, an app store of some 90 apps, and moving a stack to another server.
+- **The server** — services, processes, scheduled tasks, packages, files, logs, disks (partitions, LVM, RAID, network drives, S.M.A.R.T.), networks with WireGuard and Tailscale, the firewall (ufw, Fail2ban, Docker's ports).
+- **Several servers** — pick one from any page, run a task on many at once, update them one after another. See [Cluster](#cluster).
+- **A way back** — daily backups, updates that put the old version back when the new one does not start, a trash, a guard against locking yourself out.
+- **Anywhere** — Korean and English, phone screens, an [Android app](#android-app), a [desktop app](#desktop-app-tauri).
 
-## Architecture
+**Ctrl+K** finds a page, a server, a session or a stack by its name. Every feature in detail, and how it is built: [docs/specs/tech-features.md](docs/specs/tech-features.md).
 
-```
-Go Binary (Echo v4)
-├── REST API (310+ endpoints) + WebSocket (8) + SSE (15+ streaming)
-├── Embedded React SPA (go:embed)
-├── SQLite (19 tables — auth, settings, audit log, metrics history, alerts, container events, volume usage, scheduled backups, …)
-├── Docker Go SDK (direct socket; only the Docker routes disable when unavailable)
-├── Compose Manager (filesystem-based, docker compose CLI)
-├── System Metrics (gopsutil, 60s interval, 24-hour history)
-└── Cluster (HashiCorp Raft + gRPC + mTLS)
-    ├── Consensus-based config sync (JWT secret, admin account)
-    ├── Non-leader API request proxy (gRPC 30s / SSE HTTP relay 5m)
-    ├── WebSocket relay (remote-node terminal/logs/metrics)
-    ├── Cluster overview WS push (/ws/cluster/overview, 5s sampler)
-    └── Heartbeat metric collection (CPU, memory, disk, containers)
-```
+## Installing, in detail
 
-```
-internal/
-├── api/
-│   ├── router.go           # Route registration
-│   ├── middleware/          # JWT, audit log, cluster proxy, request logging
-│   └── response/            # Standard responses, error codes (190+), output sanitizing
-├── feature/                 # 23 independent feature modules
-│   ├── ai/                  # AI coding and shell sessions (tmux, launch options, account profiles)
-│   ├── auth/                # JWT, TOTP 2FA + recovery codes, password
-│   ├── docker/              # Containers, images, volumes, networks
-│   ├── compose/             # Docker Compose stacks (healthcheck composer, backup retention)
-│   ├── portmap/             # Unified port map (firewall × container × process)
-│   ├── firewall/            # UFW, Fail2ban, Docker firewall
-│   ├── disk/                # Partitions, filesystems, LVM, RAID, swap
-│   ├── network/             # Interfaces, WireGuard (peers/QR), Tailscale
-│   ├── packages/            # APT, Docker, Node.js, Claude, Codex, Gemini
-│   ├── cluster/             # Cluster management API
-│   ├── alert/               # The alert connection (Telegram/Discord/webhook) and sending; your own rules
-│   ├── system/              # Update, backup/restore, scheduled backups, tuning
-│   ├── appstore/            # App store (runtime catalog fetch + catalog.json bundle, 90+ apps)
-│   ├── services/            # systemd services
-│   ├── files/               # File manager
-│   ├── terminal/            # Web terminal (PTY, 10,000-line scrollback, 256KB server buffer for reconnect)
-│   ├── websocket/           # WebSocket real-time data
-│   ├── monitor/             # Dashboard metrics
-│   ├── logs/                # Log viewer + custom sources
-│   ├── cron/                # Cron jobs
-│   ├── process/             # Process management
-│   ├── audit/               # Audit log (50k rolling)
-│   └── settings/            # Panel settings
-├── cluster/                 # Raft, gRPC, TLS, consensus engine
-├── composex/                # Compose safety checks (refused / confirm tiers)
-├── paneltls/                # Panel HTTPS (own CA + automatic certificate renewal)
-├── db/                      # SQLite migrations, schema
-├── config/                  # YAML config loading
-├── docker/                  # Docker SDK client
-├── monitor/                 # Metric history collection
-└── common/
-    ├── exec/                # Commander interface (with test Mock)
-    └── logging/             # slog structured logging
-```
+What the install script does:
 
-## Tech stack
-
-| Area | Technology |
-|------|------|
-| Backend | Go 1.26, Echo v4, SQLite (modernc.org/sqlite, CGO-free) |
-| Frontend | React 19, TypeScript 6, Vite 8 (rolldown), Tailwind CSS v4, shadcn/ui |
-| UI | uplot (charts), xterm.js v6 (terminal), Monaco Editor (code editor) |
-| Auth | JWT (golang-jwt/jwt/v5) + TOTP (pquerna/otp) + bcrypt + refresh token rotation |
-| Docker | Docker Go SDK v28 |
-| Cluster | HashiCorp Raft v1.7, gRPC v1.83, mTLS (auto-issued CA), peers.json quorum-loss recovery |
-| Monitoring | gopsutil v4, gorilla/websocket |
-| Desktop | Tauri 2 (Rust, Windows/Linux/macOS) |
-| i18n | Korean / English (i18next) |
-| E2E Test | Playwright |
-
-## Requirements
-
-- Linux (x86_64 or arm64)
-- root privileges (needed to run system management commands)
-- Docker (optional — the panel itself works without it)
-
-> **Tested on** — **Ubuntu 24.04 LTS / 26.04 LTS**. It should run on most other Debian/Ubuntu-based distros (systemd + apt), but those two are the officially verified targets. **Proxmox VE 8 / 9** hosts are supported too — see [Proxmox VE](#proxmox-ve). Other distributions (RHEL/Fedora, Arch, …) are unverified and some package-management / service-control features may differ.
-
-## Installation
-
-> **SFPanel runs as root.** root is required for system management (Docker, firewall, disk, packages, …). After installing, be sure to **enable 2FA (TOTP)** to harden your account.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/svrforum/SFPanel/main/scripts/install.sh | sudo bash
-```
-
-The install script handles the following automatically:
-
-- Installs the binary to `/usr/local/bin/sfpanel` after SHA-256 checksum verification
+- Installs the binary to `/usr/local/bin/sfpanel` after checking its SHA-256 checksum
 - Creates `/etc/sfpanel/config.yaml` (32-byte random JWT secret, mode 0600)
 - Registers a systemd unit (`Restart=always`, `MemoryHigh=1G`, `TasksMax=4096`)
 - Configures logrotate (`/etc/logrotate.d/sfpanel`, 7 daily files)
-- Auto-snapshots the DB on upgrade (`sfpanel.db.bak-<ts>`, last 3 kept)
+- Snapshots the database on an upgrade (`sfpanel.db.bak-<ts>`, last 3 kept)
 
-After installing:
-1. Confirm the service is up: `sudo curl --cacert /etc/sfpanel/tls/ca.crt https://localhost:3628/api/v1/health` → `{"success":true,"data":{"status":"ok","version":"…"}}` (`/etc/sfpanel` is readable by root only, hence `sudo`)
-   A fresh install serves **HTTPS only**, from its own local CA. Panels installed earlier and upgraded keep their config, and with it `http://`.
-2. **Decide on exposure first.** The panel runs as root — on a public VPS, restrict port 3628 to LAN/VPN with a firewall **before** anything else. To terminate TLS at a reverse proxy (Caddy / nginx / Cloudflare Tunnel) instead, set `server.tls.enabled: false` and put the proxy in front.
-3. Create the admin account in the setup wizard — **first-run setup is restricted to the LAN / loopback**. On a LAN, open `https://<server-IP>:3628`; on a public host, tunnel it: `ssh -L 3628:127.0.0.1:3628 <server>` then open `https://127.0.0.1:3628`. The browser warns at first; download the CA (`sfpanel-ca.crt`) from **Settings → System** and install it on your devices once. A server that is about to join a cluster can skip this step ([see below](#adding-a-new-server-to-a-cluster)).
-4. **Settings → Account → Two-Factor Authentication** — enable it (strongly recommended)
-5. To edit the config file: `/etc/sfpanel/config.yaml` (run `systemctl restart sfpanel` after changes)
+A fresh install serves HTTPS only, with a certificate of its own, and sends a request that came by `http://` to `https://`. Panels installed earlier and upgraded keep their config, and with it `http://`. If a proxy in front (Caddy, nginx, Cloudflare Tunnel) serves HTTPS, set `server.tls.enabled: false`.
+
+The first account can be made only from the same local network or the server itself. To see whether it is up (`/etc/sfpanel` is readable by root only): `sudo curl --cacert /etc/sfpanel/tls/ca.crt https://localhost:3628/api/v1/health`
+
+It is made for distributions with systemd and apt. RHEL/Fedora, Arch and others are untested.
 
 ### Proxmox VE
 
@@ -330,7 +239,7 @@ sudo journalctl -u sfpanel -f    # live logs
 
 ```bash
 # Option 1: web UI
-# Settings → Panel Update → Check for updates → Install update
+# Settings › Updates & Backups → Update
 
 # Option 2: CLI
 sudo sfpanel update
@@ -360,11 +269,11 @@ sudo systemctl start sfpanel
 
 ### Rolling upgrade in a cluster
 
-Restarting multiple nodes at once can cause a **15–20 second leader re-election delay** due to the mTLS handshake + Raft pre-vote flow. For zero-downtime upgrades, do one node at a time with at least 10 seconds between them. Or use the web UI's **Cluster → Update → rolling mode** (SSE progress streaming), which processes nodes one at a time automatically.
+Restarting multiple nodes at once can cause a **15–20 second leader re-election delay** due to the mTLS handshake + Raft pre-vote flow. For zero-downtime upgrades, do one node at a time with at least 10 seconds between them. Or press **Update** under **All servers › Nodes**, which takes the servers one after another.
 
 ## Backup / restore
 
-Backup/restore via the web UI at Settings → Config Backup.
+Under **Settings › Updates & Backups**. A new panel backs itself up daily and keeps the latest seven in `/var/lib/sfpanel/backups`. Before a restore, the present state is backed up first.
 
 What the backup includes:
 - `sfpanel.db` — admin account (+ TOTP), settings, Compose project metadata, custom log sources, audit log, metrics history, alert rules/channels/history
@@ -423,7 +332,7 @@ SFPanel supports a multi-node cluster built on the HashiCorp Raft consensus algo
 
 **Before you start** — on every node:
 
-- **Same version.** A new server installs the latest release. If the existing nodes are behind, update them first (Settings → System → Panel Update, or `sudo sfpanel update`). The join does not check versions.
+- **Same version.** A new server installs the latest release. If the existing nodes are behind, update them first (Settings › Updates & Backups, or `sudo sfpanel update`). The join does not check versions.
 - **Ports.** Nodes talk to each other on TCP **3628** (panel), **3629** (gRPC) and **3630** (Raft), in **both directions**. With ufw, on each node, for each other node: `sudo ufw allow from <other-node-ip> to any port 3628:3630 proto tcp`. On Proxmox VE, allow them in the Proxmox firewall instead ([see above](#proxmox-ve)).
 - **Addresses that reach each other.** Put the nodes on one LAN or a VPN such as Tailscale. Joining hands the cluster's JWT secret and admin account to the new server, so keep it off the public Internet.
 - **Clock sync.** Keep NTP (`systemd-timesyncd`) on; token expiry and certificate checks depend on it.
@@ -444,7 +353,7 @@ sudo sfpanel cluster list
 
 On a server without sudo (Proxmox VE), run the same commands as root and leave `sudo` out; `sfpanel cluster token` prints the join command both ways.
 
-**From the web UI:** on an existing node, open **Cluster**, press **Initialize Cluster** if there is none yet, and generate a token on the **Tokens** tab (it shows the one-line install-and-join command for a new server too). On the new server, create a temporary admin in the setup wizard, open **Cluster**, and enter the leader address (`<leader-ip>:3629`) and the token under **Join Existing Cluster**. Unless you pick an address yourself, the one that reaches the leader is used.
+**From the web UI:** if there is no cluster yet, create one under **All servers › Cluster**. Then **All servers › Nodes › Add server** shows the one line to paste on the new server: it installs and joins, and no account has to be made there.
 
 **What joining changes:**
 
@@ -503,57 +412,9 @@ This removes only the binary and service. Config (`/etc/sfpanel`) and data (`/va
 sudo rm -rf /etc/sfpanel /var/lib/sfpanel /var/log/sfpanel
 ```
 
-## Development
+## Development and API
 
-### Build
-
-```bash
-# Full build (frontend + backend → single binary)
-make build
-
-# Or manually:
-cd web && npm install && npm run build
-cd .. && go build -o sfpanel ./cmd/sfpanel
-```
-
-### Dev mode
-
-```bash
-# Terminal 1: frontend (hot reload, API proxy → :3628)
-cd web && npm run dev
-
-# Terminal 2: backend (must be root)
-sudo go run ./cmd/sfpanel
-```
-
-> Manual-run caveat: when you launch the binary directly without systemd, pressing **cluster leave/disband** or **panel update** in the web UI makes the backend exit on purpose, and with no supervisor to restart it the panel stays down. Those buttons are only safe under the `Restart=always` systemd unit (installed by `scripts/install.sh`). Creating/joining a cluster activates without a restart, so it's safe even in a manual setup.
-
-### Test
-
-```bash
-make test            # Go unit tests
-make test-coverage   # coverage report
-make lint            # Go + frontend lint
-make ci              # full CI pipeline (lint + test + build)
-
-# E2E tests (Playwright)
-cd e2e && npm run test          # headless
-cd e2e && npm run test:headed   # browser UI
-```
-
-## API
-
-All REST responses use a uniform JSON shape:
-
-```json
-{"success": true, "data": {...}}
-{"success": false, "error": {"code": "ERROR_CODE", "message": "..."}}
-```
-
-- Auth: `Authorization: Bearer <JWT>` header
-- WebSocket auth: a single-use ticket from `POST /api/v1/auth/ws-ticket` (`?ticket=`, 60 s). `?token=<JWT>` is accepted from loopback only
-- Cluster remote-node calls: adding `?node=<nodeID>` to any protected route makes `ClusterProxyMiddleware` transparently forward to the target node (gRPC 30s; SSE/WS relay directly over HTTP/WS)
-- 15+ SSE streaming endpoints (system update, Docker image pull, Compose up/update, stack migration, package/VPN install, appstore install, cluster update)
+Building, testing and the code conventions are in [CONTRIBUTING.md](CONTRIBUTING.md); the endpoints and how to authenticate in [docs/specs/api-spec.md](docs/specs/api-spec.md) and [docs/specs/websocket-spec.md](docs/specs/websocket-spec.md).
 
 ## Documentation
 
@@ -574,9 +435,9 @@ SFPanel **runs as root** and is a powerful tool that can manage the entire serve
 
 ### What operators must apply themselves
 
-- **2FA strongly recommended** — enable it with a TOTP app (Google Authenticator, etc.) under Settings → Two-Factor Authentication. If the panel is compromised, the whole server is at risk.
+- **2FA strongly recommended** — enable it with a TOTP app (Google Authenticator, etc.) under Settings › Account. If the panel is compromised, the whole server is at risk.
 - **Strong password** — at least 12 characters during initial setup
-- **Check HTTPS** — fresh installs serve the panel over HTTPS from its own CA (`server.tls.enabled`). On older installs, turn it on or terminate HTTPS with a reverse proxy (Nginx/Caddy/Cloudflare Tunnel etc.). Install the panel's CA certificate on your devices to avoid browser warnings.
+- **Check HTTPS** — fresh installs serve the panel over HTTPS from its own CA (`server.tls.enabled`). On older installs, turn it on or terminate HTTPS with a reverse proxy (Nginx/Caddy/Cloudflare Tunnel etc.). To be rid of the browser's warning, get the certificate from **Settings › HTTPS Certificate** and install it on your devices.
 - **Restrict access** — allow 3628/3629/3630 only to trusted IPs/CIDRs via a firewall (UFW; on Proxmox VE, the Proxmox firewall)
 - **JWT secret on manual install** — set a unique value with `openssl rand -hex 32` (the install script generates it automatically)
 
