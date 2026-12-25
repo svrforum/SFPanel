@@ -129,7 +129,9 @@ test('the disk warning opens what fills that disk', async ({ page }) => {
 test('a usage address that is not absolute is not asked for', async ({ page }) => {
   const usage = await recordUsageScans(page)
   await page.goto('/disk/usage?path=data')
-  await expect.poll(() => [...new Set(usage)]).toEqual(['/data'])
+  // The only disk of this fixture is /, which waits to be asked for.
+  await expect(page.getByRole('button', { name: 'Find the largest folders' })).toBeVisible()
+  expect(usage).toEqual([])
 })
 
 // Up from the folder the warning opened reaches /, which asks first like any

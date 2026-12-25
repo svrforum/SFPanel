@@ -141,7 +141,7 @@ test('folded, every row has its name, and a group opens beside itself', async ({
   await menu.getByRole('button', { name: 'This server' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Dashboard', 'System', 'Network / VPN', 'Firewall', 'Disks'])
   await page.getByRole('menuitem', { name: 'Firewall' }).click()
-  await expect(page).toHaveURL(/\/firewall\/rules\?node=m-1$/)
+  await expect(page).toHaveURL(/\/firewall\/ports\?node=m-1$/)
   await expect(menu.getByRole('button', { name: 'This server' })).toHaveAttribute('aria-current', 'true')
 })
 
