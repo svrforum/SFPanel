@@ -199,11 +199,11 @@ func TestAnAnswerCounts(t *testing.T) {
 	tenOn := asksWhileWorking(t, h, window, id)
 	page := browser(t, h)(id)
 	for _, answer := range []string{"\r", "1", "\x1b"} {
-		asked := time.Now().Unix()
-		mustTmux(t, h, "set-option", "-p", "-t", id, MarkState, "permission "+strconv.FormatInt(asked, 10))
-		time.Sleep(1100 * time.Millisecond) // a key in the same second counts as before
+		asked := time.Now().Truncate(time.Millisecond)
+		mustTmux(t, h, "set-option", "-p", "-t", id, MarkState, "permission "+Stamp(asked))
+		time.Sleep(300 * time.Millisecond) // whoever is at the page is quick
 		page.sends(answer)
-		waitFor(t, func() bool { return window(id).Typed.Unix() > asked }, "the answer "+strconv.Quote(answer)+" was not written down")
+		waitFor(t, func() bool { return window(id).Typed.After(asked) }, "the answer "+strconv.Quote(answer)+" was not written down")
 		for what, panel := range map[string]*Handler{"the panel": h, "a panel started since": restarted(t, h)} {
 			if st := tenOn(panel); st.State != StateWorking {
 				t.Errorf("%s: %s/%q after %q, want it at work again", what, st.State, st.Reason, answer)
@@ -338,7 +338,7 @@ func TestKeys_ArriveInRuns(t *testing.T) {
 			if len(asked) < tc.least || len(asked) > tc.most {
 				t.Errorf("tmux was asked %d times, want between %d and %d", len(asked), tc.least, tc.most)
 			}
-			if want := keyCommand(id, last, tc.last == "\r"); tc.last != "" && (len(asked) == 0 || !slices.Equal(asked[len(asked)-1], want)) {
+			if want := chain(keyCommand(id, last, tc.last == "\r"), standsCommand(id)); tc.last != "" && (len(asked) == 0 || !slices.Equal(asked[len(asked)-1], want)) {
 				t.Errorf("tmux was last asked %q, want of the last key: %q", asked, want)
 			}
 		})
@@ -529,5 +529,61 @@ func TestViewer_AStateThatIsWatchedIsWrittenAsSeen(t *testing.T) {
 	h.keepLook(h.panel, "bbbbbbbbbbbb", sessionState{State: StateWaiting, Reason: ReasonDone, Since: *now}, *now)
 	if got := looked(calls(), "bbbbbbbbbbbb"); len(got) != 0 {
 		t.Errorf("a session nobody looks at was written as seen at %v", got)
+	}
+}
+
+// Claude Code's fullscreen rendering takes the mouse: "1. Yes" is answered with a
+// tap on a phone. One that marks text answers nothing, and neither does one in a
+// program that leaves the mouse to tmux.
+func TestATapThatTheToolTakesIsAnAnswer(t *testing.T) {
+	const id, press, release = "aaaaaaaaaaaa", "\x1b[<0;5;2M", "\x1b[<0;5;2m"
+	for _, tc := range []struct {
+		what   string
+		takes  bool
+		sent   []string
+		answer bool
+	}{
+		{"a tap", true, []string{press, release}, true},
+		{"text marked with the mouse", true, []string{press, "\x1b[<32;9;2M", "\x1b[<0;9;2m"}, false},
+		{"a tap the program does not take", false, []string{press, release}, false},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			h, window := realTmux(t)
+			h.now, h.DB = time.Now, openTestDB(t)
+			if err := insertSession(h.DB, sessionRow{ID: id, Tool: ToolClaude, Title: "a", RunAs: "root", CWD: "/"}); err != nil {
+				t.Fatal(err)
+			}
+			mouse := ""
+			if tc.takes {
+				mouse = `printf '\033[?1000h\033[?1006h'; `
+			}
+			mustTmux(t, h, "set", "-g", "mouse", "on", ";", "new-session", "-d", "-s", id, "-x", "120", "-y", "40", "--", "sh", "-c", mouse+"stty -echo raw; exec cat >/dev/null")
+			asked := time.Now().Add(-time.Minute).Truncate(time.Millisecond)
+			mustTmux(t, h, "set-option", "-p", "-t", id, MarkState, "permission "+Stamp(asked))
+			time.Sleep(300 * time.Millisecond) // the program has set its terminal
+			page := browser(t, h)(id)
+			for _, s := range tc.sent {
+				page.sends(s)
+			}
+			if tc.answer {
+				waitFor(t, func() bool { return window(id).Typed.After(asked) }, "the tap was not written down")
+				return
+			}
+			time.Sleep(1500 * time.Millisecond)
+			if at := window(id).Typed; at.After(asked) {
+				t.Errorf("it was taken for an answer at %v", at)
+			}
+		})
+	}
+}
+
+// An option can hold line breaks, and each line of a list is a session: one
+// setting had the panel start a process for every line it made up.
+func TestAMarkCannotMakeUpSessions(t *testing.T) {
+	h, _ := realTmux(t)
+	mustTmux(t, h, "new-session", "-d", "-s", "aaaaaaaaaaaa", "--", "cat")
+	mustTmux(t, h, "set-option", "-p", "-t", "aaaaaaaaaaaa", MarkState, "working 1\nbbbbbbbbbbbb\t1\tbash\t0\t1\t0\t0\t0\t1\t\t\t\t\t1 1\tworking 1")
+	if live := h.liveWindows(h.panel); len(live) != 1 {
+		t.Errorf("%d sessions, want the one there is", len(live))
 	}
 }

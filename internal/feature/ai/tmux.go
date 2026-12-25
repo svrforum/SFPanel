@@ -497,16 +497,17 @@ type liveWindow struct {
 // has put it aside.
 func (w liveWindow) atShell() bool { return shellNames[w.Command] }
 
-// listWindowsFormat is what tmux knows first, then the marks. The marks are
-// options, which the account can set to anything: a tab in one moves only the
-// marks behind it, never a field of tmux's own, and MarkState is last, where
-// the parser takes the rest of the line for it.
+// listWindowsFormat is what tmux knows first, then the marks. What is the
+// account's to choose — the marks, which are options, and what the program there
+// calls itself — is cleaned of what it can hold no use for (tidy): a tab would
+// move the fields behind it, and a line break begin one more session. The parser
+// still takes the rest of the line for MarkState, the last of them.
 //
 // Not session_activity, though it is when somebody last touched the session:
 // to tmux an attach is a touch, and so is a mouse passing over the page.
-const listWindowsFormat = "#{session_name}\t#{window_active}\t#{pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
+var listWindowsFormat = "#{session_name}\t#{window_active}\t#{s/[^a-zA-Z0-9._-]//;=48:pane_current_command}\t#{session_attached}\t#{window_activity}\t#{window_bell_flag}" +
 	"\t#{m:*" + codexBellMethod + "*,#{pane_start_command}}\t#{m:*" + hooksFile + "*,#{pane_start_command}}\t#{pane_pid}" +
-	"\t#{" + MarkSeen + "}\t#{" + MarkKey + "}\t#{" + MarkTurn + "}\t#{" + MarkBell + "}\t#{" + MarkPID + "}\t#{" + MarkState + "}"
+	"\t" + tidy(MarkSeen) + "\t" + tidy(MarkKey) + "\t" + tidy(MarkTurn) + "\t" + tidy(MarkBell) + "\t" + tidy(MarkPID) + "\t" + tidy(MarkState)
 
 // parseListWindows keeps the current window of each session (an operator can
 // open more from the shell; the state of the one they would see is what

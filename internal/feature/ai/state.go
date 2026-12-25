@@ -34,6 +34,10 @@ const (
 	// MarkPID is whose word MarkState and MarkTurn are: the tool's process, as
 	// ToolPID names it.
 	MarkPID = "@sfpanel_pid"
+	// MarkAsker is who asked, where MarkState says that the session waits for an
+	// answer: AskerMain, AskerAgent, or nothing where nobody said. Only the hooks
+	// go by it.
+	MarkAsker = "@sfpanel_asker"
 	// MarkBell is when the pane last rang the bell, written by tmux itself
 	// (recordBells). 0 is a pane whose bells are written down and that has rung
 	// none yet, which is how 다시 실행 leaves it.
@@ -44,6 +48,11 @@ const (
 	// anything new (keyCommand).
 	MarkKey = "@sfpanel_key"
 )
+
+// tidy is a mark as tmux prints it for the panel. The account can set one to
+// anything, and lines of a list-windows are sessions: what no mark has in it is
+// left out, a line break above all, and so is what is longer than any of them.
+func tidy(mark string) string { return "#{s/[^a-z0-9. ]//;=48:" + mark + "}" }
 
 // Why a session waits, or what a working one works at: GET /ai/sessions
 // `reason`. The first four of them, and done, are also words in MarkState.
@@ -94,7 +103,7 @@ type sessionState struct {
 }
 
 // seen is whether somebody has looked at the session since it got into its
-// state. tmux's clock is in seconds, and a look in the same second counts as
+// state. A look is written down in seconds, and one in the same second counts as
 // before: a needless reminder costs less than one that never comes.
 func (s sessionState) seen(viewed time.Time) bool {
 	return !s.Since.IsZero() && viewed.After(s.Since)
@@ -117,7 +126,8 @@ func deriveState(w liveWindow, now time.Time) sessionState {
 		// the last thing drawn, or the tool is still drawing.
 		bell = drawn
 	}
-	if !bell.IsZero() && !typed.After(bell) {
+	// tmux has the bell in whole seconds: a key in the same one counts as before.
+	if !bell.IsZero() && !typed.Truncate(time.Second).After(bell) {
 		return sessionState{State: StateWaiting, Reason: ReasonAttention, Since: bell, Worked: between(typed, bell)}
 	}
 	if now.Sub(drawn) < waitingAfter {
@@ -202,25 +212,42 @@ func readState(mark string, now time.Time) (word string, at time.Time, ok bool) 
 	return "", time.Time{}, false
 }
 
+// asks is whether the word is that the tool waits for an answer.
+func asks(word string) bool { return word == ReasonPermission || word == ReasonQuestion }
+
 // maxEpoch is the last second of the year 9999: past it a time has no RFC 3339
 // form, and one in an answer would fail the whole of it.
 const maxEpoch = 253402300799
 
-// epoch is a time from tmux's whole seconds, zero for anything that is none.
+// epoch is a time from tmux's whole seconds or from a Stamp, zero for anything
+// that is neither.
 func epoch(s string) time.Time {
-	n, err := strconv.ParseInt(s, 10, 64)
+	whole, part, split := strings.Cut(s, ".")
+	n, err := strconv.ParseInt(whole, 10, 64)
 	if err != nil || n <= 0 {
 		return time.Time{}
 	}
-	return time.Unix(min(n, maxEpoch), 0)
+	var ms uint64
+	if split {
+		if ms, err = strconv.ParseUint(part, 10, 64); err != nil || len(part) != 3 {
+			return time.Time{}
+		}
+	}
+	return time.Unix(min(n, maxEpoch), int64(ms)*int64(time.Millisecond))
 }
 
-// unix is the way back: a time as the marks have it, 0 for none.
-func unix(t time.Time) string {
+// Stamp is the way back: a time as the marks have it, 0 for none. It has the
+// milliseconds, where there are any, because a question and its answer can be
+// less than a second apart.
+func Stamp(t time.Time) string {
 	if t.IsZero() {
 		return "0"
 	}
-	return strconv.FormatInt(t.Unix(), 10)
+	s := strconv.FormatInt(t.Unix(), 10)
+	if ms := t.Nanosecond() / int(time.Millisecond); ms > 0 {
+		s += fmt.Sprintf(".%03d", ms)
+	}
+	return s
 }
 
 // notAfter keeps a time out of the future, where a clock that was set back —
@@ -276,6 +303,7 @@ func (h *Handler) stateOf(id string, w liveWindow, now time.Time) sessionState {
 func (h *Handler) showLive(s *Session, acct Account, w liveWindow, now time.Time) {
 	st := h.stateOf(s.ID, w, now)
 	h.keepLook(acct, s.ID, st, now)
+	h.keepKey(acct, s.ID, w, now)
 	h.putRight(acct, s.ID, s.Tool, w, st)
 	s.State, s.Reason, s.Trailing, s.Attached = st.State, st.Reason, st.Trailing, w.Attached
 	if !st.Since.IsZero() {
@@ -343,6 +371,7 @@ func (h *Handler) AttentionSessions(ctx context.Context) (notify.SessionsSeen, e
 			}
 			st := h.stateOf(id, w, now)
 			h.keepLook(acct, id, st, now)
+			h.keepKey(acct, id, w, now)
 			h.putRight(acct, id, row.Tool, w, st)
 			launch, err := decodeLaunch(row.Launch)
 			if err != nil {
@@ -365,11 +394,11 @@ func (h *Handler) AttentionSessions(ctx context.Context) (notify.SessionsSeen, e
 			}
 			viewed := h.viewedAt(id, w.Seen, now)
 			// Looking settles everything but what waits for an answer.
-			if st.seen(viewed) && st.Reason != ReasonPermission && st.Reason != ReasonQuestion {
+			if st.seen(viewed) && !asks(st.Reason) {
 				continue
 			}
 			item := notify.SessionItem{ID: id, Title: row.Title, Tool: row.Tool, Reason: st.Reason, Trailing: st.Trailing,
-				Since: st.Since.UTC(), WorkedS: int(st.Worked / time.Second)}
+				Since: st.Since.UTC().Truncate(time.Second), WorkedS: int(st.Worked / time.Second)}
 			if !viewed.IsZero() {
 				at := viewed.UTC().Truncate(time.Second)
 				item.ViewedAt = &at
