@@ -88,11 +88,11 @@ test('a second command is refused while one runs, and the first comes back into 
   const { installs, release } = await mock(page)
   await startAndSetAside(page)
 
-  // The Packages page has its own install button for the same engine.
+  // Away and back: the page starts afresh, and knows nothing of the first.
   const nav = page.getByRole('navigation', { name: 'Main menu' })
-  await nav.getByRole('button', { name: 'This server' }).click()
-  await nav.getByRole('link', { name: 'System' }).click()
-  await page.getByRole('main').getByRole('link', { name: 'Packages' }).click()
+  await nav.getByRole('link', { name: 'Logs' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Logs' })).toBeVisible()
+  await nav.getByRole('link', { name: 'Docker' }).click()
   await page.getByRole('button', { name: 'Install Docker' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Operation in progress')

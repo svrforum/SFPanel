@@ -95,6 +95,7 @@ test('with nothing written, the new version comes with the next section and not 
 
 test('or as soon as nobody looks at the tab, unless a form was being filled in', async ({ page }) => {
   await open(page, '/settings?tab=account')
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
   await page.locator('input[type="password"]').first().fill('half a password')
   await takeOver(page)
   await setHidden(page, true)

@@ -372,7 +372,7 @@ test.describe('Korean', () => {
     await expect(page.getByRole('heading', { level: 1, name: '그룹 작업' })).toBeVisible()
     const listKo = page.getByRole('navigation', { name: '작업 목록' })
     await expect(listKo.getByRole('region', { name: '내장', exact: true }).getByRole('link')).toHaveText([
-      '패키지 업데이트', '패키지 설치', '서비스 재시작', '명령 실행', '재부팅 (필요할 때만)', '에이전트 설치 (SSH)',
+      '패키지 업데이트', '패키지 설치', '서비스 재시작', '명령 실행', '재부팅 (필요할 때만)',
     ])
     await expect(listKo.getByRole('region', { name: '내 작업', exact: true })).toBeVisible()
     await expect(page.getByTestId('task-runs-active')).toContainText('진행 중인 실행 1건')
@@ -2133,6 +2133,8 @@ test.describe('editor', () => {
     // Moves inside the app, whichever menu draws the links.
     await page.evaluate(() => { history.pushState({}, '', '/cluster/nodes'); dispatchEvent(new PopStateEvent('popstate')) })
     await expect(page).toHaveURL(/\/cluster\/nodes$/)
+    // Left, and not only by the address: the editor itself is gone.
+    await expect(editor).toHaveCount(0)
     await page.evaluate(() => { history.pushState({}, '', '/cluster/tasks'); dispatchEvent(new PopStateEvent('popstate')) })
     await expect(page).toHaveURL(/\/cluster\/tasks$/)
     await list(page).getByRole('link', { name: 'New task' }).click()
