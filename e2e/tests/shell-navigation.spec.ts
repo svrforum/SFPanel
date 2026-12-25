@@ -158,10 +158,11 @@ test('what a page can do stands at the end of its head, behind one menu', async 
   await expect(page.getByRole('menuitem')).toHaveText(['Batch', 'Create Container', 'Clean up…'])
   await page.keyboard.press('Escape')
 
-  await page.goto('/cron')
-  await expect(head.getByRole('button', { name: 'New Task' })).toBeVisible()
+  await page.route(/\/api\/v1\/(filesystems|disks\/overview)$/, (route) => route.fulfill({ json: { success: true, data: [] } }))
+  await page.goto('/disk/overview')
+  await expect(head.getByRole('button', { name: 'Attach' })).toBeVisible()
   await more.click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Logs'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Expand', 'Format'])
   await page.keyboard.press('Escape')
 
   await page.goto('/agents')
