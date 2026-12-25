@@ -38,7 +38,7 @@ const entryClass = (on: boolean) =>
 export function TaskList({ tasks, chosen, onPick, onImport }: TaskListProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const sections = taskSections(tasks, query)
+  const sections = taskSections(tasks, query, chosen.taskId)
   const none = sections.builtin.length + sections.mine.length + sections.git.length === 0
 
   const entries = (xs: ListedTask[]) =>

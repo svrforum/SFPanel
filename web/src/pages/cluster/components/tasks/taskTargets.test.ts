@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClusterNode, TaskModel } from '@/types/api'
-import { checkInputs, countTargets, runInputs } from './taskTargets'
+import { checkInputs, countTargets, runInputs, silentManagers } from './taskTargets'
 
 const node = (id: string, kind: 'manager' | 'agent' | undefined, group?: string): ClusterNode => ({
   id,
@@ -40,6 +40,12 @@ describe('countTargets', () => {
   it('counts a kind, reading a node with no kind as a manager', () => {
     expect(countTargets(NODES, { kinds: ['manager'] })).toBe(3)
     expect(countTargets(NODES, { kinds: ['agent'] })).toBe(4)
+  })
+
+  it('leaves out one that does not answer, as the run does', () => {
+    const nodes = NODES.map((n) => (['m-2', 'a-1'].includes(n.id) ? { ...n, status: 'offline' as const } : n))
+    expect(countTargets(nodes, { groups: ['web'], nodes: ['a-1'] })).toBe(1)
+    expect(silentManagers(nodes).map((n) => n.id)).toEqual(['m-2'])
   })
 
   it('counts a node in several targets once', () => {

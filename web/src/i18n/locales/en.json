@@ -1404,7 +1404,6 @@
         "trustsNext": "{{name}}: still trusts the next CA"
       },
       "rotate": "Rotate",
-      "generation": "Generation {{generation}}",
       "generationColumn": "Generation",
       "rotatedAt": "Last rotated {{time}}",
       "phase": "Phase",
@@ -1420,12 +1419,9 @@
       "newKey": "New key",
       "keyPending": "Not switched yet",
       "keyIssued": "Confirming the new key",
-      "keyMoved": "Switched",
       "pendingAgents_one": "{{count}} agent still to switch",
       "pendingAgents_other": "{{count}} agents still to switch",
-      "allMoved": "Every agent has switched",
       "fingerprint": "Fingerprint",
-      "caNever": "The cluster CA has not been rotated.",
       "raftNoTLS": "The Raft port is not under TLS: a CA rotation does not reach it.",
       "trusts": "Trusts",
       "certCA": "Certificate from",
@@ -1434,7 +1430,9 @@
       "previousCA": "Previous",
       "reason": "Reason",
       "stale": "Could not reach the leader. The last state is shown.",
-      "loadError": "Could not load the rotation state."
+      "loadError": "Could not load the rotation state.",
+      "never": "Never rotated",
+      "blocking": "These hold a rotation back now"
     },
     "leave": {
       "action": "Leave cluster",
@@ -1660,7 +1658,8 @@
           "branch": "Branch",
           "path": "File",
           "commit": "Commit"
-        }
+        },
+        "previewAndRun": "Preview and run"
       },
       "plan": {
         "title": "Preview: {{name}}",

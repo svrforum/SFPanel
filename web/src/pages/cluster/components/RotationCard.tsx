@@ -22,7 +22,7 @@ export interface RotationColumn<R> {
 // waits for, and each node's part in it. The leader's waiting lines carry the
 // node's name and the reason; a reason this page knows is worded in its
 // language, any other is shown as sent.
-export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, summary, action, failure, waiting, columns, rows, children }: {
+export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, summary, action, failure, waiting, columns, rows, blocking = [], children }: {
   /** data-testid suffix: rotation-<id>. */
   id: string
   icon: LucideIcon
@@ -34,6 +34,8 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
   /** The columns between the name and online ones and "follows". */
   columns: RotationColumn<R>[]
   rows: R[]
+  /** Those that would hold the next rotation back, while none runs. */
+  blocking?: RotationRow[]
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -81,6 +83,15 @@ export function RotationCard<R extends RotationRow>({ id, icon: Icon, title, sum
       )}
 
       {failure && <RotationFailureNote failure={failure} />}
+
+      {blocking.length > 0 && (
+        <div className="rounded-xl bg-warning/10 p-3 text-body text-warning">
+          <p id={`rotation-${id}-blocking`} className="font-medium">{t('cluster.security.blocking')}</p>
+          <ul aria-labelledby={`rotation-${id}-blocking`} className="mt-1 space-y-0.5">
+            {blocking.map((r) => <li key={r.id} className="break-words">{r.name} · {r.online ? t('cluster.security.followsNot') : t('cluster.status.offline')}</li>)}
+          </ul>
+        </div>
+      )}
 
       {rows.length > 0 && (
         <>

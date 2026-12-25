@@ -184,9 +184,9 @@ test('an agent that runs but does not reach its server reads as not connected', 
   const m1 = row(page, 'm-1')
   await expect(m1.getByText('연결됨', { exact: true })).toHaveCount(2)
   await expect(m1).toContainText('고정됨(hold)')
-  // What the match compares: the addresses, not the group or metadata.
-  await expect(m1.getByText('주소가 중앙 값과 같음', { exact: true })).toHaveCount(2)
-  await expect(m1).toContainText('마지막 keepalive 2026-11-26 10:00:00')
+  // Connected to the address it should be: neither that nor the last keepalive is news.
+  await expect(m1).not.toContainText('주소가 중앙 값과 같음')
+  await expect(m1).not.toContainText('keepalive')
 
   await expect(row(page, 'a-2')).toContainText('응답 없음')
   await expect(row(page, 'm-2')).toContainText('업데이트하세요')
@@ -195,11 +195,25 @@ test('an agent that runs but does not reach its server reads as not connected', 
   expect([...new Set(asked)].sort()).toEqual(['a-1', 'm-1', 'm-2'])
 })
 
+// Saved once and then in the way of the servers: one closed line until opened.
+const openValues = (page: Page) => page.getByRole('button', { name: '연결값', exact: true }).click()
+
+test('the connection values are one closed line once saved, and open where there are none', async ({ page }) => {
+  await mock(page)
+  await page.goto('/agents')
+  const toggle = page.getByRole('button', { name: '연결값', exact: true })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(field(page, FIELDS.zabbixServer)).toHaveCount(0)
+  await toggle.click()
+  await expect(field(page, FIELDS.zabbixServer)).toHaveValue('192.0.2.10')
+})
+
 test('saving the connection values sends them and keeps them', async ({ page }) => {
   // The operator looked at agent-1 last: a request that is not the attached
   // manager's own would carry node=a-1, to an agent that holds no settings.
   const { settings } = await mock(page, { current: 'a-1' })
   await page.goto('/agents')
+  await openValues(page)
   await expect(field(page, FIELDS.zabbixServer)).toHaveValue('192.0.2.10')
 
   await field(page, FIELDS.zabbixServer).fill('192.0.2.10,198.51.100.7')
@@ -254,6 +268,7 @@ test('deploy opens the group task run with the chosen servers', async ({ page })
 test('re-apply takes every server that has the agent', async ({ page }) => {
   await mock(page)
   await page.goto('/agents')
+  await openValues(page)
   // node-b could not say whether it has one, and agent-2 is offline.
   await page.getByRole('link', { name: 'Wazuh 연결값 다시 적용 (2대)', exact: true }).click()
 
@@ -297,6 +312,7 @@ test('values typed and not saved hold deploying and re-applying until they are s
   await page.goto('/agents')
   await row(page, 'm-1').getByRole('checkbox').click()
   await expect(page.getByRole('link', { name: 'Wazuh 배포', exact: true })).toBeVisible()
+  await openValues(page)
   await expect(page.getByRole('link', { name: 'Wazuh 연결값 다시 적용 (2대)', exact: true })).toBeVisible()
 
   await field(page, FIELDS.wazuhManager).fill('192.0.2.11')
@@ -384,8 +400,6 @@ test('the server table is a section with a heading, a select column and one load
   await expect(servers.getByRole('columnheader', { name: '선택', exact: true })).toHaveCount(1)
   await expect(row(page, 'm-1')).toContainText('연결됨')
   await expect(servers.getByRole('status')).toHaveText('')
-  // The group and metadata note sits under the table too: "matches" says nothing of them.
-  await expect(servers).toContainText('그룹·메타데이터는 새로 등록하는 서버에만 적용돼요')
 })
 
 test('a server list that cannot be read again says what failed', async ({ page }) => {

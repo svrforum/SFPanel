@@ -1394,7 +1394,6 @@
         "trustsNext": "{{name}}: 아직 다음 CA를 신뢰함"
       },
       "rotate": "교체",
-      "generation": "세대 {{generation}}",
       "generationColumn": "세대",
       "rotatedAt": "마지막 교체 {{time}}",
       "phase": "단계",
@@ -1410,12 +1409,9 @@
       "newKey": "새 키",
       "keyPending": "적용 전",
       "keyIssued": "새 키 확인 중",
-      "keyMoved": "적용됨",
       "pendingAgents_one": "새 키를 아직 적용하지 않은 에이전트 {{count}}대",
       "pendingAgents_other": "새 키를 아직 적용하지 않은 에이전트 {{count}}대",
-      "allMoved": "모든 에이전트에 새 키가 적용됐어요",
       "fingerprint": "지문",
-      "caNever": "클러스터 CA를 교체한 적이 없어요.",
       "raftNoTLS": "Raft 포트가 TLS가 아니라 CA 교체가 닿지 않아요.",
       "trusts": "믿는 CA",
       "certCA": "인증서 발급 CA",
@@ -1424,7 +1420,9 @@
       "previousCA": "이전",
       "reason": "이유",
       "stale": "리더에 닿지 못했어요. 마지막 상태를 보여 줘요.",
-      "loadError": "교체 상태를 불러오지 못했어요."
+      "loadError": "교체 상태를 불러오지 못했어요.",
+      "never": "교체한 적이 없어요",
+      "blocking": "지금 교체를 막는 서버"
     },
     "leave": {
       "action": "클러스터 떠나기",
@@ -1647,7 +1645,8 @@
           "branch": "브랜치",
           "path": "파일",
           "commit": "커밋"
-        }
+        },
+        "previewAndRun": "미리보고 실행"
       },
       "plan": {
         "title": "미리보기: {{name}}",

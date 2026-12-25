@@ -134,12 +134,14 @@ test('shows where each rotation stands', async ({ page }) => {
 
   const jwt = card(page, 'jwt')
   await expect(jwt).toContainText('JWT key')
-  await expect(jwt).toContainText('Generation 1')
-  // A manager whose heartbeat has not said which key it runs.
-  await expect(jwt.getByRole('row', { name: /manager-02/ })).toContainText('—')
+  await expect(jwt).toContainText('Last rotated 10/29/2026')
+  // Only the server that would hold a rotation back is listed.
+  await expect(jwt.getByRole('list', { name: 'These hold a rotation back now' })).toHaveText('manager-02 · Offline')
+  await expect(jwt).not.toContainText('manager-01')
 
   const proxy = card(page, 'proxy')
-  await expect(proxy).toContainText('Generation 2')
+  // While it runs, every manager and the newest secret it takes.
+  await expect(proxy.getByRole('row', { name: /manager-01/ })).toContainText('2')
   // The phase in the panel's words, the leader's own word kept as the title.
   await expect(proxy.getByTestId('phase')).toHaveText('Distributing')
   await expect(proxy.getByTestId('phase').getByTitle('next')).toBeVisible()
@@ -148,8 +150,8 @@ test('shows where each rotation stands', async ({ page }) => {
   const keys = card(page, 'agent-keys')
   await expect(keys).toContainText('1 agent still to switch')
   await expect(keys.getByRole('columnheader', { name: 'Supports rotation' })).toBeVisible()
-  await expect(keys.getByRole('row', { name: /agent-02/ })).toContainText('Runs a version that does not support rotation')
-  await expect(keys.getByRole('row', { name: /agent-02/ })).toContainText('Switched')
+  await expect(keys.getByRole('row', { name: /agent-02/ })).toHaveCount(0)
+  await expect(keys.getByRole('list', { name: 'These hold a rotation back now' })).toHaveText('agent-02 · Runs a version that does not support rotation')
   await expect(keys.getByRole('row', { name: /agent-01/ })).toContainText('Runs a version that supports rotation')
 
   const ca = card(page, 'ca')
@@ -169,12 +171,13 @@ test('shows where each rotation stands', async ({ page }) => {
 // Every agent of a cluster that never rotated its keys was said to have the new one.
 test('says nothing of new keys before the first rotation of them', async ({ page }) => {
   const never = state({ caPhase: null })
-  never.agent_keys = { ...never.agent_keys, generation: 0, pending: 0, agents: never.agent_keys.agents.map((a) => ({ ...a, pending: false, issued: false })) }
+  never.agent_keys = { ...never.agent_keys, started_at: '', generation: 0, pending: 0, agents: never.agent_keys.agents.map((a) => ({ ...a, pending: false, issued: false })) }
   await mock(page, { rotation: () => never })
   await page.goto('/cluster/security')
   const keys = card(page, 'agent-keys')
-  await expect(keys.getByRole('row', { name: /agent-01/ })).toContainText('Online')
-  await expect(keys.getByRole('columnheader')).toHaveText(['Name', 'Status', 'Supports rotation'])
+  await expect(keys.getByRole('list', { name: 'These hold a rotation back now' })).toContainText('agent-02')
+  await expect(keys).toContainText('Never rotated')
+  await expect(keys.getByRole('columnheader')).toHaveCount(0)
   await expect(keys).not.toContainText('Switched')
 })
 

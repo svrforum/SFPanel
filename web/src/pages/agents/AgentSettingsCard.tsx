@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { ChevronDown, RefreshCw } from 'lucide-react'
 import { StatusPill } from '@/components/StatusPill'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, type ApiError } from '@/lib/api'
@@ -77,7 +78,13 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
   const [refused, setRefused] = useState<Refusal | null>(null)
   const values = draft ?? (settings ? inputOf(settings) : EMPTY)
 
+  // Set once, and then in the way of the servers: closed while it is saved and nothing is typed.
+  const [opened, setOpened] = useState(false)
+  const open = opened || draft !== null || (settings ? !settings.saved : !!loadError)
+  const bodyId = `${ids}-body`
+
   const change = (f: Field, value: string) => {
+    setOpened(true)
     onDraft(write(values, f, value))
     setSaved(false)
     setRefused(null)
@@ -149,9 +156,21 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
   return (
     <section aria-labelledby={`${ids}-title`} className="space-y-4 rounded-2xl bg-card p-4 md:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={`${ids}-title`} className="text-heading font-semibold">{t('agents.settings.title')}</h2>
+        <h2 id={`${ids}-title`} className="text-heading font-semibold">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? bodyId : undefined}
+            onClick={() => setOpened(!open)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
+          >
+            <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', !open && '-rotate-90')} />
+            {t('agents.settings.title')}
+          </button>
+        </h2>
         <StatusPill tone="secondary">{t('agents.settings.shared')}</StatusPill>
       </div>
+      {open && <div id={bodyId} className="space-y-4">
 
       {loadError && !settings ? (
         <div role="alert" className="flex flex-wrap items-center gap-2">
@@ -196,6 +215,7 @@ export function AgentSettingsCard({ settings, loadError, onRetry, onSaved, draft
         </div>
         <HoldLines holds={{ zabbix: reapplyState.zabbix.holds, wazuh: reapplyState.wazuh.holds }} unsavedId={unsavedId} valuesId={valuesId} />
       </div>
+      </div>}
     </section>
   )
 }

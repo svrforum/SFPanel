@@ -269,7 +269,7 @@ test('lists built-in, own and Git tasks apart, in English, and the search narrow
   await mock(page)
   await page.goto('/cluster/tasks')
   await expect(items(page, 'Built-in')).toHaveText([
-    'Package update', 'Package install', 'Service restart', 'Run a command', 'Reboot (only when required)', 'Agent install (SSH)',
+    'Package update', 'Package install', 'Service restart', 'Run a command', 'Reboot (only when required)',
   ])
   await expect(items(page, 'My tasks')).toHaveText(['Deploy web', 'Rotate logs'])
   // Git tasks sit under their repository.
@@ -421,6 +421,12 @@ const planReply = (over: Record<string, unknown> = {}): Reply => ok({
 const started = (runId = '20261101-120000-abcdef'): Reply => ({ status: 202, body: { success: true, data: { run_id: runId } } })
 
 const setup = (page: Page) => page.getByTestId('task-pane-setup')
+async function openInstall(page: Page) {
+  const search = list(page).getByRole('searchbox', { name: 'Search tasks' })
+  await search.fill('Agent install')
+  await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+  await search.fill('')
+}
 const previewDialog = (page: Page) => page.getByRole('dialog')
 const posts = (calls: Call[], path: string) => calls.filter((c) => c.method === 'POST' && c.path === path)
 
@@ -899,6 +905,26 @@ test.describe('run setup', () => {
     await expect(recent).not.toContainText('r-other')
   })
 
+  // Said after the whole form had been filled in, by the preview.
+  test('a manager that does not answer is said at once, and a silent server cannot be ticked', async ({ page }) => {
+    await mock(page, { taskDetails: TASK_DETAILS })
+    let silent = ['m-2', 'a-3']
+    await page.route('**/api/v1/cluster/nodes', (route) => route.fulfill({ json: { success: true, data: {
+      nodes: nodes.map((n) => ({ ...n, status: silent.includes(n.id) ? 'offline' : 'online' })), local_id: 'm-1', is_leader: true,
+    } } }))
+    await page.goto(`/cluster/tasks/${DEPLOY_ID}`)
+    const note = setup(page).getByTestId('task-managers-silent')
+    const run = setup(page).getByRole('button', { name: 'Preview and run' })
+    await expect(note).toContainText(`Waiting for: ${nodes.find((n) => n.id === 'm-2')!.name}`)
+    await expect(run).toBeDisabled()
+    const row = setup(page).getByRole('listitem').filter({ hasText: nodes.find((n) => n.id === 'a-3')!.name })
+    await expect(row).toContainText('Offline')
+    await expect(row.getByRole('checkbox')).toBeDisabled()
+    silent = ['a-3']
+    await expect(note).toHaveCount(0, { timeout: 15_000 })
+    await expect(run).toBeEnabled()
+  })
+
   test('recent runs that did not load say why, not that the task has not run', async ({ page }) => {
     await mock(page, {
       taskDetails: TASK_DETAILS,
@@ -918,8 +944,7 @@ test.describe('run setup', () => {
       await mock(page, { taskDetails: TASK_DETAILS })
       await page.goto(`/cluster/tasks/${DEPLOY_ID}`)
       await expect(setup(page).getByTestId('task-target-count')).toHaveText('대상 2대')
-      await expect(setup(page).getByRole('button', { name: '미리보기' })).toBeVisible()
-      await expect(setup(page).getByRole('button', { name: '실행', exact: true })).toBeVisible()
+      await expect(setup(page).getByRole('button', { name: '미리보고 실행' })).toBeVisible()
       await expect(setup(page)).toContainText('묶음 크기')
       await expect(setup(page)).toContainText('실패하면 멈춤')
     })
@@ -1448,7 +1473,7 @@ test.describe('run progress', () => {
   test.describe('phone', () => {
     test.use({ viewport: { width: 412, height: 860 }, hasTouch: true })
 
-    test('nodes are cards, and a step tapped shows its output below', async ({ page }) => {
+    test('nodes are cards, and a step tapped shows its output under it, in its card', async ({ page }) => {
       const job = { id: 'j-a2-1', run_id: RUN_ID, kind: 'service', changed: false, started_at: seen }
       await mock(page, {
         runDetails: { [RUN_ID]: runDetail(liveRun(), FIRST_BATCH) },
@@ -1466,8 +1491,9 @@ test.describe('run progress', () => {
       await card.getByRole('button', { name: /Restart nginx/ }).click()
       const output = page.getByTestId('task-node-output')
       await expect(output).toContainText('restarting nginx')
+      await expect(card.getByTestId('task-node-output')).toHaveCount(1)
       const [o, c] = await Promise.all([output.boundingBox(), cards.last().boundingBox()])
-      expect(o && c && o.y > c.y).toBe(true)
+      expect(o && c && o.y < c.y).toBe(true)
       expect(o && o.x >= 0 && o.x + o.width <= 412).toBe(true)
     })
 
@@ -2465,11 +2491,12 @@ test.describe('agent install', () => {
   const host = (page: Page, n: number) => pane(page).getByRole('textbox', { name: `Server ${n}: IP or host`, exact: true })
   const started = (over: Record<string, unknown> = {}): Reply => ({ status: 202, body: { success: true, data: { run_id: 'i-1', ...over } } })
 
-  test('opens from the end of the built-in list, across a reload, with nothing to clone or edit', async ({ page }) => {
+  test('is found by a search, and opens again across a reload, with nothing to clone or edit', async ({ page }) => {
     const { requests } = await mock(page)
     await page.goto('/cluster/tasks')
-    await expect(items(page, 'Built-in').last()).toHaveText('Agent install (SSH)')
-    await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+    // Add server opens it: the list has it for one who looks for it, and while it is open.
+    await expect(items(page, 'Built-in').last()).toHaveText('Reboot (only when required)')
+    await openInstall(page)
     await expect(page).toHaveURL(new RegExp(`${INSTALL_PATH}$`))
     const chosen = () => section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' })
     await expect(chosen()).toHaveAttribute('aria-current', 'page')
@@ -2725,7 +2752,7 @@ test.describe('agent install', () => {
     const reopen = async () => {
       await section(page, 'Built-in').getByRole('link', { name: 'Run a command' }).click()
       await expect(page.getByTestId('task-pane-setup')).toBeVisible()
-      await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+      await openInstall(page)
       await expect(pane(page)).toBeVisible()
     }
     await reopen()
@@ -2742,7 +2769,7 @@ test.describe('agent install', () => {
     await expect(page).toHaveURL(/\/cluster\/tasks\/runs\/i-1$/)
 
     // Opened again from the run, the form is empty.
-    await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+    await openInstall(page)
     await expect(account.getByLabel('Login password', { exact: true })).toHaveValue('')
 
     // A key, read from a file, with its passphrase.
@@ -2766,7 +2793,7 @@ test.describe('agent install', () => {
       const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + location.href)
       expect(kept).not.toContain(secret)
     }
-    await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+    await openInstall(page)
     await account.getByRole('radio', { name: 'Private key' }).check()
     await expect(account.getByRole('textbox', { name: 'Private key' })).toHaveValue('')
     await expect(account.getByLabel('Key passphrase', { exact: true })).toHaveValue('')
@@ -2826,7 +2853,7 @@ test.describe('agent install', () => {
     expect(calls.map((c) => (c.body as { account: unknown }).account)).toEqual(
       Array(4).fill({ user: 'ubuntu', method: 'password', password: PASSWORD, sudo_password: SUDO }),
     )
-    await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+    await openInstall(page)
     await expect(password).toHaveValue('')
     await account.getByRole('checkbox', { name: 'The sudo password is the login password' }).click()
     await expect(sudo).toHaveValue('')
@@ -2922,7 +2949,7 @@ test.describe('agent install', () => {
       expect(stored).not.toContain(PASSWORD)
 
       // Opened again, the pane starts on it.
-      await section(page, 'Built-in').getByRole('link', { name: 'Agent install (SSH)' }).click()
+      await openInstall(page)
       await expect(chooser(page)).toHaveValue(NEW.id)
       await expect(account(page).getByTestId('install-login-summary')).toHaveText('ubuntu · Password · sudo takes the login password')
     })

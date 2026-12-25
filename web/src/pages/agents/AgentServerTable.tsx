@@ -71,6 +71,8 @@ function AgentCellView({ cell }: { cell: AgentCell }) {
   const { t, i18n } = useTranslation()
   // An agent that is not there, or the old Zabbix agent, has no agent config to compare and no connection to judge.
   const judged = cell.install !== 'none' && cell.install !== 'legacy'
+  // As it should be: that it matches, and when it was last heard, say nothing more.
+  const connected = cell.connection?.state === 'connected'
   return (
     <div className="space-y-1.5 text-body">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -81,15 +83,15 @@ function AgentCellView({ cell }: { cell: AgentCell }) {
       </p>
       {judged && (cell.configError ? (
         <p className="break-words text-caption text-destructive">{t('agents.readError', { error: cell.configError })}</p>
-      ) : (
+      ) : cell.match !== 'same' || !connected ? (
         <p className={cn('break-words text-caption', cell.match === 'different' ? 'text-warning' : 'text-muted-foreground')}>{matchText(cell, t)}</p>
-      ))}
+      ) : null)}
       {judged && cell.duplicates && <p className="break-words text-caption text-warning">{t('agents.duplicates', { keys: cell.duplicates.join(', ') })}</p>}
       {cell.connection && (
         <div className="space-y-0.5">
           <StatusPill tone={cell.connection.tone}>{connectionText(cell.connection.state, t)}</StatusPill>
           {cell.connection.detail && <p className="break-words text-caption text-muted-foreground">{cell.connection.detail}</p>}
-          {cell.connection.lastKeepalive && <p className="text-caption text-muted-foreground">{t('agents.lastKeepalive', { time: cell.connection.lastKeepalive })}</p>}
+          {cell.connection.lastKeepalive && !connected && <p className="text-caption text-muted-foreground">{t('agents.lastKeepalive', { time: cell.connection.lastKeepalive })}</p>}
         </div>
       )}
       {cell.readAt !== undefined && <p className="text-caption text-muted-foreground">{t('agents.readAt', { time: new Date(cell.readAt).toLocaleTimeString(i18n.language) })}</p>}
@@ -275,9 +277,6 @@ export function AgentServerTable({ nodes, leaderId, loads, settings, dirty, retr
           )
         })}
       </div>
-
-      {/* "Matches" compares addresses; these two take effect only at enrollment. */}
-      <p className="text-caption text-muted-foreground">{t('agents.settings.enrollNote')}</p>
     </section>
   )
 }

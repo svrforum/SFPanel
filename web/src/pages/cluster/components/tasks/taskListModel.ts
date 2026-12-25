@@ -25,17 +25,22 @@ export function repoLabel(repo: string | undefined): string {
   return repo.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '')
 }
 
+/** Monitoring agents opens the first two, Add server the last. */
+const ELSEWHERE: ReadonlySet<string> = new Set(['builtin/zabbix-agent', 'builtin/wazuh-agent', 'builtin/agent-install'])
+
 /**
  * Splits the list into built-in, the operator's own and Git tasks, the Git
  * ones by repository (one repository whatever the case it was typed in, as
  * the server matches it), keeping the server's order inside each. query
  * matches the name or description on screen, case aside.
  */
-export function taskSections(tasks: ListedTask[], query: string): TaskSections {
+export function taskSections(tasks: ListedTask[], query: string, open?: string): TaskSections {
   const q = query.trim().toLowerCase()
+  // Those another page opens, with the values it holds, stand there and not
+  // in the list, but for the one that is open; a search still finds them.
   const shown = q
     ? tasks.filter((x) => x.name.toLowerCase().includes(q) || x.description.toLowerCase().includes(q))
-    : tasks
+    : tasks.filter((x) => !ELSEWHERE.has(x.task.id) || x.task.id === open)
   const out: TaskSections = { builtin: [], mine: [], git: [] }
   const repos = new Map<string, GitRepoSection>()
   for (const x of shown) {

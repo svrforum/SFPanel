@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Copy, Eye, Loader2, Pencil, Play, Trash2 } from 'lucide-react'
+import { AlertTriangle, Copy, Loader2, Pencil, Play, Trash2 } from 'lucide-react'
 import { api, type ApiError } from '@/lib/api'
 import { taskErrorMessage } from '@/lib/taskErrors'
 import { cn, formatDate } from '@/lib/utils'
 import { NO_PREFILL, prefilledValues, type RunPrefill } from '@/lib/taskPrefill'
+import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -14,7 +15,7 @@ import type { ClusterNode, RunRecord, TaskModel, TaskPlan, TaskRunRequest, TaskS
 import { builtinText } from './taskBuiltins'
 import { TaskTargetPicker, type PickedTargets } from './TaskTargetPicker'
 import { TaskPlanDialog, type FilledInput } from './TaskPlanDialog'
-import { checkInputs, countTargets, runInputs, type InputProblem } from './taskTargets'
+import { checkInputs, countTargets, runInputs, silentManagers, type InputProblem } from './taskTargets'
 import { runErrorText, type RunErrorText } from './taskPlan'
 import { runStatusText, runStatusTone } from './taskRunStatus'
 import { clonePath, editPath } from './taskForm'
@@ -33,6 +34,7 @@ interface TaskRunSetupProps {
 }
 
 const RECENT_RUNS = 5
+const NODES_POLL_MS = 10_000
 
 /** The built-in that runs a command typed in: its command may be a script of several lines. */
 const COMMAND_TASK_ID = 'builtin/command'
@@ -56,8 +58,8 @@ interface Review {
 }
 
 // The chosen task, set up to run: what it does, the values it asks for, the
-// nodes it takes and how, then [Preview] and [Run]. Both open the preview,
-// and only its own button, which says how many nodes it runs on, starts the
+// nodes it takes and how, then one button. It opens the preview,
+// and only the preview's own button, which says how many nodes it runs on, starts the
 // run: a command or a reboot on every node is one press away otherwise, and
 // nothing the server checks stops it. The last runs of the task sit
 // underneath. Above them, what can be done to the task itself: the
@@ -186,18 +188,22 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
     return () => { live = false }
   }, [task.id, t, prefill])
 
-  useEffect(() => {
-    let live = true
+  // Again as it goes: one that was silent may answer while the form is filled in.
+  const loadNodes = useCallback(() => {
     api.getClusterNodes().then(
-      (r) => live && setNodes([...r.nodes].sort(byName)),
+      (r) => {
+        if (!mounted.current) return
+        setNodes([...r.nodes].sort(byName))
+        setNodesError(null)
+      },
       (err) => {
-        if (!live) return
-        setNodes([])
+        if (!mounted.current) return
+        setNodes((known) => known ?? [])
         setNodesError(taskErrorMessage(err, t))
       },
     )
-    return () => { live = false }
-  }, [t])
+  }, [mounted, t])
+  useVisibleInterval(loadNodes, NODES_POLL_MS)
 
   const model = detail?.task
   const nodeName = useCallback((nodeId: string) => nodes?.find((n) => n.id === nodeId)?.name ?? nodeId, [nodes])
@@ -229,7 +235,9 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
     const n = Number(batch)
     return Number.isInteger(n) && n >= 1 ? n : model.batch || 1
   })()
-  // Nothing to take: Preview and Run say so beside them rather than ask the
+  // No run starts without every manager: said before the form is filled in.
+  const waitFor = silentManagers(nodes ?? [])
+  // Nothing to take: the button says so beside it rather than ask the
   // server. When the nodes could not be read the count means nothing, and
   // the server is left to judge.
   const noTargets = nodes !== null && !nodesError && countTargets(nodes, targets) === 0
@@ -294,9 +302,9 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
     }
   }
 
-  // [Preview] and [Run] both open the preview. A value missing or too large
-  // holds them back: it is said under its field, which takes the focus, and
-  // beside the buttons, which may be a screen below it on a phone. A preview
+  // The button opens the preview, whose own button runs it. A value missing or
+  // too large holds it back: it is said under its field, which takes the focus,
+  // and beside the button, which may be a screen below it on a phone. A preview
   // that answers once the operator has left this task opens nothing.
   const go = async () => {
     setAttempted(true)
@@ -334,11 +342,16 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
 
   const inputs = model.inputs ?? []
   const total = problemOf('*')
-  // What held [Preview] and [Run] back, once one was pressed.
+  // What held the button back, once pressed.
   const held = attempted && (problems.length > 0 || noTargets)
 
   return (
     <div className="space-y-5">
+      {waitFor.length > 0 && (
+        <p role="status" data-testid="task-managers-silent" className="rounded-xl bg-warning/10 px-3 py-2 text-body text-warning break-words">
+          {t('cluster.tasks.plan.managersNotReady')} {waitFor.map((n) => n.name).join(', ')}
+        </p>
+      )}
       {inputs.length > 0 && (
         <section aria-labelledby={`${id}-inputs`} className="space-y-3">
           <h3 id={`${id}-inputs`} className="text-body font-semibold">{t('cluster.tasks.setup.inputs')}</h3>
@@ -419,16 +432,10 @@ function RunForm({ task, prefill }: { task: TaskView; prefill: RunPrefill }) {
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => go()} disabled={busy}>
-          <Eye className="h-4 w-4" />
-          {t('cluster.tasks.setup.preview')}
-        </Button>
-        <Button onClick={() => go()} disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-          {t('cluster.tasks.setup.run')}
-        </Button>
-      </div>
+      <Button onClick={() => go()} disabled={busy || waitFor.length > 0}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+        {t('cluster.tasks.setup.previewAndRun')}
+      </Button>
 
       {(error || held) && (
         <div role="alert" data-testid="task-run-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-body text-destructive space-y-1">

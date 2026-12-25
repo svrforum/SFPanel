@@ -31,6 +31,13 @@ describe('taskSections', () => {
     ])
   })
 
+  it('leaves out the ones other pages open, unless they are looked for', () => {
+    const all = [...TASKS, listed('builtin/agent-install', 'builtin', 'Install SFPanel over SSH'), listed('builtin/zabbix-agent', 'builtin', 'Zabbix agent')]
+    expect(names(taskSections(all, '').builtin)).toEqual(['Package update', 'Run a command'])
+    expect(names(taskSections(all, 'zabbix').builtin)).toEqual(['Zabbix agent'])
+    expect(names(taskSections(all, '', 'builtin/agent-install').builtin)).toContain('Install SFPanel over SSH')
+  })
+
   it('matches the name or the description, case aside', () => {
     expect(names(taskSections(TASKS, '  PACKAGE ').builtin)).toEqual(['Package update'])
     const byDescription = taskSections(TASKS, 'as root')

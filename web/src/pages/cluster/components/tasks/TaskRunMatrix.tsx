@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LayoutDashboard, SquareTerminal } from 'lucide-react'
@@ -25,6 +26,8 @@ interface TaskRunMatrixProps {
   rowsHeader?: string
   /** Where a row's server opens: its terminal and its dashboard; null for a row with nowhere to go. Absent, no row has links. */
   serverLinks?: (rowId: string) => { terminal: string; open: string } | null
+  /** On a phone, the chosen step's output, which opens under it in its card. */
+  output?: ReactNode
 }
 
 const isChosen = (chosen: ChosenCell | null, node: string, step: number) => chosen?.node === node && chosen.step === step
@@ -37,7 +40,7 @@ const TEXT_LINK = 'inline-flex min-h-10 items-center gap-1.5 rounded-md text-bod
 // steps listed. Every cell is a button that opens that step's output. Why a
 // node stopped or failed is written under its name in both, and a row the
 // page gives links to leads to that server's terminal and dashboard.
-export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, rowsHeader, serverLinks }: TaskRunMatrixProps) {
+export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, rowsHeader, serverLinks, output }: TaskRunMatrixProps) {
   const { t } = useTranslation()
   const label = (row: RunRow, i: number) =>
     t('cluster.tasks.run.cellLabel', { node: row.name, step: steps[i], state: cellText(row.cells[i], t) })
@@ -151,6 +154,7 @@ export function TaskRunMatrix({ rows, steps, chosen, onChoose, onChooseNode, row
                       <span className="flex-1 min-w-0 break-words">{steps[i]}</span>
                       <StatusPill tone={cellTone(c)} className="shrink-0">{cellText(c, t)}</StatusPill>
                     </button>
+                    {output && isChosen(chosen, row.id, i) && <div className="mt-1">{output}</div>}
                   </li>
                 ))}
               </ol>

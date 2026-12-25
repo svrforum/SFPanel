@@ -4,7 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { GROUP_LABEL, isAgent } from '@/lib/clusterNodes'
 import type { ClusterNode } from '@/types/api'
-import { countTargets } from './taskTargets'
+import { countTargets, isSilentTarget } from './taskTargets'
 
 /** A run's targets with every list present: what the picker edits and the request sends. */
 export interface PickedTargets {
@@ -107,17 +107,19 @@ export function TaskTargetPicker({ nodes, nodesError, targets, onChange, disable
           {(nodes ?? []).map((n) => {
             const box = `${id}-node-${n.id}`
             const group = n.labels?.[GROUP_LABEL] ?? ''
+            const silent = isSilentTarget(n)
             return (
               <li key={n.id} className="flex items-center gap-2.5 px-3 py-2">
                 <Checkbox
                   id={box}
                   checked={targets.nodes.includes(n.id)}
-                  disabled={disabled}
+                  // One the address or the task names can still be taken off.
+                  disabled={disabled || (silent && !targets.nodes.includes(n.id))}
                   onCheckedChange={() => onChange({ ...targets, nodes: toggle(targets.nodes, n.id) })}
                 />
                 <label htmlFor={box} className="min-w-0 flex-1 text-body break-words cursor-pointer">{n.name}</label>
-                <span className="shrink-0 text-caption text-muted-foreground">
-                  {isAgent(n) ? t('cluster.kind.agent') : t('cluster.kind.manager')}
+                <span className={cn('shrink-0 text-caption', silent ? 'text-destructive' : 'text-muted-foreground')}>
+                  {silent ? t('cluster.status.offline') : isAgent(n) ? t('cluster.kind.agent') : t('cluster.kind.manager')}
                   {group && ` · ${group}`}
                 </span>
               </li>

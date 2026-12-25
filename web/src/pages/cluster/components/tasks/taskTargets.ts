@@ -18,9 +18,17 @@ export function targetedBy(n: ClusterNode, targets: TaskTargets): boolean {
   return (targets.kinds ?? []).includes(kind) || (targets.nodes ?? []).includes(n.id)
 }
 
-/** How many of nodes the targets take: their union, each node once. */
+/** Not answering: a run leaves it out, and while it is a manager no run starts. */
+export const isSilentTarget = (n: Pick<ClusterNode, 'status'>) => n.status === 'offline'
+
+/** How many of nodes a run would take: the targets' union, each node once, without those that do not answer. */
 export function countTargets(nodes: ClusterNode[], targets: TaskTargets): number {
-  return nodes.filter((n) => targetedBy(n, targets)).length
+  return nodes.filter((n) => !isSilentTarget(n) && targetedBy(n, targets)).length
+}
+
+/** The managers no run starts without: known before the form is filled in. */
+export function silentManagers(nodes: ClusterNode[]): ClusterNode[] {
+  return nodes.filter((n) => isSilentTarget(n) && !isAgent(n))
 }
 
 // The server's caps on a run's values (handler.go maxInputBytes,

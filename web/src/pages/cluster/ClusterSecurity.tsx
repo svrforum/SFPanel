@@ -22,7 +22,7 @@ import { TypeToConfirmDialog } from '@/components/TypeToConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { KindBadge } from './components/KindBadge'
-import { RotationCard, RotationFailureNote, type RotationColumn } from './components/RotationCard'
+import { RotationCard, RotationFailureNote, type RotationColumn, type RotationRow } from './components/RotationCard'
 import { CARotationStepper } from './components/CARotationStepper'
 
 type Secret = 'jwt' | 'proxy' | 'agentKeys' | 'ca'
@@ -144,12 +144,13 @@ export default function ClusterSecurity() {
   }
 
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(i18n.language) : '')
-  const generation = (n: number) => <span>{t('cluster.security.generation', { generation: n })}</span>
+  const lastRotated = (iso?: string) => (iso ? t('cluster.security.rotatedAt', { time: when(iso) }) : t('cluster.security.never'))
+  // Between rotations only the servers that would hold one back are worth a line.
+  const blocks = (r: RotationRow) => !r.online || !r.can_rotate
   const rotateButton = (secret: Secret, onClick: () => void, disabled = false) => (
     <Button
       size="sm"
-      variant={secret === 'jwt' || secret === 'ca' ? 'destructive' : 'outline'}
-     
+      variant="outline"
       onClick={onClick}
       loading={busy === secret}
       disabled={disabled || (busy !== null && busy !== secret)}
@@ -164,13 +165,10 @@ export default function ClusterSecurity() {
   }
   const agentKey: RotationColumn<RotationAgent> = {
     header: t('cluster.security.newKey'),
-    cell: (a) =>
-      a.pending ? (
-        <StatusPill tone="warning">{a.issued ? t('cluster.security.keyIssued') : t('cluster.security.keyPending')}</StatusPill>
-      ) : (
-        <StatusPill tone="success">{t('cluster.security.keyMoved')}</StatusPill>
-      ),
+    cell: (a) => <StatusPill tone="warning">{a.issued ? t('cluster.security.keyIssued') : t('cluster.security.keyPending')}</StatusPill>,
   }
+  const agents = rotation.agent_keys.agents ?? []
+  const proxyMoving = !!rotation.proxy.phase && rotation.proxy.phase !== 'done'
 
   const ca = rotation.ca
   const caRot = ca.rotation
@@ -216,67 +214,51 @@ export default function ClusterSecurity() {
         id="jwt"
         icon={KeyRound}
         title={t('cluster.security.jwt')}
-        summary={
-          <>
-            {generation(rotation.jwt.generation)}
-            {rotation.jwt.rotated_at && <span>· {t('cluster.security.rotatedAt', { time: when(rotation.jwt.rotated_at) })}</span>}
-          </>
-        }
+        summary={lastRotated(rotation.jwt.rotated_at)}
         action={rotateButton('jwt', () => rotate('jwt'))}
         failure={failures.jwt}
-        columns={[managerGeneration]}
-        rows={rotation.jwt.managers ?? []}
+        columns={[]}
+        rows={[]}
+        blocking={(rotation.jwt.managers ?? []).filter(blocks)}
       />
 
       <RotationCard
         id="proxy"
         icon={Network}
         title={t('cluster.security.proxy')}
-        summary={
-          <>
-            {generation(rotation.proxy.generation)}
-            {rotation.proxy.phase && (
-              <span className="inline-flex items-center gap-1.5">
-                · {t('cluster.security.phase')}
-                <span data-testid="phase">
-                  <StatusPill tone={rotation.proxy.phase === 'done' ? 'success' : 'primary'}>
-                    <span title={rotation.proxy.phase}>
-                      {t(`cluster.security.proxyPhase.${rotation.proxy.phase}`, { defaultValue: rotation.proxy.phase })}
-                    </span>
-                  </StatusPill>
+        summary={proxyMoving ? (
+          <span className="inline-flex items-center gap-1.5">
+            {t('cluster.security.phase')}
+            <span data-testid="phase">
+              <StatusPill tone="primary">
+                <span title={rotation.proxy.phase}>
+                  {t(`cluster.security.proxyPhase.${rotation.proxy.phase}`, { defaultValue: rotation.proxy.phase })}
                 </span>
-              </span>
-            )}
-          </>
-        }
+              </StatusPill>
+            </span>
+          </span>
+        ) : lastRotated(rotation.proxy.switched_at)}
         action={rotateButton('proxy', () => rotate('proxy'))}
         failure={failures.proxy}
         waiting={rotation.proxy.phase === 'next' ? rotation.proxy.waiting : undefined}
         columns={[managerGeneration]}
-        rows={rotation.proxy.managers ?? []}
+        rows={proxyMoving ? rotation.proxy.managers ?? [] : []}
+        blocking={proxyMoving ? [] : (rotation.proxy.managers ?? []).filter(blocks)}
       />
 
       <RotationCard
         id="agent-keys"
         icon={Bot}
         title={t('cluster.security.agentKeys')}
-        summary={
-          <>
-            {generation(rotation.agent_keys.generation)}
-            {rotation.agent_keys.generation > 0 && (
-              rotation.agent_keys.pending > 0 ? (
-                <StatusPill tone="warning">{t('cluster.security.pendingAgents', { count: rotation.agent_keys.pending })}</StatusPill>
-              ) : (
-                <StatusPill tone="success">{t('cluster.security.allMoved')}</StatusPill>
-              )
-            )}
-          </>
-        }
+        summary={rotation.agent_keys.generation > 0 && rotation.agent_keys.pending > 0
+          ? <StatusPill tone="warning">{t('cluster.security.pendingAgents', { count: rotation.agent_keys.pending })}</StatusPill>
+          : lastRotated(rotation.agent_keys.started_at)}
         action={rotateButton('agentKeys', () => rotate('agentKeys'))}
         failure={failures.agentKeys}
-        // Before the first rotation there is no new key for an agent to have.
-        columns={rotation.agent_keys.generation > 0 ? [agentKey] : []}
-        rows={rotation.agent_keys.agents ?? []}
+        columns={[agentKey]}
+        rows={rotation.agent_keys.generation > 0 ? agents.filter((a) => a.pending) : []}
+        // An agent that is off gets its key when it is back: it holds nothing up.
+        blocking={agents.filter((a) => a.online && !a.can_rotate)}
       />
 
       <RotationCard
@@ -284,7 +266,8 @@ export default function ClusterSecurity() {
         icon={ShieldCheck}
         title={t('cluster.security.ca')}
         summary={
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {!caActive(caRot?.phase) && <span>{lastRotated(caRot?.phase === 'done' ? caRot.phase_at : undefined)} ·</span>}
             {t('cluster.security.fingerprint')}
             <span className="font-mono text-caption text-foreground" title={ca.current_pin}>{shortPin(ca.current_pin)}</span>
           </span>
@@ -294,14 +277,11 @@ export default function ClusterSecurity() {
         failure={failures.ca}
         waiting={caRot?.waiting}
         columns={caColumns}
-        rows={caRot?.nodes ?? []}
+        rows={caActive(caRot?.phase) ? caRot?.nodes ?? [] : []}
+        blocking={caActive(caRot?.phase) ? [] : (caRot?.nodes ?? []).filter(blocks)}
       >
         {!ca.raft_tls && <p className="text-body text-muted-foreground">{t('cluster.security.raftNoTLS')}</p>}
-        {caRot ? (
-          <CARotationStepper rotation={caRot} onAbort={abort} aborting={busy === 'abort'} />
-        ) : (
-          <p className="text-body text-muted-foreground">{t('cluster.security.caNever')}</p>
-        )}
+        {caRot && <CARotationStepper rotation={caRot} onAbort={abort} aborting={busy === 'abort'} />}
       </RotationCard>
 
       <StartCADialog

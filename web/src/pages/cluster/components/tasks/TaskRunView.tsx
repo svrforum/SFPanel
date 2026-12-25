@@ -10,6 +10,7 @@ import { formatDate } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { PHONE, useMediaQuery } from '@/hooks/useMediaQuery'
 import { StatusPill } from '@/components/StatusPill'
 import { useConfirm } from '@/components/ConfirmDialog'
 import type { RunRecord } from '@/types/api'
@@ -48,6 +49,7 @@ interface TaskRunViewProps {
 // on the operator for is asked above the table, and why a server ended, with
 // what can be done about it, is said below.
 export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
+  const phone = useMediaQuery(PHONE)
   const { t } = useTranslation()
   const { state, steps, outcome, setHead } = useTaskRun(runId)
   // They read the runs every ten seconds otherwise: a run seen ended here
@@ -111,6 +113,19 @@ export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
     ? undefined
     : (id: string) => (Object.hasOwn(names, id) ? { terminal: hrefWithNode('/terminal', id), open: hrefWithNode('/dashboard', id) } : null)
 
+  const output = chosen && chosen.step < count && (
+    <TaskNodeOutput
+      key={`${chosen.node}/${chosen.step}/${chosenRecord?.job_id ?? ''}`}
+      runId={run.id}
+      nodeId={chosen.node}
+      nodeName={nodeName(chosen.node)}
+      step={chosen.step}
+      stepName={headers[chosen.step]}
+      record={chosenRecord}
+      onClose={() => setChosen(null)}
+    />
+  )
+
   return (
     <section data-testid="task-pane-run" className="rounded-2xl bg-card p-5 space-y-4 min-w-0">
       {install ? (
@@ -135,22 +150,10 @@ export function TaskRunView({ runId, onStatus }: TaskRunViewProps) {
             onChooseNode={(node) => setChosen({ node, step: focusStep(state.nodes[node]) })}
             rowsHeader={install ? t('cluster.tasks.install.run.server') : undefined}
             serverLinks={serverLinks}
+            output={phone ? output : undefined}
           />
         </div>
-        {chosen && chosen.step < count && (
-          <div className="lg:w-[420px] lg:shrink-0 min-w-0">
-            <TaskNodeOutput
-              key={`${chosen.node}/${chosen.step}/${chosenRecord?.job_id ?? ''}`}
-              runId={run.id}
-              nodeId={chosen.node}
-              nodeName={nodeName(chosen.node)}
-              step={chosen.step}
-              stepName={headers[chosen.step]}
-              record={chosenRecord}
-              onClose={() => setChosen(null)}
-            />
-          </div>
-        )}
+        {output && !phone && <div className="lg:w-[420px] lg:shrink-0 min-w-0">{output}</div>}
       </div>
       {install && <InstallRowActions run={run} state={state} rowName={nodeName} />}
     </section>
