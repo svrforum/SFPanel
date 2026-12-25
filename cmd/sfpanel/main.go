@@ -496,14 +496,21 @@ func main() {
 		// Start server in goroutine
 		go func() {
 			var err error
-			switch tlsCfg := managedTLSConfig(cfg); {
-			case tlsCfg != nil:
+			tlsCfg := managedTLSConfig(cfg)
+			if tlsCfg != nil {
 				go refreshLeafAfterBoot(bgCtx, paneltls.New(cfg.Server.TLS.Dir).Ensure, bootAddressWait, bootLeafPoll)
-				err = serveManagedTLS(e, addr, tlsCfg)
-			case certFile != "":
-				err = e.StartTLS(addr, certFile, keyFile)
-			default:
+			} else if certFile != "" {
+				tlsCfg, err = ownTLSConfig(certFile, keyFile)
+			}
+			switch {
+			case err != nil:
+			case tlsCfg == nil:
 				err = e.Start(addr)
+			default:
+				var l net.Listener
+				if l, err = net.Listen("tcp", addr); err == nil {
+					err = serveTLS(e, l, tlsCfg)
+				}
 			}
 			if err != nil && err != http.ErrServerClosed {
 				slog.Error("server failed", "error", err)

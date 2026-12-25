@@ -172,6 +172,15 @@ const (
 	pveNeverThere = `echo "dpkg-query: no packages found matching pve-manager" >&2; exit 1`
 )
 
+// addresses is what ip prints for a server on a LAN, with Docker and Tailscale
+// beside: neither is an address the first setup may be made from.
+const lanAddresses = `cat <<'EOF'
+2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0\       valid_lft forever
+2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0\       valid_lft forever
+4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0\       valid_lft forever
+5: tailscale0    inet 100.64.0.7/32 scope global tailscale0\       valid_lft forever
+EOF`
+
 func TestInstallSummaryOnProxmoxWithFirewallOn(t *testing.T) {
 	out := runInstallSummary(t, map[string]string{
 		"dpkg-query":   pveInstalled,
@@ -181,9 +190,6 @@ func TestInstallSummaryOnProxmoxWithFirewallOn(t *testing.T) {
 		"The Proxmox VE firewall is on",
 		"/etc/pve/firewall/cluster.fw",
 		"IN ACCEPT -source <trusted-cidr> -p tcp -dport 3628",
-		"IN ACCEPT -source <sfpanel-node-ips> -p tcp -dport 3628:3630",
-		"on an existing node run  sfpanel cluster token",
-		"allow them between nodes in the Proxmox firewall",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("summary is missing %q:\n%s", want, out)
@@ -192,49 +198,60 @@ func TestInstallSummaryOnProxmoxWithFirewallOn(t *testing.T) {
 	if strings.Contains(strings.ToLower(out), "ufw") {
 		t.Errorf("summary on Proxmox VE mentions ufw:\n%s", out)
 	}
-	if strings.Contains(out, "sudo ") {
-		t.Errorf("summary on a host without sudo prints sudo:\n%s", out)
-	}
 }
 
 func TestInstallSummaryOnProxmoxWithFirewallOff(t *testing.T) {
 	out := runInstallSummary(t, map[string]string{
 		"dpkg-query":   pveInstalled,
 		"pve-firewall": `echo "Status: disabled/running"`,
+		"ufw":          `echo "Status: active"`,
 	})
-	if !strings.Contains(out, "The Proxmox VE firewall is off — 3628 may be reachable from anywhere") {
-		t.Errorf("summary does not say the Proxmox firewall is off:\n%s", out)
-	}
 	if strings.Contains(out, "IN ACCEPT") {
 		t.Errorf("summary prints a rule for a firewall that is off:\n%s", out)
 	}
-	if strings.Contains(out, "No active ufw firewall") || strings.Contains(out, "ufw default deny") || strings.Contains(out, "between nodes in ufw") {
+	if strings.Contains(strings.ToLower(out), "ufw") {
 		t.Errorf("summary on Proxmox VE advises ufw:\n%s", out)
 	}
 }
 
-func TestInstallSummaryElsewhereKeepsUfwAndSudo(t *testing.T) {
-	for name, dpkg := range map[string]string{"no pve-manager": pveNeverThere, "pve-manager removed": pveRemoved} {
-		t.Run(name, func(t *testing.T) {
-			out := runInstallSummary(t, map[string]string{
-				"dpkg-query":   dpkg,
-				"pve-firewall": `echo "Status: enabled/running"`,
-				"sudo":         "exit 0",
-			})
-			for _, want := range []string{
-				"No active ufw firewall detected — 3628 may be reachable from anywhere",
-				"ufw default deny + allow from trusted CIDR",
-				"on an existing node run  sudo sfpanel cluster token",
-				"sudo sfpanel cluster join <leader-ip>:3629 <token>",
-			} {
-				if !strings.Contains(out, want) {
-					t.Errorf("summary is missing %q:\n%s", want, out)
-				}
-			}
-			if strings.Contains(out, "Proxmox VE firewall") || strings.Contains(out, "Proxmox firewall") {
-				t.Errorf("summary on a host that is not Proxmox VE advises the Proxmox firewall:\n%s", out)
-			}
-		})
+// The way in comes first, by the addresses this server has; the address used to
+// be a placeholder, seven lines down.
+func TestInstallSummaryGivesTheAddressesToOpen(t *testing.T) {
+	out := runInstallSummary(t, map[string]string{"dpkg-query": pveNeverThere, "ip": lanAddresses})
+	for _, want := range []string{"://10.0.0.5:3628", "ssh -L 3628:127.0.0.1:3628 <user>@192.0.2.10", "Create the admin account now"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary is missing %q:\n%s", want, out)
+		}
+	}
+	for _, not := range []string{"://192.0.2.10", "172.17.0.1", "100.64.0.7", "<server-ip>", "ufw"} {
+		if strings.Contains(out, not) {
+			t.Errorf("summary has %q:\n%s", not, out)
+		}
+	}
+
+	public := runInstallSummary(t, map[string]string{"dpkg-query": pveNeverThere, "ip": `echo "2: eth0 inet 192.0.2.10/24 scope global eth0"`})
+	if !strings.Contains(public, "public address") || !strings.Contains(public, "<user>@192.0.2.10") || strings.Contains(public, "same network, open") {
+		t.Errorf("a server with a public address only:\n%s", public)
+	}
+
+	bare := runInstallSummary(t, map[string]string{"dpkg-query": pveRemoved, "pve-firewall": `echo "Status: enabled/running"`})
+	if !strings.Contains(bare, "://<server-ip>:3628") || strings.Contains(bare, "Proxmox") {
+		t.Errorf("without ip, on a host that is no Proxmox VE any more:\n%s", bare)
+	}
+}
+
+func TestInstallSummarySaysWhenUfwClosesThePort(t *testing.T) {
+	const active = "echo 'Status: active'; echo; echo 'To  Action  From'; "
+	sum := func(ufw string) string {
+		return runInstallSummary(t, map[string]string{"dpkg-query": pveNeverThere, "ufw": ufw, "sudo": "exit 0", "ip": `echo "2: eth0 inet 10.0.0.5/24 scope global eth0"`})
+	}
+	if out := sum(active + "echo '22/tcp  ALLOW  Anywhere'"); !strings.Contains(out, "sudo ufw allow from 10.0.0.0/24 to any port 3628 proto tcp") {
+		t.Errorf("ufw closes the port and the summary does not say so:\n%s", out)
+	}
+	for _, open := range []string{active + "echo '3628/tcp  ALLOW  10.0.0.0/24'", active + "echo 'Anywhere  ALLOW  10.0.0.0/24'", "echo 'Status: inactive'"} {
+		if out := sum(open); strings.Contains(out, "ufw") {
+			t.Errorf("nothing is closed (%s), and the summary speaks of ufw:\n%s", open, out)
+		}
 	}
 }
 
@@ -590,7 +607,7 @@ func TestInstallJoinsBeforeTheServiceStarts(t *testing.T) {
 		{"upgrade", "1.2.2", agentArgs, append(slices.Clone(joined), "print_success 1.2.3 upgrade")},
 		{"same version", "1.2.3", agentArgs, []string{"setup_dirs", "setup_logrotate", "run_agent_join restart", "setup_systemd", "print_success 1.2.3 install"}},
 		{"fresh install, no agent", "", nil, []string{"download_binary", "setup_dirs", "generate_config", "setup_logrotate", "setup_systemd", "print_success 1.2.3 install"}},
-		{"same version, no agent", "1.2.3", nil, []string{"setup_dirs", "setup_logrotate", "setup_systemd"}},
+		{"same version, no agent", "1.2.3", nil, []string{"setup_dirs", "setup_logrotate", "setup_systemd", "print_success 1.2.3 current"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, code := newInstallHarness(t, map[string]string{}).run(installSteps(tc.installed, "1.2.3"), tc.args...)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"net"
 	"net/http"
 	"os"
 	"testing"
@@ -34,16 +35,14 @@ func TestTheServerPresentsACertificateReissuedAfterItStarted(t *testing.T) {
 	e := echo.New()
 	e.HideBanner, e.HidePort = true, true
 	e.GET("/ping", func(c echo.Context) error { return c.String(http.StatusOK, "pong") })
-	go func() { _ = serveManagedTLS(e, "127.0.0.1:0", tlsCfg) }()
-	defer e.Close()
-	var addr string
-	for i := 0; i < 200 && addr == ""; i++ {
-		if a := e.TLSListenerAddr(); a != nil {
-			addr = a.String()
-		} else {
-			time.Sleep(10 * time.Millisecond)
-		}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
+	addr := l.Addr().String()
+	go func() { _ = serveTLS(e, l, tlsCfg) }()
+	defer e.Close()
+
 	if addr == "" {
 		t.Fatal("the server never listened")
 	}

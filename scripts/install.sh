@@ -352,12 +352,7 @@ fetch_release() {
       log_error "Install cosign (https://docs.sigstore.dev/cosign/installation) or unset SFPANEL_REQUIRE_COSIGN."
       exit 1
     fi
-    log_warn "============================================================"
-    log_warn "cosign NOT installed — the release SIGNATURE is NOT verified."
-    log_warn "Falling back to SHA-256-over-HTTPS only (integrity, not provenance)."
-    log_warn "For full supply-chain verification install cosign, or set"
-    log_warn "SFPANEL_REQUIRE_COSIGN=1 to make a missing signature fatal."
-    log_warn "============================================================"
+    log_info "Checked against the release's SHA-256 list. cosign is not installed, so its signature was not checked."
   fi
 }
 
@@ -713,6 +708,85 @@ wait_for_panel_port() {
   log_warn "The service is running but port ${port} is not answering yet — see: journalctl -u ${SERVICE_NAME}"
 }
 
+# panel_addresses prints the IPv4 addresses a device can open the panel at, one
+# "address/prefix" a line. Not Docker's, a VM bridge's or Tailscale's: the first
+# setup is refused from those. Nothing where there is no ip command.
+panel_addresses() {
+  command -v ip >/dev/null 2>&1 || return 0
+  ip -4 -o addr show scope global 2>/dev/null | awk '
+    $2 !~ /^(docker|br-|veth|virbr|tailscale|cni|flannel|wg)/ { print $4 }'
+}
+
+# is_private_ipv4 is what the panel's first setup takes besides itself (RFC 1918).
+is_private_ipv4() {
+  case "$1" in
+    10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
+  esac
+  return 1
+}
+
+# ufw_closes says whether ufw is on with nothing that lets this port in.
+ufw_closes() {
+  local port="$1" rules
+  command -v ufw >/dev/null 2>&1 || return 1
+  rules=$(ufw status 2>/dev/null) || return 1
+  printf '%s\n' "$rules" | grep -qi "^Status: active" || return 1
+  ! printf '%s\n' "$rules" | grep -qE "^(${port}(/tcp)?|Anywhere)[[:space:]]+(ALLOW|LIMIT)"
+}
+
+# print_open_steps ends a new panel's install with what to do next: the address,
+# the warning it opens with, and the account that anyone here could make first.
+print_open_steps() {
+  local scheme="$1" port="$2" address list net near="" far=""
+  list=$(panel_addresses)
+  # Its host's packet filter is Proxmox's own; ufw beside it would cut the web
+  # UI, the cluster and the guest consoles, so it is never named there. The
+  # loopback check passes while every other machine is dropped: said first.
+  if is_pve; then
+    if pve_firewall_enabled; then
+      echo -e "  ${YELLOW}The Proxmox VE firewall is on: other machines reach ${port} only once a rule allows it.${NC}"
+      echo -e "  ${YELLOW}Datacenter → Firewall → Add, or under [RULES] in /etc/pve/firewall/cluster.fw:${NC}"
+      echo -e "      IN ACCEPT -source <trusted-cidr> -p tcp -dport ${port}"
+      echo ""
+    fi
+  elif ufw_closes "$port"; then
+    net=$(printf '%s\n' "$list" | head -n 1)
+    case "$net" in
+      *.*.*.*/24) net="${net%.*}.0/24" ;;
+    esac
+    echo -e "  ${YELLOW}ufw is on and ${port} is closed. Open it first / ufw가 켜져 있고 ${port}이 닫혀 있어요. 먼저 여세요:${NC}"
+    echo -e "      $(sudo_prefix)ufw allow from ${net:-<your-network>} to any port ${port} proto tcp"
+    echo ""
+  fi
+
+  for address in $list; do
+    address="${address%/*}"
+    if is_private_ipv4 "$address"; then
+      near="${near}         ${GREEN}${scheme}://${address}:${port}${NC}\n"
+    else
+      far="${far:-$address}"
+    fi
+  done
+  if [ -n "$near" ] || [ -z "$list" ]; then
+    echo -e "  1. On a device in the same network, open / 같은 네트워크의 기기에서 여세요:"
+    echo -ne "${near:-         ${GREEN}${scheme}://<server-ip>:${port}${NC}\n}"
+    echo -e "     On a rented server, or from elsewhere / 다른 곳에 있다면, on your computer:"
+  else
+    echo -e "  1. This server has a public address, which the first setup refuses. On your computer /"
+    echo -e "     공인 주소 서버예요. 내 컴퓨터에서 실행해 둔 채로 아래 주소를 여세요:"
+  fi
+  echo -e "         ssh -L ${port}:127.0.0.1:${port} <user>@${far:-<server-ip>}   →   ${GREEN}${scheme}://127.0.0.1:${port}${NC}"
+  local step=2
+  if [ "$scheme" = "https" ]; then
+    echo -e "  2. The browser warns, because the panel made its own certificate: Advanced, then Proceed."
+    echo -e "     경고가 나오면 고급 → 계속을 누르세요. 패널이 스스로 만든 인증서예요."
+    step=3
+  fi
+  echo -e "  ${step}. Create the admin account now. Until then anyone on this network can."
+  echo -e "     바로 관리자 계정을 만드세요. 그 전에는 이 네트워크의 누구나 만들 수 있어요."
+  echo ""
+}
+
 print_success() {
   local version="$1"
   local mode="$2"
@@ -739,114 +813,52 @@ print_success() {
   fi
 
   echo ""
-  echo -e "${CYAN}============================================${NC}"
   if [ "$running" -ne 1 ]; then
-    echo -e "${CYAN}   SFPanel v${version} binary installed${NC}"
+    echo -e "  ${CYAN}SFPanel v${version} binary installed.${NC}"
   elif [ -n "$AGENT_MANAGER" ]; then
-    echo -e "${CYAN}   SFPanel v${version} joined a cluster as an agent!${NC}"
+    echo -e "  ${CYAN}SFPanel v${version} joined a cluster as an agent!${NC} 에이전트로 들어갔어요."
   elif [ "$mode" = "upgrade" ]; then
-    echo -e "${CYAN}   SFPanel upgraded to v${version}!${NC}"
+    echo -e "  ${CYAN}SFPanel upgraded to v${version}.${NC} 업데이트했어요."
+  elif [ "$mode" = "current" ]; then
+    echo -e "  ${CYAN}SFPanel v${version} is running.${NC} 이미 최신이에요."
   else
-    echo -e "${CYAN}   SFPanel installed successfully!${NC}"
+    echo -e "  ${CYAN}SFPanel v${version} is running.${NC} 설치가 끝났어요."
   fi
-  echo -e "${CYAN}============================================${NC}"
   echo ""
-  echo -e "  Version:   ${GREEN}v${version}${NC}"
   if [ -n "$AGENT_MANAGER" ]; then
     echo -e "  Cluster:   ${GREEN}joined the cluster at ${AGENT_MANAGER} as an agent; manage it from a manager's panel${NC}"
   elif [ "$agent" -eq 1 ]; then
     echo -e "  Cluster:   ${GREEN}an agent of a cluster; manage it from a manager's panel${NC}"
   fi
-  if [ "$running" -eq 1 ]; then
-    if [ "$agent" -ne 1 ]; then
-      echo -e "  Access:    ${GREEN}${scheme}://<server-ip>:${port}${NC}"
-    fi
-  else
+  if [ "$running" -ne 1 ]; then
     echo -e "  ${YELLOW}Not running (no systemd detected). Launch it manually:${NC}"
     echo -e "    ${INSTALL_DIR}/sfpanel ${CONFIG_DIR}/config.yaml"
-    if [ "$agent" -ne 1 ]; then
-      echo -e "  Then open: ${scheme}://<server-ip>:${port}"
-    fi
-  fi
-  echo -e "  Config:    ${CONFIG_DIR}/config.yaml"
-  echo -e "  Data:      ${DATA_DIR}/"
-  if check_systemd; then
-    echo -e "  Logs:      journalctl -u ${SERVICE_NAME} -f"
     echo ""
-    echo -e "  Commands:"
-    echo -e "    systemctl status ${SERVICE_NAME}"
-    echo -e "    systemctl restart ${SERVICE_NAME}"
-    echo -e "    systemctl stop ${SERVICE_NAME}"
-  else
-    echo -e "  Logs:      ${LOG_DIR}/sfpanel.log"
   fi
-  echo ""
   if [ "$agent" -eq 1 ]; then
     # Its firewall was a matter for the join; a plain upgrade leaves it be.
     if [ -n "$AGENT_MANAGER" ] || [ "$mode" = "install" ]; then
       print_agent_firewall "$port"
     fi
   elif [ "$mode" = "install" ]; then
-    local sudo pve=0
-    sudo=$(sudo_prefix)
-    if is_pve; then
-      pve=1
-    fi
-    echo -e "  ${YELLOW}First visit: Set up the admin account in the browser.${NC}"
-    echo -e "    ${YELLOW}Setup is restricted to the LAN / loopback. On a public host, tunnel it:${NC}"
-    echo -e "    ${YELLOW}  ssh -L ${port}:127.0.0.1:${port} <this-server>  →  open ${scheme}://127.0.0.1:${port}${NC}"
-    echo ""
-    # On Proxmox VE the host's packet filter is the Proxmox firewall's. ufw
-    # beside it would cut the web UI on 8006, the cluster and the guest
-    # consoles, so it is never suggested there. With the Proxmox firewall on,
-    # wait_for_panel_port's loopback check passes while every other machine
-    # is dropped, so say which rule lets the panel through.
-    if [ "$pve" -eq 1 ]; then
-      if pve_firewall_enabled; then
-        echo -e "  ${YELLOW}⚠  The Proxmox VE firewall is on: other machines reach ${port} only once a rule allows it.${NC}"
-        echo -e "  ${YELLOW}   Datacenter → Firewall → Add, or under [RULES] in /etc/pve/firewall/cluster.fw:${NC}"
-        echo -e "        IN ACCEPT -source <trusted-cidr> -p tcp -dport ${port}"
-        echo -e "  ${YELLOW}   Between SFPanel cluster nodes, also:${NC}"
-        echo -e "        IN ACCEPT -source <sfpanel-node-ips> -p tcp -dport 3628:3630"
-      else
-        echo -e "  ${YELLOW}⚠  The Proxmox VE firewall is off — ${port} may be reachable from anywhere.${NC}"
-        echo -e "  ${YELLOW}   Restrict it with the Proxmox firewall (Datacenter → Firewall), not ufw.${NC}"
-      fi
-      echo ""
-    # Loud warning when no active firewall is obviously confining the port.
-    elif ! { command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "Status: active"; }; then
-      echo -e "  ${YELLOW}⚠  No active ufw firewall detected — ${port} may be reachable from anywhere.${NC}"
-      echo -e "  ${YELLOW}   Restrict it before exposing this host (see step 3 below).${NC}"
-      echo ""
-    fi
-    echo -e "  ${CYAN}Recommended next steps (do these before exposing the panel):${NC}"
-    echo -e "    1. Enable 2FA in Settings → Account after first login."
-    if [ "$scheme" = "https" ]; then
-      echo -e "    2. The panel serves HTTPS with its own local CA. Download the CA from"
-      echo -e "       Settings → System and install it on your devices once to clear the browser warning."
-    else
-      echo -e "    2. Front the panel with TLS (Caddy / nginx / Cloudflare Tunnel)."
-      echo -e "       This panel serves plain HTTP — never expose ${port} to the public Internet."
-    fi
-    if [ "$pve" -eq 1 ]; then
-      echo -e "    3. Restrict ${port} to LAN/VPN only (Proxmox firewall: Datacenter → Firewall)."
-    else
-      echo -e "    3. Restrict ${port} to LAN/VPN only (ufw default deny + allow from trusted CIDR)."
-    fi
-    echo ""
-    echo -e "  ${CYAN}Tips:${NC}"
-    echo -e "    Change port:  Edit ${CONFIG_DIR}/config.yaml → server.port, then restart the panel."
-    echo ""
-    echo -e "    Join a cluster: on an existing node run  ${sudo}sfpanel cluster token"
-    echo -e "                    and paste the command it prints here, e.g."
-    echo -e "                    ${sudo}sfpanel cluster join <leader-ip>:3629 <token> --ca <fingerprint>"
-    if [ "$pve" -eq 1 ]; then
-      echo -e "                    Nodes talk on TCP 3628-3630; allow them between nodes in the Proxmox firewall."
-    else
-      echo -e "                    Nodes talk on TCP 3628-3630; allow them between nodes in ufw."
+    print_open_steps "$scheme" "$port"
+  else
+    local address shown=0
+    for address in $(panel_addresses); do
+      echo -e "      ${GREEN}${scheme}://${address%/*}:${port}${NC}"
+      shown=1
+    done
+    if [ "$shown" -eq 0 ]; then
+      echo -e "      ${GREEN}${scheme}://<server-ip>:${port}${NC}"
     fi
     echo ""
   fi
+  if check_systemd; then
+    echo -e "  Logs: journalctl -u ${SERVICE_NAME}     Settings: ${CONFIG_DIR}/config.yaml"
+  else
+    echo -e "  Logs: ${LOG_DIR}/sfpanel.log     Settings: ${CONFIG_DIR}/config.yaml"
+  fi
+  echo ""
 }
 
 # print_agent_firewall says what an agent's firewall has to let its managers
@@ -1168,6 +1180,8 @@ main() {
       setup_systemd
       if [ -n "$AGENT_MANAGER" ]; then
         print_success "$version" install
+      else
+        print_success "$version" current
       fi
       exit 0
     fi

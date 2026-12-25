@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"time"
 
@@ -137,11 +138,22 @@ func refreshLeafAfterBoot(ctx context.Context, ensure func() (*paneltls.Result, 
 	}
 }
 
-// serveManagedTLS serves e over HTTPS with tlsCfg. Not Echo's StartTLS: that
-// loads the certificate pair once, and the managed certificate can be
-// reissued while the panel runs (refreshLeafAfterBoot).
-func serveManagedTLS(e *echo.Echo, addr string, tlsCfg *tls.Config) error {
+// serveTLS serves e over HTTPS on l with tlsCfg, and sends a plain GET on the same
+// port there (redirectListener). Not Echo's StartTLS: that loads the
+// certificate pair once, and the managed certificate can be reissued while the
+// panel runs (refreshLeafAfterBoot).
+func serveTLS(e *echo.Echo, l net.Listener, tlsCfg *tls.Config) error {
 	tlsCfg.NextProtos = []string{"h2", "http/1.1"}
-	e.TLSServer.Addr, e.TLSServer.TLSConfig = addr, tlsCfg
+	e.TLSServer.Addr, e.TLSServer.TLSConfig = l.Addr().String(), tlsCfg
+	e.TLSListener = tls.NewListener(redirectListener{l}, tlsCfg)
 	return e.StartServer(e.TLSServer)
+}
+
+// ownTLSConfig presents the certificate the operator supplied.
+func ownTLSConfig(certFile, keyFile string) (*tls.Config, error) {
+	pair, err := tls.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}, nil
 }
