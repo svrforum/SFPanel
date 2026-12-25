@@ -75,6 +75,16 @@ test('a waiting that an older server only guesses is not one', async ({ page }) 
   await expect(page).not.toHaveTitle(/^\(/)
 })
 
+// With nothing remembered the page picks one itself, and that one was counted
+// until the next list, five seconds later.
+test('the session the page opens by itself is not waited for', async ({ page }) => {
+  await page.clock.install()
+  await open(page, '/terminal', [S(B, { state: 'waiting', reason: 'permission' }), S(C, { state: 'waiting', reason: 'question' })], { remembered: 'ffffffffffff' })
+  await expect(page.locator('[data-terminal-session="active"]')).toBeVisible()
+  await expect(page).toHaveTitle(/^\(1\) /)
+  await expect(list(page, 'Waiting for you 1')).toBeVisible()
+})
+
 test('a link opens the session it names, and not the remembered one first', async ({ page }) => {
   const state = await open(page, `/terminal?session=${B}`, [S(A), S(B)])
   await expect(page.locator('[data-terminal-session="active"]')).toBeVisible()

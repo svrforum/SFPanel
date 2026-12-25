@@ -50,6 +50,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ### Fixed — elsewhere
 
+- A log's Live view could show the first new line twice.
 - A request that was refused is recorded in the audit log and the access log with the status it was answered with, not as one that went through.
 
 ### Changed

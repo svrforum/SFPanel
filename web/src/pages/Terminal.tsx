@@ -176,8 +176,12 @@ export default function TerminalPage() {
     }
     const next = pickActive(groups, active)
      
-    if (next !== active) setActive(next)
-  }, [groups, active, loaded, linked])
+    if (next !== active) {
+      setActive(next)
+      // Nobody pressed: the row need not stay, and what is on screen is not waited for.
+      setListed({ sessions, active: next })
+    }
+  }, [groups, sessions, active, loaded, linked])
 
   // "(n) SFPanel" while something waits in a session that is not on screen.
   // The cleanup takes the prefix off the title as it is then, rather than

@@ -129,13 +129,16 @@ export default function Logs() {
   // Live lines that arrive while a read is under way; null when none is.
   const liveMeanwhile = useRef<string[] | null>(null)
 
-  async function loadLog(source: string, lines: number) {
+  async function loadLog(source: string, lines: number, live = false) {
     const asked = ++readAsked.current
     liveMeanwhile.current = []
     setLogLoading(true)
     setLogError(null)
     try {
       const data: LogResponse = await api.readLog(source, lines)
+      // Live lines are handed over a frame after they came. One that came before
+      // this answer and is in it too was put behind it, there twice.
+      if (live) await new Promise((done) => { requestAnimationFrame(done); setTimeout(done, 100) })
       if (asked !== readAsked.current) return
       setLogLines(joinLive(data.lines, liveMeanwhile.current ?? []))
       setTotalLines(data.total_lines)
@@ -156,7 +159,7 @@ export default function Logs() {
   // while it was down) is read when it opens.
   function handleLiveConnected(connected: boolean) {
     setWsConnected(connected)
-    if (connected && selectedSource) void loadLog(selectedSource, lineCount)
+    if (connected && selectedSource) void loadLog(selectedSource, lineCount, true)
   }
 
   // Append live-tail batches (capped by the shared slack window)
