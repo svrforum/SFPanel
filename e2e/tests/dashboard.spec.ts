@@ -381,6 +381,10 @@ test('a container that could not be started is counted as one that failed', asyn
   await page.goto('/dashboard')
   await expect(panel(page)).toContainText('1Needs attention')
   await expect(panel(page)).toContainText('1Stopped')
+  // It never ran, so it did not crash either: the word is the one the container
+  // page and the running board have for it.
+  await expect(panel(page).getByRole('link', { name: /worker/ })).toContainText('could not start')
+  await expect(panel(page)).not.toContainText('crashed')
 })
 
 // mdadm --detail joins its state words with commas, so the dashboard and the

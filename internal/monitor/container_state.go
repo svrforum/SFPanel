@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/client"
 )
 
 // Trouble is what is wrong with a container; "" is nothing.
@@ -194,7 +196,9 @@ type ContainerVerdict struct {
 	// too: Docker keeps no time of a start or a removal that failed, only of
 	// the end before it, which can be weeks older than the trouble.
 	Since time.Time
-	// The rest is of a container that is not up.
+	// The rest is of a container that is not up. Where one failed without a
+	// Since and is neither Dead nor StartFailed, Docker did not describe it, and
+	// it can be OOMKilled, StartFailed or a OneOff all the same.
 	Code        int
 	Dead        bool // Docker could not remove it
 	OOMKilled   bool
@@ -217,11 +221,18 @@ const (
 // inspectTimeout is how long Docker has to describe the containers, all of them
 // together. It lists one for minutes that it cannot say more of, one whose
 // start waits on a share that is gone, and there can be a dozen on that share.
+// So each has its part of the time, and the others are asked about in theirs.
 // A var so tests can change it.
 var inspectTimeout = 1 * time.Second
 
 // inspectFunc is GetContainer within inspectTimeout and inspectsAtOnce.
 type inspectFunc func(id string) (container.InspectResponse, error)
+
+// unanswered reports whether err is of a question Docker did not answer: it took
+// too long, or has gone away. That it cannot describe a container is an answer.
+func unanswered(err error) bool {
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || client.IsErrConnectionFailed(err)
+}
 
 // JudgeContainers works out which of the listed containers are in trouble and
 // since when, from Docker and from the events the listener recorded. One that
@@ -230,13 +241,22 @@ type inspectFunc func(id string) (container.InspectResponse, error)
 // way, or one between two runs that has not ended often enough to be a loop.
 //
 // An error means that not all of them could be judged, not that nothing is
-// wrong with the rest. The verdicts that come with it are true.
+// wrong with the rest: one that was only made, or stopped on request, may have
+// failed to start since, which Docker did not say in time. The verdicts that
+// come with it are true.
 func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, list []container.Summary, now time.Time) ([]ContainerVerdict, error) {
-	ended, err := unaskedEnds(ctx, db, now.Add(-loopWindow).UnixMilli(), "")
+	ended, err := unaskedEnds(ctx, db, now.Add(-LoopMemory).UnixMilli(), "")
 	if err != nil {
 		return nil, err
 	}
 
+	toAsk := 0
+	for _, row := range list {
+		if mayHaveFailed(row) {
+			toAsk++
+		}
+	}
+	share := inspectTimeout / time.Duration(1+toAsk/inspectsAtOnce)
 	inspectCtx, cancel := context.WithTimeout(ctx, inspectTimeout)
 	defer cancel()
 	sem := make(chan struct{}, inspectsAtOnce)
@@ -244,7 +264,9 @@ func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, li
 		select {
 		case sem <- struct{}{}:
 			defer func() { <-sem }()
-			return c.GetContainer(inspectCtx, id)
+			inShare, cancel := context.WithTimeout(inspectCtx, share)
+			defer cancel()
+			return c.GetContainer(inShare, id)
 		case <-inspectCtx.Done():
 			return container.InspectResponse{}, inspectCtx.Err()
 		}
@@ -257,7 +279,11 @@ func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, li
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			verdicts[i], errs[i] = judge(ctx, db, inspect, row, ended[row.ID], now)
+			v, err := judge(ctx, db, inspect, row, ended[row.ID], now)
+			if err != nil {
+				err = fmt.Errorf("container %s: %w", cmp.Or(containerDisplayName(row.Names), row.ID), err)
+			}
+			verdicts[i], errs[i] = v, err
 		}()
 	}
 	wg.Wait()
@@ -271,6 +297,13 @@ func JudgeContainers(ctx context.Context, db *sql.DB, c ContainerStateClient, li
 	return out, cmp.Or(errs...)
 }
 
+// mayHaveFailed reports whether Docker lists a container in words that leave
+// open what became of it: it ended with a code other than 0, or was made and
+// never up.
+func mayHaveFailed(row container.Summary) bool {
+	return row.State == container.StateCreated || TroubleOf(row.State, row.Status) == TroubleFailed
+}
+
 // judge is what there is to say of one container, or nil.
 func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, ended unasked, now time.Time) (*ContainerVerdict, error) {
 	v := &ContainerVerdict{ID: row.ID, Name: containerDisplayName(row.Names), Trouble: TroubleOf(row.State, row.Status)}
@@ -278,7 +311,11 @@ func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.S
 		// A container that is up for a while before each crash is running at
 		// nearly every look, and one that dies once is between two runs at
 		// some. So a loop is counted in ends, not seen in the state.
-		if since, ok := loopOf(inspect, row.ID, ended, now); ok {
+		since, ok, err := loopOf(inspect, row.ID, ended, now)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			v.Trouble, v.Since = TroubleRestarting, since
 			return v, nil
 		}
@@ -293,7 +330,7 @@ func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.S
 			v.Since = time.UnixMilli(at).UTC()
 		}
 		return v, nil
-	case v.Trouble == TroubleFailed, row.State == container.StateCreated:
+	case mayHaveFailed(row):
 		if known, err := judgeEnd(ctx, db, inspect, row, now, v); !known {
 			return nil, err
 		}
@@ -303,20 +340,25 @@ func judge(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.S
 }
 
 // loopOf is LoopSince of a container that is up, or about to be again.
-func loopOf(inspect inspectFunc, id string, ended unasked, now time.Time) (time.Time, bool) {
+func loopOf(inspect inspectFunc, id string, ended unasked, now time.Time) (time.Time, bool, error) {
+	failedSince, failing := LoopSince(ended.failed, now)
 	since, ok := LoopSince(ended.failed, now, ended.fast...)
 	if !ok || len(ended.fast) == 0 {
-		return since, ok
+		return since, ok, nil
 	}
 	// Ends with 0 are a trouble where a restart policy keeps bringing the
 	// container back. Without one somebody starts it each time, as a timer
 	// does with its job.
-	if res, err := inspect(id); err == nil && res.ContainerJSONBase != nil && res.HostConfig != nil {
+	res, err := inspect(id)
+	if unanswered(err) && !failing {
+		return time.Time{}, false, err
+	}
+	if err == nil && res.ContainerJSONBase != nil && res.HostConfig != nil {
 		if policy := res.HostConfig.RestartPolicy; !policy.IsAlways() && !policy.IsUnlessStopped() {
-			return LoopSince(ended.failed, now)
+			return failedSince, failing, nil
 		}
 	}
-	return since, ok
+	return since, true, nil
 }
 
 // startedByHand reports whether a container that lasted ran was made to try
@@ -331,21 +373,22 @@ func startedByHand(res container.InspectResponse, ran time.Duration) bool {
 // of it.
 func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row container.Summary, now time.Time, v *ContainerVerdict) (bool, error) {
 	// One that cannot be inspected must not hide the others: it is judged by
-	// what the list says of it.
+	// what the list says of it, as far as that goes.
 	code, _ := exitCode(row.Status)
 	state := &container.State{ExitCode: code}
 	res, err := inspect(row.ID)
-	if err != nil && ctx.Err() != nil {
-		return false, err // the caller is out of time, which says nothing of this one
-	}
-	if err != nil {
+	var open error // why it is not known whether its last start failed
+	switch {
+	case unanswered(err):
+		open = err
+	case err != nil:
 		slog.Debug("container could not be inspected", "component", "docker", "container", v.Name, "error", err)
-	} else if res.ContainerJSONBase != nil && res.State != nil {
+	case res.ContainerJSONBase != nil && res.State != nil:
 		state = res.State
 	}
 	dead := row.State == container.StateDead
 	if state.Running || state.ExitCode == 0 && !dead {
-		return false, nil // started again since the list was read, or not started yet
+		return false, open // started again since the list was read, or not started yet
 	}
 
 	// Docker writes year 1 for a time there is none of.
@@ -383,6 +426,9 @@ func judgeEnd(ctx context.Context, db *sql.DB, inspect inspectFunc, row containe
 		// SIGINT, SIGKILL and SIGTERM: how a container ends that is told to.
 		requested = state.ExitCode == 130 || state.ExitCode == 137 || state.ExitCode == 143
 	}
+	if requested && open != nil {
+		return false, open // it may have been started since, and have failed to
+	}
 	if requested {
 		v.Trouble, v.StopRequested = "", true
 		return true, nil
@@ -397,8 +443,8 @@ const requestedStopsTimeout = 3 * time.Second
 // RequestedStops tells a page that lists containers what Docker's words for
 // them do not: which of the ones that ended with a code other than 0 were
 // stopped by someone, and which could not be started, by id. The list is worth
-// showing without it: what cannot be told in time is logged, and is shown as
-// it is on a server too old to tell.
+// showing without it: what cannot be told in time is shown as it is on a server
+// too old to tell.
 func RequestedStops(ctx context.Context, db *sql.DB, c ContainerStateClient, list []container.Summary) (stopped, startFailed map[string]bool) {
 	if db == nil {
 		return nil, nil
@@ -407,7 +453,11 @@ func RequestedStops(ctx context.Context, db *sql.DB, c ContainerStateClient, lis
 	defer cancel()
 	verdicts, err := JudgeContainers(judging, db, c, list, time.Now())
 	if err != nil && ctx.Err() == nil { // the page may just have been closed
-		slog.Warn("could not tell of every container how it ended", "component", "docker", "error", err)
+		level := slog.LevelWarn
+		if unanswered(err) {
+			level = slog.LevelDebug // Docker may be silent for hours, and a page asks every few seconds
+		}
+		slog.Log(ctx, level, "could not tell of every container how it ended", "component", "docker", "error", err)
 	}
 	stopped, startFailed = map[string]bool{}, map[string]bool{}
 	for _, v := range verdicts {
