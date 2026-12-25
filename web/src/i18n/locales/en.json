@@ -2453,12 +2453,7 @@
     "settingsSaved": "Settings saved",
     "settingsLoadFailed": "Could not load the current settings",
     "settingsSaveFailed": "Failed to save settings",
-    "moved": {
-      "title": "Settings that moved",
-      "tuning": "Performance tuning moved to System › Performance Tuning.",
-      "terminal": "The session timeout moved to Terminal › Tools & accounts, as “Temporary shell timeout”.",
-      "upload": "The upload limit moved to Files › Upload ▾."
-    },
+    "moved": {},
     "update": "Panel Update",
     "updateDescription": "Check for updates and install the latest version",
     "currentVersion": "Current Version",
@@ -5289,5 +5284,17 @@
       "steps": "Open the file to add it to your keychain, then set its Trust to Always Trust in Keychain Access."
     },
     "cluster": "Each server has its own. Install it once for every manager you open in a browser."
+  },
+  "goTo": {
+    "title": "Go to",
+    "field": "Page, session, server or stack",
+    "pages": "Pages",
+    "servers": "Servers",
+    "sessions": "Terminal sessions",
+    "stacks": "Stacks",
+    "waiting": "Looking up sessions and stacks…",
+    "nothing": "Nothing found",
+    "silent": "No answer from {{names}}. Their sessions and stacks may be missing here.",
+    "silentHere": "The sessions and stacks could not be read."
   }
 }

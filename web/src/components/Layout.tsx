@@ -9,6 +9,7 @@ import { selectedNodeName } from '@/lib/clusterNodes'
 import { bridgeServer, buildBridge, publishBridge } from '@/lib/panelBridge'
 import { carriesNode, CLUSTER_MODE_KEY, LOCAL_ID_KEY } from '@/lib/serverScope'
 import { keepTitlePrefix } from '@/lib/aiSessions'
+import { isMac, opensGoTo } from '@/lib/goTo'
 import { enterView } from '@/lib/motion'
 import { sectionOpened } from '@/lib/newVersion'
 import { useTerminalCompact, useTerminalFocus } from '@/lib/terminalLayout'
@@ -23,6 +24,7 @@ import BottomNav from '@/components/BottomNav'
 import { OutputTray } from '@/components/OutputTray'
 import { ClusterUpdateChip } from '@/components/ClusterUpdateChip'
 import { NewVersionChip } from '@/components/NewVersionChip'
+import { GoToDialog } from '@/components/GoTo'
 import MoreMenu from '@/components/MoreMenu'
 import { ScopeBar } from '@/components/server/ScopeBar'
 import type { ClusterStatus, DashboardOverview } from '@/types/api'
@@ -66,6 +68,8 @@ export default function Layout() {
   const openMore = useCallback((opts?: { fromTerminal?: boolean }) => setMore({ open: true, fromTerminal: opts?.fromTerminal === true }), [])
   // Closing keeps where it was opened from, so the drawer does not change as it slides away.
   const setMoreOpen = useCallback((open: boolean) => setMore((m) => ({ ...m, open })), [])
+  const [goTo, setGoTo] = useState(false)
+  const [mac] = useState(isMac)
   // null = mode not yet known. Seeded from the last answer so a reload draws
   // the menu for its mode at once, instead of a single server's menu that
   // turns into the cluster's when /cluster/status replies.
@@ -89,6 +93,21 @@ export default function Layout() {
   const terminalCompact = useTerminalCompact()
   const [terminalFocus] = useTerminalFocus()
   const sidebarHidden = isTerminal && (terminalCompact || terminalFocus)
+
+  // "Go to" from anywhere. In the capture phase, and stopped there: a shell and
+  // the editor listen too. What a dialog asks is answered first.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = isTerminal || !!(e.target as Element | null)?.closest?.('.xterm, .monaco-editor')
+      if (!opensGoTo(e, mac, typing) || document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      setGoTo(true)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [isTerminal, mac])
+  const goToKeys = mac ? { shown: '⌘K', name: 'Meta+K' } : isTerminal ? { shown: 'Ctrl ⇧ K', name: 'Control+Shift+K' } : { shown: 'Ctrl K', name: 'Control+K' }
 
   // A server the cluster does not have was replaced by the attached one. The
   // line above the page says so; the terminal draws no such line, so there it
@@ -309,6 +328,8 @@ export default function Layout() {
             update={update}
             versionTo={versionTo}
             onLogout={handleLogout}
+            onGoTo={() => setGoTo(true)}
+            goToKeys={goToKeys}
           />
         </div>
       )}
@@ -360,6 +381,10 @@ export default function Layout() {
         <OutputTray />
       </div>
       <BottomNav onMorePress={() => openMore()} />
+      <GoToDialog open={goTo} onOpenChange={setGoTo} onGone={() => {
+        const main = mainRef.current
+        if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true })
+      }} />
       <MoreMenu open={more.open} fromTerminal={more.fromTerminal} onOpenChange={setMoreOpen} />
     </div>
     </ServerScopeContext.Provider>

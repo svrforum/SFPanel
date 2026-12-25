@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpCircle, Check, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen, Server, SlidersHorizontal, type LucideIcon } from 'lucide-react'
+import { ArrowUpCircle, Check, ChevronDown, Coffee, LogOut, PanelLeftClose, PanelLeftOpen, Search, Server, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import GithubIcon from '@/components/GithubIcon'
 import Logo, { LogoMark } from '@/components/Logo'
 import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
@@ -26,6 +26,9 @@ export interface SidebarProps {
   /** Where the version leads when nothing is behind. */
   versionTo: string
   onLogout: () => void
+  onGoTo: () => void
+  /** The keys that open it from where the operator is, for the eye and for a screen reader. */
+  goToKeys: { shown: string; name: string }
 }
 
 /** Opaque: the entries pass behind it. The list's scroll-pt keeps one reached by keyboard from stopping there. */
@@ -118,7 +121,7 @@ const GROUP_ICON: Record<MenuGroup, LucideIcon> = { manage: SlidersHorizontal, f
  * entry is its icon with its name under it — a hover title is nothing to a
  * finger — and the two groups open beside themselves.
  */
-export default function Sidebar({ collapsed, onToggleCollapsed, version, update, versionTo, onLogout }: SidebarProps) {
+export default function Sidebar({ collapsed, onToggleCollapsed, version, update, versionTo, onLogout, onGoTo, goToKeys }: SidebarProps) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { clusterEnabled, href } = useServerScope()
@@ -223,6 +226,24 @@ export default function Sidebar({ collapsed, onToggleCollapsed, version, update,
         <Link to={HOME} aria-label="SFPanel" className={cn('rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring', !collapsed && 'block w-full')}>
           {collapsed ? <LogoMark className="h-8 w-8" /> : <Logo />}
         </Link>
+      </div>
+
+      <div className={cn('shrink-0 pb-2', collapsed ? 'px-2' : 'px-3')}>
+        <button
+          type="button"
+          onClick={onGoTo}
+          aria-haspopup="dialog"
+          aria-keyshortcuts={goToKeys.name}
+          title={collapsed ? `${t('goTo.title')} (${goToKeys.shown})` : undefined}
+          className={cn(
+            'flex w-full items-center rounded-xl bg-secondary/50 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            collapsed ? 'h-9 justify-center' : 'min-h-9 gap-3 px-3 text-left text-sm font-medium',
+          )}
+        >
+          <Search aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+          <span className={collapsed ? 'sr-only' : 'flex-1'}>{t('goTo.title')}</span>
+          {!collapsed && <kbd aria-hidden="true" className="shrink-0 font-sans text-micro">{goToKeys.shown}</kbd>}
+        </button>
       </div>
 
       <nav ref={nav} aria-label={t('layout.mainMenu')} className={cn('relative min-h-0 flex-1 space-y-0.5 overflow-y-auto no-scrollbar scroll-pt-18 pb-2', collapsed ? 'px-2' : 'px-3')}>

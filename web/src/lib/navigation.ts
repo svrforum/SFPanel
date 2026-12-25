@@ -54,7 +54,7 @@ export interface NavTab {
   icon: LucideIcon
   /**
    * A screen of its own rather than a part of its entry's page: the browser
-   * tab carries the tab's name, and a dashboard shortcut can point at it.
+   * tab carries the tab's name.
    */
   ownTitle?: boolean
   /**
@@ -72,6 +72,8 @@ export interface NavTab {
    * stands in no strip, and its head has its own name and the way back there.
    */
   back?: { to: string; labelKey: string }
+  /** Other names it is looked for by ("Go to"); never shown. */
+  words?: string
 }
 
 export interface NavEntry {
@@ -88,14 +90,15 @@ export interface NavEntry {
   standaloneOnly?: boolean
   /** Shown as one of the four mobile bottom-bar tabs. */
   bottomNav?: boolean
+  /** Other names it is looked for by ("Go to"); never shown. */
+  words?: string
   /** Bottom-bar label when it differs from the sidebar label (shorter). */
   mobileLabelKey?: string
 }
 
 /**
  * The single menu registry. Every navigation surface (desktop sidebar, mobile
- * bottom bar, the More drawer, the tab strips, the dashboard shortcuts, the
- * page title) derives from this list, in this order.
+ * bottom bar, the More drawer, the tab strips, "Go to", the page title) derives from this list, in this order.
  */
 export const NAV_ITEMS: NavEntry[] = [
   // About every server, and in a group of its own: in the server's it would stand under one server's name.
@@ -104,7 +107,7 @@ export const NAV_ITEMS: NavEntry[] = [
   {
     to: '/docker', labelKey: 'layout.nav.docker', icon: Container, group: 'server', scope: 'server', bottomNav: true, mobileLabelKey: 'layout.mobileNav.docker',
     tabs: [
-      { to: '/docker/stacks', labelKey: 'docker.sidebar.stacks', icon: Layers },
+      { to: '/docker/stacks', labelKey: 'docker.sidebar.stacks', icon: Layers, words: 'compose 컴포즈' },
       { to: '/docker/containers', labelKey: 'docker.sidebar.containers', icon: Box },
       { to: '/docker/images', labelKey: 'docker.sidebar.images', icon: Image, fold: 'resources' },
       { to: '/docker/volumes', labelKey: 'docker.sidebar.volumes', icon: HardDrive, fold: 'resources' },
@@ -124,34 +127,34 @@ export const NAV_ITEMS: NavEntry[] = [
   {
     to: '/services', labelKey: 'layout.nav.system', icon: Cpu, group: 'manage', scope: 'server',
     tabs: [
-      { to: '/services', labelKey: 'layout.nav.services', icon: Cog, ownTitle: true },
-      { to: '/processes', labelKey: 'layout.nav.processes', icon: Activity, ownTitle: true },
-      { to: '/cron', labelKey: 'layout.nav.cron', icon: Clock, ownTitle: true },
-      { to: '/packages', labelKey: 'layout.nav.packages', icon: Package, ownTitle: true },
-      { to: '/tuning', labelKey: 'layout.nav.tuning', icon: Gauge, ownTitle: true },
+      { to: '/services', labelKey: 'layout.nav.services', icon: Cog, words: 'systemd 데몬', ownTitle: true },
+      { to: '/processes', labelKey: 'layout.nav.processes', icon: Activity, words: 'top kill', ownTitle: true },
+      { to: '/cron', labelKey: 'layout.nav.cron', icon: Clock, words: 'cron crontab 크론 타이머', ownTitle: true },
+      { to: '/packages', labelKey: 'layout.nav.packages', icon: Package, words: 'apt upgrade 업데이트', ownTitle: true },
+      { to: '/tuning', labelKey: 'layout.nav.tuning', icon: Gauge, words: 'sysctl kernel 커널', ownTitle: true },
     ],
   },
   {
     to: '/network', labelKey: 'layout.nav.networkVpn', icon: Network, group: 'manage', scope: 'server',
     tabs: [
-      { to: '/network/interfaces', labelKey: 'network.sidebar.interfaces', icon: Cable },
-      { to: '/network/wireguard', labelKey: 'network.sidebar.wireguard', icon: Shield, fold: 'vpn' },
-      { to: '/network/tailscale', labelKey: 'network.sidebar.tailscale', icon: Globe, fold: 'vpn' },
+      { to: '/network/interfaces', labelKey: 'network.sidebar.interfaces', icon: Cable, words: 'ip dns' },
+      { to: '/network/wireguard', labelKey: 'network.sidebar.wireguard', icon: Shield, words: 'vpn', fold: 'vpn' },
+      { to: '/network/tailscale', labelKey: 'network.sidebar.tailscale', icon: Globe, words: 'vpn', fold: 'vpn' },
     ],
   },
   {
     to: '/firewall', labelKey: 'layout.nav.firewall', icon: Shield, group: 'manage', scope: 'server',
     tabs: [
-      { to: '/firewall/ports', labelKey: 'firewall.tabs.ports', icon: Network },
-      { to: '/firewall/rules', labelKey: 'firewall.tabs.rules', icon: ShieldCheck },
-      { to: '/firewall/fail2ban', labelKey: 'firewall.tabs.fail2ban', icon: ShieldAlert },
+      { to: '/firewall/ports', labelKey: 'firewall.tabs.ports', icon: Network, words: 'port 포트' },
+      { to: '/firewall/rules', labelKey: 'firewall.tabs.rules', icon: ShieldCheck, words: 'ufw' },
+      { to: '/firewall/fail2ban', labelKey: 'firewall.tabs.fail2ban', icon: ShieldAlert, words: 'fail2ban ban' },
     ],
   },
   {
-    to: '/disk', labelKey: 'layout.nav.disk', icon: HardDrive, group: 'manage', scope: 'server',
+    to: '/disk', labelKey: 'layout.nav.disk', icon: HardDrive, group: 'manage', scope: 'server', words: 'mount 마운트 nas nfs smb filesystem 파일시스템',
     tabs: [
       { to: '/disk/overview', labelKey: 'disk.tabs.overview', icon: LayoutGrid },
-      { to: '/disk/usage', labelKey: 'disk.tabs.usage', icon: PieChart },
+      { to: '/disk/usage', labelKey: 'disk.tabs.usage', icon: PieChart, words: 'du 용량' },
       { to: '/disk/swap', labelKey: 'disk.tabs.swap', icon: MemoryStick, fold: 'setup' },
       { to: '/disk/partitions', labelKey: 'disk.tabs.partitions', icon: HardDrive, fold: 'setup' },
       { to: '/disk/lvm', labelKey: 'disk.tabs.lvm', icon: Layers, fold: 'setup' },
@@ -160,21 +163,21 @@ export const NAV_ITEMS: NavEntry[] = [
   },
   { to: '/cluster/running', labelKey: 'layout.nav.running', icon: Boxes, group: 'fleet', scope: 'fleet', clusterOnly: true },
   {
-    to: '/cluster/nodes', labelKey: 'layout.nav.nodes', icon: Server, group: 'fleet', scope: 'fleet', clusterOnly: true,
+    to: '/cluster/nodes', labelKey: 'layout.nav.nodes', icon: Server, group: 'fleet', scope: 'fleet', words: 'cluster agent 클러스터 에이전트', clusterOnly: true,
     tabs: [
       { to: '/cluster/nodes', labelKey: 'layout.nav.nodes', icon: Server },
       { to: '/cluster/security', labelKey: 'cluster.nav.security', icon: ShieldCheck, back: { to: '/cluster/nodes', labelKey: 'cluster.nodes.backTo' } },
     ],
   },
-  { to: '/cluster/tasks', labelKey: 'layout.nav.tasks', icon: ListChecks, group: 'fleet', scope: 'fleet', clusterOnly: true },
+  { to: '/cluster/tasks', labelKey: 'layout.nav.tasks', icon: ListChecks, group: 'fleet', scope: 'fleet', words: 'ansible 재부팅', clusterOnly: true },
   {
-    to: '/map', labelKey: 'layout.nav.map', icon: Waypoints, group: 'fleet', scope: 'fleet',
+    to: '/map', labelKey: 'layout.nav.map', icon: Waypoints, group: 'fleet', scope: 'fleet', words: 'nmap wol 스캔',
     tabs: [
       { to: '/map', labelKey: 'map.tabs.devices', icon: Router },
       { to: '/map/rack', labelKey: 'map.tabs.rack', icon: Server },
     ],
   },
-  { to: '/agents', labelKey: 'layout.nav.agents', icon: Radar, group: 'fleet', scope: 'fleet', clusterOnly: true },
+  { to: '/agents', labelKey: 'layout.nav.agents', icon: Radar, group: 'fleet', scope: 'fleet', words: 'zabbix wazuh', clusterOnly: true },
   // A cluster to create or to join. In one, the address leads to the servers.
   { to: '/cluster', labelKey: 'layout.nav.cluster', icon: Server, group: 'fleet', scope: 'fleet', standaloneOnly: true, tabs: [{ to: '/cluster/overview', labelKey: 'layout.nav.cluster', icon: Server }] },
   { to: '/settings', labelKey: 'layout.nav.settings', icon: Settings, group: 'tail', scope: 'mixed' },

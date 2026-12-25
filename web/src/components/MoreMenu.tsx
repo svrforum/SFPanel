@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Drawer } from 'vaul'
 import { ChevronDown, LogOut } from 'lucide-react'
+import { GoTo } from '@/components/GoTo'
 import { NodeStatusMark } from '@/components/cluster/NodeStatusMark'
 import { ServerList } from '@/components/server/ServerList'
 import { serverRole } from '@/components/server/serverRole'
@@ -99,7 +100,10 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
           <div className="mx-auto mt-2.5 mb-2 h-1 w-10 rounded-full bg-muted-foreground/30" />
           <Drawer.Title className="sr-only">{t('layout.mobileNav.more')}</Drawer.Title>
 
-          <div className="overflow-y-auto overscroll-contain px-4 pb-safe" style={{ maxHeight: 'calc(var(--app-h, 100dvh) * 0.85)' }}>
+          {/* What is typed replaces the tiles: one sheet, whose field stays where it was. */}
+          <div className="flex flex-col px-4 pb-safe has-[[role=listbox]]:h-[calc(var(--app-h,100dvh)*0.85)]" style={{ maxHeight: 'calc(var(--app-h, 100dvh) * 0.85)' }}>
+            <GoTo onGo={close} className="flex-1">
+            <div className="mt-2 min-h-0 overflow-y-auto overscroll-contain">
             {cluster && (
               <div className="pb-2 mb-2 border-b border-border">
                 <button
@@ -152,6 +156,8 @@ export default function MoreMenu({ open, onOpenChange, fromTerminal }: MoreMenuP
                 {t('layout.logout')}
               </button>
             </div>
+            </div>
+            </GoTo>
           </div>
         </Drawer.Content>
       </Drawer.Portal>

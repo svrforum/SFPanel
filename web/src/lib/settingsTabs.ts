@@ -12,6 +12,16 @@ export const TAB_LABEL: Record<SettingsTab, string> = {
   audit: 'settings.tabAuditLog',
 }
 
+/** Other names each is looked for by ("Go to"); never shown. */
+export const TAB_WORDS: Record<SettingsTab, string> = {
+  account: 'password 2fa 비밀번호',
+  browser: 'theme dark language 다크 테마 언어',
+  system: 'backup restore 백업 복원',
+  https: 'tls ca certificate 인증서',
+  alerts: 'telegram discord 텔레그램 디스코드',
+  audit: 'audit',
+}
+
 function isSettingsTab(value: string | null): value is SettingsTab {
   return (SETTINGS_TABS as readonly (string | null)[]).includes(value)
 }

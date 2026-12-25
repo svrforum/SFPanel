@@ -12,7 +12,6 @@ import { LoadingBlock } from '@/components/LoadingBlock'
 const General = lazy(() => import('@/pages/settings/General'))
 const Security = lazy(() => import('@/pages/settings/Security'))
 const Maintenance = lazy(() => import('@/pages/settings/Maintenance'))
-const MovedSettings = lazy(() => import('@/pages/settings/MovedSettings'))
 const TLSCertificate = lazy(() => import('@/pages/settings/TLSCertificate'))
 const AlertSettings = lazy(() => import('@/pages/settings/AlertSettings'))
 const Audit = lazy(() => import('@/pages/settings/Audit'))
@@ -99,7 +98,7 @@ export default function Settings() {
           <Suspense fallback={fallback}>{tab === 'browser' && <General />}</Suspense>
         </TabsContent>
         <TabsContent value="system" className={UNDER_TABS}>
-          <Suspense fallback={fallback}>{tab === 'system' && (<><Maintenance clusterEnabled={clusterEnabled} /><MovedSettings /></>)}</Suspense>
+          <Suspense fallback={fallback}>{tab === 'system' && <Maintenance clusterEnabled={clusterEnabled} />}</Suspense>
         </TabsContent>
         <TabsContent value="https" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'https' && <TLSCertificate />}</Suspense>

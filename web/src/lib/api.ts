@@ -1423,8 +1423,8 @@ class ApiClient {
   }
 
   // Docker Compose
-  getComposeProjects(node?: string) {
-    return this.request<import('@/types/api').ComposeProjectWithStatus[]>('/docker/compose', { node })
+  getComposeProjects(node?: string, options: Pick<RequestOptions, 'signal' | 'timeout'> = {}) {
+    return this.request<import('@/types/api').ComposeProjectWithStatus[]>('/docker/compose', { ...options, node })
   }
 
   // acknowledgeRisks lifts the analyser's risky tier (docker.sock, privileged,
@@ -2056,8 +2056,8 @@ class ApiClient {
     return this.request<AIDirs>(`/ai/dirs?user=${encodeURIComponent(user)}`)
   }
 
-  getAISessions() {
-    return this.request<AISession[]>('/ai/sessions')
+  getAISessions(options: Pick<RequestOptions, 'node' | 'signal' | 'timeout'> = {}) {
+    return this.request<AISession[]>('/ai/sessions', options)
   }
 
   getAIProfiles(user: string, tool: string) {
