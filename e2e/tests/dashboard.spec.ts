@@ -214,7 +214,8 @@ for (const width of [360, 390, 768]) {
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await expect(history.getByRole('img')).toBeVisible()
-      expect((await history.locator('.uplot').boundingBox())!.width).toBeGreaterThan(100)
+      // Drawn first, then given the width of the fold as it opens.
+      await expect.poll(async () => (await history.locator('.uplot').boundingBox())!.width).toBeGreaterThan(100)
       await page.locator('#recent-logs').getByRole('button', { name: 'Recent Logs', exact: true }).click()
     }
     await expect(page.locator('#recent-logs').getByText(/service started/)).toBeVisible()

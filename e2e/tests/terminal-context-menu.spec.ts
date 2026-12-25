@@ -11,7 +11,7 @@ test.use({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
 
 const HISTORY = 'history 1\nhistory 2'
 
-interface Fake { sent: string[]; send: (s: string) => void; connected: () => boolean }
+interface Fake { sent: string[]; send: (s: string) => void; connected: () => boolean; connections: () => number; drop: () => Promise<void> }
 
 async function mock(page: Page, { tmux = true, latest = false } = {}): Promise<Fake> {
   await page.addInitScript(() => {
@@ -31,11 +31,15 @@ async function mock(page: Page, { tmux = true, latest = false } = {}): Promise<F
     else if (path.endsWith('/terminal/info')) data = { shell_user: 'tester', hostname: 'fixture', home: '/home/tester', shell: '/bin/bash', is_root: false }
     await route.fulfill({ json: { success: true, data } })
   })
-  const fake: Fake = { sent: [], send: () => { throw new Error('no socket yet') }, connected: () => false }
+  const fake: Fake = { sent: [], send: () => { throw new Error('no socket yet') }, connected: () => false, connections: () => 0, drop: async () => {} }
+  let sockets = 0
   await page.routeWebSocket(/\/ws\//, ws => {
     ws.onMessage(m => { fake.sent.push(typeof m === 'string' ? m : m.toString('utf8')) })
     fake.send = s => ws.send(Buffer.from(s, 'utf8'))
     fake.connected = () => true
+    sockets++
+    fake.connections = () => sockets
+    fake.drop = () => ws.close()
   })
   return fake
 }
@@ -201,6 +205,29 @@ test('Select text in the menu opens the whole output as text', async ({ page }) 
   await page.mouse.click(x, y, { button: 'right' })
   await page.getByRole('menuitem', { name: 'Select text' }).click()
   await expect(page.getByRole('dialog', { name: 'Select text' }).locator('pre')).toContainText('history 2')
+})
+
+// A session connects when it does, and again after a drop. It took the focus
+// each time: from the menu, which closed, and from a field being typed into.
+test('a session that connects again leaves an open menu and a field alone', async ({ page }) => {
+  const fake = await mock(page)
+  const terminal = await openTerminal(page, fake)
+  const { x, y } = await centre(terminal)
+  await page.mouse.click(x, y, { button: 'right' })
+  const item = page.getByRole('menuitem', { name: 'Select text' })
+  await expect(item).toBeVisible()
+  const again = async () => { const n = fake.connections(); await fake.drop(); await expect.poll(() => fake.connections(), { timeout: 15_000 }).toBeGreaterThan(n) }
+  await again()
+  await page.waitForTimeout(200)
+  await expect(item).toBeVisible()
+  await page.keyboard.press('Escape')
+  await terminal.click()
+  await page.keyboard.press('Control+Shift+f')
+  const search = page.locator('[data-terminal-search] input')
+  await expect(search).toBeFocused()
+  await again()
+  await page.waitForTimeout(200)
+  await expect(search).toBeFocused()
 })
 
 // A wheel up takes tmux into copy mode, where keys are that mode's: the first

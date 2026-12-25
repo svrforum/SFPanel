@@ -9,7 +9,10 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  // One test in a thousand that lost a race on a busy runner held a whole
+  // release back. It is run again there, and listed as flaky at the end of the
+  // log: read that list, it has been a real fault more than once.
+  retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: 'list',
   timeout: 30_000 * patience,

@@ -40,6 +40,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 - A ufw rule for one interface is no longer shown as open to everyone.
 - A page of disks, ports or networks that cannot be read says so, instead of showing an empty list.
 - On a phone, a row of tabs could stay faded at its edge with nothing past it, or open with the chosen tab half out of sight, when the typeface arrived after the page.
+- A terminal that connected again took the keyboard from whatever was in use: an open menu closed, and a word being typed into the search box ended in the shell.
 
 ## [0.111.0] – 2026-12-26
 

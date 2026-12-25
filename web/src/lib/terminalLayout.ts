@@ -24,10 +24,19 @@ export function useTerminalCompact(): boolean {
  * or reconnects. Not on a touch device: a field that holds the focus there is
  * a keyboard waiting to open, and in an Android WebView the next tap anywhere
  * on the page opens it — a key of the key row included. There the terminal
- * gets the keyboard when it is tapped.
+ * gets the keyboard when it is tapped. Nor from under the operator's hands: a
+ * session that connects again behind an open menu closed it, and behind a
+ * field took the rest of the word.
  */
 export function focusesUnasked(): boolean {
-  return !window.matchMedia('(pointer: coarse)').matches
+  return !window.matchMedia('(pointer: coarse)').matches && !inUse(document.activeElement)
+}
+
+/** Whether the operator is typing or choosing there: a field that is not a terminal's, an open menu or dialog. */
+function inUse(el: Element | null): boolean {
+  const over = el?.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')
+  if (over) return over.getAttribute('data-state') !== 'closed'
+  return !!el?.matches('input, select, textarea:not(.xterm-helper-textarea), [contenteditable="true"]')
 }
 
 export interface ViewportSize { width: number; height: number }
