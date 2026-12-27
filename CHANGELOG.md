@@ -14,7 +14,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ### Changed
 
-- Libraries brought up to date: the web framework, the token library, SQLite and the terminal library in the panel; i18next 27, react-i18next 18, Radix and Tailwind in the pages; Tauri 2.13 in the desktop app; and the build's own actions. Nothing looks or behaves differently for it.
+- Libraries brought up to date: the web framework, the token library, SQLite and the terminal library in the panel; i18next 27, react-i18next 18 and Tailwind in the pages; Tauri 2.13 in the desktop app; and the build's own actions. Nothing looks or behaves differently for it.
 - The pictures in the README show the panel as it is now.
 
 ## [0.113.0] – 2026-12-26
