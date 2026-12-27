@@ -37,13 +37,13 @@ The panel runs as root. Keep it inside your home network or a VPN, not open to t
 
 ## Screens
 
-| Dashboard | Terminal · AI coding sessions |
+| Home | Terminal · AI coding sessions |
 |:---:|:---:|
-| <img src="docs/images/dashboard.png" alt="Dashboard" width="480" /> | <img src="docs/images/terminal.png" alt="Terminal and AI coding sessions" width="480" /> |
+| <img src="docs/images/dashboard.png" alt="Home: what to look at, and the sessions waiting for you" width="480" /> | <img src="docs/images/terminal.png" alt="Terminal and AI coding sessions" width="480" /> |
 | **Docker** | **App Store** |
 | <img src="docs/images/docker.png" alt="Docker containers" width="480" /> | <img src="docs/images/appstore.png" alt="App Store" width="480" /> |
-| **Cluster** | **Mobile** |
-| <img src="docs/images/cluster.png" alt="Cluster overview" width="480" /> | <img src="docs/images/mobile.png" alt="Mobile dashboard" width="200" /> |
+| **Servers** | **Phone** |
+| <img src="docs/images/cluster.png" alt="The list of servers" width="480" /> | <img src="docs/images/mobile.png" alt="Home on a phone" width="200" /> |
 
 <sub>Shown with the Korean UI; English is built in and follows the browser language.</sub>
 

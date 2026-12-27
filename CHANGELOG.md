@@ -6,6 +6,17 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.113.1] – 2026-12-27
+
+### Fixed
+
+- **Files opened on an error when the folder you were last in was gone.** The page went to the root as it should, then back to the folder that no longer exists, and stayed on its refusal. It asks for the folder once and opens the root. Every plain visit to Files also asked for the root in passing; it does not any more.
+
+### Changed
+
+- Libraries brought up to date: the web framework, the token library, SQLite and the terminal library in the panel; i18next 27, react-i18next 18, Radix and Tailwind in the pages; Tauri 2.13 in the desktop app; and the build's own actions. Nothing looks or behaves differently for it.
+- The pictures in the README show the panel as it is now.
+
 ## [0.113.0] – 2026-12-26
 
 ### Added
