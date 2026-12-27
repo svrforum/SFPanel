@@ -259,9 +259,15 @@ test('a bare address opens the folder this server was last left in, and the root
   await page.evaluate(() => localStorage.setItem('sfpanel-files-last:local', '/srv/gone'))
   await page.route('**/api/v1/files?path=%2Fsrv%2Fgone', (route) => route.fulfill({ status: 404, json: { success: false, error: { code: 'NOT_FOUND', message: 'Directory not found' } } }))
   await page.route('**/api/v1/files?path=%2F', (route) => route.fulfill({ json: { success: true, data: [entry('', 'srv', { isDir: true })] } }))
+  const asked: string[] = []
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/v1/files') asked.push(u.searchParams.get('path') ?? '/') })
   await page.goto('/files')
   await expect(page.locator('table').getByText('srv', { exact: true })).toBeVisible()
   await expect(page).toHaveURL(/\/files$/)
+  // The folder that is gone is never gone back to: asked for a second time, its
+  // refusal was no longer the arrival's and stayed on screen.
+  await page.waitForTimeout(500)
+  expect(asked).toEqual(['/srv/gone', '/'])
 })
 
 // The editor: opened as the file it is, a link by the file it leads to.

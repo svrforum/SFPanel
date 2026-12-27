@@ -156,16 +156,25 @@ export default function Files() {
   // /opt/stacks/immich" meant describing the clicks — and a refresh dropped
   // you at /.
   const [searchParams, setSearchParams] = useSearchParams()
-  const [cameBare] = useState(() => !searchParams.get('path'))
-  const [lastFolder] = useState(() => { try { return localStorage.getItem(lastKey) } catch { return null } })
-  const landed = useRef(false)
-  const pathParam = searchParams.get('path') || (cameBare && !landed.current && lastFolder?.startsWith('/') ? lastFolder : '/')
+  const urlPath = searchParams.get('path')
+  // A bare address opens the folder this server was last left in. It is held
+  // here until the address carries it: the router writes the address after the
+  // page has drawn again, and a page that read only the address in between
+  // asked for / and then for the folder a second time.
+  const [arrival, setArrival] = useState(() => {
+    if (urlPath) return null
+    try {
+      const last = localStorage.getItem(lastKey)
+      return last?.startsWith('/') ? last : null
+    } catch { return null }
+  })
+  const pathParam = urlPath || arrival || '/'
   useEffect(() => {
-    landed.current = true
-    if (cameBare && pathParam !== '/') setSearchParams((prev) => { prev.set('path', pathParam); return prev }, { replace: true })
+    if (arrival && arrival !== '/') setSearchParams((prev) => { prev.set('path', arrival); return prev }, { replace: true })
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  useEffect(() => { if (urlPath) setArrival(null) }, [urlPath])
 
   // Core state
   const [currentPath, setCurrentPath] = useState(pathParam)
@@ -256,6 +265,7 @@ export default function Files() {
     } catch (err: unknown) {
       if (!current()) return
       if (first && currentPath !== '/' && (err as ApiError).code === 'NOT_FOUND') {
+        setArrival(null)
         setSearchParamsRef.current((prev) => { prev.delete('path'); return prev }, { replace: true })
         setCurrentPath('/')
         return
