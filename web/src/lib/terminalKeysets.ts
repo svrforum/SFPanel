@@ -189,7 +189,7 @@ export function tightLabel(label: string): boolean {
 export const TIGHT_LABEL = 'max-[340px]:text-[10px]'
 
 /** A key's name for a screen reader; `t` is the page's translator. */
-export function barKeyName(key: BarKey, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function barKeyName(key: BarKey, t: ((key: string) => string) & ((key: string, options: Record<string, unknown>) => string)): string {
   if (key.modifier) return t('terminal.mobile.modifier', { key: key.modifier })
   if (key.name) return t(`terminal.mobile.${key.name}`)
   return key.spoken ?? key.label

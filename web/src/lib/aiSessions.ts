@@ -487,7 +487,7 @@ export function keepTitlePrefix(current: string, next: string): string {
   return (TITLE_PREFIX.exec(current)?.[0] ?? '') + next
 }
 
-type Translate = (key: string, opts?: Record<string, unknown>) => string
+type Translate = ((key: string) => string) & ((key: string, opts: Record<string, unknown>) => string)
 
 /**
  * The one line a tab's 정보 action toasts. The profile is named only when the
