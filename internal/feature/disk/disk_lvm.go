@@ -673,7 +673,7 @@ func findLV(lvs []lvState, name string) (target *lvState, dependents []string) {
 func builtOn(lvs []lvState, lv lvState) []string {
 	var names []string
 	for _, o := range lvs {
-		if o.Origin == lv.Name && !(isThinVolume(o.Attr) && isThinVolume(lv.Attr)) {
+		if o.Origin == lv.Name && (!isThinVolume(o.Attr) || !isThinVolume(lv.Attr)) {
 			names = append(names, o.Name)
 		}
 	}
