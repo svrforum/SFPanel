@@ -23,11 +23,14 @@ import { Button } from '@/components/ui/button'
  */
 export function ApplyConfirmBar({
   deadline,
+  error,
   onConfirm,
   onExpired,
   actionRef,
 }: {
   deadline: number | null
+  /** What applying reported: it may have done half of it. Said here, as a toast would lie over the button. */
+  error?: string
   onConfirm: () => void
   onExpired: () => void
   actionRef?: Ref<HTMLButtonElement>
@@ -60,6 +63,7 @@ export function ApplyConfirmBar({
           <p id={descId} className="text-caption text-muted-foreground">
             {t('network.confirmDesc', { count: remaining })}
           </p>
+          {error && <p className="mt-1 text-caption text-destructive break-words line-clamp-4">{t('network.applyHadErrors', { reason: error })}</p>}
         </div>
         <Button
           ref={actionRef}

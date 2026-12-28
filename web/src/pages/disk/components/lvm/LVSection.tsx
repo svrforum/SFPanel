@@ -225,7 +225,7 @@ export function LVSection({ lvs, vgs, onChanged }: {
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-caption text-muted-foreground">{lv.attr}</TableCell>
-                    <TableCell className="font-mono text-caption text-muted-foreground max-w-[200px] whitespace-normal break-all">
+                    <TableCell className="font-mono text-caption text-muted-foreground min-w-[160px] max-w-[200px] whitespace-normal break-all">
                       {lv.path}
                     </TableCell>
                     <TableCell className="text-right">

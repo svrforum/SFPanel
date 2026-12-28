@@ -146,3 +146,23 @@ test("the DNS edit starts from the card's own servers", async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   await expect.poll(() => sent).toEqual(['PUT /network/dns {"servers":["192.0.2.53"]}'])
 })
+
+// An apply that reports an error counts down as well. Said in a toast, on a
+// phone it lay over the one button that matters for that minute.
+test('what an apply reported stands beside Keep it, not over it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const status = { interfaces: [ens3], routes: [], dns: { servers: [] }, bonds: [] }
+  await openPage(page, {
+    '/network/status': status,
+    '/network/apply/status': { rollback_pending: false, unapplied: true },
+    '/network/apply': { message: '', rollback_pending: true, timeout: 60, deadline: Date.now() + 50_000, apply_error: 'networkd did not start' },
+  })
+  await page.getByRole('button', { name: 'Apply Changes' }).click()
+  // From here on the server counts down, as the page's own reading of it says.
+  await page.route('**/api/v1/network/apply/status', route => route.fulfill({ json: { success: true, data: { rollback_pending: true, deadline: Date.now() + 50_000 } } }))
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply Changes' }).click()
+  await expect(page.getByText('Applying reported an error: networkd did not start')).toBeVisible()
+  const keep = page.getByRole('button', { name: 'Keep it' })
+  const box = (await keep.boundingBox())!
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [box.x + box.width / 2, box.y + box.height / 2] as const)).toContain('Keep it')
+})

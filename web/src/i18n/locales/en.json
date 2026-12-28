@@ -3841,7 +3841,7 @@
     "confirmDesc": "The previous configuration comes back in {{count}}s unless you confirm. Seeing this means the connection survived.",
     "confirmAction": "Keep it",
     "applyConfirmed": "Network configuration confirmed",
-    "applyHadErrors": "Applying reported an error. Unless you keep it, the previous settings come back in a minute: {{reason}}",
+    "applyHadErrors": "Applying reported an error: {{reason}}",
     "applyRolledBack": "No confirmation — the previous network configuration was restored",
     "readOnly": "This host's network is managed by Proxmox. Change it in the Proxmox web UI (:8006) under Node → System → Network.",
     "readOnlyStack": "This host's network is managed by {{stack}}. The panel changes the network only through netplan, so it is shown read-only here.",

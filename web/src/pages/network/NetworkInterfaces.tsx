@@ -95,6 +95,7 @@ export default function NetworkInterfaces() {
   // means "we do not know", which is different from "there is none".
   // Unix ms deadline of an unconfirmed apply, or null.
   const [confirmDeadline, setConfirmDeadline] = useState<number | null>(null)
+  const [applyError, setApplyError] = useState<string>()
   const [gatewayKnown, setGatewayKnown] = useState(false)
   const [configGateway4, setConfigGateway4] = useState('')
   const [configGateway6, setConfigGateway6] = useState('')
@@ -284,7 +285,7 @@ export default function NetworkInterfaces() {
       const res = await api.applyNetworkConfig()
       setApplyDialogOpen(false)
       setHasChanges(false)
-      if (res?.apply_error) toast.error(t('network.applyHadErrors', { reason: res.apply_error }))
+      setApplyError(res?.apply_error)
       if (res?.rollback_pending && res.deadline) {
         setConfirmDeadline(res.deadline)
       } else {
@@ -570,6 +571,7 @@ export default function NetworkInterfaces() {
           {confirmDeadline ? (
             <ApplyConfirmBar
               deadline={confirmDeadline}
+              error={applyError}
               onConfirm={handleConfirmApply}
               onExpired={handleApplyExpired}
               actionRef={keepRef}
