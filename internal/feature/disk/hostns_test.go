@@ -57,6 +57,9 @@ func TestMountsRunInTheHostNamespace(t *testing.T) {
 			fmt.Sprintf(`{"mount_point":%q}`, mp), "umount " + mp},
 	} {
 		stubOwnMountNamespace(t, true)
+		old := readMountTable
+		t.Cleanup(func() { readMountTable = old })
+		readMountTable = func() ([]mountEntry, error) { return []mountEntry{{source: "nas:/data", mountPoint: mp}}, nil }
 		cmd := exec.NewMockCommander()
 		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
 		req.Header.Set("Content-Type", "application/json")

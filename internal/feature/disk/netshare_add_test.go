@@ -139,3 +139,48 @@ func TestARefusedMountPointIsAnsweredOnce(t *testing.T) {
 		t.Errorf("ran %v after refusing", cmd.Calls)
 	}
 }
+
+// mount(8) exits 0 for an entry marked nofail whose server is unreachable, so
+// the panel said "mounted" over an empty folder.
+func TestMountingAnUnreachableShareIsNotCalledMounted(t *testing.T) {
+	mp, _, fstab := shareFixture(t)
+	if err := os.MkdirAll(mp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(filepath.Dir(mp), "link")
+	if err := os.Symlink(mp, link); err != nil {
+		t.Fatal(err)
+	}
+	fstab += "nas:/srv " + link + " nfs _netdev,nofail 0 0\n"
+	oldTable, oldFstab := readMountTable, fstabPath
+	t.Cleanup(func() { readMountTable, fstabPath = oldTable, oldFstab })
+	fstabPath = filepath.Join(t.TempDir(), "fstab")
+	if err := os.WriteFile(fstabPath, []byte(fstab), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		ask     string
+		mounted []mountEntry
+		code    int
+		says    string
+	}{
+		"nothing there":           {mp, nil, http.StatusBadRequest, "could not connect"},
+		"mounted":                 {mp, []mountEntry{{source: "//nas-one/photos", mountPoint: mp}}, http.StatusOK, "mounted"},
+		"mounted through a link":  {link, []mountEntry{{source: "nas:/srv", mountPoint: mp}}, http.StatusOK, "mounted"},
+		"nothing behind the link": {link, nil, http.StatusBadRequest, "could not connect"},
+	} {
+		readMountTable = func() ([]mountEntry, error) { return tc.mounted, nil }
+		cmd := exec.NewMockCommander()
+		cmd.SetOutput("mount", "mount error(111): could not connect to nas-one", nil)
+		cmd.SetOutput("nsenter", "mount error(111): could not connect to nas-one", nil)
+		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"mount_point":"`+tc.ask+`"}`))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+		if err := (&Handler{Cmd: cmd}).MountNetShare(echo.New().NewContext(req, rec)); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.says) {
+			t.Errorf("%s: %d %s, want %d saying %q", name, rec.Code, rec.Body.String(), tc.code, tc.says)
+		}
+	}
+}

@@ -477,7 +477,7 @@ func (h *Handler) AddNetShare(c echo.Context) error {
 			return
 		}
 		name, args := inHostMountNS("mount", r.mountPoint)
-		if out, err := h.Cmd.RunWithTimeout(netShareOpTimeout, name, args...); err != nil {
+		if out, err := h.Cmd.RunWithTimeout(netShareOpTimeout, name, args...); err != nil || !isMountedAt(r.mountPoint) {
 			slog.Error("could not mount a network drive again with its saved settings", "component", "disk", "mount_point", r.mountPoint,
 				"error", err, "output", response.SanitizeOutput(strings.TrimSpace(out)))
 		}
@@ -540,6 +540,24 @@ func mountedAt(mp string) (string, error) {
 		}
 	}
 	return source, nil
+}
+
+// isMountedAt tells whether mounting an fstab entry really mounted it: with
+// nofail, which every saved share carries, mount(8) exits 0 when the server
+// cannot be reached. A mount table that cannot be read contradicts nothing.
+func isMountedAt(mp string) bool {
+	source, err := mountedAt(mp)
+	if err != nil || source != "" {
+		return true
+	}
+	// The table names the folder a link leads to. Nothing is mounted at mp
+	// itself, so following it cannot hang on a dead server.
+	real, err := filepath.EvalSymlinks(mp)
+	if err != nil || real == mp {
+		return false
+	}
+	source, err = mountedAt(real)
+	return err != nil || source != ""
 }
 
 // RemoveNetShare unmounts a share, drops its fstab entry and deletes its
@@ -610,7 +628,7 @@ func (h *Handler) MountNetShare(c echo.Context) error {
 	}
 	name, args := inHostMountNS("mount", mp)
 	out, err := h.runBounded(c, name, args...)
-	if err != nil {
+	if err != nil || !isMountedAt(mp) {
 		return response.Fail(c, http.StatusBadRequest, response.ErrShareUnreachable,
 			fmt.Sprintf("mount failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
 	}
