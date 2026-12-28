@@ -6,6 +6,28 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.114.0] – 2026-12-28
+
+### Added
+
+- **Signed-in devices** in Settings › Account: every browser and app signed in to the manager you are on, with its address and when it was last used. One can be signed out by itself, or all but yours at once. It ends right there: the device's next request is refused, and a terminal it has open closes. Before, the only way to shut out a lost phone was to change the password.
+- A logical volume can be picked in the format and mount dialogs. It had to be typed under the kernel's name for it, such as `dm-0`.
+
+### Fixed
+
+- **Changing the password left other devices' open terminals open.** Their logins ended and the root shells they held did not. They close now, and so do they when the cluster's signing key is replaced.
+- Signing out while another server was selected sent the request there, and the login stayed alive on the manager that held it.
+- **No logical volume could be deleted on Ubuntu and Debian.** LVM asks a question there that nobody was shown. One with snapshots, or with volumes built on it, is refused with a reason, since deleting it would take those along.
+- A volume could not be created where a deleted one had left a file system behind, nor a disk that had held anything be made a physical volume. The second asks first, naming what would be erased.
+- **A RAID array made here came back from a reboot under another name**, `md127` for `md0`, and the page could then neither change a disk in it nor delete it. Arrays made from this version on keep theirs.
+- A thin pool could be formatted by typing its device name, over every volume in it.
+- GitHub's limit of sixty requests an hour for one public address no longer stops an update, or the installer, which ended without a word. Both read the newest version off the release page instead; the signature check is the same.
+- A damaged backup file is said to be that, instead of a server error.
+
+### Changed
+
+- The dialog and menu library is brought up to date.
+
 ## [0.113.1] – 2026-12-27
 
 ### Fixed
