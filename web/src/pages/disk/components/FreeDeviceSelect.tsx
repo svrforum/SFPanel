@@ -22,10 +22,9 @@ export function FreeDeviceSelect({ id, value, onChange, disks, free, loading, fa
   invalid?: boolean
   describedBy?: string
   /**
-   * Also let a name be typed. A logical volume or a crypt mapping takes a file
-   * system too, and what lsblk calls one ("vg0-data") is not its name under
-   * /dev (dm-0), so it cannot be listed; without this the only way left was a
-   * terminal. Not for the members of a new array.
+   * Also let a name be typed. A crypt mapping takes a file system too and is
+   * not listed; without this the only way left was a terminal. Not for the
+   * members of a new array.
    */
   allowOther?: boolean
   /** Said when there is nothing to pick, where that is not "no free device". */

@@ -342,9 +342,13 @@ func (h *Handler) CreateRAID(c echo.Context) error {
 // held data before, the panel gives it no terminal to ask on, and the
 // unanswered question aborts the create. The operator has already confirmed
 // on the page.
+//
+// --homehost=any keeps the name. An array carries the host it was made on, the
+// initramfs that assembles it at boot has no host name yet, and one that does
+// not match is taken for a stranger's: md0 came back from a reboot as md127.
 func raidCreateArgs(raidDev, level string, devPaths []string) []string {
 	args := []string{
-		"--create", raidDev, "--run",
+		"--create", raidDev, "--run", "--homehost=any",
 		"--level=" + level,
 		"--raid-devices=" + strconv.Itoa(len(devPaths)),
 	}

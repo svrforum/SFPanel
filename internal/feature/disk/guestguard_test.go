@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v4"
@@ -158,6 +159,7 @@ func TestProxmoxGuestLVsAreRefusedByNameAndStorage(t *testing.T) {
 
 	// The host's own root LV is no guest's.
 	cmd := guardMock()
+	cmd.Outputs["lvs"] = exec.MockResult{Output: "  -wi-a-----\n"}
 	if rec := call(t, (*Handler).FormatPartition, cmd, http.MethodPost, `{"device":"dm-1","fs_type":"ext4"}`); rec.Code != http.StatusOK {
 		t.Errorf("pve-root: %d %s", rec.Code, rec.Body.String())
 	}
@@ -376,5 +378,53 @@ func TestHolderScanStatsOnlyDeviceNodes(t *testing.T) {
 	}
 	if !reflect.DeepEqual(statted, []string{"/dev/sdb"}) {
 		t.Errorf("stat'ed %q, want only /dev/sdb", statted)
+	}
+}
+
+// A logical volume is listed by its mapper name, which is not in /dev. The
+// guards still see the kernel's device, and a thin pool, whose device is the
+// data of every volume in it, takes no file system.
+func TestFormatAndMountAVolumeByItsMapperName(t *testing.T) {
+	unmountedAndFree(t)
+	fakeBlockDevices(t, "dm-3")
+	newFakeProc(t, nil)
+	oldDir, oldStat := mapperDir, statDev
+	mapperDir = t.TempDir()
+	t.Cleanup(func() { mapperDir, statDev = oldDir, oldStat })
+	statDev = func(p string) (os.FileInfo, error) {
+		return oldStat("/dev/" + strings.Replace(filepath.Base(p), "vg1-data", "dm-3", 1))
+	}
+	if err := os.Symlink("../dm-3", filepath.Join(mapperDir, "vg1-data")); err != nil {
+		t.Fatal(err)
+	}
+	uuid := filepath.Join(sysClassBlockDir, "dm-3", "dm", "uuid")
+	if err := os.MkdirAll(filepath.Dir(uuid), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(uuid, []byte("LVM-abc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		device, attr, path string
+		ok                 bool
+	}{
+		{"vg1-data", "-wi-a-----", filepath.Join(mapperDir, "vg1-data"), true},
+		{"vg1-data", "twi-aotz--", "", false},
+		{"dm-3", "twi-aotz--", "", false},
+	} {
+		cmd := guardMock()
+		cmd.Outputs["lvs"] = exec.MockResult{Output: "  WARNING: a missing PV.\n  " + tc.attr + "\n"}
+		rec := call(t, (*Handler).FormatPartition, cmd, http.MethodPost, `{"device":"`+tc.device+`","fs_type":"ext4"}`)
+		if !tc.ok {
+			assertRefused(t, rec, http.StatusBadRequest, "INVALID_DEVICE", nil)
+			if !strings.Contains(rec.Body.String(), "not a logical volume") || ran(cmd, "mkfs.ext4") {
+				t.Errorf("%s %s: %s, ran %v", tc.device, tc.attr, rec.Body.String(), cmd.Calls)
+			}
+			continue
+		}
+		mk := findCall(cmd.Calls, "mkfs.ext4")
+		if rec.Code != http.StatusOK || mk == nil || mk.Args[len(mk.Args)-1] != tc.path {
+			t.Errorf("%s %s: %d %s, ran %v", tc.device, tc.attr, rec.Code, rec.Body.String(), cmd.Calls)
+		}
 	}
 }

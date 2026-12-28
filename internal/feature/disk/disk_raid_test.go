@@ -161,7 +161,7 @@ func TestMergeMdadmDetail_KeepsReadOnly(t *testing.T) {
 // mdadm asks before it makes any RAID 1, and with nobody to answer it aborts.
 func TestRAIDCreateDoesNotWaitForAnAnswer(t *testing.T) {
 	got := raidCreateArgs("/dev/md0", "1", []string{"/dev/sdb", "/dev/sdc"})
-	want := []string{"--create", "/dev/md0", "--run", "--level=1", "--raid-devices=2", "/dev/sdb", "/dev/sdc"}
+	want := []string{"--create", "/dev/md0", "--run", "--homehost=any", "--level=1", "--raid-devices=2", "/dev/sdb", "/dev/sdc"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("args = %v, want %v", got, want)
 	}

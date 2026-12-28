@@ -53,7 +53,7 @@ export function FilesystemDialogs({ action, onClose, unmountTarget, onUnmountClo
   const [formatConfirmOpen, setFormatConfirmOpen] = useState(false)
   // The device is picked from those nothing holds, not typed: the typed-out
   // confirmation only asked for the same typo again.
-  const formatDevices = useFreeDevices(formatOpen, { arrays: true })
+  const formatDevices = useFreeDevices(formatOpen, { arrays: true, volumes: true })
   // Set by a press of Format or Mount with a field empty: from then on the
   // field says so.
   const [formatTried, setFormatTried] = useState(false)
@@ -61,7 +61,7 @@ export function FilesystemDialogs({ action, onClose, unmountTarget, onUnmountClo
 
   // Mount dialog
   const [mountDevice, setMountDevice] = useState('')
-  const devices = useFreeDevices(mountOpen, { arrays: true })
+  const devices = useFreeDevices(mountOpen, { arrays: true, volumes: true })
   const mountDevices = { ...devices, free: devices.free.filter((d) => d.fstype && !NOT_MOUNTABLE.has(d.fstype)) }
   // A place of its own for it, until one is typed: by its label, else its name.
   const [pointTyped, setPointTyped] = useState(false)

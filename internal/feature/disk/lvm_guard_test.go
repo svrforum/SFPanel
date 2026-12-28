@@ -2,8 +2,8 @@ package disk
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -77,10 +77,11 @@ func TestRemoveLVOnProxmox(t *testing.T) {
 	}
 }
 
-// Without -f, lvremove still asks before anything that takes more than the
-// volume with it, and the answer with no terminal is no. It also asks before
-// removing an active volume, so that one is deactivated first.
-func TestRemoveLVDeactivatesThenRemovesWithoutForce(t *testing.T) {
+// lvremove asks before an active volume, and before an inactive one too where
+// issue_discards is on, the default on Debian and Ubuntu. The answer with no
+// terminal is no: no volume could be deleted there until -y. Deactivating
+// first did not help, and for a snapshot it was one more question.
+func TestRemoveLVAnswersLvremove(t *testing.T) {
 	cmd := lvmMock(nil)
 	rec := call(t, (*Handler).RemoveLV, cmd, http.MethodDelete, "", "vg", "pve", "name", "scratch")
 	if rec.Code != http.StatusOK {
@@ -92,16 +93,8 @@ func TestRemoveLVDeactivatesThenRemovesWithoutForce(t *testing.T) {
 			got = append(got, c.Name+" "+strings.Join(c.Args, " "))
 		}
 	}
-	if want := []string{"lvchange -an pve/scratch", "lvremove pve/scratch"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"lvremove -y pve/scratch"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
-	}
-
-	// A refusal from lvremove leaves the volume as it was: active again.
-	cmd = lvmMock(map[string]exec.MockResult{"lvremove": {Output: "Logical volume pve/scratch not removed.", Err: errors.New("exit status 5")}})
-	rec = call(t, (*Handler).RemoveLV, cmd, http.MethodDelete, "", "vg", "pve", "name", "scratch")
-	assertRefused(t, rec, http.StatusInternalServerError, "LVM_ERROR", nil)
-	if last := cmd.Calls[len(cmd.Calls)-1]; last.Name != "lvchange" || strings.Join(last.Args, " ") != "-ay pve/scratch" {
-		t.Errorf("last ran %v, want lvchange -ay pve/scratch", last)
 	}
 
 	rec = call(t, (*Handler).RemoveLV, lvmMock(nil), http.MethodDelete, "", "vg", "pve", "name", "nosuch")
@@ -201,7 +194,7 @@ func TestCreateLVSizes(t *testing.T) {
 		cmd := lvmMock(nil)
 		rec := call(t, (*Handler).CreateLV, cmd, http.MethodPost, `{"vg":"pve","name":"extra","size":"`+size+`"}`)
 		c := findCall(cmd.Calls, "lvcreate")
-		if rec.Code != http.StatusOK || c == nil || strings.Join(c.Args, " ") != flag+" "+size+" -n extra pve" {
+		if rec.Code != http.StatusOK || c == nil || strings.Join(c.Args, " ") != "-y "+flag+" "+size+" -n extra pve" {
 			t.Errorf("%s: %d %s, ran %v", size, rec.Code, rec.Body.String(), c)
 		}
 	}
@@ -244,5 +237,55 @@ func TestLVMSizeBytes(t *testing.T) {
 	}
 	if _, err := lvmSizeBytes("4x"); err == nil {
 		t.Error("4x accepted")
+	}
+}
+
+// lvremove -y takes an origin's snapshots with it, so the panel refuses one
+// that has any. A thin snapshot stands on its own and does not hold its
+// origin back.
+func TestRemoveLVRefusesAnOriginWithSnapshots(t *testing.T) {
+	const lvs = `{"report":[{"lv":[
+  {"lv_name":"home","vg_name":"vg","lv_attr":"owi-a-s---","pool_lv":"","origin":"","lv_device_open":"","lv_size":"1"},
+  {"lv_name":"before","vg_name":"vg","lv_attr":"swi-a-s---","pool_lv":"","origin":"home","lv_device_open":"","lv_size":"1"},
+  {"lv_name":"thin","vg_name":"vg","lv_attr":"Vwi-a-tz--","pool_lv":"pool","origin":"","lv_device_open":"","lv_size":"1"},
+  {"lv_name":"thinsnap","vg_name":"vg","lv_attr":"Vwi---tz-k","pool_lv":"pool","origin":"thin","lv_device_open":"","lv_size":"1"},
+  {"lv_name":"golden","vg_name":"vg","lv_attr":"ori-------","pool_lv":"","origin":"","lv_device_open":"","lv_size":"1"},
+  {"lv_name":"clone","vg_name":"vg","lv_attr":"Vwi-a-tz--","pool_lv":"pool","origin":"golden","lv_device_open":"","lv_size":"1"}
+]}]}`
+	for name, refused := range map[string]bool{"home": true, "golden": true, "before": false, "thin": false, "thinsnap": false} {
+		cmd := lvmMock(map[string]exec.MockResult{"lvs": {Output: lvs}})
+		rec := call(t, (*Handler).RemoveLV, cmd, http.MethodDelete, "", "vg", "vg", "name", name)
+		if refused {
+			assertRefused(t, rec, http.StatusConflict, "LV_HAS_DEPENDENTS", map[string]string{"lv": "vg/" + name})
+		} else if rec.Code != http.StatusOK {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body.String())
+		}
+		if ran(cmd, "lvremove") == refused || (refused && ran(cmd, "lvchange")) {
+			t.Errorf("%s: refused %v, ran %v", name, refused, cmd.Calls)
+		}
+	}
+}
+
+// pvcreate asks before it wipes what a device holds, and the panel gives it no
+// one to ask. The page is asked instead, naming what would be lost.
+func TestCreatePVAsksBeforeOverwriting(t *testing.T) {
+	unmountedAndFree(t)
+	fakeBlockDevices(t, "sdz")
+	newFakeProc(t, nil)
+	run := func(blkid, body string) (*exec.MockCommander, *httptest.ResponseRecorder) {
+		cmd := guardMock()
+		cmd.Outputs["blkid"] = exec.MockResult{Output: blkid}
+		return cmd, call(t, (*Handler).CreatePV, cmd, http.MethodPost, body)
+	}
+	cmd, rec := run("DEVNAME=/dev/sdz\nTYPE=ext4\n", `{"device":"/dev/sdz"}`)
+	assertRefused(t, rec, http.StatusConflict, "DISK_NOT_EMPTY", map[string]string{"device": "sdz", "signature": "ext4"})
+	if ran(cmd, "pvcreate") {
+		t.Error("pvcreate ran over a file system")
+	}
+	for blkid, body := range map[string]string{"": `{"device":"/dev/sdz"}`, "TYPE=ext4\n": `{"device":"/dev/sdz","force":true}`} {
+		cmd, rec := run(blkid, body)
+		if c := findCall(cmd.Calls, "pvcreate"); rec.Code != http.StatusOK || c == nil || strings.Join(c.Args, " ") != "-y /dev/sdz" {
+			t.Errorf("%s: %d %s, ran %v", body, rec.Code, rec.Body.String(), c)
+		}
 	}
 }

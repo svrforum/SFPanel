@@ -4255,6 +4255,7 @@
         "title": "Physical Volumes (PV)",
         "create": "Create PV",
         "createDescription": "Select a device to use as physical volume.",
+        "overwriteDesc": "{{device}} already holds {{signature}}. Making it a physical volume erases that, and it can't be undone.",
         "createSuccess": "PV created",
         "createFailed": "Failed to create PV",
         "device": "Device",
@@ -4321,7 +4322,7 @@
         "shrinkDesc": "{{name}} goes from {{from}} to {{to}}. Whatever lies past the new end is lost, including the end of a file system on it, so shrink the file system first.",
         "shrink": "Shrink"
       },
-      "hasDependents": "The thin pool {{lv}} still holds logical volumes and can't be removed.",
+      "hasDependents": "{{lv}} can't be removed while snapshots or other volumes depend on it. Remove those first.",
       "shrinkConfirmRequired": "{{lv}} would get smaller. Confirm the shrink explicitly.",
       "warningsTitle": "LVM reported:"
     },

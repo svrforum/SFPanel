@@ -2333,10 +2333,12 @@ class ApiClient {
     return this.request<LVMList<LogicalVolume>>('/lvm/lvs?warnings=1').then(lvmReport)
   }
 
-  createPV(device: string) {
+  // Without force a device that already holds something is refused with
+  // DISK_NOT_EMPTY naming what is there.
+  createPV(device: string, force = false) {
     return this.request('/lvm/pvs', {
       method: 'POST',
-      body: JSON.stringify({ device }),
+      body: JSON.stringify({ device, force }),
     })
   }
 

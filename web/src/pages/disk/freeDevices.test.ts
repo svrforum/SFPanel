@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { BlockDevice } from '@/types/api'
-import { diskOf, freeArrays, freeDevices } from './freeDevices'
+import type { BlockDevice, LogicalVolume } from '@/types/api'
+import { diskOf, freeArrays, freeDevices, freeVolumes } from './freeDevices'
 
 const dev = (name: string, extra: Partial<BlockDevice> = {}): BlockDevice => ({
   name, size: 1, type: 'part', fstype: '', mountpoint: '', model: '', serial: '',
@@ -89,5 +89,27 @@ describe('freeArrays', () => {
 
   it('is not part of what an array can be built from', () => {
     expect(freeDevices(host()).map((d) => d.name)).toEqual([])
+  })
+})
+
+// A volume made in the panel is formatted and mounted next, so those lists
+// offer it. A thin pool looks the same to lsblk, and mkfs on it would write
+// over the volumes in it.
+describe('freeVolumes', () => {
+  const lv = (vg_name: string, name: string, attr: string, extra: Partial<LogicalVolume> = {}): LogicalVolume => ({
+    vg_name, name, attr, size: '1g', path: `/dev/${vg_name}/${name}`, pool_lv: '', data_percent: '', ...extra,
+  })
+  const vol = (name: string, extra: Partial<BlockDevice> = {}) => dev(name, { type: 'lvm', ...extra })
+
+  it('offers a volume nothing is on, and neither a pool nor a guest\'s', () => {
+    const host = [dev('sdb', { type: 'disk', fstype: 'LVM2_member', children: [
+      vol('vg--1-my--data'), vol('vg--1-root', { mountpoint: '/' }), vol('vg--1-pool'),
+      vol('vg--1-pool_tdata', { children: [vol('vg--1-pool-tpool', { children: [vol('vg--1-thin')] })] }),
+      vol('vg--1-vm--100--disk--0'),
+    ] })]
+    const lvs = [lv('vg-1', 'my-data', '-wi-a-----'), lv('vg-1', 'root', '-wi-ao----'), lv('vg-1', 'pool', 'twi-aotz--'),
+      lv('vg-1', 'thin', 'Vwi-a-tz--'), lv('vg-1', 'vm-100-disk-0', '-wi-a-----', { owner: 'VMID 100' })]
+    expect(freeVolumes(host, lvs).map((d) => d.name)).toEqual(['vg--1-my--data', 'vg--1-thin'])
+    expect(freeVolumes(host, [])).toEqual([])
   })
 })

@@ -3,6 +3,7 @@ package disk
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -274,6 +275,8 @@ type ResizeFilesystemRequest struct {
 // CreatePVRequest is the payload for POST /lvm/pvs.
 type CreatePVRequest struct {
 	Device string `json:"device"`
+	// Force overwrites what the device already holds.
+	Force bool `json:"force"`
 }
 
 // CreateVGRequest is the payload for POST /lvm/vgs.
@@ -398,6 +401,24 @@ func validateDeviceName(name string) error {
 		return fmt.Errorf("invalid device name: path traversal not allowed")
 	}
 	return nil
+}
+
+// mapperDir is where device-mapper names live. A var so tests can stand one in.
+var mapperDir = "/dev/mapper"
+
+var dmNodeRe = regexp.MustCompile(`^dm-[0-9]+$`)
+
+// deviceNode finds the device a validated name stands for: the kernel's name
+// for it, which sysfs and the guards go by, and the path to give to tools. A
+// logical volume is listed by its mapper name, vg1-lv1, and is not in /dev
+// under it: a volume made in the panel could be neither formatted nor mounted
+// there.
+func deviceNode(name string) (kernel, path string) {
+	mapped := filepath.Join(mapperDir, name)
+	if target, err := os.Readlink(mapped); err == nil && dmNodeRe.MatchString(filepath.Base(target)) {
+		return filepath.Base(target), mapped
+	}
+	return name, "/dev/" + name
 }
 
 // statDev stats a device node. A variable so tests, which have no block

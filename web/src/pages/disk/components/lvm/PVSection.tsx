@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Trans, useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -51,17 +52,29 @@ export function PVSection({ pvs, onChanged }: {
     setCreateTried(false)
   }
 
-  const { run: runCreate, loading: creating } = useApiAction(
-    api.createPV.bind(api),
-    {
-      successMsg: t('disk.lvm.pv.createSuccess'),
-      errorMsg: t('disk.lvm.pv.createFailed'),
-      onSuccess: () => {
-        closeCreate()
-        onChanged()
-      },
-    },
-  )
+  const [creating, setCreating] = useState(false)
+  // The picked device holds something: what, and the question whether to lose it.
+  const [overwrite, setOverwrite] = useState<{ device: string; signature: string } | null>(null)
+
+  const create = async (name: string, force: boolean) => {
+    setCreating(true)
+    try {
+      await api.createPV(name, force)
+      toast.success(t('disk.lvm.pv.createSuccess'))
+      setOverwrite(null)
+      closeCreate()
+      onChanged()
+    } catch (err: unknown) {
+      const e = err as { code?: string; details?: Record<string, string> }
+      if (!force && e.code === 'DISK_NOT_EMPTY') {
+        setOverwrite({ device: name, signature: e.details?.signature ?? '' })
+        return
+      }
+      toast.error(err instanceof Error ? err.message : t('disk.lvm.pv.createFailed'))
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const handleCreate = () => {
     if (!device.trim()) {
@@ -69,7 +82,7 @@ export function PVSection({ pvs, onChanged }: {
       focusFirst([['pv-device', true]])
       return
     }
-    void runCreate(device.trim())
+    void create(device.trim(), false)
   }
 
   const { run: runDelete, loading: deleting } = useApiAction(
@@ -168,6 +181,26 @@ export function PVSection({ pvs, onChanged }: {
             </Button>
             <Button onClick={handleCreate} disabled={creating}>
               {creating ? t('common.creating') : t('common.create')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* The device holds a file system or a partition table. */}
+      <Dialog open={!!overwrite} onOpenChange={(open) => !open && setOverwrite(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('disk.swap.overwriteTitle', { device: overwrite?.device ?? '' })}</DialogTitle>
+            <DialogDescription>
+              {t('disk.lvm.pv.overwriteDesc', { device: overwrite?.device ?? '', signature: overwrite?.signature ?? '' })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOverwrite(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="destructive" onClick={() => { if (overwrite) void create(overwrite.device, true) }} disabled={creating}>
+              {t('disk.swap.overwrite')}
             </Button>
           </DialogFooter>
         </DialogContent>

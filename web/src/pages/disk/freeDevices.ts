@@ -1,4 +1,4 @@
-import type { BlockDevice } from '@/types/api'
+import type { BlockDevice, LogicalVolume } from '@/types/api'
 import { logicalPartitions } from './partitionRules'
 
 // freeDevices lists what can be taken whole for a new use — an array member,
@@ -40,6 +40,25 @@ export function freeArrays(disks: BlockDevice[]): BlockDevice[] {
       const children = d.children ?? []
       if (/^(raid\d+|md|linear)$/.test(d.type) && !d.mountpoint && children.length === 0 && !found.has(d.name)) found.set(d.name, d)
       walk(children)
+    }
+  }
+  walk(disks)
+  return [...found.values()]
+}
+
+// freeVolumes lists the logical volumes a file system can go on or be mounted
+// from. lsblk lists them by their mapper name (vg1-lv1) beside LVM's own inner
+// devices, and does not tell a thin pool, whose device is the data of every
+// volume in it: LVM's list does, by the first letter of attr.
+export function freeVolumes(disks: BlockDevice[], volumes: LogicalVolume[]): BlockDevice[] {
+  const mapper = (part: string) => part.replaceAll('-', '--')
+  const plain = new Set(volumes.filter((v) => !v.owner && /^[-VrRmM]/.test(v.attr)).map((v) => `${mapper(v.vg_name)}-${mapper(v.name)}`))
+  const found = new Map<string, BlockDevice>()
+  const walk = (devices: BlockDevice[]) => {
+    for (const d of devices) {
+      if (d.owner) continue
+      if (d.type === 'lvm' && !d.mountpoint && !d.children?.length && plain.has(d.name)) found.set(d.name, d)
+      walk(d.children ?? [])
     }
   }
   walk(disks)

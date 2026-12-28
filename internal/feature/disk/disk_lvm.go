@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -232,6 +231,9 @@ func markLVOwners(lvs []LogicalVolume) {
 // pool.
 func isThinPool(attr string) bool { return strings.HasPrefix(attr, "t") }
 
+// isThinVolume: V, a volume in a thin pool.
+func isThinVolume(attr string) bool { return strings.HasPrefix(attr, "V") }
+
 // parseLVsJSON parses the JSON output from lvs --reportformat json.
 func parseLVsJSON(data []byte) ([]LogicalVolume, error) {
 	var raw struct {
@@ -295,7 +297,22 @@ func (h *Handler) CreatePV(c echo.Context) error {
 	if r := h.checkBootPartition(c.Request().Context(), devPath); r != nil {
 		return r.send(c)
 	}
-	out, err := h.Cmd.RunCtx(c.Request().Context(), "pvcreate", devPath)
+	// pvcreate asks before it wipes a signature, and with no terminal the
+	// answer was no: a disk that had held anything could not become a physical
+	// volume here. The page asks instead, as it does for swap.
+	if !req.Force {
+		found, err := h.deviceSignature(c.Request().Context(), devPath)
+		if err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrDiskError,
+				fmt.Sprintf("cannot read %s: %v", devPath, err))
+		}
+		if found != "" {
+			return response.FailWith(c, http.StatusConflict, response.ErrDiskNotEmpty,
+				fmt.Sprintf("%s already holds %s; a physical volume there loses it", devPath, found),
+				map[string]string{"device": strings.TrimPrefix(devPath, "/dev/"), "signature": found})
+		}
+	}
+	out, err := h.Cmd.RunCtx(c.Request().Context(), "pvcreate", "-y", devPath)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrLVMError,
 			fmt.Sprintf("pvcreate failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
@@ -371,7 +388,9 @@ func (h *Handler) CreateLV(c echo.Context) error {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidSize, err.Error())
 	}
 
-	out, err := h.Cmd.RunCtx(c.Request().Context(), "lvcreate", lvSizeFlag(req.Size), req.Size, "-n", req.Name, req.VG)
+	// -y: the free space can still carry the file system of a volume that was
+	// deleted there, and lvcreate asks before wiping it.
+	out, err := h.Cmd.RunCtx(c.Request().Context(), "lvcreate", "-y", lvSizeFlag(req.Size), req.Size, "-n", req.Name, req.VG)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrLVMError,
 			fmt.Sprintf("lvcreate failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
@@ -481,25 +500,21 @@ func (h *Handler) RemoveLV(c echo.Context) error {
 			map[string]string{"device": lvPath})
 	}
 
-	// No -f, so lvremove still asks before anything that takes more than this
-	// volume with it — a pool's volumes, an origin's snapshots — and with no
-	// terminal to answer, the answer is no. It also asks before removing an
-	// active volume, so the volume is deactivated first; that fails for one
-	// in use, which is the open check again at the moment it counts.
-	if target.active() {
-		if out, err := h.Cmd.RunCtx(ctx, "lvchange", "-an", lvPath); err != nil {
-			return response.Fail(c, http.StatusInternalServerError, response.ErrLVMError,
-				fmt.Sprintf("lvchange -an failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
-		}
+	// An origin takes its snapshots with it, and a volume that thin ones are
+	// built on takes those.
+	if on := builtOn(lvs, *target); len(on) > 0 {
+		return response.FailWith(c, http.StatusConflict, response.ErrLVHasDependents,
+			fmt.Sprintf("%s still has %s built on it", lvPath, strings.Join(on, ", ")),
+			map[string]string{"lv": lvPath})
 	}
-	out, err := h.Cmd.RunCtx(ctx, "lvremove", lvPath)
+
+	// -y, because lvremove asks before an active volume, and before an inactive
+	// one too where issue_discards is on, as Debian and Ubuntu ship it: with no
+	// terminal the answer was no, and no volume could be deleted. It answers
+	// for what goes with the volume as well, so that is refused above. A
+	// volume in use lvremove refuses by itself, -y or not.
+	out, err := h.Cmd.RunCtx(ctx, "lvremove", "-y", lvPath)
 	if err != nil {
-		if target.active() {
-			if reOut, reErr := h.Cmd.RunCtx(ctx, "lvchange", "-ay", lvPath); reErr != nil {
-				slog.Warn("could not reactivate a logical volume lvremove left in place",
-					"component", "disk", "lv", lvPath, "error", reErr, "output", strings.TrimSpace(reOut))
-			}
-		}
 		return response.Fail(c, http.StatusInternalServerError, response.ErrLVMError,
 			fmt.Sprintf("lvremove failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
 	}
@@ -601,6 +616,7 @@ type lvState struct {
 	Name   string `json:"lv_name"`
 	Attr   string `json:"lv_attr"`
 	PoolLV string `json:"pool_lv"`
+	Origin string `json:"origin"` // of a snapshot, or a thin volume's external one
 	Open   string `json:"lv_device_open"`
 	Size   string `json:"lv_size"` // bytes
 }
@@ -611,13 +627,10 @@ func (l lvState) open() bool {
 	return l.Open == "open" || (len(l.Attr) > 5 && l.Attr[5] == 'o')
 }
 
-// active reports whether the volume's device exists (lv_attr's fifth letter).
-func (l lvState) active() bool { return len(l.Attr) > 4 && l.Attr[4] == 'a' }
-
 // readLVs lists the logical volumes of vg.
 func (h *Handler) readLVs(ctx context.Context, vg string) ([]lvState, error) {
 	out, err := h.Cmd.RunCtx(ctx, "lvs", "--reportformat", "json", "--units", "b", "--nosuffix",
-		"-o", "lv_name,lv_attr,pool_lv,lv_device_open,lv_size", vg)
+		"-o", "lv_name,lv_attr,pool_lv,origin,lv_device_open,lv_size", vg)
 	if err != nil {
 		return nil, fmt.Errorf("%s", response.SanitizeOutput(strings.TrimSpace(out)))
 	}
@@ -652,6 +665,19 @@ func findLV(lvs []lvState, name string) (target *lvState, dependents []string) {
 		}
 	}
 	return target, dependents
+}
+
+// builtOn names the volumes removing lv would remove too: its snapshots, and
+// thin volumes with lv as their external origin. A thin snapshot of a thin
+// volume stands on its own.
+func builtOn(lvs []lvState, lv lvState) []string {
+	var names []string
+	for _, o := range lvs {
+		if o.Origin == lv.Name && !(isThinVolume(o.Attr) && isThinVolume(lv.Attr)) {
+			names = append(names, o.Name)
+		}
+	}
+	return names
 }
 
 // lvShrinks reports whether size (no leading +) is smaller than the volume's

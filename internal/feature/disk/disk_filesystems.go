@@ -830,11 +830,12 @@ func (h *Handler) FormatPartition(c echo.Context) error {
 	if err := validateDeviceName(req.Device); err != nil {
 		return response.Fail(c, http.StatusBadRequest, response.ErrInvalidDevice, err.Error())
 	}
+	kernel, devPath := deviceNode(req.Device)
 	// Refuse to format a device that is currently mounted at a protected
 	// system path (e.g., wiping /dev/sda1 while it backs /boot would brick
 	// the host). findMountPoint returns "" when not mounted; in that case
 	// the format proceeds normally.
-	if mp, err := findDeviceMountpoint("/dev/" + req.Device); err == nil && mp != "" {
+	if mp, err := findDeviceMountpoint(devPath); err == nil && mp != "" {
 		if isProtectedMountpoint(mp) {
 			return response.Fail(c, http.StatusBadRequest, response.ErrInvalidDevice,
 				"device is mounted at a protected system path")
@@ -854,8 +855,6 @@ func (h *Handler) FormatPartition(c echo.Context) error {
 				"invalid label: must not start with '-'")
 		}
 	}
-
-	devPath := "/dev/" + req.Device
 
 	// Verify the device exists and is a block/character device, not a regular file or directory.
 	devInfo, err := statDev(devPath)
@@ -883,7 +882,10 @@ func (h *Handler) FormatPartition(c echo.Context) error {
 		return response.Fail(c, http.StatusConflict, response.ErrDeviceInUse,
 			fmt.Sprintf("%s is in use (mounted, LVM, RAID, ZFS or swap) — release it first", devPath))
 	}
-	if r := checkGuestVolume(req.Device, true); r != nil {
+	if r := checkGuestVolume(kernel, true); r != nil {
+		return r.send(c)
+	}
+	if r := h.checkPlainVolume(c.Request().Context(), kernel, devPath); r != nil {
 		return r.send(c)
 	}
 	if r := h.checkBootPartition(c.Request().Context(), devPath); r != nil {
@@ -909,6 +911,23 @@ func (h *Handler) FormatPartition(c echo.Context) error {
 	return response.OK(c, map[string]string{
 		"message": fmt.Sprintf("%s formatted as %s", req.Device, req.FsType),
 	})
+}
+
+// checkPlainVolume refuses to format an LVM device that is not a volume of its
+// own. A thin pool's device is the data of every volume in it, and the volumes
+// need not be active for anything to hold it.
+func (h *Handler) checkPlainVolume(ctx context.Context, kernel, devPath string) *refusal {
+	if uuid, err := os.ReadFile(filepath.Join(sysClassBlockDir, kernel, "dm", "uuid")); err != nil || !strings.HasPrefix(string(uuid), "LVM-") {
+		return nil
+	}
+	out, err := h.Cmd.RunCtx(ctx, "lvs", "--noheadings", "-o", "lv_attr", devPath)
+	fields := strings.Fields(out)
+	// A warning from LVM comes before the answer.
+	if err == nil && len(fields) > 0 && strings.ContainsRune("-VrRmM", rune(fields[len(fields)-1][0])) {
+		return nil
+	}
+	return &refusal{http.StatusBadRequest, response.ErrInvalidDevice,
+		fmt.Sprintf("%s is not a logical volume a file system can go on", devPath), nil}
 }
 
 // mkfsCommand is the command that puts fsType on devPath, with missing the
@@ -957,7 +976,7 @@ func (h *Handler) MountFilesystem(c echo.Context) error {
 			"mountpoint is a system path and cannot be used")
 	}
 
-	devPath := "/dev/" + req.Device
+	kernel, devPath := deviceNode(req.Device)
 
 	args := []string{}
 	if req.FsType != "" {
@@ -978,7 +997,7 @@ func (h *Handler) MountFilesystem(c echo.Context) error {
 
 	// Mounting a guest's disk on the host while the guest writes to it
 	// corrupts the file system under both.
-	if r := checkGuestVolume(req.Device, true); r != nil {
+	if r := checkGuestVolume(kernel, true); r != nil {
 		return r.send(c)
 	}
 
