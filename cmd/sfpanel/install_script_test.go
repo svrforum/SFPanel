@@ -1039,3 +1039,19 @@ func mustRead(t *testing.T, path string) []byte {
 	}
 	return data
 }
+
+// GitHub's API answers 403 once the address has used its sixty requests an
+// hour. Under set -e and pipefail that ended the script on the spot, with
+// curl's line and nothing else. The release page names the version then, and
+// where it does not either the script says what to do.
+func TestInstallPastTheReleaseAPILimit(t *testing.T) {
+	page := `case "$*" in *api.github.com*) echo "curl: (22) 403" >&2; exit 22;; *) printf 'HTTP/2 302 \r\nlocation: https://github.com/svrforum/SFPanel/releases/tag/v9.9.8\r\n\r\n';; esac`
+	h := newInstallHarness(t, map[string]string{"curl": page})
+	if out, code := h.run(`set -euo pipefail; v=$(get_latest_version); echo "[$v]"`); code != 0 || !strings.Contains(out, "[9.9.8]") {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	h = newInstallHarness(t, map[string]string{"curl": `exit 22`})
+	if out, code := h.run(`set -euo pipefail; v=$(get_latest_version); echo "[$v]"`); code == 0 || !strings.Contains(out, "Pin a known version") {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+}

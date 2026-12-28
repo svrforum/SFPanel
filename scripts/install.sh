@@ -243,11 +243,12 @@ get_latest_version() {
   version=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"v([^"]+)".*/\1/' || true)
   if [ -z "$version" ]; then
     # The release page redirects to the newest tag, and that limit is not on it.
-    version=$(curl -fsSI "https://github.com/${REPO}/releases/latest" | tr -d '\r' | sed -nE 's#^[Ll]ocation: .*/releases/tag/v([0-9A-Za-z.+-]+)$#\1#p' || true)
+    version=$(curl -fsSI "https://github.com/${REPO}/releases/latest" | sed -nE 's#^[Ll]ocation: .*/releases/tag/v([0-9A-Za-z.+-]+)\r?$#\1#p' || true)
   fi
   if [ -z "$version" ]; then
-    log_error "Failed to fetch latest version. Check https://github.com/${REPO}/releases"
-    log_error "(Pin a known version to bypass: SFPANEL_VERSION=0.50.0 $0)"
+    # To stderr: stdout is the version, and the caller's $( ) kept both lines.
+    log_error "Failed to fetch latest version. Check https://github.com/${REPO}/releases" >&2
+    log_error "(Pin a known version to bypass: SFPANEL_VERSION=0.50.0 $0)" >&2
     exit 1
   fi
   echo "$version"
