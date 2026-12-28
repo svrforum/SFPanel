@@ -161,6 +161,7 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	streams := mw.NewStreams()
 	streams.EndOnShutdown(e.Server, e.TLSServer)
 	e.Use(streams.Middleware())
+	e.Use(mw.SessionSockets())
 	// The inline theme script in index.html is allowed by hash, computed from
 	// the embedded file so it can never drift out of sync with the policy.
 	e.Use(mw.SecurityHeaders(mw.InlineScriptHashes(webFS)...))
@@ -192,6 +193,7 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 	authHandler := &featureAuth.Handler{DB: database, Config: cfg, ClusterMgr: clusterMgr, AuditWriter: auditWriter}
 	clusterMgr.SetOnCredentialChange(authHandler.CredentialChanged)
 	auth.SetCredentialEpoch(authHandler.CredentialEpoch)
+	auth.SetSessionHooks(authHandler.SessionEnded, authHandler.SessionSeen)
 	dashboardHandler := &featureMonitor.Handler{Version: version, DB: database, StacksPath: cfg.Server.StacksPath, Cmd: cmd, Platform: platform.Get}
 
 	systemHandler := &featureSystem.Handler{
@@ -378,6 +380,9 @@ func NewRouter(database *sql.DB, auditWriter *sfdb.AsyncWriter, alertManager *fe
 		authorized.POST("/auth/reset-password", authHandler.ResetPassword)
 		authorized.POST("/auth/ws-ticket", authHandler.MintWSTicket)
 		authorized.POST("/auth/logout", authHandler.Logout)
+		authorized.GET("/auth/sessions", authHandler.ListDevices)
+		authorized.DELETE("/auth/sessions", authHandler.EndOtherDevices)
+		authorized.DELETE("/auth/sessions/:id", authHandler.EndDevice)
 	}
 	authorized.GET("/system/info", dashboardHandler.GetSystemInfo)
 	authorized.GET("/system/metrics-history", dashboardHandler.GetMetricsHistory)

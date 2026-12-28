@@ -9,6 +9,8 @@ it.each([
   ['POST', '/api/v1/auth/login#invalid_totp', 401, 'wrongCode'],
   ['POST', '/api/v1/auth/password_change#invalid_password', 401, 'passwordNotChanged'],
   ['DELETE', '/api/v1/auth/2fa_disable#success', 200, 'twoFAOff'],
+  ['DELETE', '/api/v1/auth/session_end#one', 200, 'deviceEnded'],
+  ['DELETE', '/api/v1/auth/session_end#others', 200, 'devicesEnded'],
   ['WS', '/ws/ai/attach', 101, 'terminal'],
   ['WS', '/ws/docker/containers/abc/exec', 101, 'containerShell'],
   ['POST', '/api/v1/system/restore/file', 200, 'restore'],

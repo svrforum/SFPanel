@@ -103,6 +103,9 @@ var expectedManagerOnlyRoutes = func() []string {
 		"POST /api/v1/auth/change-password",
 		"POST /api/v1/auth/ws-ticket",
 		"POST /api/v1/auth/logout",
+		"GET /api/v1/auth/sessions",
+		"DELETE /api/v1/auth/sessions",
+		"DELETE /api/v1/auth/sessions/:id",
 
 		"GET /api/v1/cluster/status",
 		"GET /api/v1/cluster/overview",

@@ -28,7 +28,7 @@ func TestEndSessionsEndsEveryRefreshChainAndTicket(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := seedRefreshToken(t, db, "alice")
-	ticket := auth.MintWSTicket("alice")
+	ticket := auth.MintWSTicket("alice", "")
 	swapped := false
 	if err := h.EndSessions(func() { swapped = true; auth.SetJWTSecret("rotated-key-not-for-prod") }); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestEndSessionsEndsEveryRefreshChainAndTicket(t *testing.T) {
 	if rec := refreshWith(h, raw); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), response.ErrInvalidToken) {
 		t.Fatalf("a refresh token from before: %d %s", rec.Code, rec.Body.String())
 	}
-	if _, ok := auth.ConsumeWSTicket(ticket); ok {
+	if _, _, ok := auth.ConsumeWSTicket(ticket); ok {
 		t.Fatal("a WebSocket ticket from before still opens a socket")
 	}
 }

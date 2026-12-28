@@ -375,6 +375,20 @@ var migrations = []migration{
 		subject TEXT NOT NULL,
 		PRIMARY KEY (kind, subject)
 	)`},
+	// The devices signed in to this manager: one row per login, named by the
+	// family its refresh tokens share. ended_at is set when it was signed out
+	// from the list, and refuses the access tokens it still holds. Per node,
+	// as refresh_tokens is. Times are RFC 3339 UTC; signed_in_at is NULL for
+	// a login from before this table.
+	{ID: 54, Up: `CREATE TABLE IF NOT EXISTS login_sessions (
+		family_id    TEXT PRIMARY KEY,
+		username     TEXT NOT NULL,
+		user_agent   TEXT NOT NULL DEFAULT '',
+		ip           TEXT NOT NULL DEFAULT '',
+		signed_in_at TEXT,
+		last_seen_at TEXT NOT NULL,
+		ended_at     TEXT
+	)`},
 }
 
 // RunMigrations applies every registered migration that hasn't already been

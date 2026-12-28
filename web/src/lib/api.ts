@@ -637,7 +637,9 @@ class ApiClient {
     // whatever node is selected: with ?node= an agent refused them (409) and
     // another manager ran them as itself — "leave" took that manager out.
     const target = node ?? this._currentNode
-    if (target && !local && !path.startsWith('/cluster/')) {
+    // The account's routes too: signing out while another server was selected
+    // was sent there, and the login stayed on the manager that holds it.
+    if (target && !local && !path.startsWith('/cluster/') && !path.startsWith('/auth/')) {
       const separator = url.includes('?') ? '&' : '?'
       url += `${separator}node=${encodeURIComponent(target)}`
     }
@@ -789,6 +791,19 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
     })
+  }
+
+  /** Where the account is signed in on the manager this page came from. */
+  getLoginDevices() {
+    return this.request<import('@/types/api').LoginDevice[]>('/auth/sessions').then((d) => listOf(d))
+  }
+
+  endLoginDevice(id: string) {
+    return this.request(`/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  }
+
+  endOtherLoginDevices() {
+    return this.request('/auth/sessions', { method: 'DELETE' })
   }
 
   get2FAStatus() {

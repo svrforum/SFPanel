@@ -68,8 +68,12 @@ type Handler struct {
 	// localEpoch caches, by username, the admin row's credentials_at: every
 	// token issued or checked asks for it. See CredentialEpoch.
 	localEpoch sync.Map
-	clusterMu  sync.RWMutex
-	ClusterMgr *cluster.Manager // nil when cluster not active
+	// ended holds the logins signed out here, seen when each was last written
+	// down as used. See devices.go.
+	ended, seen sync.Map
+	endedOnce   sync.Once
+	clusterMu   sync.RWMutex
+	ClusterMgr  *cluster.Manager // nil when cluster not active
 	// AuditWriter serializes security-event INSERTs onto the shared
 	// background drain. Nil-safe: insertSecurityAuditRow falls back to a
 	// direct synchronous INSERT (preserving today's behavior) so tests
@@ -244,17 +248,17 @@ func (h *Handler) Login(c echo.Context) error {
 		expiry = 24 * time.Hour
 	}
 
-	token, err := auth.GenerateToken(req.Username, auth.JWTSecret(), expiry)
-	if err != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrTokenError, "Failed to generate token")
-	}
-
 	// Issue a refresh token alongside the access JWT. Failure here only
 	// disables silent re-auth — the access token still works, so the user
 	// just has to log in again when it expires. Logged for diagnostics.
-	refreshTok, refreshErr := issueRefreshToken(h.DB, req.Username)
+	refreshTok, session, refreshErr := h.startSession(c, req.Username)
 	if refreshErr != nil {
 		slog.Warn("refresh token issuance failed", "username", req.Username, "error", refreshErr)
+	}
+
+	token, err := auth.GenerateSessionToken(req.Username, session, auth.JWTSecret(), expiry)
+	if err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrTokenError, "Failed to generate token")
 	}
 
 	// Plant the refresh token in an httpOnly+SameSite=Strict cookie so XSS
@@ -291,6 +295,13 @@ func (h *Handler) writeAuthCookies(c echo.Context, refreshTok string) {
 // the DB so a captured cookie can't be replayed even if the browser ignores
 // the Max-Age=-1.
 func (h *Handler) Logout(c echo.Context) error {
+	// The login itself first: its access token and what it holds open.
+	username, _ := c.Get("username").(string)
+	if session := h.currentSession(c, username); session != "" {
+		if _, err := h.endSessions(username, []string{session}); err != nil {
+			slog.Warn("logout: could not end the login", "component", "auth", "username", username, "error", err)
+		}
+	}
 	if cookie, err := c.Request().Cookie(auth.RefreshCookieName); err == nil && cookie.Value != "" {
 		// Hash the cookie value and delete the matching row. Best-effort —
 		// if the token isn't in the DB (already rotated, expired, etc.)
@@ -901,14 +912,14 @@ func (h *Handler) SetupAdmin(c echo.Context) error {
 		expiry = 24 * time.Hour
 	}
 
-	token, err := auth.GenerateToken(req.Username, auth.JWTSecret(), expiry)
-	if err != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrTokenError, "Admin created but failed to generate token")
-	}
-
-	refreshTok, refreshErr := issueRefreshToken(h.DB, req.Username)
+	refreshTok, session, refreshErr := h.startSession(c, req.Username)
 	if refreshErr != nil {
 		slog.Warn("refresh token issuance failed (setup)", "username", req.Username, "error", refreshErr)
+	}
+
+	token, err := auth.GenerateSessionToken(req.Username, session, auth.JWTSecret(), expiry)
+	if err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrTokenError, "Admin created but failed to generate token")
 	}
 
 	h.writeAuthCookies(c, refreshTok)

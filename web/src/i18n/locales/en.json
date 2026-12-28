@@ -2821,6 +2821,23 @@
       "managerBackupOnAgent": "A manager's backup holds the cluster's secrets and does not go on an agent.",
       "agentBackupOnManager": "An agent's backup does not go on a manager."
     },
+    "devices": {
+      "title": "Signed-in devices",
+      "about": "Devices signed in at this address. If you don't recognize one, sign it out and change your password.",
+      "current": "This device",
+      "lastUsed": "Used {{ago}}",
+      "signedIn": "Signed in {{when}}",
+      "unknown": "Unknown device",
+      "end": "Sign out",
+      "endNamed": "Sign out {{name}}",
+      "ended": "Signed out {{name}}",
+      "endOthers": "Sign out all others",
+      "askOthers": "Sign out all other devices?",
+      "askOthersBody": "Only this device stays signed in. Terminals open on the others close too; what runs in them keeps going.",
+      "endedOthers": "Signed out all other devices",
+      "failed": "Couldn't sign out",
+      "loadFailed": "Couldn't load the signed-in devices"
+    },
     "account": {
       "off": "Off. Anyone who knows the password can get into your servers.",
       "on": "On",
@@ -2899,6 +2916,8 @@
       "wrongCode": "Refused · wrong code",
       "wrongRecovery": "Refused · wrong recovery code",
       "signedOut": "Signed out",
+      "deviceEnded": "Signed out a device",
+      "devicesEnded": "Signed out all other devices",
       "passwordChanged": "Password changed",
       "passwordNotChanged": "Password not changed",
       "passwordReset": "Password reset (server command)",

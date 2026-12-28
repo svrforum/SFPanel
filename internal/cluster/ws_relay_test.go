@@ -67,7 +67,7 @@ func TestResolveRelayUsername_InternalProxyMissingUser(t *testing.T) {
 
 // A single-use ticket in the query authenticates and is consumed.
 func TestResolveRelayUsername_Ticket(t *testing.T) {
-	ticket := auth.MintWSTicket("carol")
+	ticket := auth.MintWSTicket("carol", "")
 	c := newRelayContext(t, "/ws/terminal?node=remote&ticket="+ticket)
 
 	if got := resolveRelayUsername(c, ""); got != "carol" {

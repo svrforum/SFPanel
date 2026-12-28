@@ -47,7 +47,7 @@ func storedHash(t *testing.T, db *sql.DB, username string) (string, string) {
 func TestResetPassword_TheCommandSetsANewPassword(t *testing.T) {
 	h, db := newRefreshHandler(t)
 	seedAdmin(t, db, "alice", "oldpassword123", "")
-	if _, err := issueRefreshToken(db, "alice"); err != nil {
+	if _, _, err := issueRefreshToken(db, "alice"); err != nil {
 		t.Fatalf("issue refresh token: %v", err)
 	}
 

@@ -147,3 +147,56 @@ test.describe('on a phone', () => {
     expect(await setup.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 })
+
+// Losing a phone left one way to shut it out: change the password, and sign
+// in again everywhere. The list signs one device out, on the manager the page
+// came from whichever server is selected.
+test.describe('signed-in devices', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+
+  async function withDevices(page: Page) {
+    let list = [
+      { id: 'phone', user_agent: iphone, ip: '192.0.2.7', signed_in_at: ago(9000), last_seen_at: ago(180), current: false },
+      { id: 'here', user_agent: windows, ip: '192.0.2.5', signed_in_at: ago(60), last_seen_at: ago(0), current: true },
+      { id: 'old', user_agent: '', ip: '', last_seen_at: ago(2 * 24 * 60), current: false },
+    ]
+    const sent: string[] = []
+    await mock(page)
+    await page.addInitScript(() => localStorage.setItem('sfpanel_current_node', 'node-b'))
+    await page.route('**/api/v1/auth/sessions**', async route => {
+      const url = new URL(route.request().url())
+      if (route.request().method() === 'DELETE') {
+        sent.push(url.pathname.replace('/api/v1', '') + url.search)
+        const id = url.pathname.split('/')[5]
+        list = list.filter((d) => (id ? d.id !== id : d.current))
+      }
+      await route.fulfill({ json: { success: true, data: list } })
+    })
+    await page.goto('/settings')
+    return sent
+  }
+
+  test('one is signed out by its row, and this one has no such button', async ({ page }) => {
+    const sent = await withDevices(page)
+    const rows = page.getByRole('region', { name: 'Signed-in devices' }).getByRole('listitem')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(0)).toContainText('Chrome · Windows')
+    await expect(rows.nth(0)).toContainText('This device · 192.0.2.5')
+    await expect(rows.nth(0).getByRole('button')).toHaveCount(0)
+    await expect(rows.nth(1)).toContainText('Used 3 hours ago · 192.0.2.7')
+    await expect(rows.nth(2)).toContainText('Unknown device')
+    await page.getByRole('button', { name: 'Sign out Safari · iPhone' }).click()
+    await expect(rows).toHaveCount(2)
+    expect(sent).toEqual(['/auth/sessions/phone'])
+  })
+
+  test('all the others are signed out at once, after asking', async ({ page }) => {
+    const sent = await withDevices(page)
+    await page.getByRole('button', { name: 'Sign out all others' }).click()
+    await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Sign out all others' }).click()
+    await expect(page.getByRole('region', { name: 'Signed-in devices' }).getByRole('listitem')).toHaveCount(1)
+    expect(sent).toEqual(['/auth/sessions'])
+  })
+})

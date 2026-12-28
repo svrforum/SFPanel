@@ -29,21 +29,21 @@ const refreshTokenLifetime = 7 * 24 * time.Hour
 const refreshTokenBytes = 32
 
 // generateAccessToken is the seam Refresh uses to mint the access JWT. A
-// package var (instead of calling auth.GenerateToken directly) so tests can
+// package var (instead of calling auth.GenerateSessionToken directly) so tests can
 // inject a forced failure and exercise the rotation rollback path. The only
 // input GenerateToken refuses is an empty key (auth.ErrEmptyJWTKey), and that
 // key is process-wide (auth.SetJWTSecret), so the seam is the narrower way to
 // make signing alone fail.
-var generateAccessToken = auth.GenerateToken
+var generateAccessToken = auth.GenerateSessionToken
 
 // issueRefreshToken creates a new opaque refresh token, persists its hash
 // against the username with a fresh family_id, and returns the raw token to
-// the client. Each login starts a new family — rotations within that family
+// the client, with that family. Each login starts a new family — rotations within that family
 // share the family_id so theft detection can revoke the whole chain.
-func issueRefreshToken(db *sql.DB, username string) (string, error) {
+func issueRefreshToken(db *sql.DB, username string) (token, family string, err error) {
 	raw := make([]byte, refreshTokenBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("generate refresh token: %w", err)
+		return "", "", fmt.Errorf("generate refresh token: %w", err)
 	}
 	tok := hex.EncodeToString(raw)
 	hash := sha256.Sum256([]byte(tok))
@@ -51,7 +51,7 @@ func issueRefreshToken(db *sql.DB, username string) (string, error) {
 
 	familyID, err := newFamilyID()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	_, err = db.Exec(
@@ -59,9 +59,9 @@ func issueRefreshToken(db *sql.DB, username string) (string, error) {
 		hashHex, username, familyID, time.Now().Add(refreshTokenLifetime).UTC().Format(time.RFC3339),
 	)
 	if err != nil {
-		return "", fmt.Errorf("persist refresh token: %w", err)
+		return "", "", fmt.Errorf("persist refresh token: %w", err)
 	}
-	return tok, nil
+	return tok, familyID, nil
 }
 
 // newFamilyID returns a 32-hex-char random identifier used to group all
@@ -202,7 +202,7 @@ func (h *Handler) Refresh(c echo.Context) error {
 	// stays valid for a client retry instead of being consumed and tripping
 	// the family-revoke path above on the next request.
 	accessExpiry := h.tokenExpiry()
-	accessTok, err := generateAccessToken(username, auth.JWTSecret(), accessExpiry)
+	accessTok, err := generateAccessToken(username, familyID, auth.JWTSecret(), accessExpiry)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError, "Failed to issue access token")
 	}
@@ -235,6 +235,8 @@ func (h *Handler) Refresh(c echo.Context) error {
 	if err := tx.Commit(); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrDBError, "Database error")
 	}
+
+	h.sessionRefreshed(c, username, familyID)
 
 	// Refresh the cookies on rotation so the cookie always carries the
 	// latest refresh token; older cookie-based clients otherwise keep
@@ -292,6 +294,7 @@ func revokeOtherSessions(c echo.Context, db *sql.DB, username string) {
 		}
 	}
 
+	endLiveExcept(username, keepFamily)
 	var res sql.Result
 	var err error
 	switch {
@@ -324,7 +327,8 @@ func (h *Handler) MintWSTicket(c echo.Context) error {
 	if username == "" {
 		return response.Fail(c, http.StatusUnauthorized, response.ErrMissingToken, "no username in context")
 	}
-	ticket := auth.MintWSTicket(username)
+	session, _ := c.Get("session").(string)
+	ticket := auth.MintWSTicket(username, session)
 	if ticket == "" {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError, "Failed to issue ticket")
 	}
@@ -380,6 +384,10 @@ func pruneRefreshTokens(db *sql.DB) {
 	); err != nil {
 		slog.Warn("refresh token retention prune failed", "error", err)
 	}
+	if _, err := db.Exec(`DELETE FROM login_sessions WHERE COALESCE(ended_at, last_seen_at) < ? AND family_id NOT IN (SELECT family_id FROM refresh_tokens)`,
+		stamp(cutoff.Add(-endedKept))); err != nil {
+		slog.Warn("login retention prune failed", "component", "auth", "error", err)
+	}
 }
 
 // CredentialChanged ends username's sessions on this node when the account's
@@ -403,7 +411,9 @@ func (h *Handler) CredentialChanged(acct cluster.AdminAccount) {
 	}
 	h.refreshMu.Lock()
 	defer h.refreshMu.Unlock()
-	except, args := notIn(h.asking.keep(acct.Username, time.Now()))
+	keep := h.asking.keep(acct.Username, time.Now())
+	endLiveExcept(acct.Username, keep...)
+	except, args := notIn(keep)
 	res, err := h.DB.Exec(`DELETE FROM refresh_tokens WHERE username = ?`+except, append([]any{acct.Username}, args...)...)
 	if err != nil {
 		slog.Error("refresh session revocation after a credential change on another node failed",

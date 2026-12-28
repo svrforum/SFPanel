@@ -38,7 +38,7 @@ func openTestDB(t *testing.T) *sql.DB {
 
 func TestIssueRefreshToken_PersistsHash(t *testing.T) {
 	db := openTestDB(t)
-	tok, err := issueRefreshToken(db, "alice")
+	tok, _, err := issueRefreshToken(db, "alice")
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestPruneRefreshTokens_DropsExpired(t *testing.T) {
 // revoke a captured chain wholesale.
 func TestIssueRefreshToken_AssignsFamilyID(t *testing.T) {
 	db := openTestDB(t)
-	_, err := issueRefreshToken(db, "alice")
+	_, _, err := issueRefreshToken(db, "alice")
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestIssueRefreshToken_AssignsFamilyID(t *testing.T) {
 	}
 
 	// Two separate logins must produce two separate families.
-	_, _ = issueRefreshToken(db, "alice")
+	_, _, _ = issueRefreshToken(db, "alice")
 	var distinct int
 	if err := db.QueryRow(
 		`SELECT COUNT(DISTINCT family_id) FROM refresh_tokens WHERE username = ?`, "alice",
@@ -442,7 +442,7 @@ func TestRefresh_RotationRollsBackOnJWTFailure(t *testing.T) {
 
 	// Force the access-token signer to fail. Restored before the retry below.
 	original := generateAccessToken
-	generateAccessToken = func(username, secret string, expiry time.Duration) (string, error) {
+	generateAccessToken = func(username, session, secret string, expiry time.Duration) (string, error) {
 		return "", errors.New("synthetic signing failure")
 	}
 
@@ -463,7 +463,7 @@ func TestRefresh_RotationRollsBackOnJWTFailure(t *testing.T) {
 	// repaired must succeed. If the rotation already wrote consumed_at, the
 	// retry trips family-revoke (401 "Session revoked").
 	generateAccessToken = original
-	t.Cleanup(func() { generateAccessToken = auth.GenerateToken })
+	t.Cleanup(func() { generateAccessToken = auth.GenerateSessionToken })
 
 	body2 := strings.NewReader(`{"refresh_token":"` + raw + `"}`)
 	req2 := httptest.NewRequest("POST", "/api/v1/auth/refresh", body2)
@@ -500,7 +500,7 @@ func TestChangePassword_RevokesOtherRefreshSessions(t *testing.T) {
 
 	callerRaw, callerHash := seedRefreshToken(t, db, "alice")
 	// Second login = separate family — the "stolen on another device" chain.
-	if _, err := issueRefreshToken(db, "alice"); err != nil {
+	if _, _, err := issueRefreshToken(db, "alice"); err != nil {
 		t.Fatalf("issue other session: %v", err)
 	}
 
@@ -542,10 +542,10 @@ func TestChangePassword_RevokesOtherRefreshSessions(t *testing.T) {
 func TestChangePassword_NoCookieRevokesAllSessions(t *testing.T) {
 	h, db := newRefreshHandler(t)
 	seedAdmin(t, db, "alice", "oldpassword123", "")
-	if _, err := issueRefreshToken(db, "alice"); err != nil {
+	if _, _, err := issueRefreshToken(db, "alice"); err != nil {
 		t.Fatalf("issue: %v", err)
 	}
-	if _, err := issueRefreshToken(db, "alice"); err != nil {
+	if _, _, err := issueRefreshToken(db, "alice"); err != nil {
 		t.Fatalf("issue: %v", err)
 	}
 
@@ -573,7 +573,7 @@ func TestChangePassword_NoCookieRevokesAllSessions(t *testing.T) {
 func TestDisable2FA_RevokesOtherRefreshSessions(t *testing.T) {
 	h, db := newRefreshHandler(t)
 	seedAdmin(t, db, "alice", "rightpassword12", "")
-	if _, err := issueRefreshToken(db, "alice"); err != nil {
+	if _, _, err := issueRefreshToken(db, "alice"); err != nil {
 		t.Fatalf("issue: %v", err)
 	}
 

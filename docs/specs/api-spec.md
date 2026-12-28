@@ -7833,7 +7833,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 
 인증 열의 `내부`는 운영자의 세션이 아니라 노드 간 서명(`X-SFPanel-Internal-Proxy-V2`)이 있는 요청만 받는 라우트입니다.
 
-### 인증/설정 (15개)
+### 인증/설정 (18개)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |--------|------|------|------|
@@ -7842,7 +7842,10 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | GET | `/api/v1/auth/setup-status` | X | 셋업 필요 여부 |
 | POST | `/api/v1/auth/setup` | X | 초기 관리자 생성 |
 | POST | `/api/v1/auth/refresh` | X | 액세스 토큰 갱신 (쿠키 우선, body fallback) |
-| POST | `/api/v1/auth/logout` | O | 로그아웃 — 쿠키 만료 + DB row 삭제 (v0.13.3+) |
+| POST | `/api/v1/auth/logout` | O | 로그아웃 — 쿠키 만료 + 이 로그인 종료(액세스 토큰·열린 WebSocket 포함) |
+| GET | `/api/v1/auth/sessions` | O | 이 매니저에 로그인한 기기 목록: `id`, `user_agent`, `ip`, `signed_in_at`(이전 로그인은 없음), `last_seen_at`, `current` |
+| DELETE | `/api/v1/auth/sessions/:id` | O | 한 기기 로그아웃 (없으면 404 `NOT_FOUND`) |
+| DELETE | `/api/v1/auth/sessions` | O | 요청한 기기만 남기고 모두 로그아웃 |
 | GET | `/api/v1/auth/2fa/status` | O | 2FA 상태 확인 |
 | POST | `/api/v1/auth/2fa/setup` | O | 2FA 시크릿 생성 |
 | POST | `/api/v1/auth/2fa/verify` | O | 2FA 활성화 |

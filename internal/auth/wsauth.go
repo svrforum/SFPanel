@@ -23,7 +23,8 @@ import (
 // reject the upgrade with HTTP 401 when "" is returned.
 func AuthenticateWSRequest(r *http.Request, jwtSecret string) string {
 	if ticket := r.URL.Query().Get("ticket"); ticket != "" {
-		if username, ok := ConsumeWSTicket(ticket); ok {
+		if username, session, ok := ConsumeWSTicket(ticket); ok && !SessionEnded(session) {
+			noteSocket(r, username, session)
 			return username
 		}
 		// Bad/expired ticket: don't fall through to JWT — the client is
@@ -47,6 +48,7 @@ func AuthenticateWSRequest(r *http.Request, jwtSecret string) string {
 	}
 	slog.Info("WS upgrade via legacy ?token= (loopback)",
 		"component", "auth", "username", claims.Username, "path", r.URL.Path)
+	noteSocket(r, claims.Username, claims.SessionID)
 	return claims.Username
 }
 

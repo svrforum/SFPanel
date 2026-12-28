@@ -667,6 +667,8 @@ SQLite (WAL 모드, busy_timeout 5000ms, `SetMaxOpenConns(4)`, 추가 프래그�
 | GET | `/api/v1/auth/2fa/recovery/status` | 2FA 복구 코드 생성 여부/잔여 개수 |
 | POST | `/api/v1/auth/2fa/recovery` | 2FA 복구 코드 생성/재생성 |
 | POST | `/api/v1/auth/ws-ticket` | 단발성 WS 인증 티켓 발급 (60초 1회용) |
+| GET | `/api/v1/auth/sessions` | 이 매니저에 로그인한 기기 목록 |
+| DELETE | `/api/v1/auth/sessions/:id` | 한 기기 로그아웃 (`/auth/sessions`는 다른 기기 모두) |
 | POST | `/api/v1/auth/change-password` | 비밀번호 변경 |
 | GET | `/api/v1/settings` | 설정 조회 |
 | PUT | `/api/v1/settings` | 설정 업데이트 |

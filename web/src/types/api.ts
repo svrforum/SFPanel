@@ -2488,3 +2488,14 @@ export interface TelegramChats {
   bot: string
   chats: { id: string; title: string; type: string }[]
 }
+
+/** A browser or app signed in to this manager (GET /auth/sessions). */
+export interface LoginDevice {
+  id: string
+  user_agent: string
+  ip: string
+  /** Absent for a login from before the panel recorded it. */
+  signed_in_at?: string
+  last_seen_at: string
+  current: boolean
+}

@@ -7,11 +7,11 @@ import (
 )
 
 func TestMintAndConsumeWSTicket_HappyPath(t *testing.T) {
-	tok := MintWSTicket("alice")
+	tok := MintWSTicket("alice", "")
 	if len(tok) != wsTicketBytes*2 {
 		t.Errorf("ticket length = %d, want %d", len(tok), wsTicketBytes*2)
 	}
-	got, ok := ConsumeWSTicket(tok)
+	got, _, ok := ConsumeWSTicket(tok)
 	if !ok {
 		t.Fatal("ConsumeWSTicket(fresh ticket) returned false")
 	}
@@ -24,20 +24,20 @@ func TestMintAndConsumeWSTicket_HappyPath(t *testing.T) {
 // point of the ticket flow. A second use must fail or an attacker who
 // captured the URL gets a free WebSocket handshake.
 func TestConsumeWSTicket_IsSingleUse(t *testing.T) {
-	tok := MintWSTicket("alice")
-	if _, ok := ConsumeWSTicket(tok); !ok {
+	tok := MintWSTicket("alice", "")
+	if _, _, ok := ConsumeWSTicket(tok); !ok {
 		t.Fatal("first consume should succeed")
 	}
-	if _, ok := ConsumeWSTicket(tok); ok {
+	if _, _, ok := ConsumeWSTicket(tok); ok {
 		t.Error("second consume of the same ticket should fail")
 	}
 }
 
 func TestConsumeWSTicket_UnknownTicket(t *testing.T) {
-	if _, ok := ConsumeWSTicket("not-minted"); ok {
+	if _, _, ok := ConsumeWSTicket("not-minted"); ok {
 		t.Error("unknown ticket should not validate")
 	}
-	if _, ok := ConsumeWSTicket(""); ok {
+	if _, _, ok := ConsumeWSTicket(""); ok {
 		t.Error("empty ticket should not validate")
 	}
 }
@@ -45,11 +45,11 @@ func TestConsumeWSTicket_UnknownTicket(t *testing.T) {
 // TestConsumeWSTicket_ExpiredRejected — overwrite the in-store expiry to
 // simulate a stale ticket without sleeping.
 func TestConsumeWSTicket_ExpiredRejected(t *testing.T) {
-	tok := MintWSTicket("alice")
+	tok := MintWSTicket("alice", "")
 	wsTicketsMu.Lock()
 	wsTickets[tok] = wsTicketEntry{username: "alice", expires: time.Now().Add(-1 * time.Minute)}
 	wsTicketsMu.Unlock()
-	if _, ok := ConsumeWSTicket(tok); ok {
+	if _, _, ok := ConsumeWSTicket(tok); ok {
 		t.Error("expired ticket should not validate")
 	}
 }
@@ -64,7 +64,7 @@ func TestMintWSTicket_ConcurrencySafe(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			tickets <- MintWSTicket("alice")
+			tickets <- MintWSTicket("alice", "")
 		}()
 	}
 	wg.Wait()
@@ -81,13 +81,13 @@ func TestMintWSTicket_ConcurrencySafe(t *testing.T) {
 	}
 }
 
-func TestClearWSTicketsEndsEveryTicket(t *testing.T) {
-	a, b := MintWSTicket("alice"), MintWSTicket("bob")
-	ClearWSTickets()
-	if _, ok := ConsumeWSTicket(a); ok {
+func TestEndLiveEndsEveryTicket(t *testing.T) {
+	a, b := MintWSTicket("alice", ""), MintWSTicket("bob", "")
+	EndLive(func(string, string) bool { return true })
+	if _, _, ok := ConsumeWSTicket(a); ok {
 		t.Fatal("a ticket survived")
 	}
-	if _, ok := ConsumeWSTicket(b); ok {
+	if _, _, ok := ConsumeWSTicket(b); ok {
 		t.Fatal("a ticket survived")
 	}
 }

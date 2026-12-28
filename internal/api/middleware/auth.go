@@ -85,6 +85,8 @@ func JWTMiddleware(secret func() string) echo.MiddlewareFunc {
 			}
 
 			c.Set("username", claims.Username)
+			c.Set("session", claims.SessionID)
+			auth.SessionSeen(claims.SessionID, c.RealIP())
 			return next(c)
 		}
 	}

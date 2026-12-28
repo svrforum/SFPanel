@@ -25,10 +25,19 @@ type Claims struct {
 	// CredentialEpoch is the account's credential epoch as the node that
 	// issued the token knew it. See SetCredentialEpoch.
 	CredentialEpoch int64 `json:"cep,omitempty"`
+	// SessionID is the login the token was issued to, "" for one made outside
+	// a login or before logins had one. See SetSessionHooks.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
+// GenerateToken issues a token that belongs to no login.
 func GenerateToken(username string, secret string, expiry time.Duration) (string, error) {
+	return GenerateSessionToken(username, "", secret, expiry)
+}
+
+// GenerateSessionToken issues the access token of login session.
+func GenerateSessionToken(username, session, secret string, expiry time.Duration) (string, error) {
 	if secret == "" {
 		return "", ErrEmptyJWTKey
 	}
@@ -36,6 +45,7 @@ func GenerateToken(username string, secret string, expiry time.Duration) (string
 	claims := Claims{
 		Username:        username,
 		CredentialEpoch: epochOf(username),
+		SessionID:       session,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "sfpanel",
 			Subject:   username,
@@ -101,6 +111,9 @@ func ParseToken(tokenString string, secret string) (*Claims, error) {
 	}
 	if claims.CredentialEpoch < epochOf(claims.Username) {
 		return nil, ErrTokenPredatesCredential
+	}
+	if SessionEnded(claims.SessionID) {
+		return nil, ErrSessionEnded
 	}
 	return claims, nil
 }

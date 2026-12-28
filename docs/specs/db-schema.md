@@ -382,6 +382,7 @@ SQLite의 AUTOINCREMENT 시퀀스를 추적하는 내부 시스템 테이블. `A
 - **ID 49** — `lan_racks` (운영자가 그린 랙, `internal/feature/lanscan/racks.go`). `id TEXT PRIMARY KEY`(화면이 정한 랙 ID, 1~64자의 `A–Z a–z 0–9 _ -`), `doc TEXT NOT NULL`(`lanscan.RackDoc`의 JSON — `{"name","units","deleted","items":[{"id","u","height","kind","node"|"mac"|"text"}]}`, `PUT /network/racks/:id`가 검사하고 정리한 꼴: 문자열은 앞뒤 공백 없이, MAC은 소문자, 종류가 쓰지 않는 필드 없이), `updated_at TEXT NOT NULL`(화면이 쓴 때, RFC 3339, **보낸 그대로** — 시간대·소수 초가 섞이므로 글자가 아니라 시점으로 비교한다). 저장된 것보다 이른 `updated_at`의 쓰기는 아무것도 바꾸지 않는다. 지운 랙은 `{"name":"","units":n,"deleted":true,"items":[]}` 표시로 남아 그때 꺼져 있던 노드가 옛 랙을 되살리지 않게 하고, 표시의 `updated_at`이 노드 시계보다 30일 넘게 앞서면 그 뒤 랙을 바꾸는 쓰기가 같은 트랜잭션에서 지운다(쓰기의 `updated_at`이 아니라 노드 시계로 잰다). 지우지 않은 랙은 32개까지. 노드 로컬(FSM 복제 없음) — 화면이 한 랙을 같은 `updated_at`으로 여러 노드에 쓰고, 노드마다 가진 것과 받은 것 중 새 것을 남긴다.
 - **ID 51** — `attention_items`, **ID 53** — `attention_muted` (확인할 것). 위의 해당 절 참조.
 - **ID 52** — `alert_connection` (클러스터에 속하지 않은 패널의 알림 연결). 위의 "alert_connection" 참조.
+- **ID 54** — `login_sessions` 테이블: 로그인 하나에 한 줄(`family_id`는 `refresh_tokens.family_id`와 같음), 기기의 User-Agent·주소·로그인 시각·마지막 사용 시각. `ended_at`이 있으면 목록에서 로그아웃한 것이고, 그 로그인에 발급된 액세스 토큰(`sid` 클레임)을 거절한다. 노드별이며 복제하지 않는다.
 
 ---
 
@@ -514,6 +515,7 @@ SQLite의 AUTOINCREMENT 시퀀스를 추적하는 내부 시스템 테이블. `A
 | `lan_claims` | 마지막으로 본 뒤 48시간 | LAN 스캔이 성공할 때마다 `DELETE` | `internal/feature/lanscan/registry.go` |
 | `lan_conflict_notes` | 마지막으로 본 뒤 24시간 (그 망을 다음에 스캔할 때) | 그 망의 LAN 스캔이 성공할 때마다 `DELETE` | `internal/feature/lanscan/events.go` |
 | `lan_racks` | 지우지 않은 랙은 제한 없음(32개까지), 지운 랙의 표시는 노드 시계로 30일이 지난 뒤의 쓰기까지 | 랙을 바꾸는 쓰기마다 `DELETE` | `internal/feature/lanscan/racks.go` |
+| `login_sessions` | 갱신 토큰이 남아 있는 동안, 그 뒤 31일 | 1시간 주기 `DELETE` | `internal/feature/auth/refresh.go` |
 | 그 외 모든 테이블 | 제한 없음 | 수동 (CRUD 엔드포인트 경유) | — |
 
 ## 백업/복구

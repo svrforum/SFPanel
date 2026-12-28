@@ -20,6 +20,7 @@ export function auditWords(entry: Pick<AuditLogEntry, 'method' | 'path' | 'statu
     case '/auth/logout': return t('settings.audit.signedOut')
     case '/auth/password_change': return entry.status < 400 ? t('settings.audit.passwordChanged') : t('settings.audit.passwordNotChanged')
     case '/auth/password_reset': if (entry.status < 400) return t('settings.audit.passwordReset'); break
+    case '/auth/session_end': return t(reason === 'others' ? 'settings.audit.devicesEnded' : 'settings.audit.deviceEnded')
     case '/auth/2fa_verify': return entry.status < 400 ? t('settings.audit.twoFAOn') : t('settings.audit.twoFANotOn')
     case '/auth/2fa_disable': return entry.status < 400 ? t('settings.audit.twoFAOff') : t('settings.audit.twoFANotOff')
     case '/auth/2fa_recovery_regenerate': return t('settings.audit.recoveryMade')

@@ -10,7 +10,7 @@ import (
 // EndSessions ends every session on this node and runs swap — the key change
 // — while no refresh can run. It deletes every refresh token, so no browser,
 // desktop app or phone gets a new access token without signing in, and then
-// clears the WebSocket tickets. Holding refreshMu matters: a refresh that read
+// drops the WebSocket tickets and closes the open sockets. Holding refreshMu matters: a refresh that read
 // its row before the delete would write a new one after it and mint a session
 // with whatever key it read. The tokens go before the key: a crash between
 // the two leaves no refresh token for the key a restart reads from
@@ -26,7 +26,7 @@ func (h *Handler) EndSessions(swap func()) error {
 		}
 	}
 	swap()
-	auth.ClearWSTickets()
+	auth.EndLive(func(string, string) bool { return true })
 	if err == nil {
 		slog.Info("ended every session on this node for a new JWT key", "component", "auth")
 	}

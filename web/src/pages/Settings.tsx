@@ -11,6 +11,7 @@ import { LoadingBlock } from '@/components/LoadingBlock'
 // only when the user opens it, keeping the initial settings chunk small.
 const General = lazy(() => import('@/pages/settings/General'))
 const Security = lazy(() => import('@/pages/settings/Security'))
+const Devices = lazy(() => import('@/pages/settings/Devices'))
 const Maintenance = lazy(() => import('@/pages/settings/Maintenance'))
 const TLSCertificate = lazy(() => import('@/pages/settings/TLSCertificate'))
 const AlertSettings = lazy(() => import('@/pages/settings/AlertSettings'))
@@ -92,7 +93,7 @@ export default function Settings() {
         </TabsList>
 
         <TabsContent value="account" className={UNDER_TABS}>
-          <Suspense fallback={fallback}>{tab === 'account' && <><Security /><General /></>}</Suspense>
+          <Suspense fallback={fallback}>{tab === 'account' && <><Security /><Devices /><General /></>}</Suspense>
         </TabsContent>
         <TabsContent value="system" className={UNDER_TABS}>
           <Suspense fallback={fallback}>{tab === 'system' && <Maintenance clusterEnabled={clusterEnabled} />}</Suspense>
