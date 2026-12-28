@@ -4471,6 +4471,7 @@
       "testOk": "Share is reachable",
       "serverRequired": "Enter a server address first",
       "loadFailed": "Failed to load network drives",
+      "folderTaken": "{{source}} is already mounted at {{mount}}. Enter another mount point.",
       "addFailed": "Failed to connect drive",
       "testFailed": "Connection test failed",
       "discoverFailed": "Could not list shares on this server",

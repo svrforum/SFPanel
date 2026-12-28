@@ -9,6 +9,7 @@ import (
 	osExec "os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -256,4 +257,73 @@ func TestAptUpdateForInstallGoesOnPastARepositoryThatFailed(t *testing.T) {
 	if !errors.As(err, &ue) && err != nil {
 		t.Errorf("error is %T, want *AptUpdateError", err)
 	}
+}
+
+// aptHost answers apt-get as a Korean host does whose lists lack a package
+// until they are refreshed.
+type aptHost struct {
+	*MockCommander
+	first string // what the first install says
+	fresh bool
+	ran   []string
+}
+
+func (a *aptHost) RunWithEnvCtx(_ context.Context, env []string, _ string, args ...string) (string, error) {
+	verb := args[0]
+	if slices.Contains(args, "--simulate") {
+		verb = "simulate"
+	} else if slices.Contains(args, "install") {
+		verb = "install"
+	}
+	a.ran = append(a.ran, verb)
+	switch {
+	case verb == "update":
+		a.fresh = true
+	case verb == "simulate" && !slices.Contains(env, "LC_ALL=C"):
+		return "E: cifs-utils 패키지를 찾을 수 없습니다", errors.New("exit status 100")
+	case verb == "simulate" && !a.fresh:
+		return "E: Unable to locate package cifs-utils", errors.New("exit status 100")
+	case verb == "install" && !a.fresh:
+		return a.first, errors.New("exit status 100")
+	}
+	return "", nil
+}
+
+// Two of the panel's installers never refreshed the lists: on a server set up
+// a while ago they failed over a package that was there to be had.
+func TestAptInstallRefreshesStaleLists(t *testing.T) {
+	for _, tc := range []struct {
+		name, first string
+		want        []string
+	}{
+		{"unknown package", "E: cifs-utils 패키지를 찾을 수 없습니다", []string{"install", "simulate", "update", "install"}},
+		{"version gone", "E: http://archive.example.com/c.deb 파일을 받는데 실패했습니다  404  Not Found [IP: 192.0.2.1 80]", []string{"install", "update", "install"}},
+	} {
+		host := &aptHost{MockCommander: NewMockCommander(), first: tc.first}
+		if out, err := AptInstall(context.Background(), host, "cifs-utils"); err != nil {
+			t.Errorf("%s: %v %s", tc.name, err, out)
+		}
+		if !slices.Equal(host.ran, tc.want) {
+			t.Errorf("%s: ran %q, want %q", tc.name, host.ran, tc.want)
+		}
+	}
+
+	// Anything else that fails is not helped by new lists.
+	broken := &brokenHost{}
+	if _, err := AptInstall(context.Background(), broken, "nginx"); err == nil || slices.Contains(broken.ran, "update") {
+		t.Errorf("err %v after %q, want the first failure and no refresh", err, broken.ran)
+	}
+}
+
+type brokenHost struct {
+	MockCommander
+	ran []string
+}
+
+func (b *brokenHost) RunWithEnvCtx(_ context.Context, _ []string, _ string, args ...string) (string, error) {
+	b.ran = append(b.ran, args[0])
+	if slices.Contains(args, "--simulate") {
+		return "", nil
+	}
+	return "E: Sub-process /usr/bin/dpkg returned an error code (1)", errors.New("exit status 100")
 }

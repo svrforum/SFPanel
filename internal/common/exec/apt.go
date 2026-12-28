@@ -123,7 +123,35 @@ func AptInstall(ctx context.Context, cmd Commander, packages ...string) (string,
 	}
 	args := append(append([]string{}, AptDpkgOptions...), "install", "-y", "--")
 	args = append(args, packages...)
+	out, err := cmd.RunWithEnvCtx(ctx, AptEnv(), "apt-get", args...)
+	if err == nil || ctx.Err() != nil || !aptListsStale(ctx, cmd, out, packages) {
+		return out, err
+	}
+	// A server set up a while ago, or an image shipped with no lists at all:
+	// apt does not know the package, or asks for a version the mirror has
+	// dropped. Fresh lists answer both, so it is tried once more with them.
+	if _, uerr := AptUpdateForInstall(ctx, cmd); uerr != nil {
+		return out, err
+	}
 	return cmd.RunWithEnvCtx(ctx, AptEnv(), "apt-get", args...)
+}
+
+var (
+	aptGone    = regexp.MustCompile(`(?m)^E: .*\s404\s`)
+	aptUnknown = regexp.MustCompile(`(?m)^E: (Unable to locate package|Package '.*' has no installation candidate)`)
+)
+
+// aptListsStale reports whether a failed install came of the package lists: a
+// version the mirror answers 404 for, or a package they do not have. The
+// install spoke the host's language, so the second is asked again in English,
+// as a simulation; the install itself keeps the host's, which some packages
+// take their settings from.
+func aptListsStale(ctx context.Context, cmd Commander, out string, packages []string) bool {
+	if aptGone.MatchString(out) {
+		return true
+	}
+	again, err := cmd.RunWithEnvCtx(ctx, AptParseEnv(), "apt-get", append([]string{"install", "--simulate", "--"}, packages...)...)
+	return err != nil && aptUnknown.MatchString(again)
 }
 
 // AptUpdateError is apt-get update failing, with what failed.

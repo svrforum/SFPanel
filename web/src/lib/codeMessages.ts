@@ -23,6 +23,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   PROCESS_IS_GUEST: 'processes.isGuest',
   DISK_GUEST_VOLUME: 'disk.guestVolume',
   DISK_BOOT_PARTITION: 'disk.bootPartition',
+  SHARE_EXISTS: 'disk.shares.folderTaken',
   LV_HAS_DEPENDENTS: 'disk.lvm.hasDependents',
   LV_SHRINK_CONFIRM_REQUIRED: 'disk.lvm.shrinkConfirmRequired',
   SWAP_UNSUPPORTED_FS: 'disk.swap.unsupportedFs',

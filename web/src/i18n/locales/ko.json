@@ -4455,6 +4455,7 @@
       "testOk": "공유에 연결할 수 있어요",
       "serverRequired": "서버 주소를 먼저 입력하세요",
       "loadFailed": "네트워크 드라이브를 불러오지 못했어요",
+      "folderTaken": "{{mount}} 폴더는 {{source}} 드라이브가 쓰고 있어요. 다른 마운트 위치를 입력하세요.",
       "addFailed": "드라이브 연결에 실패했어요",
       "testFailed": "연결 테스트에 실패했어요",
       "discoverFailed": "이 서버의 공유 목록을 가져오지 못했어요",

@@ -423,25 +423,74 @@ func (h *Handler) AddNetShare(c echo.Context) error {
 	fstabMu.Lock()
 	defer fstabMu.Unlock()
 
-	// Refuse to take over a mount point somebody else already owns.
+	// Refuse to take over a mount point somebody else already owns. That
+	// includes another share the panel added: the dialog offers /mnt/<share>,
+	// so "photos" on a second NAS landed on the first one's folder, and took
+	// its entry and its password with it.
 	content, err := os.ReadFile(fstabPath)
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError,
 			fmt.Sprintf("failed to read %s: %v", fstabPath, err))
 	}
 	lines := parseFstab(string(content))
-	if i := findEntryIndex(lines, r.mountPoint); i >= 0 && !lines[i].managed {
-		return response.Fail(c, http.StatusConflict, response.ErrShareExists,
-			fmt.Sprintf("%s already has an fstab entry that was not created by the panel", r.mountPoint))
+	taken := func(source string) error {
+		return response.FailWith(c, http.StatusConflict, response.ErrShareExists,
+			fmt.Sprintf("%s is already used by %s; choose another folder", r.mountPoint, source),
+			map[string]string{"mount": r.mountPoint, "source": source})
+	}
+	saved := findEntryIndex(lines, r.mountPoint)
+	if saved >= 0 {
+		if source := fstabUnescape(lines[saved].spec); !lines[saved].managed || !sameShare(source, r.source) {
+			return taken(source)
+		}
+	}
+	live, err := mountedAt(r.mountPoint)
+	if err != nil {
+		return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError,
+			fmt.Sprintf("failed to read what is mounted: %v", err))
+	}
+	if live != "" && !sameShare(live, r.source) {
+		return taken(live)
+	}
+
+	// The same share again is how its password or options are changed. The
+	// mount in place is released first, or the new one would lie on top of it.
+	if live != "" {
+		name, args := inHostMountNS("umount", r.mountPoint)
+		if out, uErr := h.runBounded(c, name, args...); uErr != nil {
+			return response.Fail(c, http.StatusConflict, response.ErrUnmountError,
+				fmt.Sprintf("could not unmount %s: %s", r.mountPoint, response.SanitizeOutput(strings.TrimSpace(out))))
+		}
+	}
+	// What was saved keeps working when the new values do not.
+	var savedCred []byte
+	if r.credPath != "" && saved >= 0 {
+		savedCred, _ = os.ReadFile(r.credPath)
+	}
+	undo := func() {
+		if savedCred == nil {
+			h.cleanupCredentials(r.credPath)
+		} else if err := config.AtomicWriteFile(r.credPath, savedCred, 0600); err != nil {
+			slog.Error("could not put a network drive's saved password back", "component", "disk", "mount_point", r.mountPoint, "error", err)
+		}
+		if live == "" || saved < 0 {
+			return
+		}
+		name, args := inHostMountNS("mount", r.mountPoint)
+		if out, err := h.Cmd.RunWithTimeout(netShareOpTimeout, name, args...); err != nil {
+			slog.Error("could not mount a network drive again with its saved settings", "component", "disk", "mount_point", r.mountPoint,
+				"error", err, "output", response.SanitizeOutput(strings.TrimSpace(out)))
+		}
 	}
 
 	if r.credPath != "" {
 		if err := writeCredentials(r.credPath, req.Username, req.Password, req.Domain); err != nil {
+			undo()
 			return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError, err.Error())
 		}
 	}
 	if err := os.MkdirAll(r.mountPoint, 0755); err != nil {
-		h.cleanupCredentials(r.credPath)
+		undo()
 		return response.Fail(c, http.StatusInternalServerError, response.ErrMountError,
 			fmt.Sprintf("failed to create mount point: %v", err))
 	}
@@ -449,7 +498,7 @@ func (h *Handler) AddNetShare(c echo.Context) error {
 	name, args := inHostMountNS("mount", "-t", string(r.typ), "-o", r.runtimeOpts, r.source, r.mountPoint)
 	out, mountErr := h.runBounded(c, name, args...)
 	if mountErr != nil {
-		h.cleanupCredentials(r.credPath)
+		undo()
 		return response.Fail(c, http.StatusBadRequest, response.ErrShareUnreachable,
 			fmt.Sprintf("mount failed: %s", response.SanitizeOutput(strings.TrimSpace(out))))
 	}
@@ -470,6 +519,27 @@ func (h *Handler) AddNetShare(c echo.Context) error {
 		"message":     fmt.Sprintf("%s mounted at %s", r.source, r.mountPoint),
 		"mount_point": r.mountPoint,
 	})
+}
+
+// sameShare compares two sources; an export path may end in a slash or not.
+func sameShare(a, b string) bool {
+	return strings.TrimRight(a, "/") == strings.TrimRight(b, "/")
+}
+
+// mountedAt is the source of what is mounted at mp now, "" when nothing is.
+// Of several stacked there, the last is the one in use.
+func mountedAt(mp string) (string, error) {
+	mounts, err := readMountTable()
+	if err != nil {
+		return "", err
+	}
+	source := ""
+	for _, m := range mounts {
+		if filepath.Clean(m.mountPoint) == mp {
+			source = m.source
+		}
+	}
+	return source, nil
 }
 
 // RemoveNetShare unmounts a share, drops its fstab entry and deletes its

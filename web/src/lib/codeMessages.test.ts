@@ -26,6 +26,7 @@ const SERVER_DETAILS: Record<string, string[]> = {
   PROCESS_IS_GUEST: ['vmid'],
   DISK_GUEST_VOLUME: ['device', 'owner'],
   DISK_BOOT_PARTITION: ['device'],
+  SHARE_EXISTS: ['mount', 'source'],
   LV_HAS_DEPENDENTS: ['lv'],
   LV_SHRINK_CONFIRM_REQUIRED: ['lv'],
   SWAP_UNSUPPORTED_FS: ['fs'],

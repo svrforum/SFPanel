@@ -22,16 +22,16 @@ import (
 // fstabPath is a var so tests can point it at a scratch file.
 var fstabPath = "/etc/fstab"
 
+// smbCredDir holds one credentials file per SMB share, 0600. Passwords must
+// never reach fstab: it is world-readable by design, and mount.cifs exposes
+// the whole option string in /proc/mounts on top of that. A var for tests.
+var smbCredDir = "/etc/sfpanel/smb-credentials"
+
 const (
 	// netShareMarker precedes every entry the panel manages. Fstab has no
 	// portable mid-line comment syntax (getmntent only honours '#' in column
 	// one), so the marker gets its own line.
 	netShareMarker = "# sfpanel-netshare"
-
-	// smbCredDir holds one credentials file per SMB share, 0600. Passwords
-	// must never reach fstab: it is world-readable by design, and mount.cifs
-	// exposes the whole option string in /proc/mounts on top of that.
-	smbCredDir = "/etc/sfpanel/smb-credentials"
 
 	// baseShareOptions keep a dead NAS from breaking the host.
 	//
