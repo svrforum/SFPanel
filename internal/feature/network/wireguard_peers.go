@@ -2,6 +2,7 @@ package network
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -112,7 +113,7 @@ func (h *WireGuardHandler) AddPeer(c echo.Context) error {
 	}
 
 	// Best-effort live apply (only meaningful when the interface is up).
-	h.applyPeerLive(name, req)
+	h.applyPeerLive(name, updated, req)
 
 	return response.OK(c, map[string]string{"message": "peer added", "public_key": req.PublicKey})
 }
@@ -149,8 +150,18 @@ func (h *WireGuardHandler) RemovePeer(c echo.Context) error {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrWriteError, "failed to write config")
 	}
 
-	// Best-effort live removal.
-	_, _ = h.Cmd.Run("wg", "set", name, "peer", pubKey, "remove")
+	// Best-effort live removal, and its routes with it. What another peer has
+	// inside one of those networks gets its own.
+	if _, err := h.Cmd.Run("wg", "set", name, "peer", pubKey, "remove"); err == nil {
+		for _, p := range parseWGConfPeers(string(data)) {
+			if p.PublicKey == pubKey {
+				h.unroutePeer(name, p.AllowedIPs)
+			}
+		}
+		for _, p := range parseWGConfPeers(updated) {
+			h.routePeers(name, updated, p.AllowedIPs)
+		}
+	}
 
 	return response.OK(c, map[string]string{"message": "peer removed", "public_key": pubKey})
 }
@@ -158,7 +169,7 @@ func (h *WireGuardHandler) RemovePeer(c echo.Context) error {
 // applyPeerLive pushes a newly-added peer into the running interface. Failures
 // (interface down, wg missing) are non-fatal — the config file already holds
 // the change for the next `wg-quick up`.
-func (h *WireGuardHandler) applyPeerLive(name string, req AddPeerRequest) {
+func (h *WireGuardHandler) applyPeerLive(name, conf string, req AddPeerRequest) {
 	args := []string{"set", name, "peer", req.PublicKey, "allowed-ips", strings.Join(req.AllowedIPs, ",")}
 	if req.Endpoint != "" {
 		args = append(args, "endpoint", req.Endpoint)
@@ -166,13 +177,67 @@ func (h *WireGuardHandler) applyPeerLive(name string, req AddPeerRequest) {
 	if req.PersistentKeepalive > 0 {
 		args = append(args, "persistent-keepalive", strconv.Itoa(req.PersistentKeepalive))
 	}
-	// Note: preshared-key needs a file/fd for `wg set`; we skip live PSK apply
-	// and rely on the config file (a tunnel bounce activates it). The peer is
-	// still reachable immediately for non-PSK setups.
-	if _, err := h.Cmd.Run("wg", args...); err != nil {
+	var err error
+	if req.PresharedKey != "" {
+		// wg takes this key from a file only. Without it the peer is there and
+		// no handshake with it succeeds until the tunnel is restarted.
+		_, err = h.Cmd.RunWithInput(req.PresharedKey, "wg", append(args, "preshared-key", "/dev/stdin")...)
+	} else {
+		_, err = h.Cmd.Run("wg", args...)
+	}
+	if err != nil {
 		// Down interface is the common, expected case — debug, not warn.
 		return
 	}
+	h.routePeers(name, conf, req.AllowedIPs)
+}
+
+// routePeers gives a running interface the routes wg-quick gives it on the way
+// up: `wg set` only says which peer an address belongs to, and the network
+// behind a peer added to a live tunnel was not sent there until a restart. As
+// in wg-quick, one the interface already covers needs none, and Table = turns
+// this off. A default route takes wg-quick's policy rules, so it waits.
+func (h *WireGuardHandler) routePeers(name, conf string, allowed []string) {
+	if table := parseWGConfField(conf, "Table"); table != "" && !strings.EqualFold(table, "auto") {
+		return
+	}
+	for _, cidr := range allowed {
+		_, network, err := net.ParseCIDR(strings.TrimSpace(cidr))
+		if err != nil {
+			continue
+		}
+		if ones, _ := network.Mask.Size(); ones == 0 {
+			continue
+		}
+		family := ipFamily(network)
+		if out, err := h.Cmd.Run("ip", family, "route", "show", "dev", name, "match", network.String()); err != nil || strings.TrimSpace(out) != "" {
+			continue
+		}
+		if out, err := h.Cmd.Run("ip", family, "route", "add", network.String(), "dev", name); err != nil {
+			slog.Warn("a WireGuard peer's network has no route until the tunnel is restarted", "component", "network",
+				"iface", name, "error", err, "output", response.SanitizeOutput(strings.TrimSpace(out)))
+		}
+	}
+}
+
+// unroutePeer takes back the routes of a peer that is gone. "proto boot" are
+// the ones wg-quick and routePeers add; the interface's own subnet is the
+// kernel's and stays.
+func (h *WireGuardHandler) unroutePeer(name string, allowed []string) {
+	for _, cidr := range allowed {
+		if _, network, err := net.ParseCIDR(strings.TrimSpace(cidr)); err == nil {
+			if ones, _ := network.Mask.Size(); ones > 0 {
+				_, _ = h.Cmd.Run("ip", ipFamily(network), "route", "del", network.String(), "dev", name, "proto", "boot")
+			}
+		}
+	}
+}
+
+func ipFamily(n *net.IPNet) string {
+	if n.IP.To4() == nil {
+		return "-6"
+	}
+	return "-4"
 }
 
 // validWGEndpoint accepts host:port where host is an IP or hostname and port is 1-65535.

@@ -2,6 +2,7 @@ package network
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -157,7 +158,7 @@ func (h *WireGuardHandler) isWGInterfaceActive(name string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.Contains(output, name+":")
+	return strings.Contains(output, " "+name+":") // "wg0:" is also the end of "mywg0:"
 }
 
 // wgAutostart asks systemd whether wg-quick@<name> starts at boot. Only
@@ -632,7 +633,23 @@ func (h *WireGuardHandler) DeleteConfig(c echo.Context) error {
 
 	// Bring down interface if active
 	if h.isWGInterfaceActive(name) {
-		h.Cmd.Run("wg-quick", "down", name)
+		if out, err := h.Cmd.Run("wg-quick", "down", name); err != nil {
+			// wg-quick reads the file to take the tunnel down, and one edited
+			// into something it cannot read is still one to delete.
+			slog.Warn("wg-quick could not take the tunnel down, removing its link", "component", "network", "iface", name,
+				"error", err, "output", response.SanitizeOutput(strings.TrimSpace(out)))
+			if out, err := h.Cmd.Run("ip", "link", "delete", "dev", name); err != nil {
+				return response.Fail(c, http.StatusInternalServerError, response.ErrWGDownError,
+					"Failed to bring down interface: "+response.SanitizeOutput(err.Error()+"\n"+out))
+			}
+		}
+	}
+	// Left enabled, the unit failed at every boot over a file that is gone.
+	if on := h.wgAutostart(name); on != nil && *on {
+		if out, err := h.Cmd.Run("systemctl", "disable", "wg-quick@"+name); err != nil {
+			return response.Fail(c, http.StatusInternalServerError, response.ErrInternalError,
+				fmt.Sprintf("systemctl disable wg-quick@%s failed: %s", name, response.SanitizeOutput(out)))
+		}
 	}
 
 	if err := os.Remove(confPath); err != nil {
