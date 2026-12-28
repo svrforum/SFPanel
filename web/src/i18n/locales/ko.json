@@ -3818,6 +3818,7 @@
     "confirmDesc": "{{count}}초 안에 확인하지 않으면 이전 설정으로 되돌아가요. 이 화면이 보인다는 것은 연결이 살아 있다는 뜻이에요.",
     "confirmAction": "연결 유지",
     "applyConfirmed": "네트워크 설정을 확정했어요",
+    "applyHadErrors": "적용하다가 오류가 났어요. 확인하지 않으면 1분 뒤 이전 설정으로 돌아가요: {{reason}}",
     "applyRolledBack": "확인이 없어 이전 네트워크 설정으로 되돌렸어요",
     "readOnly": "이 호스트의 네트워크는 Proxmox가 관리해요. Proxmox 웹 화면(:8006)의 노드 → 시스템 → 네트워크에서 바꾸세요.",
     "readOnlyStack": "이 호스트의 네트워크는 {{stack}}이(가) 관리해요. 패널은 netplan으로만 네트워크를 바꾸므로 여기서는 읽기 전용으로 보여 줘요.",

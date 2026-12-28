@@ -451,39 +451,55 @@ func (h *Handler) ApplyNetplan(c echo.Context) error {
 	// rewritten the files by now, so the way back is the baseline the first
 	// save recorded; with no save since the last confirmed apply, the files on
 	// disk are the ones in effect.
-	snapshot, recorded, snapErr := loadNetplanBaseline()
-	if snapErr != nil {
+	baseline, err := loadNetplanBaseline()
+	if err != nil {
 		slog.Warn("netplan apply: could not read the rollback baseline, using the files on disk",
-			"component", "network", "error", snapErr)
+			"component", "network", "error", err)
 	}
-	if !recorded {
-		snapshot, snapErr = snapshotNetplan()
-		if snapErr != nil {
-			slog.Warn("netplan apply: could not snapshot the current config, applying without a rollback",
-				"component", "network", "error", snapErr)
-		}
-	}
-
-	out, err := h.Cmd.Run("netplan", "apply")
+	next, err := snapshotNetplan()
 	if err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrNetplanError,
-			"netplan apply failed: "+response.SanitizeOutput(strings.TrimSpace(out)))
+			"could not read the config to apply: "+response.SanitizeOutput(err.Error()))
 	}
+	if baseline == nil {
+		baseline = &netplanBaseline{Files: next}
+	}
+	running := baseline.Files
+	if baseline.Applied != nil {
+		running = baseline.Applied
+	}
+	pauseNetplanRollback()
+	// On disk before anything changes: after it, this process may be the one
+	// thing on the host that knows the way back.
+	baseline.BootID, baseline.Applied = currentBootID(), next
+	if err := writeNetplanBaseline(*baseline); err != nil {
+		slog.Warn("netplan apply: the way back could not be saved, a panel restart in the next minute would lose it",
+			"component", "network", "error", err)
+	}
+
+	out, applyErr := netplanApply(h.Cmd, running)
 	invalidateNetworkCache()
 
-	if snapshot == nil {
-		return response.OK(c, map[string]any{
-			"message":          "netplan applied successfully",
-			"rollback_pending": false,
-		})
-	}
-	deadline := armNetplanRollback(snapshot, netplanDir, h.Cmd)
-	return response.OK(c, map[string]any{
+	// An apply that failed may have changed half of it, the address the panel
+	// is reached on included, so the countdown runs then too.
+	deadline := armNetplanRollback(baseline.Files, next, h.Cmd)
+	answer := map[string]any{
 		"message":          "netplan applied — confirm within 60 seconds or the previous configuration is restored",
 		"rollback_pending": true,
 		"timeout":          int(netplanRollbackTimeout.Seconds()),
 		"deadline":         deadline.UnixMilli(),
-	})
+	}
+	if applyErr != nil {
+		reason := response.SanitizeOutput(strings.TrimSpace(out))
+		slog.Error("netplan apply reported an error; the previous configuration comes back unless this one is confirmed",
+			"component", "network", "error", applyErr, "output", reason)
+		if reason == "" {
+			reason = response.SanitizeOutput(applyErr.Error())
+		}
+		answer["message"] = "netplan apply reported an error — the previous configuration is restored in 60 seconds unless you confirm"
+		answer["apply_error"] = reason
+	}
+	return response.OK(c, answer)
 }
 
 // ConfirmNetplan cancels the pending auto-rollback.
@@ -513,11 +529,11 @@ func (h *Handler) GetNetplanApplyStatus(c echo.Context) error {
 	if !pending {
 		// A save records the way back; until an apply is confirmed the files on
 		// disk are not what is running, and the next boot applies them.
-		_, unapplied, err := loadNetplanBaseline()
+		b, err := loadNetplanBaseline()
 		if err != nil {
 			slog.Warn("could not read whether the network has unapplied changes", "component", "network", "error", err)
 		}
-		return response.OK(c, map[string]any{"rollback_pending": false, "unapplied": unapplied})
+		return response.OK(c, map[string]any{"rollback_pending": false, "unapplied": b != nil})
 	}
 	return response.OK(c, map[string]any{
 		"rollback_pending": true,

@@ -46,6 +46,7 @@ import (
 	featureFiles "github.com/svrforum/SFPanel/internal/feature/files"
 	featureFirewall "github.com/svrforum/SFPanel/internal/feature/firewall"
 	featureLanScan "github.com/svrforum/SFPanel/internal/feature/lanscan"
+	featureNetwork "github.com/svrforum/SFPanel/internal/feature/network"
 	featureSystem "github.com/svrforum/SFPanel/internal/feature/system"
 	featureTerminal "github.com/svrforum/SFPanel/internal/feature/terminal"
 	"github.com/svrforum/SFPanel/internal/monitor"
@@ -334,6 +335,9 @@ func main() {
 	// Deleted files wait in the trash for a week. Without a sweeper that is not
 	// a safety net but a slow leak on the filesystem the operator was clearing.
 	featureFiles.StartTrashSweeper(bgCtx)
+
+	// A network change nobody confirmed before the panel stopped is still undone.
+	featureNetwork.ResumeNetplanRollback(commonExec.NewCommander())
 
 	safe.Go("terminal-sessions", func() { featureAI.KeepRunningSessions(commonExec.NewCommander()) })
 

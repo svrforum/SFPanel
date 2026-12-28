@@ -1905,6 +1905,8 @@ class ApiClient {
       rollback_pending: boolean
       timeout?: number
       deadline?: number
+      /** netplan reported this and may have done half of it; the countdown runs all the same. */
+      apply_error?: string
     }>('/network/apply', { method: 'POST' })
   }
 

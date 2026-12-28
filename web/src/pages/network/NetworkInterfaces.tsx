@@ -284,6 +284,7 @@ export default function NetworkInterfaces() {
       const res = await api.applyNetworkConfig()
       setApplyDialogOpen(false)
       setHasChanges(false)
+      if (res?.apply_error) toast.error(t('network.applyHadErrors', { reason: res.apply_error }))
       if (res?.rollback_pending && res.deadline) {
         setConfirmDeadline(res.deadline)
       } else {

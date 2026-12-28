@@ -38,7 +38,7 @@ var netplanRollback = struct {
 	sync.Mutex
 	timer    *time.Timer
 	files    map[string][]byte // path -> contents before the apply
-	dir      string
+	applied  map[string][]byte // path -> contents the apply put into effect
 	cmd      exec.Commander
 	deadline time.Time
 }{}
@@ -60,6 +60,11 @@ var bootIDPath = "/proc/sys/kernel/random/boot_id"
 type netplanBaseline struct {
 	BootID string            `json:"boot_id"`
 	Files  map[string][]byte `json:"files"`
+	// Applied is set while an apply waits to be confirmed: the files it put
+	// into effect. The countdown itself is in memory, and a panel that stopped
+	// in that minute, or a host that rebooted, stayed on an address nobody
+	// could reach. The next start takes the countdown up again from this.
+	Applied map[string][]byte `json:"applied,omitempty"`
 }
 
 func currentBootID() string {
@@ -74,14 +79,18 @@ func currentBootID() string {
 // changes them, unless an earlier save since the last confirmed apply
 // already did: two saves and then an apply go back to before the first.
 func recordNetplanBaseline() error {
-	if _, recorded, err := loadNetplanBaseline(); err == nil && recorded {
+	if b, err := loadNetplanBaseline(); err == nil && b != nil {
 		return nil
 	}
 	files, err := snapshotNetplan()
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(netplanBaseline{BootID: currentBootID(), Files: files})
+	return writeNetplanBaseline(netplanBaseline{BootID: currentBootID(), Files: files})
+}
+
+func writeNetplanBaseline(b netplanBaseline) error {
+	data, err := json.Marshal(b)
 	if err != nil {
 		return err
 	}
@@ -110,30 +119,31 @@ func recordNetplanBaseline() error {
 	return nil
 }
 
-// loadNetplanBaseline returns the files recorded by the first save since the
-// last confirmed apply. recorded is false when there is none, or when it was
-// recorded before the last boot: netplan applies /etc/netplan at boot, so
-// after a reboot the files on disk are the ones the host is running.
-func loadNetplanBaseline() (files map[string][]byte, recorded bool, err error) {
+// loadNetplanBaseline returns what the first save since the last confirmed
+// apply recorded, or nil when there is none. One recorded before the last boot
+// is none either: netplan applies /etc/netplan at boot, so after a reboot the
+// files on disk are the ones the host is running — unless they were still
+// waiting to be confirmed when it went down.
+func loadNetplanBaseline() (*netplanBaseline, error) {
 	data, err := os.ReadFile(netplanBaselinePath)
 	if os.IsNotExist(err) {
-		return nil, false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	var b netplanBaseline
 	if err := json.Unmarshal(data, &b); err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	if b.BootID != currentBootID() {
+	if b.BootID != currentBootID() && b.Applied == nil {
 		clearNetplanBaseline()
-		return nil, false, nil
+		return nil, nil
 	}
 	if b.Files == nil {
 		b.Files = map[string][]byte{}
 	}
-	return b.Files, true, nil
+	return &b, nil
 }
 
 // clearNetplanBaseline drops the baseline once the configuration it guarded
@@ -162,8 +172,56 @@ func snapshotNetplan() (map[string][]byte, error) {
 	return out, nil
 }
 
-// armNetplanRollback starts the countdown after a successful apply.
-func armNetplanRollback(files map[string][]byte, dir string, cmd exec.Commander) time.Time {
+// netplanApply puts the files on disk into effect. running is what the host ran
+// on until now: netplan does not take down a bond its files no longer have
+// unless it is told what they had before (--state), so a deleted bond kept its
+// cards until the next reboot. A netplan older than the option does without.
+func netplanApply(cmd exec.Commander, running map[string][]byte) (string, error) {
+	if len(running) == 0 {
+		return cmd.Run("netplan", "apply")
+	}
+	if help, _ := cmd.Run("netplan", "apply", "--help"); !strings.Contains(help, "--state") {
+		return cmd.Run("netplan", "apply")
+	}
+	root, err := os.MkdirTemp("", "sfpanel-netplan-")
+	if err != nil {
+		slog.Warn("netplan apply: could not write down the previous config, a removed bond may stay until a reboot", "component", "network", "error", err)
+		return cmd.Run("netplan", "apply")
+	}
+	defer func() { _ = os.RemoveAll(root) }()
+	dir := filepath.Join(root, "etc", "netplan")
+	err = os.MkdirAll(dir, 0o700)
+	for path, data := range running {
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, filepath.Base(path)), data, 0o600)
+		}
+	}
+	if err != nil {
+		slog.Warn("netplan apply: could not write down the previous config, a removed bond may stay until a reboot", "component", "network", "error", err)
+		return cmd.Run("netplan", "apply")
+	}
+	return cmd.Run("netplan", "apply", "--state", root)
+}
+
+// ResumeNetplanRollback takes up the countdown of an apply that was still
+// waiting to be confirmed when the panel stopped. The operator gets the whole
+// minute again: the page shows it as soon as it can be reached.
+func ResumeNetplanRollback(cmd exec.Commander) {
+	b, err := loadNetplanBaseline()
+	if err != nil {
+		slog.Error("could not read whether a network change was still unconfirmed", "component", "network", "error", err)
+		return
+	}
+	if b == nil || b.Applied == nil {
+		return
+	}
+	slog.Warn("a network change was never confirmed before the panel stopped: it is undone in a minute unless it is now",
+		"component", "network")
+	armNetplanRollback(b.Files, b.Applied, cmd)
+}
+
+// armNetplanRollback starts the countdown after an apply.
+func armNetplanRollback(files, applied map[string][]byte, cmd exec.Commander) time.Time {
 	netplanRollback.Lock()
 	defer netplanRollback.Unlock()
 
@@ -171,11 +229,22 @@ func armNetplanRollback(files map[string][]byte, dir string, cmd exec.Commander)
 		netplanRollback.timer.Stop()
 	}
 	netplanRollback.files = files
-	netplanRollback.dir = dir
+	netplanRollback.applied = applied
 	netplanRollback.cmd = cmd
 	netplanRollback.deadline = time.Now().Add(netplanRollbackTimeout)
 	netplanRollback.timer = time.AfterFunc(netplanRollbackTimeout, performNetplanRollback)
 	return netplanRollback.deadline
+}
+
+// pauseNetplanRollback stops the countdown of an earlier apply while the next
+// one runs: it would put files back underneath it. armNetplanRollback starts
+// the new one.
+func pauseNetplanRollback() {
+	netplanRollback.Lock()
+	defer netplanRollback.Unlock()
+	if netplanRollback.timer != nil {
+		netplanRollback.timer.Stop()
+	}
 }
 
 // confirmNetplan cancels the countdown. Reports whether one was pending.
@@ -195,7 +264,7 @@ func confirmNetplan() bool {
 func clearNetplanRollbackLocked() {
 	netplanRollback.timer = nil
 	netplanRollback.files = nil
-	netplanRollback.dir = ""
+	netplanRollback.applied = nil
 	netplanRollback.cmd = nil
 	netplanRollback.deadline = time.Time{}
 }
@@ -238,7 +307,7 @@ func performNetplanRollback() {
 	}
 
 	if netplanRollback.cmd != nil {
-		if out, err := netplanRollback.cmd.Run("netplan", "apply"); err != nil {
+		if out, err := netplanApply(netplanRollback.cmd, netplanRollback.applied); err != nil {
 			slog.Error("netplan auto-rollback: re-apply failed", "component", "network",
 				"error", err, "output", out)
 		}

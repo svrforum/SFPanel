@@ -1,10 +1,12 @@
 package network
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,7 +53,7 @@ func TestRollbackRestoresTheFilesWhenNobodyConfirms(t *testing.T) {
 	writeFile(t, dir, "01-netcfg.yaml", "network:\n  version: 2\n  ethernets:\n    eth0:\n      addresses: [10.9.9.9/24]\n")
 
 	cmd := &exec.MockCommander{}
-	armNetplanRollback(before, dir, cmd)
+	armNetplanRollback(before, nil, cmd)
 	performNetplanRollback()
 
 	got, err := os.ReadFile(path)
@@ -86,7 +88,7 @@ func TestRollbackRemovesFilesTheApplyAdded(t *testing.T) {
 	}
 	added := writeFile(t, dir, "99-sfpanel.yaml", "network:\n  version: 2\n  ethernets:\n    eth0:\n      dhcp4: false\n")
 
-	armNetplanRollback(before, dir, &exec.MockCommander{})
+	armNetplanRollback(before, nil, &exec.MockCommander{})
 	performNetplanRollback()
 
 	if _, err := os.Stat(added); !os.IsNotExist(err) {
@@ -104,7 +106,7 @@ func TestConfirmKeepsTheAppliedConfig(t *testing.T) {
 	applied := "network:\n  version: 2\n  ethernets:\n    eth0:\n      addresses: [10.9.9.9/24]\n"
 	writeFile(t, dir, "01-netcfg.yaml", applied)
 
-	armNetplanRollback(before, dir, &exec.MockCommander{})
+	armNetplanRollback(before, nil, &exec.MockCommander{})
 	if !confirmNetplan() {
 		t.Fatal("confirm reported nothing pending, but an apply was armed")
 	}
@@ -133,7 +135,7 @@ func TestPendingReportsADeadlineInTheFuture(t *testing.T) {
 	writeFile(t, dir, "01-netcfg.yaml", "network:\n  version: 2\n")
 	before, _ := snapshotNetplan()
 
-	armNetplanRollback(before, dir, &exec.MockCommander{})
+	armNetplanRollback(before, nil, &exec.MockCommander{})
 	deadline, pending := pendingNetplanRollback()
 	if !pending {
 		t.Fatal("nothing pending right after arming")
@@ -194,7 +196,7 @@ func TestRollbackAfterSaveThenApplyRestoresTheConfigFromBeforeTheSave(t *testing
 	if got := readString(t, path); got != dhcpConfig {
 		t.Errorf("rollback left\n%s\nwant the config from before the save\n%s", got, dhcpConfig)
 	}
-	if _, recorded, _ := loadNetplanBaseline(); recorded {
+	if b, _ := loadNetplanBaseline(); b != nil {
 		t.Error("the baseline outlived the rollback")
 	}
 }
@@ -275,4 +277,127 @@ func TestTheBaselineIsReadableByItsOwnerOnly(t *testing.T) {
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Errorf("baseline mode %o, want 600", perm)
 	}
+}
+
+// stopPanel forgets what is only in memory, as a panel that stops does.
+func stopPanel() {
+	netplanRollback.Lock()
+	defer netplanRollback.Unlock()
+	if netplanRollback.timer != nil {
+		netplanRollback.timer.Stop()
+	}
+	clearNetplanRollbackLocked()
+}
+
+// The countdown was in memory only: a panel that stopped in that minute, or a
+// host that rebooted, left the host on an address nobody had confirmed.
+func TestAnUnconfirmedApplyIsStillUndoneAfterARestart(t *testing.T) {
+	for _, boot := range []string{"boot-1", "boot-2"} {
+		dir := withNetplanDir(t)
+		resetRollback(t)
+		path := writeFile(t, dir, "50-cloud-init.yaml", dhcpConfig)
+		saveInterface(t, "eth0", `{"dhcp4":false,"addresses":["192.0.2.10/24"]}`)
+		doApplyNetplan(t, exec.NewMockCommander())
+		stopPanel()
+		if err := os.WriteFile(bootIDPath, []byte(boot+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		cmd := exec.NewMockCommander()
+		ResumeNetplanRollback(cmd)
+		if _, pending := pendingNetplanRollback(); !pending {
+			t.Fatalf("%s: nothing counts down after the restart", boot)
+		}
+		performNetplanRollback()
+		if got := readString(t, path); got != dhcpConfig {
+			t.Errorf("%s: left\n%s\nwant the config from before the change", boot, got)
+		}
+		if len(cmd.Calls) == 0 {
+			t.Errorf("%s: put back on disk and not applied", boot)
+		}
+	}
+}
+
+// A saved change nobody applied, and one that was confirmed, are not undone.
+func TestARestartUndoesNothingElse(t *testing.T) {
+	dir := withNetplanDir(t)
+	resetRollback(t)
+	writeFile(t, dir, "50-cloud-init.yaml", dhcpConfig)
+	saveInterface(t, "eth0", `{"mtu":1400}`)
+	ResumeNetplanRollback(exec.NewMockCommander())
+	if _, pending := pendingNetplanRollback(); pending {
+		t.Error("a save that was never applied is counted down")
+	}
+	doApplyNetplan(t, exec.NewMockCommander())
+	confirmNetplan()
+	stopPanel()
+	ResumeNetplanRollback(exec.NewMockCommander())
+	if _, pending := pendingNetplanRollback(); pending {
+		t.Error("a confirmed apply is counted down")
+	}
+}
+
+// stateCommander is a netplan with --state that notes the files it was given.
+type stateCommander struct {
+	*exec.MockCommander
+	given []string
+}
+
+func (s *stateCommander) Run(name string, args ...string) (string, error) {
+	if len(args) == 2 && args[1] == "--help" {
+		return "usage: /usr/sbin/netplan apply [-h] [--state STATE]", nil
+	}
+	if len(args) == 3 && args[1] == "--state" {
+		data, _ := os.ReadFile(filepath.Join(args[2], "etc", "netplan", "50-cloud-init.yaml"))
+		s.given = append(s.given, string(data))
+	}
+	return s.MockCommander.Run(name, args...)
+}
+
+// netplan takes a bond down only when it is told the config that had it.
+func TestApplyTellsNetplanWhatTheHostRanOn(t *testing.T) {
+	dir := withNetplanDir(t)
+	resetRollback(t)
+	path := writeFile(t, dir, "50-cloud-init.yaml", dhcpConfig)
+	cmd := &stateCommander{MockCommander: exec.NewMockCommander()}
+
+	saveInterface(t, "eth0", `{"mtu":1400}`)
+	first := readString(t, path)
+	doApplyNetplan(t, cmd)
+	saveInterface(t, "eth0", `{"mtu":1300}`)
+	second := readString(t, path)
+	doApplyNetplan(t, cmd)
+	performNetplanRollback()
+
+	if want := []string{dhcpConfig, first, second}; len(cmd.given) != 3 || cmd.given[0] != want[0] || cmd.given[1] != want[1] || cmd.given[2] != want[2] {
+		t.Errorf("netplan was told %q\nwant %q", cmd.given, want)
+	}
+	if got := readString(t, path); got != dhcpConfig {
+		t.Errorf("left %q", got)
+	}
+}
+
+// An apply that fails may have moved the address before it did.
+func TestAFailedApplyIsUndoneToo(t *testing.T) {
+	dir := withNetplanDir(t)
+	resetRollback(t)
+	path := writeFile(t, dir, "50-cloud-init.yaml", dhcpConfig)
+	saveInterface(t, "eth0", `{"dhcp4":false,"addresses":["192.0.2.10/24"]}`)
+	rec := doApplyNetplan(t, &failingApply{exec.NewMockCommander()})
+	if body := rec.Body.String(); !strings.Contains(body, `"rollback_pending":true`) || !strings.Contains(body, `"apply_error":"networkd did not start"`) {
+		t.Errorf("answer = %s", body)
+	}
+	performNetplanRollback()
+	if got := readString(t, path); got != dhcpConfig {
+		t.Errorf("left %q", got)
+	}
+}
+
+type failingApply struct{ *exec.MockCommander }
+
+func (f *failingApply) Run(name string, args ...string) (string, error) {
+	if len(args) == 1 && args[0] == "apply" {
+		return "networkd did not start", errors.New("exit status 1")
+	}
+	return f.MockCommander.Run(name, args...)
 }
