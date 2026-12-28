@@ -1197,7 +1197,7 @@ func (h *Handler) restoreFrom(c echo.Context, src io.Reader) error {
 		written, copyErr := io.Copy(f, io.LimitReader(tr, entryCap+1))
 		_ = f.Close()
 		if copyErr != nil {
-			return response.Fail(c, http.StatusInternalServerError, response.ErrRestoreFailed, "Failed to read archive entry")
+			return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed, "The backup file is cut short or damaged")
 		}
 		if written > entryCap {
 			return response.Fail(c, http.StatusBadRequest, response.ErrRestoreFailed, "Archive entry exceeds size cap")
