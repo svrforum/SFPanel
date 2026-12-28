@@ -112,3 +112,30 @@ func TestTheSameShareAgainChangesItsPassword(t *testing.T) {
 		t.Errorf("fstab = %s", got)
 	}
 }
+
+// The refusal was written and the handler went on, answering a second time:
+// the page got two JSON documents in one and read neither.
+func TestARefusedMountPointIsAnsweredOnce(t *testing.T) {
+	old := fstabPath
+	fstabPath = filepath.Join(t.TempDir(), "fstab")
+	t.Cleanup(func() { fstabPath = old })
+	if err := os.WriteFile(fstabPath, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.NewMockCommander()
+	h := &Handler{Cmd: cmd}
+	for name, handler := range map[string]echo.HandlerFunc{"remove": h.RemoveNetShare, "mount": h.MountNetShare, "unmount": h.UnmountNetShare} {
+		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"mount_point":"/etc"}`))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+		if err := handler(echo.New().NewContext(req, rec)); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(rec.Body.String(), `"success"`); n != 1 || rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "INVALID_MOUNTPOINT") {
+			t.Errorf("%s: %d with %d answers: %s", name, rec.Code, n, rec.Body)
+		}
+	}
+	if len(cmd.Calls) != 0 {
+		t.Errorf("ran %v after refusing", cmd.Calls)
+	}
+}

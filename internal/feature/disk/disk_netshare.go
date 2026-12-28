@@ -545,9 +545,9 @@ func mountedAt(mp string) (string, error) {
 // RemoveNetShare unmounts a share, drops its fstab entry and deletes its
 // credentials file.
 func (h *Handler) RemoveNetShare(c echo.Context) error {
-	mp, errResp := h.bindMountPoint(c)
-	if errResp != nil {
-		return errResp
+	mp, err := h.bindMountPoint(c)
+	if mp == "" {
+		return err
 	}
 
 	fstabMu.Lock()
@@ -600,9 +600,9 @@ func (h *Handler) RemoveNetShare(c echo.Context) error {
 // MountNetShare mounts an existing fstab entry by mount point. Options come
 // from fstab, so nothing caller-supplied reaches mount(8) here.
 func (h *Handler) MountNetShare(c echo.Context) error {
-	mp, errResp := h.bindMountPoint(c)
-	if errResp != nil {
-		return errResp
+	mp, err := h.bindMountPoint(c)
+	if mp == "" {
+		return err
 	}
 	if err := os.MkdirAll(mp, 0755); err != nil {
 		return response.Fail(c, http.StatusInternalServerError, response.ErrMountError,
@@ -619,9 +619,9 @@ func (h *Handler) MountNetShare(c echo.Context) error {
 
 // UnmountNetShare unmounts a share but leaves its fstab entry in place.
 func (h *Handler) UnmountNetShare(c echo.Context) error {
-	mp, errResp := h.bindMountPoint(c)
-	if errResp != nil {
-		return errResp
+	mp, err := h.bindMountPoint(c)
+	if mp == "" {
+		return err
 	}
 	name, args := inHostMountNS("umount", mp)
 	out, err := h.runBounded(c, name, args...)
@@ -682,7 +682,10 @@ func (h *Handler) DiscoverNetShares(c echo.Context) error {
 
 // ---------- helpers ----------
 
-// bindMountPoint reads and validates a mount point from the request body.
+// bindMountPoint reads and validates a mount point from the request body. ""
+// means it was refused and the refusal is already written: err is only what
+// writing it returned, nil as a rule, and going by it alone the handlers went
+// on and answered a second time.
 func (h *Handler) bindMountPoint(c echo.Context) (string, error) {
 	var req mountPointRequest
 	if err := c.Bind(&req); err != nil {
