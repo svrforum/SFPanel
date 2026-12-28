@@ -237,7 +237,14 @@ get_latest_version() {
     return
   fi
   local version
-  version=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name"' | sed -E 's/.*"v([^"]+)".*/\1/')
+  # `|| true`: under `set -e` with pipefail a refused request ended the script
+  # on this line, before the message below. The API answers 60 requests an hour
+  # for one public address, everyone behind it together, and 403 after that.
+  version=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"v([^"]+)".*/\1/' || true)
+  if [ -z "$version" ]; then
+    # The release page redirects to the newest tag, and that limit is not on it.
+    version=$(curl -fsSI "https://github.com/${REPO}/releases/latest" | tr -d '\r' | sed -nE 's#^[Ll]ocation: .*/releases/tag/v([0-9A-Za-z.+-]+)$#\1#p' || true)
+  fi
   if [ -z "$version" ]; then
     log_error "Failed to fetch latest version. Check https://github.com/${REPO}/releases"
     log_error "(Pin a known version to bypass: SFPANEL_VERSION=0.50.0 $0)"
