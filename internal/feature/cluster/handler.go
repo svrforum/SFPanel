@@ -1940,6 +1940,8 @@ func (h *Handler) runClusterUpdate(mgr *cluster.Manager, mode string, waveSize i
 		emit(map[string]interface{}{"overall": "error", "code": stopLookup, "message": "Could not look up the latest release: " + err.Error()})
 		return
 	}
+	// Every node is sent this, within a size it checks; the notes are not needed.
+	rel.Body, rel.PublishedAt = "", ""
 	// For every page that did not start it, and for the one that did once its
 	// stream is cut, which the restart of the manager it is open on does.
 	mgr.SetUpdating(strings.TrimPrefix(rel.TagName, "v"))

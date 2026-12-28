@@ -47,12 +47,6 @@ var updateMu sync.Mutex
 // a restore that fires during an update is refused on its own merits.
 var restoreMu sync.Mutex
 
-// releaseAPIURL is the GitHub Releases endpoint we poll for new versions.
-// Exposed as a package-level var (rather than a const) so tests can point
-// CheckUpdate / RunUpdate at an httptest server without making outbound
-// network calls.
-var releaseAPIURL = "https://api.github.com/repos/svrforum/SFPanel/releases/latest"
-
 // releaseDownloadPrefix is where a pinned release's assets must come from:
 // this project's GitHub release downloads. Tests point it elsewhere; so can a
 // build, with -ldflags -X, while it stays a string literal.
@@ -199,12 +193,7 @@ type Handler struct {
 // and again when a live init or join makes the node a member.
 func (h *Handler) SetClusterMgr(m *cluster.Manager) { h.clusterMgr.Store(m) }
 
-type GitHubRelease struct {
-	TagName     string          `json:"tag_name"`
-	Body        string          `json:"body"`
-	PublishedAt string          `json:"published_at"`
-	Assets      []release.Asset `json:"assets"`
-}
+type GitHubRelease = release.Release
 
 type UpdateCheckResponse struct {
 	CurrentVersion  string `json:"current_version"`
@@ -319,25 +308,9 @@ func keepLiveClusterBlockAt(stagedPath, livePath string) error {
 
 // CheckUpdate queries GitHub releases API and returns version comparison.
 func (h *Handler) CheckUpdate(c echo.Context) error {
-	client := &http.Client{Timeout: 15 * time.Second}
-	req, reqErr := http.NewRequestWithContext(c.Request().Context(), http.MethodGet, releaseAPIURL, nil)
-	if reqErr != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrUpdateCheckFailed, "Failed to build update check request")
-	}
-	resp, err := client.Do(req)
+	ghRelease, err := release.FetchLatest(c.Request().Context())
 	if err != nil {
-		return response.Fail(c, http.StatusBadGateway, response.ErrUpdateCheckFailed, "Failed to check for updates")
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		return response.Fail(c, http.StatusBadGateway, response.ErrUpdateCheckFailed,
-			fmt.Sprintf("GitHub API returned %d", resp.StatusCode))
-	}
-
-	var ghRelease GitHubRelease
-	if err := json.NewDecoder(resp.Body).Decode(&ghRelease); err != nil {
-		return response.Fail(c, http.StatusInternalServerError, response.ErrUpdateCheckFailed, "Failed to parse release info")
+		return response.Fail(c, http.StatusBadGateway, response.ErrUpdateCheckFailed, response.SanitizeOutput(err.Error()))
 	}
 
 	latest := strings.TrimPrefix(ghRelease.TagName, "v")
@@ -452,27 +425,11 @@ func (h *Handler) RunUpdate(c echo.Context) error {
 	// in-flight multi-minute download instead of leaving it running detached.
 	ctx := c.Request().Context()
 
-	var ghRelease GitHubRelease
-	if pinned != nil {
-		ghRelease = *pinned
-	} else {
-		client := &http.Client{Timeout: 30 * time.Second}
-		req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, releaseAPIURL, nil)
-		if reqErr != nil {
-			return response.Fail(c, http.StatusInternalServerError, response.ErrUpdateFailed, "Failed to build update request")
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			return response.Fail(c, http.StatusBadGateway, response.ErrUpdateFailed, "Failed to check for updates")
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != 200 {
-			return response.Fail(c, http.StatusBadGateway, response.ErrUpdateFailed, "GitHub API error")
-		}
-
-		if err := json.NewDecoder(resp.Body).Decode(&ghRelease); err != nil {
-			return response.Fail(c, http.StatusInternalServerError, response.ErrUpdateFailed, "Failed to parse release")
+	ghRelease := pinned
+	if ghRelease == nil {
+		var err error
+		if ghRelease, err = release.FetchLatest(ctx); err != nil {
+			return response.Fail(c, http.StatusBadGateway, response.ErrUpdateFailed, response.SanitizeOutput(err.Error()))
 		}
 	}
 	latest := strings.TrimPrefix(ghRelease.TagName, "v")

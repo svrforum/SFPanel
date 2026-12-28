@@ -7,7 +7,6 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -589,23 +588,9 @@ func updatePanel() {
 
 	fmt.Println("Checking for latest version...")
 
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Get("https://api.github.com/repos/svrforum/SFPanel/releases/latest")
+	ghRelease, err := release.FetchLatest(context.Background())
 	if err != nil {
 		log.Fatalf("Failed to check for updates: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		log.Fatalf("Failed to fetch release info (HTTP %d)", resp.StatusCode)
-	}
-
-	var ghRelease struct {
-		TagName string          `json:"tag_name"`
-		Assets  []release.Asset `json:"assets"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&ghRelease); err != nil {
-		log.Fatalf("Failed to parse release info: %v", err)
 	}
 
 	latest := strings.TrimPrefix(ghRelease.TagName, "v")

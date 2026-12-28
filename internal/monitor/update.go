@@ -1,9 +1,8 @@
 package monitor
 
 import (
-	"encoding/json"
+	"context"
 	"log/slog"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -43,30 +42,9 @@ func StartUpdateChecker(currentVersion string, isLeaderFn func() bool) {
 }
 
 func checkUpdate(currentVersion string) {
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Get("https://api.github.com/repos/svrforum/SFPanel/releases/latest")
+	rel, err := release.FetchLatest(context.Background())
 	if err != nil {
-		slog.Warn("update check: github request failed",
-			"component", "monitor", "error", err)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		// 403 here is almost always the unauthenticated per-IP rate limit;
-		// the cache just goes stale until a later tick succeeds.
-		slog.Warn("update check: github returned non-200",
-			"component", "monitor", "status", resp.StatusCode)
-		return
-	}
-
-	var rel struct {
-		TagName     string `json:"tag_name"`
-		Body        string `json:"body"`
-		PublishedAt string `json:"published_at"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		slog.Warn("update check: decode release response failed",
-			"component", "monitor", "error", err)
+		slog.Warn("update check failed", "component", "monitor", "error", err)
 		return
 	}
 

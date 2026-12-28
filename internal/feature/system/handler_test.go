@@ -151,16 +151,16 @@ func TestRunUpdateLockReleased(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // Update flow: downgrade + up-to-date guards (hits the GitHub call, served
-// from a local httptest server via the releaseAPIURL test seam).
+// from a local httptest server via the release.LatestURL test seam).
 // ---------------------------------------------------------------------------
 
-// withReleaseAPI temporarily points the package-level releaseAPIURL at u for
+// withReleaseAPI temporarily points the package-level release.LatestURL at u for
 // the duration of a single test.
 func withReleaseAPI(t *testing.T, u string) {
 	t.Helper()
-	prev := releaseAPIURL
-	releaseAPIURL = u
-	t.Cleanup(func() { releaseAPIURL = prev })
+	prev := release.LatestURL
+	release.LatestURL = u
+	t.Cleanup(func() { release.LatestURL = prev })
 }
 
 // withExecutable temporarily overrides osExecutable so RunUpdate stages its
@@ -340,7 +340,7 @@ func TestRunUpdateRejectsChecksumMismatch(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
-		// /api is bound below as the rewrite of releaseAPIURL.
+		// /api is bound below as the rewrite of release.LatestURL.
 	})
 
 	var srv *httptest.Server
