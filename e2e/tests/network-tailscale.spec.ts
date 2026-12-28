@@ -77,6 +77,8 @@ test('Disconnect asks first, and says it can cut this panel off', async ({ page 
   await expect(dialog).toContainText('If you reach this panel over Tailscale, you are cut off at once')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   expect(downs).toEqual([])
+  // The page behind answers to its names while the dialog is still leaving.
+  await expect(dialog).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await page.getByRole('dialog', { name: 'Disconnect Tailscale' }).getByRole('button', { name: 'Disconnect' }).click()

@@ -20,6 +20,8 @@ const dialog = (page: Page) => page.getByRole('dialog')
 const line = (page: Page) => page.getByTestId('cluster-update')
 const todo = (page: Page) => page.getByTestId('cluster-behind')
 async function start(page: Page) {
+  // The page behind answers to its names while the dialog is still leaving.
+  await expect(dialog(page)).toHaveCount(0)
   await todo(page).getByRole('button', { name: 'Update' }).click()
   await dialog(page).getByRole('button', { name: 'Update' }).click()
 }

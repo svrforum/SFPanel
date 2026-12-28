@@ -577,6 +577,7 @@ test('what is written can be kept as a snippet, put back with a tap, and removed
   expect(t.saves).toHaveLength(1)
 
   await page.keyboard.press('Escape')
+  await expect(t.sheet).toHaveCount(0)
   await t.composer.fill('')
   await t.openTools()
   await row.tap()

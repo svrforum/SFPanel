@@ -150,6 +150,10 @@ for (const path of ['/terminal']) {
   })
 }
 
+// The session drawer slides out for a moment after a choice, and takes no tap for
+// the page behind it until it is gone.
+const drawerGone = (page: import('@playwright/test').Page) => expect(page.locator('[data-slot=sheet-content]')).toHaveCount(0)
+
 test('/ai lands on /terminal', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('token', 'mobile-test-token')
@@ -284,6 +288,7 @@ test("without tmux the operator's server-side shells come back as tabs on reload
   // — a generator that collided would still render two rows, both pointing at
   // term-1, both selected, and closing either would remove both.
   await page.getByRole('button', { name: 'New temporary session' }).tap()
+  await drawerGone(page)
   await page.getByRole('button', { name: 'Sessions', exact: true }).tap()
   await expect.poll(() => page.locator('[data-rail-key]').evaluateAll(els => els.map(el => el.getAttribute('data-rail-key'))))
     .toEqual(['pty:term-1', 'pty:term-2'])
@@ -334,8 +339,10 @@ test('a temporary session just closed is offered under Reattach: closing a tab d
   // the operator gets a second row onto a shell that is already open.
   await expect(page.getByRole('button', { name: /term-3/ })).toBeVisible()
   await page.getByRole('button', { name: /term-3/ }).tap()
+  await drawerGone(page)
   await page.getByRole('button', { name: 'Sessions' }).tap()
   await page.getByRole('button', { name: 'New temporary session' }).tap()
+  await drawerGone(page)
   await page.getByRole('button', { name: 'Sessions' }).tap()
   await expect.poll(() => page.locator('[data-rail-key]').evaluateAll(els => els.map(el => el.getAttribute('data-rail-key'))))
     .toEqual(['pty:term-3', 'pty:term-4'])

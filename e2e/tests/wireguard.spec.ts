@@ -58,6 +58,8 @@ test('bringing an interface down asks first', async ({ page }) => {
   await expect(dialog).toContainText('If you reach this panel through this tunnel, you are cut off at once')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   expect(downs).toEqual([])
+  // The page behind answers to its names while the dialog is still leaving.
+  await expect(dialog).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Bring Down' }).click()
   await page.getByRole('dialog', { name: 'Bring wg0 down' }).getByRole('button', { name: 'Bring Down' }).click()
