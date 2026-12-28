@@ -156,6 +156,7 @@ test('an open file with changes holds it off, and is let go of when the editor c
   await dialog.locator('.monaco-editor').click()
   await page.keyboard.press('Control+a')
   await page.keyboard.insertText('port = 9090')
+  await expect(dialog.locator('.view-lines')).toContainText('9090')
   await takeOver(page)
   await setHidden(page, true)
   await page.waitForTimeout(500)

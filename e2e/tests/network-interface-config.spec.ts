@@ -152,7 +152,7 @@ test("the DNS edit starts from the card's own servers", async ({ page }) => {
 test('what an apply reported stands beside Keep it, not over it', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   const status = { interfaces: [ens3], routes: [], dns: { servers: [] }, bonds: [] }
-  await openPage(page, {
+  const sent = await openPage(page, {
     '/network/status': status,
     '/network/apply/status': { rollback_pending: false, unapplied: true },
     '/network/apply': { message: '', rollback_pending: true, timeout: 60, deadline: Date.now() + 50_000, apply_error: 'networkd did not start' },
@@ -162,7 +162,9 @@ test('what an apply reported stands beside Keep it, not over it', async ({ page 
   await page.route('**/api/v1/network/apply/status', route => route.fulfill({ json: { success: true, data: { rollback_pending: true, deadline: Date.now() + 50_000 } } }))
   await page.getByRole('dialog').getByRole('button', { name: 'Apply Changes' }).click()
   await expect(page.getByText('Applying reported an error: networkd did not start')).toBeVisible()
-  const keep = page.getByRole('button', { name: 'Keep it' })
-  const box = (await keep.boundingBox())!
-  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [box.x + box.width / 2, box.y + box.height / 2] as const)).toContain('Keep it')
+  // In the bar, and not in a toast: that came up over the button's lower half.
+  // Counted now, as a toast goes away by itself while an assertion waits.
+  expect(await page.locator('[data-sonner-toast]').count()).toBe(0)
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  await expect.poll(() => sent).toContain('POST /network/apply/confirm')
 })
