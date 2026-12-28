@@ -1462,7 +1462,7 @@ SMB/CIFS·NFS 공유를 fstab에 등록해 네트워크 드라이브로 붙입�
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | GET | `/disks/network-shares` | 등록된 공유 목록(마운트 상태 포함). 마운트마다 3초 안에 답하지 않으면 `unresponsive: true` (v0.112.0+) |
-| POST | `/disks/network-shares` | 공유 등록 + 마운트. Body: `{ type: "smb"\|"nfs", source, mount_point, username?, password?, options? }` |
+| POST | `/disks/network-shares` | 공유 등록 + 마운트. 다른 것이 쓰는 폴더면 `409 SHARE_EXISTS`(`mount`, `source`), 같은 공유면 설정을 바꾼다(v0.114.1+). Body: `{ type: "smb"\|"nfs", source, mount_point, username?, password?, options? }` |
 | POST | `/disks/network-shares/remove` | fstab 항목까지 제거 |
 | POST | `/disks/network-shares/mount` | 등록된 공유 마운트 |
 | POST | `/disks/network-shares/unmount` | 언마운트(등록은 유지) |
@@ -7974,7 +7974,7 @@ WireGuard 키페어 생성 (`wg genkey` + `wg pubkey`).
 | GET | `/api/v1/network/interfaces` | O | 네트워크 인터페이스 목록 |
 | GET | `/api/v1/network/interfaces/:name` | O | 인터페이스 상세 |
 | PUT | `/api/v1/network/interfaces/:name` | O | 인터페이스 설정 변경 |
-| POST | `/api/v1/network/apply` | O | Netplan 적용 |
+| POST | `/api/v1/network/apply` | O | Netplan 적용. 60초 안에 확정하지 않으면 되돌린다(패널이 재시작되거나 호스트가 재부팅돼도, v0.114.1+). `apply_error`가 있으면 netplan이 오류를 냈다는 뜻이고, 이때도 되돌리기는 걸려 있다 |
 | GET | `/api/v1/network/dns` | O | DNS 설정 조회 |
 | PUT | `/api/v1/network/dns` | O | DNS 설정 변경 |
 | GET | `/api/v1/network/routes` | O | 라우팅 테이블 조회 |

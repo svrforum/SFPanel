@@ -6,6 +6,21 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.114.1] – 2026-12-28
+
+Found by using the panel on a throwaway virtual machine, over reboots and with the network taken away on purpose.
+
+### Fixed
+
+- **A network change nobody confirmed was not undone if the panel stopped, or the server rebooted, within that minute.** The server stayed on an address it might not be reachable at. The countdown starts again with the panel now. It also runs when applying reports an error, which used to leave a half-applied change in place; the bar that keeps the change says what was reported.
+- **A deleted bond kept its network cards until the next reboot**, and so did one that was undone.
+- **Connecting a network drive could take another one's place.** The suggested folder is the share's name, so `photos` on a second NAS replaced the first one's entry and its saved password, and was mounted over it. A folder in use is refused, naming what uses it. Connecting the same drive again changes its settings, and a wrong password there no longer loses the one that worked.
+- A network behind a WireGuard peer added to a running tunnel was not reachable until the tunnel was restarted, and a peer with a preshared key could not connect at all until then.
+- A deleted WireGuard tunnel that started at boot left a service behind that failed at every boot.
+- Installing the tools for network drives, disk health and the like failed on a server whose package lists were old or missing. The lists are refreshed and it is tried once more.
+- A mount point that is refused is answered once; the page showed an unrelated error.
+- On a phone, a logical volume's path was broken into a column of single letters.
+
 ## [0.114.0] – 2026-12-28
 
 ### Added
