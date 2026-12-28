@@ -6,7 +6,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
-## [0.114.1] – 2026-12-28
+## [0.114.1] – 2026-12-29
 
 Found by using the panel on a throwaway virtual machine, over reboots and with the network taken away on purpose.
 
