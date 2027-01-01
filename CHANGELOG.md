@@ -6,6 +6,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **Text in the terminal could not be read on the light theme** where a program had picked its colours for a dark background: Codex's headings stood at 1.0:1. A colour that falls short of 4.5:1 against what is behind it is now drawn darker, or lighter on a dark background, until it does not, in the terminal, a container's shell and the logs. The terminal's own text and its faint hints are easier to read too.
+
 ## [0.114.1] – 2026-12-29
 
 Found by using the panel on a throwaway virtual machine, over reboots and with the network taken away on purpose.

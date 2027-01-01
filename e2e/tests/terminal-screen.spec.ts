@@ -405,3 +405,51 @@ test.describe('a connection that comes back', () => {
     await expect.poll(count).toBe(1)
   })
 })
+
+// A program picks its colours for a background it assumes, mostly a dark one:
+// Codex's pale yellow stood at 1.0:1 on the light console, which is no text at
+// all. What is measured is what the page paints, a half-transparent colour over
+// what is behind it.
+for (const theme of ['light', 'dark'] as const) {
+  test(`text in any colour can be read on the ${theme} console`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.addInitScript(value => localStorage.setItem('sfpanel-theme', value), theme)
+    const samples: [string, string][] = [
+      ['plain', ''],
+      ['faint', '\x1b[2m'],
+      ...['f9e2af', 'f5c2e7', 'a6e3a1', '89b4fa', '45475a', '1e1e2e'].map((hex): [string, string] =>
+        [`rgb-${hex}`, `\x1b[38;2;${[0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).join(';')}m`]),
+      ...Array.from({ length: 16 }, (_, i): [string, string] => [`ansi-${i}`, `\x1b[38;5;${i}m`]),
+      // A program's own background is the one that counts there.
+      ['on-dark', '\x1b[48;2;30;30;46m\x1b[38;2;69;71;90m'],
+    ]
+    let socket: WebSocketRoute | undefined
+    const t = await openTerminal(page, '/terminal', s => { socket = s })
+    await t.settledCols()
+    socket!.send(Buffer.from('\x1b[2J\x1b[H' + samples.map(([name, code]) => `${code}${name}=\x1b[0m`).join('\r\n') + '\r\n'))
+    await expect(t.terminal.locator('.xterm-rows')).toContainText('on-dark=')
+    const ratios = await t.terminal.evaluate((el, names) => {
+      const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+      const paint = (...layers: string[]) => {
+        canvas.clearRect(0, 0, 1, 1)
+        for (const colour of layers) { canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1) }
+        return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3)
+      }
+      const light = (rgb: number[]) => rgb.map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+      const page = getComputedStyle(el.querySelector('.xterm-viewport')!).backgroundColor
+      const spans = [...el.querySelectorAll('.xterm-rows span')]
+      return Object.fromEntries(names.map(name => {
+        const style = getComputedStyle(spans.find(span => span.textContent!.startsWith(`${name}=`))!)
+        const behind = paint(page, style.backgroundColor)
+        const [a, b] = [light(behind), light(paint(`rgb(${behind})`, style.color))].sort((x, y) => y - x)
+        return [name, Math.round((a + 0.05) / (b + 0.05) * 100) / 100]
+      }))
+    }, samples.map(([name]) => name))
+    // A whole number of 8-bit steps can land a hair under what was asked.
+    expect(Object.entries(ratios).filter(([, ratio]) => ratio < 4.4)).toEqual([])
+    expect(ratios.plain).toBeGreaterThan(7)
+    // Still told apart from the text around it.
+    expect(ratios.faint).toBeLessThan(ratios.plain - 1.5)
+  })
+}

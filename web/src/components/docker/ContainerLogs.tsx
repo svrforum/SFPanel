@@ -7,6 +7,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import '@xterm/xterm/css/xterm.css'
 import { api } from '@/lib/api'
 import { attachXtermTouchScroll } from '@/lib/xtermTouchScroll'
+import { MIN_CONTRAST } from '@/lib/terminalFont'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -94,6 +95,7 @@ export default function ContainerLogs({ containerId, running = true }: Container
       fontSize: 12,
       fontFamily: '"SF Mono", Menlo, Monaco, "Courier New", monospace',
       lineHeight: 1.4,
+      minimumContrastRatio: MIN_CONTRAST,
       theme: {
         background: '#0a0a0a',
         foreground: '#e5e5e5',

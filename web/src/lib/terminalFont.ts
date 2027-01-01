@@ -102,3 +102,9 @@ export function attachPinch(el: HTMLElement, { size, onPreview, onEnd, root = wi
     el.removeEventListener('touchstart', onTouchStart, { capture: true })
   }
 }
+
+// The least contrast text may have with what is behind it, WCAG AA for small
+// text. A program picks its colours for a background it assumes, mostly a dark
+// one, and its pale yellow was 1.0:1 on the light console. xterm moves a colour
+// that misses this towards black or white until it does, and leaves the rest.
+export const MIN_CONTRAST = 4.5

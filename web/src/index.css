@@ -131,7 +131,7 @@
     --card: #ffffff;
     --card-foreground: #191f28;
     /* The terminal's own surface (Tokyo Night Day / Night). TerminalSession.tsx
-       hardcodes the same background and foreground in its xterm theme; the
+       hardcodes the same background in its xterm theme; the
        rail and header share the surface so the console reads as one object.
        --console-muted is not Tokyo Night's comment stop (#848cb5 / #565f89):
        it carries the rail's note line (입력 대기 / 도구 종료됨), the group
@@ -140,8 +140,8 @@
        on the console surface and on an active row's 10% overlay (4.61:1 and
        4.76:1 at the worst of the three backgrounds). --console-foreground is
        Tokyo Night Day's #3760bf darkened for the same reason: the active
-       row's name read 3.98:1 on its overlay. The terminal's own text, on the
-       plain surface, keeps the theme's colour. */
+       row's name read 3.98:1 on its overlay. The terminal's own text is
+       darker still (TerminalSession.tsx). */
     --console: #e1e2e7;
     --console-foreground: #3258af;
     --console-muted: #4f5986;
@@ -491,4 +491,13 @@ div:has(> [data-corner="foot"]:not(:empty)) > main {
 [data-sfpanel-android][data-sfpanel-android][data-sfpanel-android] :is([data-slot="checkbox"], [role="switch"], input[type="range"], [data-line]) {
   min-width: revert-layer;
   min-height: revert-layer;
+}
+
+/*
+ * Faint text in a terminal (a program's hints, its placeholder) is drawn by
+ * xterm at half the text's opacity, 2:1 on the light console. Only where the
+ * program gave neither a colour nor a background of its own.
+ */
+[data-terminal-session] .xterm-rows .xterm-dim:not([class*="xterm-fg-"], [class*="xterm-bg-"], [style*="color"]) {
+  color: var(--console-muted);
 }

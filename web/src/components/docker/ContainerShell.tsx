@@ -7,6 +7,7 @@ import '@xterm/xterm/css/xterm.css'
 import { api } from '@/lib/api'
 import { holdPage } from '@/lib/pageHold'
 import { attachXtermTouchScroll } from '@/lib/xtermTouchScroll'
+import { MIN_CONTRAST } from '@/lib/terminalFont'
 import { terminalLinkProvider } from '@/lib/terminalLinks'
 import { Button } from '@/components/ui/button'
 
@@ -48,6 +49,7 @@ export default function ContainerShell({ containerId }: ContainerShellProps) {
       fontSize: 12,
       fontFamily: '"SF Mono", Menlo, Monaco, "Courier New", monospace',
       lineHeight: 1.4,
+      minimumContrastRatio: MIN_CONTRAST,
       theme: {
         background: '#0a0a0a',
         foreground: '#e5e5e5',

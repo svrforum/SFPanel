@@ -11,7 +11,7 @@ import { openHistoryView, type HistoryView } from '@/lib/terminalHistory'
 import { attachLongPress } from '@/lib/longPress'
 import { terminalLinkProvider } from '@/lib/terminalLinks'
 import { SELECT_TEXT_EVENT } from '@/lib/terminalText'
-import { DEFAULT_FONT_SIZE, FONT_SIZE_EVENT, GRID_EVENT, attachPinch } from '@/lib/terminalFont'
+import { DEFAULT_FONT_SIZE, FONT_SIZE_EVENT, GRID_EVENT, MIN_CONTRAST, attachPinch } from '@/lib/terminalFont'
 import { focusesUnasked } from '@/lib/terminalLayout'
 import { SEARCH_RESULTS_EVENT, searchOptions, type SearchDirection, type SearchOutcome } from '@/lib/terminalSearch'
 import { decodeOsc52 } from '@/lib/osc52'
@@ -29,6 +29,8 @@ import { IS_MAC, MODIFIERS_CONSUMED_EVENT, MODIFIERS_EVENT, NO_MODIFIERS, termin
 // object and swapped by hand when the theme flips. Dark is Tokyo Night (what
 // this terminal has always used); light is Tokyo Night Day, its official
 // counterpart, so the two read as one family rather than two products.
+// Its text is that scheme's blue taken darker: as it was it stood at 4.5:1, the
+// least small text may have, for everything there is to read.
 const DARK_THEME = {
   background: '#1a1b26',
   foreground: '#c0caf5',
@@ -56,11 +58,11 @@ const DARK_THEME = {
 
 const LIGHT_THEME = {
   background: '#e1e2e7',
-  foreground: '#3760bf',
-  cursor: '#3760bf',
+  foreground: '#2a3f7d',
+  cursor: '#2a3f7d',
   cursorAccent: '#e1e2e7',
   selectionBackground: '#b6bfe2',
-  selectionForeground: '#3760bf',
+  selectionForeground: '#2a3f7d',
   black: '#e9e9ed',
   red: '#f52a65',
   green: '#587539',
@@ -76,7 +78,7 @@ const LIGHT_THEME = {
   brightBlue: '#2e7de9',
   brightMagenta: '#9854f1',
   brightCyan: '#007197',
-  brightWhite: '#3760bf',
+  brightWhite: '#2a3f7d',
 }
 
 // Matches the convention in MetricsChart: read the `dark` class that
@@ -318,6 +320,7 @@ export function TerminalSession({
       fontSize,
       fontFamily: '"JetBrains Mono", "Fira Code", Menlo, Monaco, "Courier New", monospace',
       theme: currentTermTheme(),
+      minimumContrastRatio: MIN_CONTRAST,
       scrollback: 10000,
       allowProposedApi: true,
       // With tmux's mouse on, a drag is tmux's, and its copy arrives as OSC 52.
