@@ -6,7 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/containerd/errdefs v1.0.0
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/distribution/reference v0.6.0
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/docker/go-connections v0.8.2
