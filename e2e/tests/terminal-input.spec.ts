@@ -412,6 +412,21 @@ test('a draft stays with its session, and what was sent can be had again', async
   await expect.poll(t.focused).toBe('composer')
 })
 
+// The shade went first. A press in between reached the page, and the list it
+// opened again came up under its own shade, where nothing in it could be pressed.
+test('the shade behind the sessions goes when they do, not before', async ({ page }) => {
+  await openTerminal(page)
+  await page.getByRole('button', { name: 'Sessions' }).tap()
+  await expect(page.locator('[data-slot="sheet-content"][data-state="open"]')).toBeVisible()
+  // Closing stands still, to be looked at.
+  await page.addStyleTag({ content: '[data-state="closed"] { animation-play-state: paused !important; }' })
+  await page.keyboard.press('Escape')
+  const lasts = (slot: string) => page.locator(`[data-slot="${slot}"][data-state="closed"]`)
+    .evaluate(el => parseFloat(getComputedStyle(el).animationDuration))
+  expect(await lasts('sheet-content')).toBeGreaterThan(0)
+  expect(await lasts('sheet-overlay')).toBe(await lasts('sheet-content'))
+})
+
 test('what was sent can be taken out of the list, one or all, with a way back', async ({ page }) => {
   const t = await openTerminal(page)
   for (const text of ['echo one', 'hunter2', 'echo three']) {

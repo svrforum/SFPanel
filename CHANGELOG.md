@@ -11,6 +11,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 ### Fixed
 
 - **Text in the terminal could not be read on the light theme** where a program had picked its colours for a dark background: Codex's headings stood at 1.0:1. A colour that falls short of 4.5:1 against what is behind it is now drawn darker, or lighter on a dark background, until it does not, in the terminal, a container's shell and the logs. The terminal's own text and its faint hints are easier to read too.
+- On a phone, the list of sessions opened again right after picking one shut at once. What shades the page behind a sheet or a dialog went before it did, and a press in between reached the page; they go together now.
 
 ## [0.114.1] – 2026-12-29
 

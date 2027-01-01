@@ -38,7 +38,23 @@ const rect = (page: Page, selector: string) => page.locator(selector).evaluate(e
   return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height), bottom: Math.round(r.bottom) }
 })
 
+// The shade went first, and a press in between reached the page under it.
+async function shadeGoesWithIt(page: Page) {
+  await openCreate(page)
+  // Closing stands still, to be looked at.
+  await page.addStyleTag({ content: '[data-state="closed"] { animation-play-state: paused !important; }' })
+  await page.keyboard.press('Escape')
+  const lasts = (slot: string) => page.locator(`[data-slot="${slot}"][data-state="closed"]`)
+    .evaluate(el => parseFloat(getComputedStyle(el).animationDuration))
+  expect(await lasts('dialog-content')).toBeGreaterThan(0)
+  expect(await lasts('dialog-overlay')).toBe(await lasts('dialog-content'))
+}
+
+test('the shade behind a dialog goes when it does, not before', async ({ page }) => shadeGoesWithIt(page))
+
 test.describe('on a phone', () => {
+  test('the shade behind a dialog goes when it does here too', async ({ page }) => shadeGoesWithIt(page))
+
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
   test('a dialog is a sheet across the bottom edge, its buttons side by side under the thumb', async ({ page }) => {
