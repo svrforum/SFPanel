@@ -6,6 +6,16 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/), 
 
 ---
 
+## [0.115.0] – 2027-01-02
+
+### Added
+
+- **A network drive that could not be mounted at boot is mounted once it can be.** The system tries the drives of `/etc/fstab` once, and one whose NAS or network came up later than that stayed away until somebody noticed. The panel tries again, after a minute at first and every 15 minutes at the most. A drive that was unmounted on purpose, or is marked `noauto`, is left alone, and so is one whose folder has files in it: mounting would hide them.
+
+### Changed
+
+- Libraries with published security advisories are up to date: OpenTelemetry's exporter in the panel, and `minimatch` and `glob` among the tools that build and check the pages. None of the latter is in the pages themselves. Two advisories about Docker's client library have no fixed version yet.
+
 ## [0.114.2] – 2027-01-02
 
 ### Fixed
