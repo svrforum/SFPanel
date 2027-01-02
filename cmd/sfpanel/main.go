@@ -43,6 +43,7 @@ import (
 	featureAlert "github.com/svrforum/SFPanel/internal/feature/alert"
 	featureauth "github.com/svrforum/SFPanel/internal/feature/auth"
 	featureCompose "github.com/svrforum/SFPanel/internal/feature/compose"
+	featureDisk "github.com/svrforum/SFPanel/internal/feature/disk"
 	featureFiles "github.com/svrforum/SFPanel/internal/feature/files"
 	featureFirewall "github.com/svrforum/SFPanel/internal/feature/firewall"
 	featureLanScan "github.com/svrforum/SFPanel/internal/feature/lanscan"
@@ -338,6 +339,9 @@ func main() {
 
 	// A network change nobody confirmed before the panel stopped is still undone.
 	featureNetwork.ResumeNetplanRollback(commonExec.NewCommander())
+
+	// A network drive that could not be mounted at boot is mounted once it can be.
+	featureDisk.StartShareReconnector(bgCtx, commonExec.NewCommander())
 
 	safe.Go("terminal-sessions", func() { featureAI.KeepRunningSessions(commonExec.NewCommander()) })
 

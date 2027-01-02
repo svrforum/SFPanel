@@ -76,7 +76,11 @@ type resolvedShare struct {
 // runBounded runs a command under netShareOpTimeout, still cancelling early if
 // the client disconnects.
 func (h *Handler) runBounded(c echo.Context, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(c.Request().Context(), netShareOpTimeout)
+	return h.runBoundedCtx(c.Request().Context(), name, args...)
+}
+
+func (h *Handler) runBoundedCtx(ctx context.Context, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, netShareOpTimeout)
 	defer cancel()
 	out, err := h.Cmd.RunCtx(ctx, name, args...)
 	if ctx.Err() == context.DeadlineExceeded {

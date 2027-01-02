@@ -127,9 +127,9 @@ type ShareState struct {
 	State string // "unmounted" or "silent"
 }
 
-// Shares are the network drives that /etc/fstab wants mounted and that are not,
-// or do not answer. One marked noauto is mounted when somebody wants it.
-func Shares(ctx context.Context, cmd exec.Commander) ([]ShareState, error) {
+// wantedShares are the network drives that /etc/fstab wants mounted. One marked
+// noauto is mounted when somebody wants it.
+func wantedShares() ([]mountEntry, error) {
 	doc, err := os.ReadFile(fstabPath)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -145,8 +145,15 @@ func Shares(ctx context.Context, cmd exec.Commander) ([]ShareState, error) {
 			want = append(want, m)
 		}
 	}
-	if len(want) == 0 {
-		return nil, nil
+	return want, nil
+}
+
+// Shares are the network drives that /etc/fstab wants mounted and that are not,
+// or do not answer.
+func Shares(ctx context.Context, cmd exec.Commander) ([]ShareState, error) {
+	want, err := wantedShares()
+	if err != nil || len(want) == 0 {
+		return nil, err
 	}
 	mounts, err := readMountTable()
 	if err != nil {
