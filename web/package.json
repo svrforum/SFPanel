@@ -52,19 +52,19 @@
       "postcss-selector-parser": "^6.1.5"
     },
     "workbox-build": {
-      "glob": "^14.0.2"
+      "glob": "^15.0.21"
     },
     "eslint": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.25"
     },
     "@eslint/config-array": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.25"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.25"
     },
     "@ts-morph/common": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.25"
     }
   },
   "devDependencies": {
